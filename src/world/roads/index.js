@@ -27,9 +27,11 @@
 // or with each other. Shadows: receive only.
 import { buildMips, turn } from '../../core/upload.js';
 import { GRID_PAVING } from './build.js';
-import { coverPicture, PAINT_GLSL } from '../terrain/cover.js';
+import { coverPicture, PAINT_GLSL, WARM_ASPHALT } from '../terrain/cover.js';
+import { back } from '../terrain/ground-shader.js';
 import { streetMeshes, streetFiles, KIND } from './street-mesh.js';
 import { dataUrl } from '../../core/assets.js';
+import { streetTones } from './tones.js';
 import { loadPbrImages } from '../../core/pbr.js';
 import { cutArrays } from '../subways/cut.js';
 import { loadRooms } from '../subways/openings.js';
@@ -42,12 +44,14 @@ const BIAS = 0.0011;          // view-space pull at level 0 (fraction of distanc
 // i.e. a few cm of draping mismatch near the camera; things standing on the road lose ~4 px at the contact.
 const GROUND_OFFSET = -4;
 const BIAS_PER_LEVEL = 0.6;   // extra pull per level, relative to BIAS (0.32 lost to a few cm of draping mismatch between overlapping ways: QA w11 stfrancois-08, slopes-12)
+// (paint on the ground itself, lvl < 0: near the camera no more than paint on asphalt has over the asphalt, two levels: 4.6 of them were 4 cm at 5 m; and pushed back with the ground, which lies 7 cm further away in the depth buffer than it is. Else the occlusion takes the paint for a board: a dark edge)
 
 // texture layers (sets) and their calibration
 const SETS = ['road-asphalt', 'road-pavers', 'road-gravel', 'road-setts', 'road-granite', 'road-wood', 'road-dressed', 'road-concrete'];
 const TILE_M = [2.08, 1.8, 2.25, 1.4, 4.6, 2.0, 3.0, 2.71];          // metres per texture repeat (setts ~10–12 cm as at Palud; granite ~0.9 m blocks)
 // target mean albedo (linear) per layer: real-world values, natural and slightly desaturated
-const TARGET = [[0.20, 0.20, 0.20], [0.28, 0.27, 0.253], [0.27, 0.235, 0.19], [0.255, 0.245, 0.228],
+// (gravel: the middle of 243 paths in the aerial photo, 1.7 times as pale as the carriageways and hardly warmer)
+const TARGET = [[0.20, 0.20, 0.20], [0.28, 0.27, 0.253], [0.355, 0.337, 0.308], [0.255, 0.245, 0.228],
   [0.30, 0.295, 0.285], [0.15, 0.125, 0.10],
   [0.25, 0.24, 0.222], [0.40, 0.40, 0.385]];  // dressed pale grey-beige ashlar (QA w11 flon-14), weathered light concrete
 const ROUGH_DEF = [0.9, 0.85, 0.95, 0.8, 0.75, 0.8, 0.85, 0.8];
@@ -94,15 +98,18 @@ vRoadW = (modelMatrix * vec4(transformed, 1.0)).xyz;
 vRoadN = normalize(mat3(modelMatrix) * normal);`)
       // ground geometry pulls toward the camera (no z-fighting with the terrain LODs); structure doesn't
       .replace('#include <project_vertex>', `#include <project_vertex>
-  float roadK = mod(rmat, 16.0), roadPull = roadK > 7.5 && roadK < 12.5 ? 0.0 : uRoadBias * (1.0 + ${BIAS_PER_LEVEL.toFixed(3)} * lvl);
+  float roadK = mod(rmat, 16.0), roadPull = roadK > 7.5 && roadK < 12.5 ? 0.0 : uRoadBias * (lvl < 0.0 ? mix(1.2, 4.6, smoothstep(12.0, 60.0, -mvPosition.z)) : 1.0 + ${BIAS_PER_LEVEL.toFixed(3)} * lvl);
+  if (vRoadW.x > ${WARM_ASPHALT.box[0].toFixed(1)} && vRoadW.z > ${WARM_ASPHALT.box[1].toFixed(1)} && vRoadW.x < ${WARM_ASPHALT.box[2].toFixed(1)} && vRoadW.z < ${WARM_ASPHALT.box[3].toFixed(1)}) roadPull *= 0.12;   // (report 113) one asphalt over ways and ground: nothing to win, and the pull drew a dark seam round each way
   mvPosition.xyz *= 1.0 - roadPull;
-  gl_Position = projectionMatrix * mvPosition;`);
+  gl_Position = projectionMatrix * mvPosition;
+  if (lvl < 0.0) ${back(0.07)}`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
 #define NSETS ${SETS.length}
 uniform highp sampler2DArray uRoadAlb, uRoadNrm;
 uniform float uRoadPbr;
 uniform sampler2D uCovCol; uniform vec4 uCovWin;${PAINT_GLSL}
+uniform sampler2D uRoadTones; uniform vec4 uRoadTonesAt;
 uniform vec3 uRoadGain[NSETS], uRoadTarget[NSETS];
 uniform float uRoadTile[NSETS], uRoadRoughDef[NSETS], uRoadNStr[NSETS];
 varying float vRoadMat;
@@ -185,6 +192,8 @@ roadAlb *= mix(0.9, 1.08, roadM1) * mix(0.93, 1.06, roadM2);
 roadRough = clamp(roadRough + (roadM1 - 0.5) * 0.08, 0.05, 1.0);
 // setts, slabs, gravel beside a street: as pale as the aerial photo has them there (vColor.z x the carriageways: pavement.js)
 if (roadKind > 0 && roadKind < 4 && vColor.z > 0.0) roadAlb *= 0.2 * vColor.z / uRoadTarget[roadLayer].g;
+// carriageways, drives, car parks: old asphalt is pale, new asphalt dark, as in the aerial photo (tones.js)
+if (roadKind == 0) roadAlb *= 2.55 * texture(uRoadTones, (vRoadW.xz - uRoadTonesAt.xy) * uRoadTonesAt.zw).r;
 float roadHw = vRoadInfo.z, roadLat = vRoadInfo.y;
 float roadPx = max(length(fwidth(vRoadW.xz)), 1e-4);                 // metres per pixel
 if (roadKind == 0 || roadKind == 7) {
@@ -338,6 +347,8 @@ if (roadKind == 15) {
   vec3 detail = uRoadPbr > 0.5 ? roadA.rgb / uRoadTarget[4] : vec3(1.0);
   roadAlb = vColor.rgb * mix(vec3(1.0), detail, 0.6) * mix(0.9, 1.08, roadM1);
   roadNt *= 0.5;
+} else if (roadKind == 4 && vColor.r > 1.0) {
+  roadAlb *= vColor.rgb; // treads of a paler stone (tone, pipeline/stairs/by_hand.json)
 } else if (roadKind == 6) {
   roadAlb *= mix(0.8, 1.0, roadM3); // curb stones: some darker than others
 } else if (roadKind == 9 || roadKind == 10) {
@@ -419,6 +430,18 @@ if (roadKind == 15) {
   roadRough = mix(0.42, 0.7, w1 * 0.5 + rust * 0.5);
   roadNt *= 0.12;
 }
+// (report 113) a drive of warm asphalt: the cover picture says where. One tone from edge to edge, on the carriageway and the footways over it: no gutter, no trenches, only the grain
+if ((roadKind == 0 || roadKind == 15) && uCovWin.w > 0.5 && vRoadW.x > ${WARM_ASPHALT.box[0].toFixed(1)} && vRoadW.z > ${WARM_ASPHALT.box[1].toFixed(1)} && vRoadW.x < ${WARM_ASPHALT.box[2].toFixed(1)} && vRoadW.z < ${WARM_ASPHALT.box[3].toFixed(1)}) {
+  vec2 cq = (vRoadW.xz - uCovWin.xy) * uCovWin.z;
+  if (min(cq.x, cq.y) > 0.0 && max(cq.x, cq.y) < 1.0) {
+    vec3 cw = textureLod(uCovCol, cq, 0.0).rgb;
+    // its outline runs a little ragged, as asphalt meets asphalt, and not in steps of the picture's 16 cm
+    vec2 e = vec2(0.14, 0.05) * uCovWin.z, j = (vec2(rdN(vRoadW.xz * 4.0), rdN(vRoadW.xz * 4.0 + 19.0)) - 0.5) * 0.3 * uCovWin.z;
+    float w = 0.0;
+    for (int i = 0; i < 4; i++) { w += 0.25 * coverWarm(textureLod(uCovCol, cq + j + e, 0.0).rgb); e = vec2(-e.y, e.x); }
+    roadAlb = mix(roadAlb, warmGround(cw, roadPx) * mix(1.0, roadA.g / max(uRoadTarget[0].g, 0.01), 0.4), w); roadAO = mix(roadAO, 1.0, w);
+  }
+}
 // ground surfaces stay rough: asphalt and paving bloomed into white glare against the low sun
 // (QA w9 slopes-10, ouchy-10); worn road paint a little smoother
 if (roadKind < 8 || roadKind > 12) roadRough = max(roadRough, roadKind == 7 ? 0.7 : 0.8);
@@ -447,7 +470,7 @@ vec3 roadNW = normalize(roadT * roadNt.x + roadB * roadNt.y + roadNg * sqrt(max(
       .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(roadNW, 0.0)).xyz);')
       .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= roadAO; reflectedLight.indirectSpecular *= roadAO;');
   };
-  mat.customProgramCacheKey = () => (iron ? 'roads-pbr-v9-iron' : 'roads-pbr-v9');
+  mat.customProgramCacheKey = () => (iron ? 'roads-pbr-v13-iron' : 'roads-pbr-v13');
   return mat;
 }
 
@@ -696,6 +719,7 @@ export default {
       uRoadRoughDef: { value: ROUGH_DEF },
       uRoadNStr: { value: N_STR },
       ...coverPicture(ctx),
+      ...streetTones(ctx),
     };
     const material = makeMaterial(THREE, uniforms);
     material.polygonOffset = true; material.polygonOffsetFactor = GROUND_OFFSET; material.polygonOffsetUnits = GROUND_OFFSET;

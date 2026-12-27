@@ -169,7 +169,6 @@ FIXES = [
                                        (1074.1, -183.0, 491.0), (1074.6, -184.6, 491.2), (1074.7, -186.6, 492.4), (1074.7, -187.5, 492.8)]),
     # paths between walls, up to 1 m too high or too low where a wall stands beside them
     strip('sentier-921511858', 1.4, [(-1206.7, -650.4, 468.3), (-1203.2, -647.6, 468.2), (-1200.1, -645.0, 468.2), (-1195.5, -641.2, 468.3), (-1191.8, -638.2, 468.3)]),
-    strip('escalier-560084448', 1.3, [(-491.1, -728.5, 488.5), (-488.7, -727.6, 488.5), (-486.8, -726.3, 488.7), (-486.7, -725.0, 489.1)]),
     strip('passerelle-46829069', 2.5, [(659.3, -911.0, 548.0), (660.5, -921.3, 548.2), (651.6, -922.2, 549.0)]),     # the survey took the footbridge for a bank
     # the passage under the station's tracks is level; its stairs up to the platform are short: they start in its last metres
     strip('escalier-637107274', 2.0, [(-311.2, -221.6, 439.4), (-309.4, -226.4, 442.6), (-308.0, -232.2, 447.0)]),

@@ -14,6 +14,8 @@ import os
 import numpy as np
 from shapely import STRtree, union_all
 from shapely.geometry import LineString, Point, Polygon
+from shapely.geometry.polygon import orient
+from shapely.ops import substring
 
 SURVEY = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'street_survey.json')
 _data = None
@@ -400,6 +402,57 @@ def surveyed(way_id, length):
     return e if e and abs(e[-5] / 10 - length) < .6 else None
 
 
+# (w20) The islands of the roundabouts, one by one off the photo (roundabouts.json). Station by station the kerb round them had gaps and lay up to 1.2 m from the
+# island, with asphalt in the lawn and lawn on the asphalt: now the road ends at the island's circle, and build.js draws the kerb in one piece.
+ROUND = os.path.join(os.path.dirname(SURVEY), 'roundabouts.json')
+_round = None
+
+
+def roundabouts():
+    global _round
+    if _round is None:
+        _round = json.load(open(ROUND, encoding='utf-8'))['islands']
+    return _round
+
+
+def island_shapes(q):
+    """the islands of one roundabout, to the outer edge of their kerbs"""
+    if 'outlines' in q:
+        return [orient(Polygon(o).buffer(-.35, 8).buffer(.35, 8).simplify(.02)) for o in q['outlines']]
+    return [orient(Point(q['at']).buffer(q['r'], max(8, round(q['r'] * 2.6))))]      # (a corner every 0.6 m)
+
+
+def kerb_rings():
+    """render.json `rings`: the kerb of each island of a roundabout in one piece, [x, z, x, z ...]; in it lies what the ground cover has there"""
+    return [[round(float(v), 3) for p in s.exterior.coords[:-1] for v in p] for q in roundabouts() if 'ways' in q and not {'paint', 'paved', 'model'} & set(q) for s in island_shapes(q)]
+
+
+def round_island(way_id, pts, width, e):
+    """the stations of a way; round an island its edge there is the island's outline, without a kerb of its own"""
+    q = next((q for q in roundabouts() if way_id in q.get('ways', ())), None)
+    if not q or not e:
+        return e
+    # (the asphalt runs 5 cm in under the kerb)
+    isle = union_all(island_shapes(q) + ([Polygon(q['asphalt'])] if 'asphalt' in q else [])).buffer(-.05)
+    sec, (cx, cz), out = Section(pts, width, e), q['at'], []
+    d = np.diff(sec.p, axis=0)
+    square = np.c_[-d[:, 1], d[:, 0]] / np.hypot(*d.T)[:, None]                       # (to the right of every piece of the line)
+    for s in np.unique(np.round(np.r_[np.arange(0, sec.L, 1.), sec.cum, sec.s[sec.s < sec.L], sec.L], 1)):
+        # across as src/world/roads/build.js draws it: square to the piece, at a bend along the mitre and longer by as much
+        i, b = min(int(np.searchsorted(sec.cum, s + .06, 'right')) - 1, len(square) - 1), int(np.argmin(np.abs(sec.cum - s)))
+        u, longer = square[max(i, 0)], 1
+        if 0 < b < len(square) and abs(sec.cum[b] - s) < .06 and np.hypot(*(square[b - 1] + square[b])) > 1e-6:
+            u = (square[b - 1] + square[b]) / np.hypot(*(square[b - 1] + square[b]))
+            longer = 1 / max(.45, float(u @ square[b]))
+        (x, z), v = sec.point(s, 0), list(sec.at(s))
+        k = 1 if (cx - x) * u[0] + (cz - z) * u[1] > 0 else 0                          # the island lies to the right, to the left
+        ux, uz = u if k else -u
+        hit = LineString([(x, z), (x + 40 * ux, z + 40 * uz)]).intersection(isle)
+        v[k], v[k + 2] = Point(x, z).distance(isle if hit.is_empty else hit) / longer, 0
+        out += [round(s * 10)] + [round(100 * float(a)) for a in v]
+    return out
+
+
 def widths(ways, report):
     """kerb to kerb: the median of the survey becomes the way's width, its stations go along as w['e']"""
     n = collections.Counter()
@@ -414,6 +467,7 @@ def widths(ways, report):
         at = np.array([SURVEYED_AT.get(n, p) for n, p in zip(w['nodes'], zip(w['x'], w['z']))], float)      # (measured along the line as off_walls will move it)
         L = float(np.hypot(*np.diff(at, axis=0).T).sum()) if len(at) > 1 else 0
         e = surveyed(w['osm']['id'], L) if not w['hidden'] and not w['tunnel'] and not w['area'] else None
+        e = round_island(w['osm']['id'], at, w['width'], e)
         if not e:
             continue
         a = np.asarray(e, float).reshape(-1, 5)
@@ -883,6 +937,102 @@ def stop_at_walls(ways, report, walls=()):
         w['e'] = [v for s in sorted(rows) for v in rows[s]]
     report['pavementStoppedAtWalls'] = round(cut)
     print(f'{cut:.0f} m of pavement end at the foot of a wall that stands on them')
+
+
+def thin(ways, report, tol=3):
+    """(w19) Stations that lie within `tol` cm on the line between their neighbours go: the steps before put in one every half metre, and the street's surface
+    has a row of corners at each. Where a pavement begins or ends nothing is left out, and one stays every 12 m;
+    no pavement gets more than 1 cm wider: it may end on a wall."""
+    before = after = 0
+    for w in ways:
+        if not w.get('e'):
+            continue
+        a = np.asarray(w['e'], float).reshape(-1, 5)
+        cls, keep = np.sign(a[:, 3:]), [0]
+        for i in range(1, len(a) - 1):
+            p, q = keep[-1], i + 1
+            k = np.arange(p + 1, i + 1)
+            f = ((a[k, 0] - a[p, 0]) / max(a[q, 0] - a[p, 0], 1e-9))[:, None]
+            if (cls[p:q + 1] != cls[p]).any() or a[q, 0] - a[p, 0] > 120 or np.abs(d := a[p, 1:] + (a[q, 1:] - a[p, 1:]) * f - a[k, 1:]).max() > tol or (d[:, :2] + d[:, 2:]).max() > 1:
+                keep.append(i)
+        keep.append(len(a) - 1)
+        before, after = before + len(a), after + len(keep)
+        w['e'] = [int(v) for r in a[keep] for v in r]
+    report['stations'] = [before, after]
+    print(f'street sections: {after} of {before} stations say something')
+
+
+def behind_teeth(ways, report):
+    """(w19) A row of give-way teeth lies across the mouth of a side street, on asphalt. Where the kerbs of the two streets were joined in a point, up to 3 m too far
+    out, or the pavement was measured straight on (Avenue de Cour, Chemin de Mornex, Avenue Marc-Dufour), teeth lay on it. Along the main street the mouth is open now:
+    asphalt to the back of the pavement, no kerb; a kerb that only comes out over the end of a row stands right behind it."""
+    sv, rows = survey(), []
+    for q in [*sv['teeth'], *sv.get('yteeth', [])]:
+        rows.append((LineString([q[1:3], q[3:5]]), 1))                                      # (the points of the teeth: to the left in (x, z) = -offset)
+    for _, w, _, p, _, edges in sv['red']:
+        line = LineString(np.reshape(p, (-1, 2)))
+        for side, what, a, b in edges:
+            if what in ('wt', 'yt', 'ys') and min(b, line.length) - max(a, 0) > .5:
+                e = substring(line, max(a, 0), min(b, line.length)).offset_curve(side * (w / 2 + .1))
+                if not e.is_empty and e.geom_type == 'LineString':
+                    rows.append((e, -side))
+    pts = []                                                                                # x, z of the base, x, z of the point, direction of the row
+    for r, left in rows:
+        for t in np.arange(0, r.length + .01, .4):
+            a, b, p = (np.array(r.interpolate(v).coords[0]) for v in (max(t - .3, 0), min(t + .3, r.length), t))
+            u = (b - a) / (np.hypot(*(b - a)) + 1e-9)
+            pts.append((*p, *(p + left * .55 * np.array([u[1], -u[0]])), *u))
+    rows_end = len(pts)
+    for _, L, _, *p in sv.get('triangles', []):                                             # rows seen tooth by tooth; those up a ramp lie across their street
+        pts += [(x, z, x + dx * L, z + dz * L, -dz, dx) for x, z, dx, dz in np.reshape(p, (-1, 4))]
+    pts = np.array(pts)
+    tree, n, moved, opened = STRtree([Point(p[:2]) for p in pts]), 0, set(), set()
+    for w in ways:
+        if not w.get('e') or w.get('bridge') or w.get('tunnel') or w['kind'] not in ROADS:
+            continue
+        c, a = Section(list(zip(w['x'], w['z'])), w['width'], w['e']), np.asarray(w['e'], float).reshape(-1, 5)
+        need = []
+        for i in tree.query(LineString(c.p), predicate='dwithin', distance=float(c.v[:, :2].max()) + 5):
+            (s0, t0), (s, t) = c.locate(*pts[i, :2]), c.locate(*pts[i, 2:4])
+            side = 1 if t > 0 else -1
+            k, p, own = float(c.kerb(s, side)), float(c.pavement(s, side)), c.at(s)[3 if side > 0 else 2]
+            if not (.02 < s < c.L - .02) or own == 0 or t * t0 <= 0 or not k + .15 < max(abs(t), abs(t0)) < k + min(max(p, .5), 3.5) + .6:
+                continue
+            (x0, z0), (x1, z1) = c.point(max(s - .5, 0), 0), c.point(min(s + .5, c.L), 0)
+            along = abs((x1 - x0) * pts[i, 4] + (z1 - z0) * pts[i, 5]) / (math.hypot(x1 - x0, z1 - z0) + 1e-9)
+            if along > .85 and p > .3 and abs(t0) < k + 1.2:
+                need.append((s, side, k + p, True))
+            elif abs(t) < k + 3.5 and .6 < along <= .85 or along <= .6 and i < rows_end and abs(t) < k + 3.5:
+                need.append((s, side, max(abs(t), abs(t0)) + .08, False))
+        # a mouth is 2 m wide at least: the end of a row that comes along the pavement is none (Place de l'Ours, a tree stands there)
+        open_at = {side: np.array(sorted(s for s, sd, _, o in need if o and sd == side)) for side in (1, -1)}
+        wide = lambda s, side: (lambda g: np.ptp(g[np.abs(g - s) < 3]) >= 1.2)(open_at[side])
+        need = [q for q in need if not q[3] or wide(q[0], q[1])]
+        if not need:
+            continue
+        q = sorted({*a[:, 0], *(float(v) for s, *_ in need for v in range(max(0, round(s * 10) - 10), min(int(a[-1, 0]), round(s * 10) + 10) + 1, 5))})
+        out = np.array([[v, *(np.interp(v, a[:, 0], a[:, j]) for j in range(1, 5))] for v in q])
+        for v in out:                                              # (a pavement ends where it ended: no width in between)
+            i = min(int(np.searchsorted(a[:, 0], v[0], side='right')) - 1, len(a) - 2)
+            for j in (3, 4):
+                if min(a[i, j], a[i + 1, j]) <= 0:
+                    v[j] = a[i, j] if v[0] < a[i + 1, 0] else a[i + 1, j]
+        for s, side, far, open_ in need:
+            j = 2 if side > 0 else 1
+            for v in out:
+                if abs(v[0] - s * 10) > 5:
+                    continue
+                d = far * 100 - v[j]
+                v[j] += max(d, 0)
+                if open_:
+                    v[j + 2] = 0
+                elif d > 0 and v[j + 2] > 0:
+                    v[j + 2] = v[j + 2] - d if v[j + 2] - d > 50 else -1
+            (opened if open_ else moved).add((w['osm']['id'], side, round(s)))
+        w['e'] = [int(round(float(v))) for r in out for v in r]
+        n += 1
+    report['kerbsBehindTeeth'] = [len(opened), len(moved)]
+    print(f'give-way teeth: {len(opened)} m of pavement opened, {len(moved)} m of kerb set back, on {n} streets')
 
 
 def unjog(ways, report, walls=(), houses=()):

@@ -2432,6 +2432,10 @@ def main():
     if SNAP_DIR:
         np.savez_compressed(os.path.join(SNAP_DIR, 'fronts-in.npz'), H=Hn, held=held_, ways=riding2, area=area_m, made=made.mask, edge=bld_edge, bld=bld_m)
     Hn = fronts.lay(Hn, meta, held_, riding2 & ~(np.nan_to_num(share, nan=1.0) < 0.5), fps)      # (corners that carry less than half of a way may move)
+    Hn = path_levels.under(Hn, meta)
+    # --- and the islands of the roundabouts: level with the street behind their kerb (w20)
+    import roundabout_ground
+    Hn = roundabout_ground.lay(Hn, meta)
     q = np.clip(np.round((Hn - meta['offset']) / meta['scale']), 0, 65535).astype('<u2')
     q.tofile(os.path.join(OUT, 'height.bin'))
     Hq = meta['offset'] + q.astype(np.float64) * meta['scale']

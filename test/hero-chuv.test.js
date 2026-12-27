@@ -155,3 +155,12 @@ test('"Go to" knows the hospital and puts one on free ground', () => {
   const list = placeList({ houses: HOUSES }), got = findPlaces(list, 'chuv').map((p) => p.name); assert.ok(got.includes('CHUV, main entrance') && got.includes('CHUV, Rue du Bugnon 44'), String(got));
   for (const [n, , x, z] of HOUSES) assert.equal(world.collide(x, z, 0.5, world.groundAt(x, z, hf.getHeight(x, z) + 0.5).y).hit, false, n);
 });
+
+test('smooth plaster has no grain of stone (pattern -1): the ochre wings of the Hôpital Nestlé, the pathology, the Maternité; the lift towers of the metro are clear glass', () => {
+  for (const [k, B, y0, y1] of [['nestle', NESTLE.near, 590, 604], ['maternite', M.maternite.m.near, 592, 605], ['instituts', make(buildInstituts).near, 577, 583]]) {
+    const { pos, pat } = B.parts.stone; let smooth = 0, rough = 0;
+    for (let i = 0; i < pat.length; i += 3) { const y = (pos[3 * i + 1] + pos[3 * i + 4] + pos[3 * i + 7]) / 3; if (y > y0 && y < y1) { if (pat[i] === -1) smooth++; else if (pat[i] === 0) rough++; } }
+    assert.ok(smooth > 20 && rough < smooth * 0.2, `${k}: ${smooth} smooth, ${rough} with the grain of stone`);
+  }
+  const p = M.enfants.m.near.parts.pane; assert.ok(p && p.pos.length >= 8 * 2 * 9, 'panes to look through'); assert.ok(!M.enfants.m.far.parts.pane, 'none in the far model');
+});

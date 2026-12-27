@@ -46,8 +46,48 @@ export function densify(P, step) {
 // Draping: where the terrain mesh rises above the ballast profile (DTM noise, platform-side ground, old
 // embankments) the ballast vertices are lifted onto it (+ margin), at most LIFT[j] m, so no ground pokes
 // through between tracks. The sleeper zone is never lifted above the sleeper bottoms.
-const LIFT = BALLAST.map(([o]) => (Math.abs(o) <= 0.8 ? 0.02 : Math.abs(o) <= 1.7 ? 0.07 : Math.abs(o) <= 4 ? 0.55 : 0));
+const lift = (a) => (a <= 0.8 ? 0.02 : a <= 1.7 ? 0.07 : a <= 4 ? 0.55 : 0), LIFT = BALLAST.map(([o]) => lift(Math.abs(o)));
 const DRAPE_STEP = 2.5;
+// Side by side the beds of two tracks overlap. The shoulder that the ground lifts would come to lie on the bed next to it
+// (w20: dark dents all along the line): where another track is nearer, it stays this much below that one's stones.
+const UNDER = 0.03;
+/** Height of the bed over its level, `a` m from the axis. */
+const profile = (a) => {
+  for (let j = BALLAST.length / 2; j < BALLAST.length; j++) if (a <= BALLAST[j][0]) {
+    const [o, h] = BALLAST[j], [p, g] = BALLAST[j - 1];
+    return a <= 0.75 ? h : g + (h - g) * (a - p) / (o - p);
+  }
+  return -1e9;
+};
+/** A corner `a` m from the axis, at the height `y`, as it is drawn on ground that lies at `g`. */
+const drape = (a, y, g) => Math.max(y, Math.min(g + (a <= 3.1 ? 0.05 : 0), y + lift(a)));
+
+/** (track, ring's x, z, bed level y, left normal nx, nz, out) → fills out with [offset, bed level] of each other track beside it, returns its length. */
+function beside(polys) {
+  const C = 9, grid = new Map(), key = (i, j) => i * 4096 + j;
+  polys.forEach((P, t) => {
+    for (let i = 0; i + 5 < P.length; i += 3) {
+      const k = key(Math.floor((P[i] + P[i + 3]) / 2 / C), Math.floor((P[i + 1] + P[i + 4]) / 2 / C)), l = grid.get(k);
+      if (l) l.push(t, i); else grid.set(k, [t, i]);
+    }
+  });
+  return (t, x, z, y, nx, nz, out) => {
+    let n = 0;
+    const ci = Math.floor(x / C), cj = Math.floor(z / C);
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
+      const l = grid.get(key(ci + a, cj + b));
+      if (l) for (let m = 0; m < l.length; m += 2) {
+        if (l[m] === t) continue;
+        const P = polys[l[m]], i = l[m + 1], ax = P[i] - x, az = P[i + 1] - z, bx = P[i + 3] - x, bz = P[i + 4] - z;
+        const u = ax * nz - az * nx, v = bx * nz - bz * nx; // along the track: the ring's line is crossed where this is 0
+        if (u === v || Math.min(u, v) > 0 || Math.max(u, v) < 0) continue;
+        const f = u / (u - v), o = (ax + (bx - ax) * f) * nx + (az + (bz - az) * f) * nz, h = P[i + 2] + (P[i + 5] - P[i + 2]) * f;
+        if (Math.abs(h - y) < 0.6 && Math.abs(o) > 0.3) { out[n++] = o; out[n++] = h; } // (another level: not the same bed)
+      }
+    }
+    return n;
+  };
+}
 // On a bridge the bed ends at the inner face of the parapet (structures.js: 3.25 m); its shoulders hung out over the street below (w19).
 const BED_ON_BRIDGE = 3.2;
 
@@ -62,28 +102,37 @@ export function buildBallast(tracks, heightAt = null) {
   const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), trk = new Float32Array(nv * 3);
   const idx = new Uint32Array(ni);
   let v = 0, k = 0;
+  const next = heightAt && beside(polys), side = [], seen = new Float64Array(BALLAST.length);
   tracks.forEach((tr, ti) => {
     const P = polys[ti], { t, s, n } = frames(P);
     const v0 = v;
     for (let i = 0; i < n; i++) {
       const nx = -t[2 * i + 1], nz = t[2 * i]; // left normal (x,z)
-      for (let j = 0; j < BALLAST.length; j++) {
+      const v1 = v, near = next ? next(ti, P[3 * i], P[3 * i + 1], P[3 * i + 2], nx, nz, side) : 0;
+      for (let j = 0; j < BALLAST.length; j++, v++) {
         const h = BALLAST[j][1], o = tr.bridge ? Math.max(-BED_ON_BRIDGE, Math.min(BED_ON_BRIDGE, BALLAST[j][0])) : BALLAST[j][0];
         const x = P[3 * i] + nx * o, z = P[3 * i + 1] + nz * o;
         let y = P[3 * i + 2] + h;
-        if (heightAt && LIFT[j] > 0) {
-          const g = heightAt(x, z) + (Math.abs(o) <= 3.1 ? 0.05 : 0.0);
-          if (g > y) y = Math.min(g, y + LIFT[j]);
+        seen[j] = y;
+        if (heightAt) {
+          const a = Math.abs(o), g = heightAt(x, z), own = y;
+          if (LIFT[j]) y = drape(a, y, g);
+          if (a > 1.7 && y > own) for (let m = 0; m < near; m += 2) {
+            const d = Math.abs(o - side[m]);
+            if (d < a - 0.05) y = Math.max(own, Math.min(y, drape(d, side[m + 1] + profile(d), g) - UNDER));
+          }
+          seen[j] = Math.max(y, g); // where the ground lies higher, it is what one sees
         }
         pos[3 * v] = x; pos[3 * v + 1] = y; pos[3 * v + 2] = z;
-        // section normal: slope of the neighbouring cross-section edges
-        const ja = Math.max(0, j - 1), jb = Math.min(BALLAST.length - 1, j + 1);
-        const dO = BALLAST[jb][0] - BALLAST[ja][0], dH = BALLAST[jb][1] - BALLAST[ja][1];
+        trk[3 * v] = s[i]; trk[3 * v + 1] = o; trk[3 * v + 2] = tr.kind;
+      }
+      // section normal: slope of the neighbouring cross-section edges, as they lie
+      for (let j = 0; j < BALLAST.length; j++) {
+        const ja = Math.max(0, j - 1), jb = Math.min(BALLAST.length - 1, j + 1), w = v1 + j;
+        const dO = BALLAST[jb][0] - BALLAST[ja][0], dH = seen[jb] - seen[ja];
         const L = Math.hypot(dO, dH);
         const cy = dO / L, co = -dH / L;
-        nor[3 * v] = nx * co; nor[3 * v + 1] = cy; nor[3 * v + 2] = nz * co;
-        trk[3 * v] = s[i]; trk[3 * v + 1] = o; trk[3 * v + 2] = tr.kind;
-        v++;
+        nor[3 * w] = nx * co; nor[3 * w + 1] = cy; nor[3 * w + 2] = nz * co;
       }
     }
     const W = BALLAST.length;

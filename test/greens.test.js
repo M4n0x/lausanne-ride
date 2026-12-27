@@ -6,7 +6,7 @@ import { gunzipSync } from 'node:zlib';
 import assets from '../src/core/assets.js';
 import { streets } from '../pipeline/trees/streets.mjs';
 import { BUSHES, bushOutline, encodeBushes, parseBare, parseBushes, parseHedges, parsePlants, shrubKey, shrubsOf } from '../src/world/grass/format.js';
-import { hedgeGeometry } from '../src/world/grass/hedge.js';
+import { CORE, LOW, hedgeGeometry, standOff } from '../src/world/grass/hedge.js';
 import { parseTrees, TREES_FILE } from '../src/world/trees/format.js';
 import { Heightfield } from '../src/core/heightfield.js';
 import { CollisionWorld } from '../src/physics/collision.js';
@@ -52,7 +52,7 @@ test('bushes and hedges cover each part of the city as the laser saw it', () => 
 });
 
 test('no bush on a way, a corner, a pavement, a track, in a house or in the lake', async () => {
-  const hf = await Heightfield.load(), world = new CollisionWorld(hf), occupied = await loadExclusions(), bad = [];
+  const hf = await Heightfield.load(), world = new CollisionWorld(hf), occupied = await loadExclusions(), bad = [], front = [];
   await buildings(world, { assets, heightfield: hf });
   // the carriageways, their rounded corners and the pavements behind them (w19: 1408 bushes stood on a pavement, 39 on a corner)
   const street = streets((await assets.loadJSON('roads/roads.json')).ways, (await assets.loadJSON('roads/render.json')).corners);
@@ -60,10 +60,13 @@ test('no bush on a way, a corner, a pavement, a track, in a house or in the lake
     const on = hf.isLake(x, z) ? 'lake' : world.insideSolid(x, z) !== null ? 'house' : occupied(x, z) || street(x, z);
     if (on) bad.push([on, x, z]);
   }
+  // nor its outermost leaves, 0.3 m past the outline, in a house front (88 bushes had a tenth of them inside)
+  for (const b of bushes) { const P = bushOutline({ ...b, width: b.width + 0.6 }); if (P.filter(([x, z]) => world.insideSolid(x, z) !== null).length > P.length / 10) front.push([b.x0, b.z0].map(Math.round)); }
+  assert.deepEqual(front.slice(0, 5), [], `${front.length} bushes grow into a house front`);
   assert.equal(bad.length, 0, `${bad.length}: ${JSON.stringify(bad.slice(0, 5))}`);
 });
 
-test('no bush through a retaining wall, few on asphalt or paving (w19)', () => {
+test('no bush through a retaining wall, none with its foot on asphalt or paving (w19)', () => {
   const segs = [], cover = parseCover(gunzipSync(fs.readFileSync(new URL('terrain/cover.bin.gz', data))));
   for (const w of JSON.parse(gunzipSync(fs.readFileSync(new URL('walls/walls.json.gz', data)))).walls) for (let i = 0; i + 7 < w.p.length; i += 4) segs.push([w.p[i], w.p[i + 1], w.p[i + 4], w.p[i + 5]]);
   const cells = new Map(), key = (x, z) => Math.floor(x / 8) * 4096 + Math.floor(z / 8);
@@ -76,8 +79,9 @@ test('no bush through a retaining wall, few on asphalt or paving (w19)', () => {
       const near = [...cells.get(key(x, z)) ?? []].some(([p, q, r, s]) => { const u = Math.max(0, Math.min(1, ((x - p) * (r - p) + (z - q) * (s - q)) / ((r - p) ** 2 + (s - q) ** 2 || 1))); return Math.hypot(x - p - u * (r - p), z - q - u * (s - q)) < far; });
       if (near) { wall.push([x, z].map(Math.round)); break; }
     }
-    const P = bushOutline(b);
-    if (P.filter(([x, z]) => [KIND.asphalt, KIND.paving].includes(classAt(cover, x, z))).length > P.length / 2) hard.push([b.x0, b.z0].map(Math.round));
+    // its foot stands on soft ground: the rule is a tenth of the outline and its middle never, the file rounds to a hand (15 of 21,719 failed this)
+    const P = bushOutline(b), isHard = ([x, z]) => [KIND.asphalt, KIND.paving].includes(classAt(cover, x, z));
+    if (P.filter(isHard).length > P.length / 5 || isHard([(b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2])) hard.push([b.x0, b.z0].map(Math.round));
   }
   assert.deepEqual(wall.slice(0, 5), [], `${wall.length} bushes in a wall`);
   assert.deepEqual(hard.slice(0, 5), [], `${hard.length} bushes on hard ground`);
@@ -108,6 +112,10 @@ test('no bush on a street, a pavement or a square the game draws; no shrub or he
   assert.ok(hedges.length < 5, `${hedges.length} hedges on bare ground: ${JSON.stringify(hedges.slice(0, 5).map(at))}`);
 });
 
+test('the core of a bush is leaves in shade, not a black lump (w19)', () => {
+  assert.ok(CORE.base >= 0.4 && CORE.back >= CORE.base && CORE.front >= CORE.back && CORE.front <= 1 && CORE.through >= 0.5, JSON.stringify(CORE));
+});
+
 test('bushes: the file keeps what goes in, budgets of size and triangles', async () => {
   const THREE = await import('three'), one = { x: 100.4, z: -350.7, angle: 0.8, length: 3, width: 1.4, height: 1.7, clipped: 1 }, [b] = parseBushes(encodeBushes([one]));
   assert.ok(Math.hypot((b.x0 + b.x1) / 2 - one.x, (b.z0 + b.z1) / 2 - one.z) < 0.2 && Math.abs(Math.hypot(b.x1 - b.x0, b.z1 - b.z0) - 3) < 0.01 && Math.abs(Math.atan2(b.z1 - b.z0, b.x1 - b.x0) - 0.8) < 0.01);
@@ -117,4 +125,13 @@ test('bushes: the file keeps what goes in, budgets of size and triangles', async
   const far = hedgeGeometry(THREE, 12, 0, [1.5, 2.3], 0.04);
   assert.ok(far.index.count / 3 <= 80, `${far.index.count / 3} triangles for a far bush`);
   assert.ok([...far.attributes.position.array].every(Number.isFinite));
+});
+
+test('the leaves of a low clipped hedge lie close on it, those of a tall one stand out', () => {
+  // box and hornbeam at the basins of the Rue du Bugnon: 0.6 m high. Single sprigs stood up to 0.4 m over its top.
+  assert.ok(standOff(0.6) < 0.1, `${standOff(0.6).toFixed(2)} m over a hedge of 0.6 m`);
+  assert.ok(standOff(0.8) < 0.2, `${standOff(0.8).toFixed(2)} m over a hedge of 0.8 m`);
+  assert.ok(standOff(2) > 0.35, `${standOff(2).toFixed(2)} m over a hedge of 2 m`);
+  for (let h = 0.4; h < 2.4; h += 0.1) assert.ok(standOff(h + 0.1) >= standOff(h) - 1e-9, `no step at ${h.toFixed(1)} m`);
+  assert.ok(LOW.low < LOW.full);
 });

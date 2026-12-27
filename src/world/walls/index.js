@@ -201,13 +201,13 @@ export function buildWallArrays(walls, ground = null) {
     if (w.kind === 'front') { drawFront(quadN, (c) => { tint = c; }, soil ?? (() => 500.7)); return; }   // (w19, report 72: the car park of the Riponne)
     const ground = w.over ? null : soil;        // (w19: what is left over an opening does not reach down to the ground)
     // stone: between grey-green molasse and grey-beige limestone, darker than the raw scan; concrete: grey
-    const h = hash(wi + w.pts[0].x * 0.13), h2 = hash(wi * 3.1 + w.pts[0].z * 0.07);
+    const h = hash(wi + 0.13), h2 = hash(wi * 3.1 + 0.07);
     const tone = w.mat === 1 ? 0.5 + 0.12 * h : 0.44 + 0.14 * h;
     tint = w.mat === 1 ? [1, 1, 0.98] : (h2 < 0.55 ? [0.92, 0.97, 0.9] : [1.04, 1.0, 0.9]);
     const tile = w.mat === 1 ? TILE_CONC : TILE_STONE;
     const T = w.kind === 'portal' && !w.railed ? 0.8 : THICK;
     const tunnel = w.kind === 'portal' && w.open && w.y0 != null;
-    seed = Math.round(hash(wi * 1.7 + w.pts[0].x) * 90) + (IVY[w.id] ?? 0) * 1000;
+    seed = Math.round(hash(wi * 1.7 + 0.6) * 90) + (IVY[w.id] ?? 0) * 1000;
     if (w.kind === 'barrel') { barrel(w, tone); return; }
     let s0 = 0;
     for (let k = 0; k + 1 < w.pts.length; k++) {

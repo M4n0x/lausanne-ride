@@ -14,7 +14,7 @@ import { PAVEMENTS } from '../src/world/underpass/ground.js';
 import * as plan from '../src/world/underpass/plan.js';
 import { buildArch } from '../src/world/underpass/mesh.js';
 
-const { at, frame, floor, ceiling, west, east, north, covers, under, KERB_WEST, KERB_EAST } = plan;
+const { at, frame, floor, ceiling, west, east, north, covers, under, KERB_WEST, KERB_EAST, WALK, HOLES } = plan;
 const [hf, roads, render, wallData, rail] = await Promise.all([Heightfield.load(), assets.loadJSON('roads/roads.json'), assets.loadJSON('roads/render.json'), assets.loadJSON('walls/walls.json.gz'), assets.loadJSON('rail/rail.json.gz')]);
 const world = new CollisionWorld(hf);
 for (const c of COLLIDERS) if (['walls', 'rail', 'props', 'buildings', 'trees', 'signs', 'underpass', 'roads'].includes(c.name)) await (await c.load()).registerColliders(world, { assets, heightfield: hf });
@@ -44,6 +44,16 @@ test('the drawing: within its budget, both fronts on the edge of the deck, nothi
   }
   assert.ok(Math.abs(south + 0.25) < 0.1, `south front at ${south}`);
   assert.ok(Math.abs(far) < 0.1, `north front ${far} m off the edge`);
+});
+
+test('no slit between the wall of the Rue du Simplon and the pillar of the arch (report 96)', () => {
+  // the street wall ends 0.8 m behind the front of the arch; from the street one looks along it, to the north-east
+  const { pos, idx } = buildArch().solid, v = (k) => [pos[3 * k], pos[3 * k + 1], pos[3 * k + 2]], sub = (a, b) => a.map((q, n) => q - b[n]), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const seen = (o, d, far) => { for (let k = 0; k < idx.length; k += 3) { const A = v(idx[k]), e = sub(v(idx[k + 1]), A), f = sub(v(idx[k + 2]), A), p = cross(d, f), det = dot(e, p); if (det < 1e-9) continue;   // only faces turned to the eye
+    const s = sub(o, A), u = dot(s, p) / det, q = cross(s, e), w = dot(d, q) / det, r = dot(f, q) / det; if (u >= -1e-6 && w >= -1e-6 && u + w <= 1 + 1e-6 && r > 0 && r < far) return true; } return false; };
+  for (const i of [0.6, 0.8, 1, 1.2, 1.4]) for (const y of [440.5, 442, 444, 446]) { const [x0, z0] = at(15, i - 0.6), [x1, z1] = at(17.35, i), l = Math.hypot(x1 - x0, z1 - z0);
+    assert.ok(seen([x0, y, z0], [(x1 - x0) / l, 0, (z1 - z0) / l], l + 0.3), `one looks through at i ${i}, height ${y}`); }
 });
 
 test('the ground is cut out between the walls all the way, and what stands up at its ends', () => {
@@ -171,4 +181,18 @@ test("railway bridge over the Avenue d'Ouchy: its south edge runs from wall to w
   assert.ok(near < 1.2, `the next wall ends ${near.toFixed(1)} m from the edge`);
   // the pavement below ends at the foot of that wall, or it climbs its face
   for (const [a, i] of PAVEMENTS[0]) if (a < 12) assert.ok(i < 1.0 || i > 20, `pavement behind the wall at ${a}, ${i}`);
+});
+
+test('no pit between the tracks and the walkway on the north edge: level ballast up to its wall, no ground standing over it (w19)', () => {
+  const { pos: P, idx, nrm } = buildArch().solid, tris = [];
+  for (let k = 0; k < idx.length; k += 3) if (nrm[3 * idx[k] + 1] > 0.9) tris.push([0, 1, 2].map((j) => { const v = 3 * idx[k + j]; return [...frame(P[v], P[v + 2]), P[v + 1]]; }));
+  const over = (a, i) => tris.flatMap(([p, q, r]) => {
+    const D = (q[1] - r[1]) * (p[0] - r[0]) + (r[0] - q[0]) * (p[1] - r[1]), u = ((q[1] - r[1]) * (a - r[0]) + (r[0] - q[0]) * (i - r[1])) / D, v = ((r[1] - p[1]) * (a - r[0]) + (p[0] - r[0]) * (i - r[1])) / D;
+    return u >= -1e-6 && v >= -1e-6 && u + v <= 1 + 1e-6 ? [u * p[2] + v * q[2] + (1 - u - v) * r[2]] : [];
+  });
+  for (let a = 9.6; a < 48.7; a += 1.3) for (let i = 31.1; i < north(a) - WALK - 0.1; i += 0.7) {
+    const y = Math.max(...over(a, i));
+    assert.ok(y > 446.35 && y < 446.95, `${a.toFixed(1)}, ${i.toFixed(1)}: ${y}`);
+    assert.ok(HOLES.some(([a0, i0, a1, i1, hw, top, , low]) => a0 === a1 && Math.abs(a - a0) < hw && i > i0 - 1.6 && i < i1 + 0.1 && top > 448.2 && low > 446.6 && low < 446.9), `ground may stand over the bed at ${a.toFixed(1)}, ${i.toFixed(1)}`);
+  }
 });

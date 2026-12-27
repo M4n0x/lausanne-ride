@@ -1,5 +1,5 @@
 // Rue Etraz 2 (1938) and 4 (1971), w19: one block of the survey (its number changes), two houses. Owner: hero-palud. Roofs and the sides to the Rue de l'Ecole-Supérieure stay as surveyed.
-// Number 4: the folded concrete grid (seven pillars 3.875 m apart, floors 3.0 m), dark metal windows, the entrance "ETRAZ 4" and the word mark of the agency that works there.
+// Number 4: the folded concrete grid (seven pillars 3.875 m apart, floors 3.0 m), dark metal windows, the entrance "ETRAZ 4" and, on its door, the word mark of the agency that works there.
 // Number 2: dark stone, steel windows, a pair of bays from the third floor up (nothing stands on the pavement under them), set-back top floor, round lift tower.
 // Pillars, beams, bays, ledge, terrace, tower: 2025 laser survey. Faces, windows, colours, entrance: free photos of 2016 along the street. They show number 2 only at its east end:
 // the rest of its front follows that end and is plain; the rooms behind the shop windows are invented. The shops are those of the open data.
@@ -56,12 +56,13 @@ const GOLD = {
   A: [0.76, [[0, 0], [0.22, 0], [0.275, 0.2], [0.485, 0.2], [0.54, 0], [0.76, 0], [0.49, 1], [0.27, 1]], [[0.32, 0.37], [0.44, 0.37], [0.38, 0.62]]], Z: [0.63, [[0, 0], [0.63, 0], [0.63, 0.18], [0.26, 0.18], [0.62, 0.83], [0.62, 1], [0.03, 1], [0.03, 0.82], [0.36, 0.82], [0, 0.17]]],
   4: [0.68, [[0.37, 0], [0.56, 0], [0.56, 0.22], [0.68, 0.22], [0.68, 0.39], [0.56, 0.39], [0.56, 1], [0.36, 1], [0, 0.4], [0, 0.22], [0.37, 0.22]], [[0.17, 0.39], [0.37, 0.39], [0.37, 0.72]]], ' ': [0.42],
 };
+const goldWidth = (text, h) => ([...text].reduce((w, ch) => w + GOLD[ch][0] + 0.13, 0) - 0.13) * h;
 function gold(B, F, text, u, y, h, c, col) { B.pat = 0; for (const ch of text) { const [w, out, hole] = GOLD[ch], p = ([a, b]) => [u + a * h, y + b * h]; if (out) wallWithHoles(B, F, 0, 0, 0, 0, c, hole ? [hole.map(p)] : [], col, { depth: 0, outline: out.map(p) }); u += (w + 0.13) * h; } }
 
 // Outline of the word mark, units of its drawing (199 x 72, y down): L, two strokes, P with its hole.
 const bez = (p, a, b, q, n = 8) => Array.from({ length: n }, (_, i) => { const t = (i + 1) / n, s = 1 - t; return [0, 1].map((k) => s ** 3 * p[k] + 3 * s * s * t * a[k] + 3 * s * t * t * b[k] + t ** 3 * q[k]); });
 const MARK = {
-  size: [199, 72], posts: [49.4, 145.1], // (the two gaps between the parts)
+  size: [199, 72],
   parts: [
     [[[0.41, 4], [16.65, 4], [16.65, 54.82], [44.41, 54.82], [44.41, 68.94], [0.41, 68.94]]],
     [[[87.71, 0.71], [102.06, 7.76], [69.35, 71.06], [54.76, 64]]], [[[125.35, 0.71], [139.94, 7.76], [107.24, 71.06], [92.65, 64]]],
@@ -132,7 +133,7 @@ function numberFour(ctx) {
   for (let i = 0; i <= f.n; i++) for (let k = 0; k < f.floors.length; k++) { const y = f.floors[k]; pillar(B, F, at(i), k ? f.floors[k - 1] - 0.21 : y0, y - 0.63, tone(i + 9, k), !k); B.use('paint'); box(B, F, at(i) - 0.008, at(i) + 0.008, y - 0.63, y - 0.205, 0, f.c - 0.036, K.joint, 'f'); B.use('stone'); }
   // the flutes at both ends, the smooth pier towards number 2, the plain strip towards number 6
   box(B, F, at(f.n), f.pier[0], y0, 525, 0, 0.62, K.concD, 'f'); box(B, F, at(0) - 0.6, at(0), y0, 525, 0, 0.62, K.concD, 'f'); box(B, F, f.pier[0], f.pier[1], y0, 525.95, -0.1, f.pier[2], scale(K.conc, 0.88), 'flrbt'); box(B, F, a, 0.55, y0, 525, -2.7, 0.82, scale(K.conc, 0.95), 'flrt');
-  for (let k = 0; k + 1 < f.floors.length; k++) for (let i = 0; i < f.n; i++) { const X = window4(B, F, at(i) + 0.3, at(i + 1) - 0.3, f.floors[k], i, k); if (i === f.n - 1 && k === 0) { const s = (X[1] - X[0]) / (MARK.posts[1] - MARK.posts[0]); B.use('paint'); mark(B, F, X[0] - MARK.posts[0] * s, f.floors[0] + 1.425 + 36 * s, s, f.back - 0.07, K.white); } } // the posts stand in the two gaps of the mark
+  for (let k = 0; k + 1 < f.floors.length; k++) for (let i = 0; i < f.n; i++) window4(B, F, at(i) + 0.3, at(i + 1) - 0.3, f.floors[k], i, k);
   // ground floor: five shop windows of the hairdresser over a plastered base, the entrance in the last bay
   const top = f.floors[0] - 0.68, sill = 504.1;
   for (let i = 0; i < f.n - 1; i++) { const u0 = at(i) + 0.28, u1 = at(i + 1) - 0.28, m = u0 + (u1 - u0) * 0.36, c = f.back; B.use('stone'); box(B, F, u0, u1, y0, sill, c - 0.1, c, K.base, 'f'); B.use('paint'); box(B, F, u0, u1, sill, sill + 0.08, c - 0.1, c + 0.05, K.metal, 'ft'); box(B, F, u0, u1, top - 0.45, top + 0.05, c - 0.1, c - 0.02, K.black, 'fd');
@@ -140,7 +141,7 @@ function numberFour(ctx) {
   { const u0 = at(5) + 0.28, u1 = at(6) - 0.28, fl = 503.57, c = f.back, b = -0.9, um = (u0 + u1) / 2, d = b + 0.5; B.use('paint'); box(B, F, u0, u1, top - 0.6, top + 0.05, c - 0.1, c + 0.12, K.black, 'fd'); box(B, F, u0, u1, y0, fl, b, c + 0.1, K.concD, 'ft');
     box(B, F, u0, u1, fl, top, b, b + 0.01, K.black, 'f'); box(B, F, u0 - 0.02, u0, fl, top, b, c, K.black, 'r'); box(B, F, u1, u1 + 0.02, fl, top, b, c, K.black, 'l'); box(B, F, u0, u1, top - 0.58, top - 0.57, b, c, K.groove, 'd');
     B.use('glass'); box(B, F, u0, u1, fl, top - 0.58, d - 0.02, d, GLASS[2], 'f'); B.use('paint'); for (const x of [u0, um - 0.55, um + 0.55, u1 - 0.06]) box(B, F, x, x + 0.06, fl, top - 0.58, d, d + 0.05, K.metal, 'flr'); box(B, F, um - 0.55, um + 0.6, 505.55, 505.62, d, d + 0.05, K.metal, 'f'); box(B, F, um + 0.42, um + 0.45, fl + 0.75, fl + 1.65, d + 0.04, d + 0.09, K.brass, 'flr');
-    gold(B, F, 'ETRAZ 4', u1 - 1.78, top - 0.42, 0.27, c + 0.128, K.gold); mark(B, F, u0 + 0.14, top - 0.12, 0.98 / 199, c + 0.128, K.white); }
+    gold(B, F, 'ETRAZ 4', um - goldWidth('ETRAZ 4', 0.27) / 2, top - 0.42, 0.27, c + 0.128, K.gold); mark(B, F, um - 0.44, 505.22, 0.82 / 199, d + 0.012, K.white); } // the agency's word mark: on the glass of the door, left of the handle
   // roof edge, rail and plants of the terrace, the set-back floor behind it
   B.use('stone'); box(B, F, a, f.pier[0], 524.86, 525.05, 0.2, f.c - 0.12, K.conc, 'ftb'); railing(ctx, F, [[0.2, 0.75], [f.pier[0], 0.85]], 525.02, 0.94, K.metal, 0.45);
   for (const [u, h] of [[2.4, 2.4], [5.6, 2.2], [10.4, 2.5], [15, 1.7], [19.4, 2.6]]) { B.use('stone'); box(B, F, u - 0.4, u + 0.4, 525, 525.5, -0.65, 0.1, K.slab, 'fblrt'); B.use('paint'); const [x, , w] = F(u, 0, -0.28); revolve(B, x, w, [[0.06, 525.5], [0.5, 525.5 + h * 0.4], [0.62, 525.5 + h * 0.62], [0.4, 525.5 + h * 0.88], [0, 525.5 + h]], 7, K.leaf, { cap: false }); }
@@ -170,7 +171,7 @@ const SHOPS = [ // u0, u1, door (its middle), top, name, colour inside; the pave
 ];
 
 /** The names the model writes itself: no second sign for them (pipeline/signs). */
-export const ezNames = () => SHOPS.map((s) => s.name);
+export const ezNames = () => ['HAIR IN THE CITY', ...SHOPS.map((s) => s.name)];
 
 function numberTwo(ctx) {
   const { B } = ctx, F = ezFrame(), t = EZ.two, [a, z] = t.u, c = t.c, y0 = EZ.base, H = [], [b0, b1] = [t.bays[0][0], t.bays[1][1]]; B.F = F; B.pat = -1; let seed = 1;

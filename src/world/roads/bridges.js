@@ -652,7 +652,9 @@ export function buildNamedBridge(g, hf, struct, runs) {
       for (let i = 0; i < tsv.length - 1; i++) {
         const ta = tsv[i], tb = tsv[i + 1], A = X.at(ta), B = X.at(tb);
         const f = sd.open === key ? FRONT : 0, ga = groundAt(hf, X, ta, u(A) - f) - 0.5, gb = groundAt(hf, X, tb, u(B) - f) - 0.5;
-        if (sd.top - Math.max(ga, gb) < 0.1 && sd.top - Math.min(ga, gb) < 0.6) continue;
+        // (w20: level with the pavement at its landward end the wall and its cornice lay on the street as a beam, 20 cm high)
+        if (sd.top - Math.min(ga, gb) - 0.5 < 0.35) continue;
+        face(g.ashlar, X, (st) => u(st) + Math.sign(o) * 0.12, [ta, tb].map((t) => [t, sd.top - 0.45]), null, () => sd.top, C.coping);      // the cornice goes on along the vault's walls
         const ia = intr(ta, (ta + tb) / 2), ib = intr(tb, (ta + tb) / 2);
         const ba = Math.max(ga, ia), bb = Math.max(gb, ib);
         if (sd.top - Math.min(ba, bb) > 0.02) g.ashlar.quad(P(A, u(A), Math.min(ba, sd.top)), P(B, u(B), Math.min(bb, sd.top)), P(B, u(B), sd.top), P(A, u(A), sd.top), C.pierStone);
@@ -667,8 +669,6 @@ export function buildNamedBridge(g, hf, struct, runs) {
             P(B, u(B) + Math.sign(o) * 0.05, Math.min(sd.top, ib + 0.7)), P(A, u(A) + Math.sign(o) * 0.05, Math.min(sd.top, ia + 0.7)), i & 1 ? C.vouA : C.impost);
         }
       }
-      // cornice continuing along the vault walls
-      face(g.ashlar, X, (st) => u(st) + Math.sign(o) * 0.12, sampleTs(sd.w0, sd.w1, 3).map((t) => [t, sd.top - 0.45]), null, () => sd.top, C.coping);
     }
   }
   if (lay.sides.some((sd) => sd.open)) drawVault(g, C);

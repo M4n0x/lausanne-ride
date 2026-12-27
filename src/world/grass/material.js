@@ -3,19 +3,18 @@
 //
 // Blades are generated in the vertex shader: each instance is one TILE × TILE patch at a world origin
 // (aTile.xy, aTile.z = flip/swap variant 0..7, aTile.w = ground height at the tile centre). Per blade (aBlade = local x, z, rank, random) the shader
-//   - drops onto the terrain (texelFetch of the heightfield, same triangle split as the terrain mesh),
+//   - drops onto the ground (ground.js: same triangles as the terrain mesh, its own side of every wall; none in a wall),
 //   - reads the grass mask (density, length; bilinear),
 //   - keeps the blade if rank < keep(distance) and random < density (shrinking smoothly, never popping),
 //   - colours it from the SWISSIMAGE chunk textures under it (graded like the terrain's near-field lawn),
 //     with dry / lush patches, clover, flowers and darker roots,
 //   - bends it with wind gusts and pushes it away from the bike.
 import { TILE, NEAR_R, FAR_R, FAR_FRACTION } from './format.js';
+import { GROUND_GLSL } from './ground.js';
 
 const f = (v) => (Number.isInteger(v) ? `${v}.0` : `${v}`);
 
 const COMMON = /* glsl */ `
-uniform sampler2D uHeight;   // R32F heightfield (cols x rows, row 0 = north)
-uniform vec3 uHf;            // x0, z0, res
 uniform sampler2D uDens;     // R8 density (4 m), nearest
 uniform sampler2D uLen;      // R8 length (8 m), linear
 uniform vec4 uMask;          // x0, z0, width m, height m
@@ -42,19 +41,7 @@ float gN2(vec2 p) {
 }
 float gLum2(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 
-float grassHeight(vec2 p, out float ny) {
-  ivec2 sz = textureSize(uHeight, 0);
-  vec2 g = clamp((p - uHf.xy) / uHf.z, vec2(0.0), vec2(sz - 1) - 0.001);
-  ivec2 i = ivec2(floor(g)); vec2 fr = g - vec2(i);
-  float A = texelFetch(uHeight, i, 0).r, B = texelFetch(uHeight, i + ivec2(1, 0), 0).r;
-  float C = texelFetch(uHeight, i + ivec2(0, 1), 0).r, D = texelFetch(uHeight, i + ivec2(1, 1), 0).r;
-  // up component of the terrain normal (cell average): no grass on retaining walls
-  float sx = (B - A + D - C) * 0.5, sz2 = (C - A + D - B) * 0.5;
-  ny = uHf.z / sqrt(uHf.z * uHf.z + sx * sx + sz2 * sz2);
-  return fr.x + fr.y <= 1.0 ? A + (B - A) * fr.x + (C - A) * fr.y
-                            : D + (C - D) * (1.0 - fr.x) + (B - D) * (1.0 - fr.y);
-}
-vec3 orthoAt(sampler2D t, vec4 r, vec2 p) {
+${GROUND_GLSL}vec3 orthoAt(sampler2D t, vec4 r, vec2 p) {
   vec2 uv = vec2((p.x - r.x) / (r.z - r.x), 1.0 - (p.y - r.y) / (r.w - r.y));
   float tpm = float(textureSize(t, 0).x) / (r.z - r.x);
   return textureLod(t, uv, max(log2(tpm * 0.9), 0.0)).rgb;   // ≈ 1 m footprint
@@ -233,7 +220,7 @@ ${COMMON}`)
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n#ifndef FLAT_SHADED\nnormal = normalize(vNormal);\n#endif')
       .replace('#include <lights_fragment_end>', TRANSMISSION);
   };
-  mat.customProgramCacheKey = () => 'ca-monte-grass-v2';
+  mat.customProgramCacheKey = () => 'ca-monte-grass-v3';
   return mat;
 }
 

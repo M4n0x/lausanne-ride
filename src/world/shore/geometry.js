@@ -4,11 +4,11 @@ import earcut from 'earcut';
 import { OF } from './olympic-plan.js';
 import { buildOlympic } from './olympic.js';
 import { Kit, hex, mul, rnd } from '../hero-lakeside/kit.js';
-import { deckFrame, copingPoints, parapets, basinCurve, basinRing, rimGround, pairs, deckSteps } from './layout.js';
+import { deckFrame, copingPoints, parapets, cheeks, basinCurve, basinRing, rimGround, pairs, deckSteps } from './layout.js';
 
 export const MATS = ['stone', 'wood', 'concrete', 'paint', 'water', 'pave', 'flute', 'curtain'];   // flute, curtain: olympic.js
 const C = {
-  coping: hex('#c3bfb4'), step: hex('#c9c3b2'), riser: hex('#8f8a7c'), rim: hex('#b9b4a8'), parapet: hex('#a7a49b'), stage: hex('#a9a69c'), side: hex('#7d7a72'),
+  coping: hex('#c6c5bf'), step: hex('#c9c3b2'), riser: hex('#8f8a7c'), rim: hex('#b9b4a8'), parapet: hex('#b7b6b0'), stage: hex('#a9a69c'), side: hex('#7d7a72'),
   plank: hex('#9b9384'), bath: hex('#a97564'), joint: hex('#5d3d34'), pile: hex('#5b5348'), steel: hex('#a7adb0'), white: hex('#e8e8e2'),
   yellow: hex('#e8c21f'), blue: hex('#2f5fae'), red: hex('#b52a2a'), dark: hex('#2b2d2f'), foam: hex('#d3dcdc'), plinth: hex('#8b8c88'),
   labyrinth: [0.259, 0.191, 0.181], floor: [0.42, 0.32, 0.295], roof: hex('#b0693f'), grating: hex('#8d9496'), edge: hex('#8f7764'), ochre: hex('#9c7650'), mast: hex('#eceae4'),
@@ -113,27 +113,54 @@ export function buildCoping(k, s, lake, ground) {
   return u;
 }
 
-/** A run of the quay's parapet: concrete, its top a paler slab that stands out 3 cm. */
+const BLOCK = 2.4, LEDGE = { out: 0.32, thick: 0.24 }, END = { long: 0.85, out: 0.12, up: 0.07 };   // m
+/** A run of the quay's parapet as the city rebuilt it from 2015 to 2025, true to the old one (its photos; laser of 2025): smooth pale concrete in
+ *  blocks with a thin joint between them; towards the lake a ledge level with the paving; at both ends a thicker, slightly higher block. */
 export function buildParapet(k, { w, high, pts: P }) {
-  const q = (p, d, y) => [p.x + p.nx * d, y, p.z + p.nz * d], O = 0.03, T = 0.11, up = [0, 1, 0];
-  for (let i = 0; i + 1 < P.length; i++) {
-    const L = Math.hypot(P[i + 1].x - P[i].x, P[i + 1].z - P[i].z), n = Math.max(1, Math.round(L / 2.4));   // slabs of about 2.4 m, no two of one tone
-    const at = (t) => { const a = P[i], b = P[i + 1], f = (j) => a[j] + (b[j] - a[j]) * t; return { x: f('x'), z: f('z'), top: f('top'), nx: f('nx'), nz: f('nz') }; };
-    for (let j = 0; j < n; j++) {
-      const a = at(j / n), b = at((j + 1) / n), out = [a.nx + b.nx, 0, a.nz + b.nz], back = [-out[0], 0, -out[2]], v = 0.93 + 0.12 * rnd(a.x * 7, a.z * 7, 3), c = mul(C.coping, v), body = mul(C.parapet, v);
-      k.quad('stone', q(a, -w - O, a.top), q(b, -w - O, b.top), q(b, O, b.top), q(a, O, a.top), c, up);
-      for (const [d, m, to] of [[O, out, 2.6], [-w - O, back, high + 0.45]]) {
-        const e = d > 0 ? 0 : -w;
-        k.quad('stone', q(a, d, a.top), q(b, d, b.top), q(b, d, b.top - T), q(a, d, a.top - T), mul(c, 0.94), m);
-        k.quad('stone', q(a, d, a.top - T), q(b, d, b.top - T), q(b, e, b.top - T), q(a, e, a.top - T), mul(c, 0.5), [0, -1, 0]);
-        k.quad('stone', q(a, e, a.top - T), q(b, e, b.top - T), q(b, e, b.top - to), q(a, e, a.top - to), body, m);
-      }
-    }
+  const q = (p, d, y) => [p.x + p.nx * d, y, p.z + p.nz * d], up = [0, 1, 0], S = [0];
+  for (let i = 1; i < P.length; i++) S.push(S[i - 1] + Math.hypot(P[i].x - P[i - 1].x, P[i].z - P[i - 1].z));
+  const L = S.at(-1), n = Math.max(1, Math.round(L / BLOCK));
+  const at = (s) => {
+    let i = 0; while (i + 2 < P.length && S[i + 1] <= s) i++;
+    const a = P[i], b = P[i + 1], t = (s - S[i]) / (S[i + 1] - S[i]), f = (j) => a[j] + (b[j] - a[j]) * t;
+    return { x: f('x'), z: f('z'), top: f('top'), nx: f('nx'), nz: f('nz') };
+  };
+  const cuts = [...new Set([...S, ...Array.from({ length: n + 1 }, (_, j) => (L * j) / n)].map((s) => Math.round(s * 100) / 100))].sort((a, b) => a - b).filter((s, i, A) => i === 0 || s - A[i - 1] > 0.05);
+  cuts[cuts.length - 1] = L;
+  for (let i = 0; i + 1 < cuts.length; i++) {
+    const a = at(cuts[i]), b = at(cuts[i + 1]), out = [a.nx + b.nx, 0, a.nz + b.nz], back = [-out[0], 0, -out[2]];
+    const v = 0.95 + 0.09 * rnd(Math.floor(((cuts[i] + cuts[i + 1]) / 2 / L) * n), P[0].x * 7, 3), c = mul(C.coping, v), body = mul(C.parapet, v), face = (d, y0, e, y1, col, m) => k.quad('concrete', q(a, d, a.top - y0), q(b, d, b.top - y0), q(b, e, b.top - y1), q(a, e, a.top - y1), col, m);
+    const led = high - 0.02;                                                   // the ledge lies about level with the paving
+    face(-w, 0, 0, 0, c, up);
+    face(-w, 0, -w, high + 0.45, body, back);
+    face(0, 0, 0, led, body, out);
+    face(0, led, LEDGE.out, led, mul(c, 0.96), up);
+    face(LEDGE.out, led, LEDGE.out, led + LEDGE.thick, mul(body, 0.97), out);
+    face(0.1, led + LEDGE.thick - 0.01, 0.1, 2.6, mul(body, 0.72), out);
+  }
+  for (let j = 1; j < n; j++) {                                                // the joints
+    const p = at((L * j) / n), tx = p.nz * 0.011, tz = -p.nx * 0.011, dark = mul(C.parapet, 0.5), r = (d, y, s) => [p.x + p.nx * d + tx * s, y, p.z + p.nz * d + tz * s];
+    k.quad('concrete', r(-w, p.top + 0.002, -1), r(-w, p.top + 0.002, 1), r(0, p.top + 0.002, 1), r(0, p.top + 0.002, -1), dark, up);
+    for (const [d, to, m] of [[0.002, high - 0.02, 1], [-w - 0.002, high + 0.1, -1]]) k.quad('concrete', r(d, p.top, -1), r(d, p.top, 1), r(d, p.top - to, 1), r(d, p.top - to, -1), dark, [p.nx * m, 0, p.nz * m]);
   }
   for (const [p, r] of [[P[0], P[1]], [P.at(-1), P.at(-2)]]) {
-    const l = Math.hypot(p.x - r.x, p.z - r.z), m = [(p.x - r.x) / l, 0, (p.z - r.z) / l];
-    k.quad('stone', q(p, -w, p.top), q(p, 0, p.top), q(p, 0, p.top - 2.6), q(p, -w, p.top - 2.6), C.parapet, m);
+    const l = Math.hypot(p.x - r.x, p.z - r.z), m = [(p.x - r.x) / l, 0, (p.z - r.z) / l], o = [-m[2], 0, m[0]], s = Math.sign(o[0] * p.nx + o[2] * p.nz), y = p.top + END.up;
+    box(k, [p.x - m[0] * END.long, p.z - m[2] * END.long], [p.x, p.z], [o[0] * s, o[2] * s], -w - END.out, END.out, [y, y], y - 2.6);
   }
+}
+
+/** A concrete block from a to b, across n from d0 to d1, its top at y[0] over a and y[1] over b. */
+function box(k, a, b, n, d0, d1, [ya, yb], foot) {
+  const q = (p, d, y) => [p[0] + n[0] * d, y, p[1] + n[1] * d], L = Math.hypot(b[0] - a[0], b[1] - a[1]), t = [(b[0] - a[0]) / L, 0, (b[1] - a[1]) / L];
+  k.quad('concrete', q(a, d0, ya), q(b, d0, yb), q(b, d1, yb), q(a, d1, ya), C.coping, [0, 1, 0]);
+  for (const [d, m] of [[d0, -1], [d1, 1]]) k.quad('concrete', q(a, d, ya), q(b, d, yb), q(b, d, foot), q(a, d, foot), C.parapet, [n[0] * m, 0, n[1] * m]);
+  for (const [p, y, m] of [[a, ya, -1], [b, yb, 1]]) k.quad('concrete', q(p, d0, y), q(p, d1, y), q(p, d1, foot), q(p, d0, foot), C.parapet, [t[0] * m, 0, t[2] * m]);
+}
+
+/** The slim wall going down beside the steps at an opening. */
+export function buildCheek(k, { a, b, w }) {
+  const L = Math.hypot(b.x - a.x, b.z - a.z), n = [-(b.z - a.z) / L, (b.x - a.x) / L];
+  box(k, [a.x, a.z], [b.x, b.z], n, -w / 2, w / 2, [a.top, b.top], b.top - 1.6);
 }
 
 /** A pedal boat on the beach, 4.1 × 1.75 m: two floats, a tub between them, two seats, the steering lever. */
@@ -277,6 +304,7 @@ export function* buildAll(data, ground) {
   k = newKit();
   for (const s of data.shores) if (s.line[0] >= -330) buildCoping(k, s, lake, ground);
   for (const r of parapets(data)) buildParapet(k, r);
+  for (const c of cheeks(data)) buildCheek(k, c);
   yield { name: 'promenade', kit: k };
   k = newKit();
   for (const d of data.decks) if (d.a[0] >= 0) buildDeck(k, d, lake, ground);

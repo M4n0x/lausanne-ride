@@ -105,6 +105,13 @@ test('signs: none on landmarks (cathedral footprint 722, QA w11 oldtown-06), bui
   assert.ok(withId / data.n > 0.95, `only ${withId} of ${data.n} signs know their building`);
 });
 
+test('signs: a firm known only by its street hangs on no house, a closed shop on none either (w19)', () => {
+  const villa = [...data.building].filter((b) => b === 2608).length;       // in the park of the Olympic Museum: the makers of the ice cream at the old port
+  assert.equal(villa, 0, `${villa} signs on the villa`);
+  const closed = JSON.parse(read('shopfronts.json')).shopfronts?.filter((s) => /d[ée]finitivement|permanently closed/i.test(s.name)) ?? [];
+  assert.deepEqual(closed.map((s) => s.name), []);
+});
+
 test('signs: signs on hidden buildings are left out, hero-wall signs (flag 2) stay', () => {
   const i = [...data.building].findIndex((b, k) => b >= 0 && !(data.flags[k] & 2));
   const id = data.building[i];

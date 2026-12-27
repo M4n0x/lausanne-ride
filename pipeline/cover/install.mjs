@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // The measured ground cover (cover.bin.gz, trace.py) into the game, and what other steps need of it:
 //   node pipeline/cover/install.mjs
-//     public/data/terrain/cover.bin.gz     the outlines, with those drawn by hand on top (theatre.json, quai.json, drives.json, painted.json, riponne.json, simplon.json, rhodanie.json, drawn.mjs) and those of the gardens on garages (tops.json)
+//     public/data/terrain/cover.bin.gz     the outlines, with those drawn by hand on top (theatre.json, quai.json, drives.json, painted.json, riponne.json, simplon.json, rhodanie.json, savoy.json, olympic.json, jordils.json, basins.json, roundabouts.json, drawn.mjs) and those of the gardens on garages (tops.json)
 //     data-raw/grass/cover.bin             the class of every half metre (5000 x 6000 bytes, row 0 = north), for pipeline/grass/build_mask.py
 import fs from 'node:fs';
 import { gunzipSync, gzipSync } from 'node:zlib';
@@ -10,18 +10,39 @@ import { Heightfield } from '../../src/core/heightfield.js';
 import { parseDetails } from '../../src/world/buildings/details.js';
 import { parseHedges } from '../../src/world/grass/format.js';
 import { parseTrees } from '../../src/world/trees/format.js';
+import { decodeRail } from '../../src/world/rail/format.js';
+import { densify } from '../../src/world/rail/track.js';
 import { drawOver } from './drawn.mjs';
 import { doorPaths, pathPieces } from './paths.mjs';
 
 const root = new URL('../../', import.meta.url), W = 5000, H = 6000;
 const read = (name) => fs.readFileSync(new URL(name, import.meta.url));
-let flat = drawOver(gunzipSync(read('cover.bin.gz')), [...tramBed(), ...tracks(), ...['tops.json', 'theatre.json', 'cite.json', 'quai.json', 'drives.json', 'painted.json', 'riponne.json', 'simplon.json', 'rhodanie.json'].flatMap((f) => JSON.parse(read(f)).pieces)]);
+let flat = drawOver(gunzipSync(read('cover.bin.gz')), [...(await railBeds()), ...tramBed(), ...tracks(), ...['tops.json', 'theatre.json', 'cite.json', 'quai.json', 'drives.json', 'painted.json', 'riponne.json', 'simplon.json', 'rhodanie.json', 'savoy.json', 'olympic.json', 'jordils.json', 'basins.json', 'roundabouts.json'].flatMap((f) => JSON.parse(read(f)).pieces)]);
 /** Straight running tracks (terrain/pitches.json, narrower than a ring: ground-shader.js RING_HALF): no lawn on them. */
 function tracks() {
   return JSON.parse(fs.readFileSync(new URL('public/data/terrain/pitches.json', root))).pitches.filter((p) => p.m === 4 && p.w < 12).map(({ c, a, l, w }) => {
     const u = [Math.cos(a), Math.sin(a)];
     return { k: 'paving', rgb: [150, 80, 64], p: [[-l, -w], [l, -w], [l, w], [-l, w]].map(([q, r]) => [c[0] + u[0] * q - u[1] * r, c[1] + u[1] * q + u[0] * r]) };
   });
+}
+/** The beds of the railway: gravel in the tone of the ballast (src/world/rail) as far as the sleepers and a little on. The photo shows asphalt or nothing at all there,
+ *  and where the ground comes up through the stones (6 of 26 km, by 0.3 m beside the platforms) it lay on the sleepers as cracked asphalt (w20). */
+async function railBeds() {
+  const HALF = 2.7, RUN = 24, out = [], hf = await Heightfield.load();
+  const { tracks: all } = decodeRail(JSON.parse(gunzipSync(fs.readFileSync(new URL('public/data/rail/rail.json.gz', root)))));
+  for (const t of all) {
+    if (t.bridge) continue;
+    const P = densify(t.P, 5), n = P.length / 3, side = (i, s) => { const a = 3 * Math.max(0, i - 1), b = 3 * Math.min(n - 1, i + 1), dx = P[b] - P[a], dz = P[b + 1] - P[a + 1], l = Math.hypot(dx, dz) || 1; return [P[3 * i] - (dz / l) * s, P[3 * i + 1] + (dx / l) * s]; };
+    // not on the edge of a terrace over the track, nor in a street below it
+    const open = (i) => [0, -1.7, 1.7].every((s) => Math.abs(hf.getHeight(...side(i, s)) - P[3 * i + 2]) < 1);
+    for (let i = 0; i < n - 1;) {
+      let k = i;
+      while (k < n && k - i <= RUN && open(k)) k++;
+      if (k - i > 1) { const at = Array.from({ length: k - i }, (_, q) => i + q); out.push({ k: 'loose', rgb: [98, 94, 87], p: [...at.map((q) => side(q, HALF)), ...at.reverse().map((q) => side(q, -HALF))] }); }
+      i = Math.max(i + 1, k - 1);
+    }
+  }
+  return out;
 }
 /** The tram's track in the open: paving 1.75 m to both sides, or the lawns of 2023 grow through its rails. */
 function tramBed() {

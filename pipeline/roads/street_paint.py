@@ -165,6 +165,7 @@ class Paint:
     def __init__(self, roads, wtags, ntags, emit, glyph, block, st):
         self.sv, self.roads, self.wtags, self.ntags = street.survey(), roads, wtags, ntags
         self.emit, self.glyph, self.block, self.st = emit, glyph, block, st
+        self.strokes = []
         self.bikes = []                  # (place, direction) of those painted
         self.guess = []                  # groups of signs the photo does not show, put where they are likely
         self.unsigned = np.array(self.sv.get('unsigned') or [[1e9, 1e9]], float)   # ... and where the photo shows that there is none
@@ -418,26 +419,28 @@ class Paint:
                     break
 
     def bus_starts(self):
-        """where bus lanes begin, as seen on the photo: three stripes from the kerb out to the line, 3.6 m apart, a solid line over them;
+        """where bus lanes begin, as seen on the photo: three stripes from the kerb out to the line, about 3.6 m apart, a solid line over them;
         chevrons where the lane lies between two others"""
-        for wid, x, z, ux, uz, side, chevrons in self.sv.get('starts', []):
+        for wid, x, z, ux, uz, side, chevrons, *fit in self.sv.get('starts', []):
+            pitch, slant, across = fit or (3.6, 1.84, None)      # (w20) laid on the yellow of the photo where it lies in the sun
             u, n = np.array([ux, uz]), right(np.array([ux, uz])) * side
-            tops = [np.array([x, z]) + u * 3.6 * k for k in range(3)]
+            tops = [np.array([x, z]) + u * pitch * k for k in range(3)]
             for p in tops:
                 if chevrons:
                     self.emit(YELLOW, .3, 0, 0, wid, [p, p + n * 1.55 - u * 3, p + n * 3.1])
                 else:
                     gap = self.kerb_gap(*p)
                     d = min(gap - .3, 4.2) if gap and gap > 2.2 else 3.2
-                    self.emit(YELLOW, .3, 0, 0, wid, [p + n * d - u * d * 1.84, p])
+                    d = min(across, d + .2) if across else d
+                    self.emit(YELLOW, .3, 0, 0, wid, [p + n * d - u * d * slant, p])
             self.emit(YELLOW, .2, 0, 0, wid, [tops[0], tops[-1] + u * .3])
             self.st['busStarts'] += 1
 
     def hatched(self, ln, a, b, along):
         """m from where a bus line begins to the end of its stripes (0: none)"""
         far = 0.
-        for _, x, z, ux, uz, *_ in self.sv.get('starts', []):
-            q = np.array([x, z]) + np.array([ux, uz]) * 7.2
+        for _, x, z, ux, uz, _, _, *fit in self.sv.get('starts', []):
+            q = np.array([x, z]) + np.array([ux, uz]) * 2 * (fit[0] if fit else 3.6)
             s = LineString(ln.p).project(Point(q))
             if a <= s <= b and math.hypot(*(ln.at(s)[0] - q)) < 1.2:
                 far = max(far, s - a if along > 0 else b - s)
@@ -614,6 +617,7 @@ class Paint:
             for wid, colour, width, *p in self.sv.get(key, []):
                 for a, b, c, d in np.array(p).reshape(-1, 4):
                     self.emit(colour, width, 0, 0, wid, [(a, b), (c, d)])
+                    self.strokes.append((colour, a, b, c, d))
                 self.st[key] += 1
 
     def zigzags(self):
@@ -698,3 +702,21 @@ class Paint:
         self.raised()
         self.dashes()
         self.longitudinal()
+
+
+def once(lines, strokes):
+    """(w19) lines without the single strokes that lie on another mark of their colour: measured twice, once stroke by stroke and once as part of a line or a
+    zigzag, they crossed each other at a hand's breadth (bus stop in the Avenue Louis-Ruchonnet)."""
+    key = lambda q: (q[0], *(round(float(v), 2) for v in q[1:5]))
+    single = {key(q) for q in strokes}
+    is_one = [len(q) == 9 and key((q[0], *q[5:9])) in single for q in lines]
+    others = [LineString(np.reshape(q[5:], (-1, 2))) for q, one in zip(lines, is_one) if not one]
+    colours, tree, out = [q[0] for q, one in zip(lines, is_one) if not one], STRtree(others), []
+    for q, one in zip(lines, is_one):
+        if one:
+            a, b = np.array(q[5:7]), np.array(q[7:9])
+            near = [i for i in tree.query(LineString([a, b]), predicate='dwithin', distance=.4) if colours[i] == q[0]]
+            if any(max(others[i].distance(Point(a + (b - a) * f)) for f in (0, .25, .5, .75, 1)) < .4 for i in near):
+                continue
+        out.append(q)
+    return out

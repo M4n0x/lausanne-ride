@@ -15,7 +15,7 @@ const FILE = fileURLToPath(new URL('../../public/data/props/props.json', import.
 const props = JSON.parse(fs.readFileSync(FILE, 'utf8')), text = JSON.stringify(props);
 if (props.guards) props.fences.splice(-props.guards);
 props.guards = 0;
-const { footOf, HUNG, CHAINLINK } = await import('../../src/world/props/format.js');
+const { footOf, HUNG, BALUSTRADE, CHAINLINK } = await import('../../src/world/props/format.js');
 const { Heightfield } = await import('../../src/core/heightfield.js');
 const up = crowns(props.fences, await Heightfield.load());
 props.fences = up.fences;
@@ -24,8 +24,9 @@ fs.writeFileSync(FILE, JSON.stringify(props));                   // (the world i
 const { loadWorld } = await import('../../src/robot/load-world.js');
 const { openEdges, wallsNow, wallAt } = await import('../../tools/open-edges.mjs');
 const { pieces, edgeGap } = await import('../../src/world/roads/edges.js');
+const { parseTrees, TREES_FILE } = await import('../../src/world/trees/format.js'), { stem } = await import('../trees/stems.mjs');
 const NONE = JSON.parse(fs.readFileSync(new URL('./guards.json', import.meta.url))).none;
-const JOIN = 3, REACH_ON = 1.3, HEIGHT = 1.0, SPAN = 1.8, LEAST = 1.5, BACK = [0.25, 0.15, 0.35, 0.5, 0.08], DOCK = 1.7, MIDDLE = 0.62;
+const JOIN = 3, REACH_ON = 1.3, HEIGHT = 1.0, SPAN = 1.8, LEAST = 1.5, BACK = [0.25, 0.15, 0.35, 0.5, 0.08], DOCK = 1.7, MIDDLE = 0.62, BESIDE = 0.5;
 
 const W = await loadWorld(), hf = W.heightfield, walls = wallsNow();
 const found = openEdges(W, { walls });
@@ -51,8 +52,11 @@ for (const w of W.roads.ways) if (!w.tunnel && !w.area) for (let i = 0; i + 3 < 
   const s = [...w.pts.slice(i, i + 4), w.bridge];
   cells(Math.min(s[0], s[2]) - 1, Math.min(s[1], s[3]) - 1, Math.max(s[0], s[2]) + 1, Math.max(s[1], s[3]) + 1, (k) => { if (!lineGrid.has(k)) lineGrid.set(k, []); lineGrid.get(k).push(s); });
 }
+// ...and the trunks: a railing runs beside one, or stops on either side of it
+const trunks = new Map(), stems = parseTrees(await (await import('../../src/core/assets.js')).default.loadBinary(TREES_FILE));
+for (const t of stems) if (!(t.sunk < 0)) cells(t.x - 1, t.z - 1, t.x + 1, t.z + 1, (k) => { if (!trunks.has(k)) trunks.set(k, []); trunks.get(k).push([t.x, t.z, stem(t) + 0.05]); });
 const mids = (a, b) => { const o = new Set(); cells(a[0], a[1], b[0], b[1], (k) => { for (const s of lineGrid.get(k) ?? []) if (!s[4]) o.add(s); }); return o; };
-/** Is the piece a-b clear of all ways (as test/props.test.js asks) and docks? */
+/** Is the piece a-b clear of all ways (as test/props.test.js asks), trunks and docks? */
 function clear(a, b = a) {
   const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.2)), near = new Set();
   cells(a[0], a[1], b[0], b[1], (k) => { for (const s of grid.get(k) ?? []) near.add(s); });
@@ -61,6 +65,8 @@ function clear(a, b = a) {
     if (p.deck != null && p.deck - up > 2.2) continue;
     for (let k = 0; k <= n; k++) if (edgeGap(p, a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n) < 0.02) return false;
   }
+  const stand = new Set(); cells(a[0], a[1], b[0], b[1], (k) => { for (const t of trunks.get(k) ?? []) stand.add(t); });
+  for (const [x, z, r] of stand) if (segD(x, z, a, b) < r) return false;
   for (const s of mids(a, b)) for (let k = 0; k <= n; k++) if (segD(a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n, [s[0], s[1]], [s[2], s[3]]) < MIDDLE) return false;
   for (const [p, q, r] of docks) if (Math.abs(p[0] - a[0]) < 40 && Math.abs(p[1] - a[1]) < 40) for (let k = 0; k <= n; k++) if (segD(a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n, p, q) < r) return false;
   return true;
@@ -189,13 +195,23 @@ function goOn(run, i, own) {
   const c = W.world.collide(...p, 0.8, level(p) + 0.3);
   return c.hit && c.kind !== 'tree';
 }
+/** Does a railing already run beside all of a-b, on the same level? (Past its end does not count: such a piece closes a gap.) */
+function doubles(a, b) {
+  const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.1));
+  for (let k = 0; k <= n; k++) {
+    const x = a[0] + (b[0] - a[0]) * k / n, z = a[1] + (b[1] - a[1]) * k / n;
+    if (!have.some((s) => { const f = foot(x, z, s), d = Math.hypot(x - f[0], z - f[1]), l = Math.hypot(s[1][0] - s[0][0], s[1][1] - s[0][1]) || 1;
+      return d < BESIDE && Math.abs(level(f) - level([x, z])) < 0.5 && Math.abs((x - f[0]) * (s[1][0] - s[0][0]) + (z - f[1]) * (s[1][1] - s[0][1])) / l < 0.5 * d + 0.05; })) return false;
+  }
+  return true;
+}
 let m = 0, dropped = 0;
 const length = (r) => r.slice(1).reduce((s, b, k) => s + Math.hypot(b[0] - r[k][0], b[1] - r[k][1]), 0);
 lines.sort((a, b) => length(b) - length(a));
 for (const run of lines) {
   const tied = [0, run.length - 1].map((i, n) => goOn(run, n ? run.length - 1 : 0, run)).filter(Boolean).length;
   run.m = length(run);
-  if (run.m < 0.3 || run.m < LEAST && !tied) { dropped++; run.gone = true; WHY?.push([...run[0], -1, run.m]); continue; }
+  if (run.m < 0.3 || run.m < LEAST && !tied || run.slice(1).every((q, k) => doubles(run[k], q))) { dropped++; run.gone = true; WHY?.push([...run[0], -1, run.m]); continue; }
   out.push([Math.round(HEIGHT * 10) + (run[0].hung ? HUNG : 0), ...run.flat().map((v) => Math.round(v * 10))]); m += run.m;
 }
 props.fences.push(...out); props.guards = out.length;
@@ -217,7 +233,7 @@ function crowns(fences, ground) {
   const own = (line, x, z, y) => lines.some((o) => o !== line && o.p.some((b, k) => {
     if (!k) return false;
     const q = near(o.p[k - 1], b, x, z);
-    return Math.hypot(q[0] - x, q[1] - z) < 0.7 && Math.abs((o.type >= HUNG ? top : at)(...q) - y) < 0.6;
+    return Math.hypot(q[0] - x, q[1] - z) < 0.7 && Math.abs((o.type >= HUNG && o.type < BALUSTRADE ? top : at)(...q) - y) < 0.6;
   }));
   for (const line of lines) {
     const { type, p } = line, flat = (r) => r.flat().map((v) => Math.round(v * 10));

@@ -27,7 +27,7 @@ function area(geo) {
 }
 
 test('a tag says surface and tone, and is never taken for a street', () => {
-  for (const s of Object.values(SURFACE)) for (const t of [0, 1, 8, 15]) { const g = tagOf(s, t); assert.ok(g < 0); assert.equal(surfaceOf(g), s); assert.equal(toneOf(g), t); }
+  for (const s of Object.values(SURFACE)) for (const t of [0, 1, 8, 15, 20]) { const g = tagOf(s, t); assert.ok(g < 0); assert.equal(surfaceOf(g), s); assert.equal(toneOf(g), t); }
   assert.deepEqual(stretches('k60.5Sf'), [[60.5, tagOf(SURFACE.asphalt, 10)], [Infinity, tagOf(SURFACE.setts, 5)]]);
   assert.deepEqual(stretches(''), [[Infinity, ASPHALT]]);
   assert.equal(paleness(0), 0); assert.ok(Math.abs(paleness(7) - 1) < 1e-9 && paleness(9) > 1.1);
@@ -81,4 +81,17 @@ test('islands and paths are drawn in what they are made of; streets keep their a
   }
   assert.ok(count[WALK] > 20_000 && count[KIND.asphalt] > 100_000 && count[KIND.sidewalk] < count[WALK] / 10, JSON.stringify(count));
   assert.ok(pale.size >= 10, `tones ${[...pale]}`);
+});
+
+test('gravel is as pale as the aerial photo has it, path by path (w20: all of it was one reddish brown)', async () => {
+  const ids = Object.entries(table.foot).filter(([, c]) => /^G[b-u]$/.test(c)).map(([id]) => +id);
+  assert.ok(ids.length > 200, `${ids.length} ways measured`);
+  assert.equal(made.gravel({ id: 1 }), 0);
+  assert.ok(ids.every((id) => surfaceOf(made.gravel({ id })) === SURFACE.gravel && toneOf(made.gravel({ id })) > 0));
+  const pale = []; let silent = 0;
+  for (const t of await mergeTiles(built.geos, async () => {})) if (t) for (let i = 0; i < t.rmat.length; i++) if (t.rmat[i] === KIND.gravel) { if (t.color[3 * i + 2] > 0) pale.push(t.color[3 * i + 2]); else silent++; }
+  pale.sort((a, b) => a - b);
+  const mid = pale[pale.length >> 1];
+  assert.ok(pale.length > 4 * silent, `${pale.length} corners with a tone, ${silent} without`);
+  assert.ok(mid > 1.45 && mid < 1.95, `the middle ${mid.toFixed(2)} times the carriageways`);
 });

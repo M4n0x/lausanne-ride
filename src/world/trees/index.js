@@ -1,14 +1,15 @@
-// Trees layer: LiDAR-placed trees in three LODs, one draw call each, plus one for grates on paving.
+// Trees layer: LiDAR-placed trees in three LODs, one draw call each.
 //   near (< 60 m)  full models   BatchedMesh, casts shadows
 //   mid  (< 220 m) light models  BatchedMesh, casts shadows
 //   far            impostors     InstancedMesh, baked from the models once the textures are in
+// and the tree pits of the paved streets (pits.js): one mesh, within 80 m
 import * as THREE from 'three';
 import { loadPbrSet } from '../../core/pbr.js';
 import { slice } from '../../core/slice.js';
 import { parseTrees, SPECIES_COUNT, TREES_FILE } from './format.js';
 import { createModels, leafBottom, sideOf, viewOrders, SIDES, VARIANTS } from './geometry.js';
 import { castUpTo } from '../sky/casters.js';
-import { createGrates, GRATE_DIST } from './grates.js';
+import { createPits, parsePits, PITS_FILE, PIT_DIST } from './pits.js';
 import { loadBark } from './bark.js';
 import { bakeImpostors, makeImpostorMaterial, makeLeafMaterial } from './materials.js';
 
@@ -99,7 +100,9 @@ async function nearSideFirst(l, models, gone) {
 export default {
   name: 'trees',
   async load(ctx) {
-    const trees = parseTrees(await ctx.assets.loadBinary(TREES_FILE));
+    const [file, pitFile] = await Promise.all([ctx.assets.loadBinary(TREES_FILE), ctx.assets.loadBinary(PITS_FILE).catch(() => null)]), trees = parseTrees(file);
+    let pitList = [];
+    try { if (pitFile) pitList = parsePits(pitFile, trees); } catch (e) { console.warn(`[trees] ${e.message}`); }   // (trees without pits rather than no trees)
     ctx.progress?.('layer:trees', 0.5, 'Trees');
     for (const t of trees) t.y = ctx.heightfield.getHeight(t.x, t.z) - t.sunk;
     const { matrix, color, data, chunks } = prepare(trees);
@@ -135,9 +138,8 @@ export default {
     far.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(trees.length * 3), 3);
     far.instanceColor.setUsage(THREE.DynamicDrawUsage);
     root.add(far);
-    const grates = createGrates(ctx.heightfield, 300, shadows);
-    const pits = createGrates(ctx.heightfield, 300, shadows, true);
-    root.add(grates.mesh, pits.mesh);
+    const pits = createPits(THREE, ctx.heightfield, trees, pitList, shadows);
+    root.add(pits.mesh);
     ctx.scene.add(root);
 
     const frustum = new THREE.Frustum(), pv = new THREE.Matrix4(), tmp = new THREE.Matrix4(), tint = new THREE.Color();
@@ -159,14 +161,12 @@ export default {
       for (const l of lods) l.used = 0;
       const fm = far.instanceMatrix.array, fc = far.instanceColor.array, fd = aTree.array;
       let nFar = 0;
-      grates.begin();
       pits.begin();
       for (const ch of visible) {
         for (const i of ch.ids) {
           const t = trees[i];
           const d2 = (t.x - cp.x) ** 2 + (t.y + t.height / 2 - cp.y) ** 2 + (t.z - cp.z) ** 2;
-          if (t.paved && d2 < GRATE_DIST * GRATE_DIST) grates.add(t);
-          if (t.pit && d2 < GRATE_DIST * GRATE_DIST) pits.add(t);
+          if (ch.dist < PIT_DIST && (t.x - cp.x) ** 2 + (t.y - cp.y) ** 2 + (t.z - cp.z) ** 2 < PIT_DIST * PIT_DIST) pits.add(i);
           let lod = !textured || d2 > MID * MID ? 2 : d2 > NEAR * NEAR ? 1 : 0;
           while (lod < 2 && lods[lod].used >= lods[lod].cap) lod++;
           if (lod < 2) {
@@ -188,7 +188,6 @@ export default {
         l.mesh.visible = l.used > 0;
       }
       far.count = nFar;
-      grates.end();
       pits.end();
       for (const attr of [far.instanceMatrix, far.instanceColor, aTree]) {
         attr.clearUpdateRanges();
@@ -218,6 +217,7 @@ export default {
           requested = true;
           nearSideFirst(lods[0], models[0], () => disposed);
           loadPbrSet(c, 'trees-foliage').then((set) => { pending = set; });
+          for (const [k, name] of ['ground-soil', 'ground-gravel'].entries()) loadPbrSet(c, name).then((set) => { if (set && !disposed) pits.dress(...(k ? [null, set.maps.map] : [set.maps.map])); });   // (the ground layer has them too)
           loadBark(c.renderer).then((bark) => {
             if (!bark || disposed) { bark?.dispose(); return; }
             uniforms.uBark.value.dispose();
@@ -249,7 +249,6 @@ export default {
         for (const l of lods) l.mesh.dispose();
         for (const list of models) for (const g of list) g.dispose();
         quad.dispose();
-        grates.dispose();
         pits.dispose();
         far.dispose();
         leafMaterial.dispose();

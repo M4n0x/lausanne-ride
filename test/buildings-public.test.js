@@ -29,7 +29,8 @@ for (const c of header.chunks) {
     const [a, b, d] = v.map((i) => [0, 1, 2].map((k) => c.origin[k] + pos[4 * i + k] * c.scale));
     const e = b.map((x, k) => x - a[k]), f = d.map((x, k) => x - a[k]);
     const m2 = Math.hypot(e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]) / 2;
-    const h = houses.get(id) || houses.set(id, { m2: 0, stone: 0, x: 0, z: 0, old: 0, tall: 0, school: 0 }).get(id);
+    const h = houses.get(id) || houses.set(id, { m2: 0, stone: 0, x: 0, z: 0, old: 0, tall: 0, school: 0, rgb: [0, 0, 0] }).get(id);
+    h.rgb = h.rgb.map((s, k) => s + m2 * col[4 * v[0] + k]);
     h.m2 += m2; h.x += m2 * (a[0] + b[0] + d[0]) / 3; h.z += m2 * (a[2] + b[2] + d[2]) / 3;
     if (ext[4 * v[0] + 1] & F_STONE) h.stone += m2;
     if (decodeFacadeFlags(ext[4 * v[0] + 1]).tall) h.tall += m2;
@@ -59,6 +60,13 @@ test('public houses: known schools, hospitals, offices and country houses stand 
     assert.ok(h.stone > 0.9 * h.m2, `${name}: ${Math.round(100 * h.stone / h.m2)} % of the front without shutters`);
     assert.equal(h.tall, 0, `${name}: pointed windows`);
   }
+});
+
+test('the villa in the park of the Olympic Museum has its coral plaster, on every side (w19, report 122)', () => {
+  const h = at(29, 686), [r, g, b] = h.rgb.map((s) => s / h.m2);
+  assert.ok(Math.hypot(h.x - 29, h.z - 686) < 6, `no house there: ${h.x.toFixed(0)}, ${h.z.toFixed(0)}`);
+  assert.ok(r - b > 70 && r > 200, `its walls are ${[r, g, b].map(Math.round)}`);
+  assert.ok(h.stone < 0.1 * h.m2, 'plaster with shutters, not the stone of an office');
 });
 
 test('public houses: the flats beside them keep their plaster and shutters', () => {

@@ -24,7 +24,7 @@ export async function registerColliders(world) {
   wall(WEST, 439, 446.4); wall([...EAST, LANE[1]], 439, 446.4);
   wall([[41.1, FACE], [41.1, 0], [42.8, 0], [42.8, FACE]], 439, 447.2);                                     // the pillar
   wall([WING.from, WING.to], 439, WING.y);
-  wall([[17.7, FACE], [17.7, 0.9]], 439, 447.2);
+  wall([[17.7, FACE], [17.7, 0.9]], 439, 447.2); wall([[17.35, 1.6], [17.35, FACE], [17.7, FACE]], 439, 447.2);
   const e = (i, d) => east(i) - d, { from, to, deep } = SHELTER;                                            // glass and bench of the shelter
   wall([[e(from, deep), from], [e(from, 0), from]], 439, 443.1); wall([[e(from, 0.55), from], [e(to, 0.55), to]], 439, 441.3);
   wall([[SOUTH.from, 0], [SOUTH.to, 0], ...SOUTH_EAST.slice(1).map(([a, o]) => [a, o + 0.2])], 446, 448.3); wall([[9.2, north(9.2) - 0.15], [DECK_TO, north(DECK_TO) - 0.15]], 446.3, 449.4);    // both railings

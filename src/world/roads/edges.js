@@ -177,7 +177,7 @@ export class Corner {
     return this.rays.some(([dx, dz]) => { const a = rx * dx + rz * dz; return a > -0.6 && a < this.T - 0.05 && Math.abs(rx * dz - rz * dx) < 0.7; });
   }
   /** Points of the arc, u to v: [x, z, outward x, z (to the pavement), share]. */
-  arc(tol = 0.04) {
+  arc(tol = 0.065) {
     const [ax, az] = this.tangent(0), [bx, bz] = this.tangent(1), a0 = Math.atan2(az - this.cz, ax - this.cx);
     let d = Math.atan2(bz - this.cz, bx - this.cx) - a0;
     if (d > Math.PI) d -= 2 * Math.PI; else if (d < -Math.PI) d += 2 * Math.PI;
@@ -185,10 +185,10 @@ export class Corner {
     for (let i = 0; i <= n; i++) { const a = a0 + (d * i) / n, c = Math.cos(a), s = Math.sin(a); out.push([this.cx + c * this.R, this.cz + s * this.R, -c, -s, i / n]); }
     return out;
   }
-  /** Does (x, z) lie on the asphalt between the two kerb lines and the arc? */
-  drives(x, z) {
+  /** Does (x, z) lie on the asphalt between the two kerb lines and the arc, or less than `room` m behind the arc? */
+  drives(x, z, room = 0) {
     const dx = x - this.cx, dz = z - this.cz, [[ux, uz], [vx, vz]] = this.rays, det = ux * vz - uz * vx, rx = x - this.x, rz = z - this.z;
-    if (Math.abs(det) < 1e-6 || dx * dx + dz * dz < this.R * this.R) return false;
+    if (Math.abs(det) < 1e-6 || dx * dx + dz * dz < Math.max(0, this.R - room) ** 2) return false;
     const a = (rx * vz - rz * vx) / det, b = (ux * rz - uz * rx) / det;
     return a >= 0 && b >= 0 && a <= this.T && b <= this.T;
   }

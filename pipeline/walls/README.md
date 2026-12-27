@@ -146,7 +146,7 @@ Sports pitches for the ground shader: `.venv/bin/python pipeline/ground/build_pi
 `public/data/terrain/pitches.json` (OSM leisure=pitch / track as oriented rectangles).
 
 Underpass stairs (w15): `build.py --wells` only takes the walls round their pits out of the shipped file (a full build
-moves other walls a little). Their places are kept in `gone`: a wall's stone, stains and ivy hang on its number.
+moves other walls a little). A wall's stone, stains and ivy hang on its name (`numberOf` in src/world/walls/format.js), so the others keep their look.
 
 Low walls and fences that OSM maps along a retaining wall are the same wall: `pipeline/props/build.py` leaves them out
 (`is_retaining`).
@@ -283,6 +283,14 @@ built and measured, and the budget of triangles (a test) has room for the 142 th
 
 A finished wall whose two points lie beside a way, but which crosses it between them, is parted there (`crossing` in `off_the_ways`, w19): the point test alone left a mapped wall across a footpath (OSM 1266301412). Walls drawn by hand keep their line, but a point of theirs that stands on a way moves out to its edge if that is at most 0.75 m away (`off_a_way`; a surveyed street ends at its kerb there).
 
+### Low walls (w19)
+
+`low_seeds.json` -> `low_faces.json`, the same way: garden walls, kerbs of beds and yard edges 0.45 to 1.5 m high. The rules look for a metre and more; what is lower
+came out as a crumpled bank or a heap beside the street. A seed is a level step in the ground points of 2025 (both sides flat, the step within half a metre) along at least
+9 m of which the game had no wall. Of 931 lines traced 328 are in the file (5.8 km): those one sees from a street, that stand alone (another wall within 3.4 m is mostly
+the same one) and end at a house, a wall, a stair or where the step runs out. Hooks of less than 3 m at an end are cut off. With them the ground stands within 0.4 m of the
+laser on both sides of the line at 75 % of all looks; before it was 21 % (`test/walls.test.js`).
+
 ### Below the station: Grancy, Stucky, Ficelle (w19)
 
 `grancy.py`: the west wall of the m2 between the station Grancy and the bridge over the Avenue Edouard-Dapples, the edges of the Terrasse Alfred-Stucky
@@ -291,8 +299,11 @@ stood there before (`REPLACED`). A wall hidden by a front (`g`) is not moved off
 
 ### Terraces and yards behind a pavement (w19)
 
-`yards.json` (read by `yards.py`): 19 walls read off the laser points of 2025 by hand, at places somebody saw in the game. No map had them and no rule found them, and the 2 m grid drew their step as spikes and
+`yards.json` (read by `yards.py`): 22 walls read off the laser points of 2025 by hand, at places somebody saw in the game. No map had them and no rule found them, and the 2 m grid drew their step as spikes and
 mounds before the houses. Each has the ground at its foot and on top; `test/yards.test.js` holds the ground beside them to both.
+Three more (w19, ledges), where a way climbed a sheer wall that the game did not have: `yard-treppe-238`, `yard-hof-455`, `yard-universite-142`.
+The yard west of the children's hospital: `yard-chuv-rampe` (platform and ramp up, over the street), `yard-chuv-tor` (the ramp down between them, which ends under the yard) and `yard-chuv-nord`. They
+replace the mapped wall 46824918 (`MOVED`); 121 corners in `terrain/path_levels.json` (`hand`) hold the levels between them.
 
 ### Terrace of the cathedral (w19)
 

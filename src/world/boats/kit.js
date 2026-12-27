@@ -80,7 +80,7 @@ export function buildKit(lod = 0) {
   // deck (cambered), morph to the motorboat deck
   {
     const deck = (fm) => (t, s) => [s * deckX(fm, t) * 0.995, deckY(fm, t) + 0.05 * (1 - s * s) * min(1, deckX(fm, t) / 1.5), zAt(t)];
-    b.grid(deck('sail'), ts, range(-1, 1, lod === 2 ? 1 : R.deck * 2), PART.DECK, BITS.HULL, { g: deck('motor'), flip: true });
+    b.grid(deck('sail'), ts, range(-1, 1, lod === 2 ? 1 : R.deck * 2), PART.DECK, BITS.HULL, { g: deck('motor') });
   }
   if (R.detail) {
     // toe rail: thin teak strip on the sheer (both forms)
@@ -89,7 +89,7 @@ export function buildKit(lod = 0) {
         const x = deckX(fm, t) * (1 - 0.03 * v) * side, y = deckY(fm, t) + 0.05 * (1 - v);
         return [x, y + 0.02 * v, zAt(t)];
       };
-      b.grid(rail('sail'), ts, [0, 1], PART.TEAK, BITS.HULL, { flip: side < 0, g: rail('motor') });
+      b.grid(rail('sail'), ts, [0, 1], PART.TEAK, BITS.HULL, { flip: side > 0, g: rail('motor') });
     }
   }
 
@@ -125,7 +125,7 @@ function trunk(b, form, { t0, t1, rake, wf, h, mask, part = PART.SUPER, nT = 4, 
     const p = pt(tau, 1, 1);
     return [s * p[0], p[1] + camber * (1 - s * s), p[2]];
   };
-  b.grid(top, taus, range(-1, 1, 2), part, mask, { flip: true });
+  b.grid(top, taus, range(-1, 1, 2), part, mask);
   // front & back faces
   const face = (tau) => {
     const pts = [pt(tau, 0, 1), pt(tau, 1, 1)];
@@ -200,7 +200,7 @@ function buildSail(b, R, lod) {
       const r = 0.24 - 0.1 * s;
       return [r * 0.8 * cos(a), yBoom + 0.17 + r * sin(a) * (a > PI ? 0.75 : 1.15), z];
     };
-    b.grid(f, range(0, 2 * PI, max(3, seg)), range(0, 1, lod ? 1 : 4), PART.COVER, BITS.MAIN_COVER, { aux: 1, flip: true });
+    b.grid(f, range(0, 2 * PI, max(3, seg)), range(0, 1, lod ? 1 : 4), PART.COVER, BITS.MAIN_COVER, { aux: 1 });
     if (!lod) b.fan(range(0, 2 * PI, seg).slice(0, seg).map((a) => f(a, 1)), [0, 0, 1], PART.COVER, BITS.MAIN_COVER, { aux: 1 });
   }
   // furled genoa on the forestay (UV strip = cover colour)
@@ -215,11 +215,11 @@ function buildSail(b, R, lod) {
   if (lod < 1 || lod === 1) {
     const C = BITS.COCKPIT;
     const t0 = 0.69, t1 = 0.965;
-    b.grid((t, s) => [s * deckX(fm, t) * 0.62, deckY(fm, t) + 0.065, zAt(t)], range(t0, t1, lod ? 1 : 4), range(-1, 1, 2), PART.TEAK, C, { flip: true });
+    b.grid((t, s) => [s * deckX(fm, t) * 0.62, deckY(fm, t) + 0.065, zAt(t)], range(t0, t1, lod ? 1 : 4), range(-1, 1, 2), PART.TEAK, C);
     if (!lod) {
       for (const side of [1, -1]) {
         b.grid((t, v) => [side * deckX(fm, t) * 0.62, deckY(fm, t) + 0.065 + 0.22 * v, zAt(t)], range(t0, t1 - 0.06, 4), [0, 1], PART.SUPER, C, { flip: side < 0 });
-        b.grid((t, v) => [side * deckX(fm, t) * (0.62 + 0.14 * v), deckY(fm, t) + 0.29, zAt(t)], range(t0, t1 - 0.06, 4), [0, 1], PART.TEAK, C, { flip: side > 0 });
+        b.grid((t, v) => [side * deckX(fm, t) * (0.62 + 0.14 * v), deckY(fm, t) + 0.29, zAt(t)], range(t0, t1 - 0.06, 4), [0, 1], PART.TEAK, C, { flip: side < 0 });
       }
       const zw = zAt(0.9), yw = deckY(fm, 0.9) + 0.6;
       b.tube(range(0, 2 * PI, 12).map((a) => [0.38 * cos(a), yw + 0.38 * sin(a), zw]), 0.018, 4, PART.STEEL, C);
@@ -234,7 +234,7 @@ function buildSail(b, R, lod) {
     b.grid((a, s) => {
       const hz = 0.62 * sqrt(max(0, 1 - (1 - s) ** 2));
       return [W * cos(a), yb + hz * sin(a), zF + (zA - zF) * s];
-    }, range(0, PI, 5), range(0, 1, 3), PART.COVER, BITS.SPRAYHOOD, { flip: true });
+    }, range(0, PI, 5), range(0, 1, 3), PART.COVER, BITS.SPRAYHOOD);
   }
   // hoisted sails (sailing): mainsail with roach and camber, jib to the side
   {
@@ -265,7 +265,7 @@ function buildMotor(b, R, lod) {
   trunk(b, fm, { t0: 0.27, t1: 0.6, rake: 0.75, wf: 0.8, h: 0.68, mask: M, nT: lod ? 1 : 3, windows: lod < 2, screen: true, winV: [0.4, 0.86], winT: [0.15, 0.7] });
   if (lod < 2) {
     // cockpit sole (teak) + swim platform
-    b.grid((t, s) => [s * deckX(fm, t) * 0.86, deckY(fm, t) + 0.06, zAt(t)], range(0.61, 0.98, lod ? 1 : 4), range(-1, 1, 2), PART.TEAK, M, { flip: true });
+    b.grid((t, s) => [s * deckX(fm, t) * 0.86, deckY(fm, t) + 0.06, zAt(t)], range(0.61, 0.98, lod ? 1 : 4), range(-1, 1, 2), PART.TEAK, M);
     b.box([0, 0.32, zAt(1) + 0.32], [1.15, 0.04, 0.3], PART.TEAK, M);
   }
   if (R.rig) {

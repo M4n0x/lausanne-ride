@@ -348,9 +348,9 @@ def main():
     drives = union_all([Polygon(q['p']).buffer(-.6) for q in json.loads((ROOT / 'pipeline/cover/drives.json').read_text())['pieces']])
     hedges = [h for h in hedges if LineString([h[:2], h[2:4]]).intersection(drives).length < .3 * math.hypot(h[2] - h[0], h[3] - h[1])]      # crowns over a street that goes on (one on its edge: on_beds)
     n = len(hedges); hedges = [h for h in hedges if bare_share(h) <= .75]; print('hedge segments on bare ground dropped', n - len(hedges))
-    for e in json.loads((ROOT / 'pipeline/props/edges.json').read_text())['lines']:      # (w19) clipped hedges measured by hand along a pavement
-        if e['kind'] == 'hedge':
-            hedges = [h for h in hedges if LineString([h[:2], h[2:4]]).distance(LineString(e['p'])) > 1.0] + [[*p, *q, e['h'], e['w']] for p, q in zip(e['p'], e['p'][1:])]
+    rows = [e for e in json.loads((ROOT / 'pipeline/props/edges.json').read_text())['lines'] if e['kind'] == 'hedge']      # (w19) clipped hedges measured by hand
+    hedges = [h for h in hedges if all(LineString([h[:2], h[2:4]]).distance(LineString(e['p'])) > 1.0 for e in rows)]      # (all of them first: two rows may meet)
+    hedges += [[*p, *q, e['h'], e['w']] for e in rows for p, q in zip(e['p'], e['p'][1:])]
     for w in UNDERPASSES:  # (w15) the planted strip on the slab over a stairwell's mouth, across its whole width
         if not w.get('hedge'):
             continue
@@ -385,7 +385,7 @@ def main():
     gb = b''.join(struct.pack('<4h3B', *(round(v * 10) for v in p[:4]), round(p[4] * 50), round(p[5] * 100), p[6] + 1) for p in plants())
     (OUT / 'gardens.bin.gz').write_bytes(gzip.compress(gb, 9, mtime=0))
     meta = {
-        'gardens': 'gardens.bin.gz', 'gardenPlants': len(gb) // 11, 'gardenFormat': '11 B: a hedge record, then u8 kind (1 box, 2 rose)',
+        'gardens': 'gardens.bin.gz', 'gardenPlants': len(gb) // 11, 'gardenFormat': '11 B: a hedge record, then u8 kind (1 box, 2 rose, 3 shrub, 4 dome, 5 flowers, 6 perennials, 7 pale grasses)',
         'tiles': {'mask': 'tiles.bin.gz', 'cols': 626, 'rows': 750, 'res': 4.0, 'x0': -1250, 'z0': -1500, 'lengthMax': LEN_MAX, 'bytes': len(tz)},      # loaded by the game
         'version': 1, 'mask': 'mask.bin.gz', 'cols': 2500, 'rows': 3000, 'res': 1.0, 'x0': -1250, 'z0': -1500,
         'format': 'u8 density 0..3 (x/3), cols x rows at 1 m; then u8 length 0..7 (x lengthMax/7 m), cols/2 x rows/2 at 2 m',

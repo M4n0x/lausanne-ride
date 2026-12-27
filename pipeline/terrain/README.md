@@ -105,6 +105,7 @@ step moved rather than vanished.
 
 - **Shafts (w19)**: `shafts.py` finds light wells and stairs the game does not build in the half-metre survey (up to 50 m², level paving all round) and closes them:
   the 2 m grid made a funnel of each (Place de la Riponne, 2 m deep). `shafts.json` has the 73 of them; run it again when stairs, metro or houses change.
+  Its `hand` list has those the rule cannot tell (w20: the light shaft under gratings between the Rue de la Grotte and the garden wall; the laser looks through the bars, the street had a parapet and a trench two metres wide).
 - **Squares on two levels (w19)**: `fit_areas` lays one smooth surface through a paved area. Where three cells or more of the survey lie over half a metre off it, the
   square is not one surface, and those cells keep the survey (a yard on two levels had a 2 m heap between them).
   Steps that the survey of the stairs has on level ground from end to end are mapped a metre beside their place and move no ground (`level_steps`): they made that heap.
@@ -375,7 +376,9 @@ yards the survey of 2021 has 0.6 to 4.5 m off (building pits, terraces laid out 
 
 "ground" too: leave them out with `not`, or give the floor below them a height of its own with `level`.
 `viret-pied` is the path under the wall of the Rue Pierre-Viret, `flon-metro` the yard behind the metro entrance at the Flon.
-Under the houses (`under_roofs.py`, last but the stairs) the ground stays below the roof the laser found: it came out through low wings as spikes.
+Under the houses (`under_roofs.py`, last but the stairs) the ground stays below the roof the laser found: it came out through low wings as spikes. Many outlines
+reach 2 to 4 m past the wall of the house: where both surveys see the ground itself in there (and `seen_roofs.py` no roof) nothing goes down
+(`roof()`; until w20 the paving before such a wall lay 0.8 to 3 m too low, 239 places of which the laser shows 231 better now).
 Look at the photo of an area first: where a street was dug up on the day of the flight (Rue de Genève, Avenue d'Echallens, the pit beside the station) the survey of 2021 stays.
 
 ## Paths on the level of the laser (`path_levels.py`, w19)
@@ -453,6 +456,13 @@ Pavements, crossings and streets keep their limits.
 **A street does not reach through a wall (`terraces.py`, `across`, w19).** The band of a street is up to 5 m wide on either side and took no notice of a wall in it: behind the wall lay a pit at every
 other vertex. Beside a wall with given levels (`l`), a vertex the survey has on its side's level goes back to the survey if the bake moved it by more than a metre.
 
+## The islands of the roundabouts (`roundabout_ground.py`, w20)
+
+The laser took flower beds, low bushes and the stone ring at the Croix-d'Ouchy for ground: behind the kerb the 2 m grid jumped up by as much as 60 cm, and the kerb and the
+asphalt went up and down with it (kinks of up to 23 cm). The last step of `condition_corridors.py`, also runnable alone on the shipped grid: a skin is stretched over each island
+from the corners of the street round it; within 2 m of the kerb the ground lies on it, further in the mound may rise as measured, at most 45 cm per metre. Under a model
+(`model` in `pipeline/roads/roundabouts.json`) the ground is the skin itself; islands that are only painted stay as they are. Test: `test/streets.test.js`.
+
 ## The ground in front of houses (`fronts.py`, w19)
 
 A cell of the 2 m grid that a house front runs through has corners before the front and corners inside the house. Where the two lie on different levels the
@@ -462,6 +472,10 @@ step but one of `condition_corridors.py` (only the paths beside open stairs come
 - **`corners()`**: a free corner of the grid before a house takes the surveyed ground, where it is more than `OFF` away from it. What both half-metre surveys see
   comes first, then the level before the nearest front (under the eaves the older survey makes up its ground), then the older survey where it is level. A corner on a way
   (that carries at least half of a way), one another stage laid on purpose, one within `SMEAR` of a wall, and anything that would stand more than `KERB` over a way beside it stay.
+- **`mounds.py`** (w20), between the two: a raised bed, a landing before a door, the corner of a small terrace are up to 40 m² that stand higher than everything one can walk to
+  from them. Without a wall or stairs of its own the 2 m grid draws such a patch as a heap of earth against the house. It comes down to the level at which it meets the ground
+  around it, the fronts beside it too; walls and houses are borders, ways and what was set by hand stay. A patch more than 2.5 m high is a yard or a terrace: it stays and the log
+  names it. To keep a raised bed, give it its wall (`pipeline/walls/yards.json`). Heaps near streets that no wall holds: 308 before, 119 after (over 1 m high: 101 and 53).
 - **`cells()`**: a corner hidden inside a house takes the level of the ground before the fronts round it. Where it stands between two levels, or on a way that ends at
   the wall, one height cannot serve both sides. The cells on the other side get heights of their own for it, in `public/data/walls/fronts.json.gz`
   (`src/world/walls/fronts.js`; `cut.js` puts them into the same list as the cells along walls, so the wheels and the picture have the same ground). The step between

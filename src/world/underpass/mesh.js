@@ -1,9 +1,9 @@
 // The arch of the Avenue d'Ouchy, drawn (w19): vault, fronts, walls, girders, deck edges, railings, shelter, lamps. Shapes: plan.js. Pure geometry. Owner: underpass.
-import { at, floor, ceiling, west, east, north, vault, walkY, WEST, EAST, LANE, SOUTH, FACE, RINGS, HALF, R, CROWN, VOUSSOIR, GIRDER, SOFFIT, SPAN_IN, SOUTH_EAST, WALK, DECK_TO, LAMPS, SHELTER, WING, YARD } from './plan.js';
+import { at, floor, ceiling, west, east, north, vault, walkY, WEST, EAST, LANE, SOUTH, FACE, RINGS, HALF, R, CROWN, VOUSSOIR, GIRDER, SOFFIT, SPAN_IN, SOUTH_EAST, WALK, DECK_TO, BED, LAMPS, SHELTER, WING, YARD } from './plan.js';
 
 // what a surface is made of: attribute aMat = [kind, m along it, m up or across]
 export const CONCRETE = 0, RUBBLE = 1, ASHLAR = 2, COFFER = 3, PLAIN = 4, LAMP = 5, GRAVEL = 6, MURAL = 7, GLASS = 8, MESH = 9;
-const STONE = [0.37, 0.345, 0.29], BROWN = [0.25, 0.205, 0.15], DARK = [0.15, 0.14, 0.12], VAULT = [0.3, 0.285, 0.255], PALE = [0.42, 0.40, 0.35], GREY = [0.34, 0.33, 0.31], STEEL = [0.16, 0.18, 0.18];
+const STONE = [0.37, 0.345, 0.29], BROWN = [0.25, 0.205, 0.15], DARK = [0.15, 0.14, 0.12], VAULT = [0.3, 0.285, 0.255], PALE = [0.42, 0.40, 0.35], GREY = [0.34, 0.33, 0.31], STEEL = [0.16, 0.18, 0.18], ASPHALT = [0.2, 0.193, 0.184], BALLAST = [0.2, 0.18, 0.155];
 
 export class Kit {
   constructor() { this.pos = []; this.nrm = []; this.col = []; this.mat = []; this.idx = []; }
@@ -70,8 +70,10 @@ export function buildArch() {
   flat(YARD[0], YARD[2], YARD[1], YARD[3], YARD[4], YARD[4], GREY, CONCRETE);
   { const { from: A, to: B, deep, y } = WING, l = Math.hypot(B[0] - A[0], B[1] - A[1]);                       // the wing wall, the ground behind it
     s.quad([pt(...A, 439.7), pt(...B, 439.7), pt(...B, y), pt(...A, y)], dir(0, -1), GREY, CONCRETE, rect(0, 0, l, y - 439.7));
-    s.quad([pt(...A, y), pt(B[0] + 0.7, B[1], y), pt(B[0] + 0.7, deep, y), pt(A[0], deep, y)], [0, 1, 0], [0.2, 0.18, 0.155], GRAVEL, rect(...A, B[0] + 0.7, deep)); }
+    s.quad([pt(...A, y), pt(B[0] + 0.7, B[1], y), pt(B[0] + 0.7, deep, y), pt(A[0], deep, y)], [0, 1, 0], BALLAST, GRAVEL, rect(...A, B[0] + 0.7, deep)); }
   s.quad([pt(17.35, FACE - 0.01, 439.8), pt(17.72, FACE - 0.01, 439.8), pt(17.72, FACE - 0.01, SOUTH.y0), pt(17.35, FACE - 0.01, SOUTH.y0)], dir(0, -1), STONE, ASHLAR, rect(17.35, 439.8, 17.72, SOUTH.y0));
+  // its side towards the street wall, which ends 0.8 m behind the front: without it one looks through the slit between the two (report 96)
+  s.quad([pt(17.35, FACE - 0.01, 439.8), pt(17.35, 1.6, 439.8), pt(17.35, 1.6, SOUTH.y0), pt(17.35, FACE - 0.01, SOUTH.y0)], dir(-1, 0), mul(STONE, 0.92), ASHLAR, rect(0, 439.8, 1.1, SOUTH.y0));
   const rail = (A, B, y0, y1, posts, wires, h) => {                                                         // posts and thin rails between two places
     const l = Math.hypot(B[0] - A[0], B[1] - A[1]), n = Math.round(l / posts), p = (f) => [A[0] + (B[0] - A[0]) * f, A[1] + (B[1] - A[1]) * f], y = (f) => y0 + (y1 - y0) * f;
     for (let k = 0; k <= n; k++) { const q = p(k / n); s.box([q[0] - 0.025, q[1]], [q[0] + 0.025, q[1]], 0.05, y(k / n) - 0.3, y(k / n) + h, STEEL, PLAIN); }
@@ -80,7 +82,7 @@ export function buildArch() {
   rail([SOUTH.from, SOUTH.out + 0.06], [SOUTH.to, SOUTH.out + 0.06], SOUTH.y1, SOUTH.y1, 2.11, [0.3, 0.55, 0.8, 1.03], 1.05);
   for (let k = 0; k + 1 < SOUTH_EAST.length; k++) { const [[a, o], [b, p]] = [SOUTH_EAST[k], SOUTH_EAST[k + 1]]; rail([a, o + 0.06], [b, p + 0.06], SOUTH.y1, SOUTH.y1, 2.11, [0.3, 0.55, 0.8, 1.03], 1.05); }
   // the deck behind it, over the ground's own steps: walkway, ballast
-  flat(13, 42.8, SOUTH.in - 0.02, 5, 446.51, 446.51, GREY, CONCRETE); flat(13, 42.8, 5, 9.7, 446.8, 446.78, [0.2, 0.18, 0.155], GRAVEL);
+  flat(13, 42.8, SOUTH.in - 0.02, 5, 446.51, 446.51, GREY, CONCRETE); flat(13, 42.8, 5, 9.7, 446.8, 446.78, BALLAST, GRAVEL);
   s.quad([pt(13, 5, 446.4), pt(42.8, 5, 446.4), pt(42.8, 5, 446.8), pt(13, 5, 446.8)], dir(0, -1), GREY, CONCRETE, rect(13, 0, 42.8, 0.4));
   // ---- walls from the street up into the vault, a pale band along the springing
   const wall = (P, side, band, to = null) => {
@@ -109,9 +111,16 @@ export function buildArch() {
     const y = [GIRDER, GIRDER, walkY(a1) + 0.06, walkY(a0) + 0.06];
     s.quad([pt(...edge(a0), y[0]), pt(...edge(a1), y[1]), pt(...edge(a1), y[2]), pt(...edge(a0), y[3])], dir(0.052, 1), PALE, CONCRETE, [[a0, y[0]], [a1, y[1]], [a1, y[2]], [a0, y[3]]]);
     const b = (a) => [a, north(a) - WALK];
-    s.quad([pt(...edge(a0), y[3]), pt(...edge(a1), y[2]), pt(...b(a1), y[2]), pt(...b(a0), y[3])], [0, 1, 0], GREY, CONCRETE, [edge(a0), edge(a1), b(a1), b(a0)]);
+    s.quad([pt(...edge(a0), y[3]), pt(...edge(a1), y[2]), pt(...b(a1), y[2]), pt(...b(a0), y[3])], [0, 1, 0], ASPHALT, CONCRETE, [edge(a0), edge(a1), b(a1), b(a0)]);
     s.quad([pt(...b(a0), 446.6), pt(...b(a1), 446.6), pt(...b(a1), y[2]), pt(...b(a0), y[3])], dir(-0.052, -1), GREY, CONCRETE, [[a0, 0], [a1, 0], [a1, 1.4], [a0, 1.4]]);
   }
+  // the bed of the tracks up to the walkway, closed towards the street in the west
+  { const L = [BED.from, n0, 20, 30, 40, BED.to], back = (a) => (a < n0 ? north(n0) - WALK : north(a) - WALK) + 0.05, dip = 0.3;
+    for (let k = 0; k + 1 < L.length; k++) {
+      const [a, b] = [L[k], L[k + 1]], lie = (i, j, d) => s.quad([pt(a, i(a), BED.y(a) - d), pt(b, i(b), BED.y(b) - d), pt(b, j(b), BED.y(b)), pt(a, j(a), BED.y(a))], [0, 1, 0], BALLAST, GRAVEL, [[a, i(a)], [b, i(b)], [b, j(b)], [a, j(a)]]);
+      lie(() => BED.i, () => BED.level, dip); lie(() => BED.level, back, 0);
+    }
+    s.quad([pt(BED.from, back(n0), 440.5), pt(n0, back(n0), 440.5), pt(n0, back(n0), BED.y(n0)), pt(BED.from, back(n0), BED.y(n0))], dir(0, 1), DARK, RUBBLE, rect(BED.from, 440.5, n0, BED.y(n0))); }
   s.quad([pt(n0, SPAN_IN, GIRDER), pt(34.3, SPAN_IN, GIRDER), pt(34.3, SPAN_IN, SOFFIT), pt(n0, SPAN_IN, SOFFIT)], dir(0, 1), GREY, CONCRETE, rect(n0, 0, 34.3, 0.4));
   const A = [n0 + 0.1, north(n0) - 0.12], B = [DECK_TO - 0.1, north(DECK_TO) - 0.12], yA = walkY(n0) + 0.06, yB = walkY(DECK_TO) + 0.06;
   s.box(A, B, 0.22, yA - 0.02, yA + 0.14, PALE, CONCRETE, yB - 0.02, yB + 0.14);

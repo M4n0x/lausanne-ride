@@ -8,7 +8,9 @@ import { CollisionWorld } from '../src/physics/collision.js';
 import { registerColliders, PALUD_FILE } from '../src/world/hero-palud/colliders.js';
 import * as THREE from 'three';
 import { buildAll, farPool } from '../src/world/hero-palud/index.js';
-import { makeFrame } from '../src/world/hero-palud/geom.js';
+import { Builder, makeFrame } from '../src/world/hero-palud/geom.js';
+import { buildLouve, GALLERY, LOUVE, louveFrame, PAIRS } from '../src/world/hero-palud/hdv-louve.js';
+import { vaultAt } from '../src/world/hero-palud/hdv-passage.js';
 import { PLAN, porticoCeiling } from '../src/world/hero-palud/rumine.js';
 import { COLONNADE } from '../src/world/hero-palud/perron.js';
 
@@ -79,6 +81,23 @@ test('Hôtel de Ville part-hide (§5.6): ring, shell, deep build', () => {
   const overlay = buildAll(data, hf, { deep: false }).hdv, deep = buildAll(data, hf, { deep: true }).hdv;
   assert.ok(deep.near.triangles > overlay.near.triangles, 'deep adds the arcade vaults');
   assert.ok(deep.near.triangles <= 250_000 && deep.far.triangles <= 40_000);
+});
+
+test('Hôtel de Ville, front on the Place de la Louve: openings apart from each other and inside the wall, its hole for the passage stands on the drawn arch, nothing across the way', () => {
+  const F = louveFrame(), mouth = F.inv([vaultAt(0)[0], 0, vaultAt(0)[1]])[0];
+  assert.ok(mouth > 17.4 && mouth < 18.2, `arch at ${mouth.toFixed(2)}`);
+  const G = GALLERY.at.map(([u, r]) => [u - r, u + r]), P = PAIRS.at.map((u) => [u - PAIRS.off - PAIRS.half, u + PAIRS.off + PAIRS.half]);
+  for (const row of [G, P]) row.forEach(([a, b], i) => { assert.ok(a > 0.3 && b < LOUVE.len - 0.3); if (i) assert.ok(a - row[i - 1][1] > 0.5, 'a pier between them'); });
+  for (const lod of ['near', 'far']) {
+    const B = new Builder(); buildLouve(B, data.hdv.vault, { lod });
+    assert.ok(B.triangles < (lod === 'near' ? 20_000 : 1500), `${lod}: ${B.triangles}`);
+    // walls crossed by a line at eye height from the square to the back of this front
+    const crossed = (u) => { const y = data.hdv.vault[0] + 1.6; let n = 0; for (const { pos: p } of Object.values(B.parts)) for (let i = 0; i < p.length; i += 9) {
+      const v = [0, 3, 6].map((k) => F.inv([p[i + k], p[i + k + 1], p[i + k + 2]])), d = (a, b) => (b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (u - a[0]), s = [d(v[0], v[1]), d(v[1], v[2]), d(v[2], v[0])];
+      if (s.every((q) => q > 1e-9) || s.every((q) => q < -1e-9)) n++; } return n; };
+    for (const e of [-1, 0, 1]) assert.equal(crossed(mouth + e), 0, `${lod}: the passage is open`);
+    assert.ok(crossed(mouth - 2) > 0 && crossed(8) > 0, 'a wall beside it');
+  }
 });
 
 test('Passage de l\'Hôtel de Ville: open through the first bay of the arcade gallery, no wall across the exit (w17)', () => {

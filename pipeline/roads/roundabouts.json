@@ -1,0 +1,15 @@
+{
+ "about": "The islands in the middle of the roundabouts, measured on the aerial photo of 2023 (10 cm) and the laser of 2025. at: the middle of the island, r: to the outer edge of its kerb, ring: to the middle of the road round it (no mast and no lamp stands inside), ways: the road round it. street.py ends the asphalt at the island's edge, build.js draws its kerb in one piece; what grows in it: pipeline/cover/roundabouts.json. outlines: islands that are not round, [[x, z] ...] each, with the asphalt of the crossing between them. paint: no island but a white ring painted on the asphalt. paved: raised and paved all over, with the tone of the stone (pavements.json). model: a thing of its own stands there with its edge (pipeline/props/places.json). lamp: a street lamp stands in the middle, of this style (props.json lampStyle); the two masts with a star of lamps are in places.json.",
+ "islands": [
+  { "name": "Avenue Marc-Dufour, Avenue de la Dent-d'Oche", "at": [-1136.2, -286.11], "r": 9.5, "ring": 15.98, "ways": [26927016] },
+  { "name": "Avenue du Rond-Point, Avenue William-Fraisse", "at": [-659.36, -113.18], "r": 7.0, "ring": 10.84, "ways": [23412878, 1394945256, 1394945257, 1394945258, 1394945259, 1394945260] },
+  { "name": "Avenue de l'Élysée, Avenue Fantaisie", "at": [85.74, 515.54], "r": 3.9, "ring": 8.07, "ways": [24497356, 1112587194, 1112587196], "model": "croixRing" },
+  { "name": "Avenue de Montchoisi, Avenue de Jurigoz", "at": [237.91, 352.97], "r": 5.9, "ring": 10.37, "ways": [24497360, 914750113, 914750114, 914750115], "lamp": 0 },
+  { "name": "Avenue Servan, Chemin Eugène-Grasset", "at": [-115.64, 247.48], "r": 5.3, "ring": 9.64, "ways": [24811419] },
+  { "name": "Chemin Antoine-de-Chandieu", "at": [730.58, 221.46], "r": 2.0, "ring": 2.59, "ways": [1374423498], "lamp": 1, "paved": "c" },
+  { "name": "Avenue de Montchoisi, Avenue Fantaisie", "at": [215.49, 352.22], "r": 3.3, "ring": 7.29, "ways": [24497359, 914750111, 914750112], "paint": 0 },
+  { "name": "Rue Centrale, Rue Saint-Martin", "at": [177.64, -750.31], "r": 3.0, "ring": 6.93, "ways": [919950622], "paint": 0.28 },
+  { "name": "Chemin de Montolivet, Chemin des Paleyres (the long one with the crossing)", "at": [401.2, 208.3], "r": 5.0, "ring": 5.0, "ways": [25748538], "outlines": [[[393.94, 207.05], [394.24, 206.25], [394.89, 205.6], [395.79, 205.3], [397.69, 205.5], [400.19, 206.25], [403.39, 207.85], [402.09, 210.65], [398.69, 209.7], [395.49, 208.95], [394.59, 208.45], [394.09, 207.8]], [[407.29, 208.2], [407.94, 208.9], [408.24, 209.65], [408.14, 210.65], [407.64, 211.3], [406.89, 211.6], [405.79, 211.55]]], "asphalt": [[403.39, 207.85], [407.29, 208.2], [405.79, 211.55], [402.09, 210.65]] },
+  { "name": "Place de la Gare, west (its fountain: hero-gare)", "at": [-438.58, -374.18], "r": 6.0, "ring": 10.79 }
+ ]
+}

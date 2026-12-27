@@ -3,7 +3,7 @@
 // `state` = player renderState (interpolated x, y, z, heading + physics fields).
 //
 // Modes (KeyC cycles; ignored while typing, with modifiers, or unless ctx.state === 'ride'):
-//   'first'     rider's eyes (model.getEye(), head hidden via model.setFirstPerson) on the road and the town; looking ahead, the
+//   'first'     rider's eyes (model.getEye(), this camera sees no head: model.setFirstPerson) on the road and the town; looking ahead, the
 //               camera stands a little behind and below them, which keeps the bar + hands at the lower edge (AHEAD). The bike
 //               leans under the rider; the horizon stays almost level (LEVEL), and the camera behind the middle of the bar.
 //   'chase'     smooth follow; distance + FOV widen with speed; looks ahead into turns; pulled in front
@@ -400,11 +400,11 @@ export function createCameraRig(ctx) {
 
   // ------------------------------------------------------------------ first person
   // Really looking ahead one does not see one's hands: the bar is 70° below the horizon. A step back and down, and it is 45°.
-  const AHEAD = { down: 0.16, back: 0.28, low: 0.22, wide: 20 }; // rad | m, m from the eyes | ° more than the chase camera
+  const AHEAD = { down: 0.16, back: 0.28, low: 0.22, wide: 20, chest: 0.4 }; // rad | m, m from the eyes | ° more than the chase camera | share of the step from which on the camera is in the chest
   const LEVEL = 0.12;    // how much of the bike's lean the horizon takes: all of it, or half, makes people sick
   const BESIDE = { up: 0.07, turn: 0.1 }; // rad: walking beside the bike, less down than riding, a little towards it
   const fp = { height: 0, ox: 0, oz: 0, ok: false, roll: 0, push: 0, ahead: 0 };
-  const barAt = new THREE.Vector3();
+  const barAt = new THREE.Vector3(), NECK = new THREE.Vector3(0, 0.15, -0.11); // from where the neck turns to the eyes
   const FP = pose();
   function firstStep(dt, state, snap) {
     const model = ctx.player?.model;
@@ -433,6 +433,8 @@ export function createCameraRig(ctx) {
     let side = 0;
     if (fp.ahead > 0.001 && model?.getBar) { model.getBar(barAt); side = ((barAt.x - bx - fp.ox) * Math.cos(h) + (barAt.z - bz - fp.oz) * Math.sin(h)) * fp.ahead; }
     FP.pos.set(bx + fp.ox - Math.sin(h) * back + Math.cos(h) * side, fp.height - AHEAD.low * fp.ahead, bz + fp.oz + Math.cos(h) * back + Math.sin(h) * side);
+    // a head turns round its neck: the eyes swing out over the shoulder or forward over the bar, and never look into the collar (w20)
+    FP.pos.add(tmp.copy(NECK).applyEuler(eul.set(look.pitch, -look.yaw, 0, 'YXZ')).sub(NECK).applyAxisAngle(UP, -h));
     const rollT = -fin(state.lean) * LEVEL;
     fp.roll += (rollT - fp.roll) * (snap ? 1 : 1 - Math.exp(-8 * dt));
     eul.set(clamp(clamp(fin(state.pitch), -0.6, 0.6) * 0.7 - AHEAD.down + BESIDE.up * pu + look.pitch, -1.3, 1.2),
@@ -521,7 +523,7 @@ export function createCameraRig(ctx) {
   }
 
   let own = false, leaving = false; // the head is out of the way; on the way out of first person
-  function setFirst(on) { own = on; ctx.player?.model?.setFirstPerson?.(on); }
+  function setFirst(on) { own = on; ctx.player?.model?.setFirstPerson?.(on, camera, fp.ahead > AHEAD.chest); }
   // on the way in and out the head goes when the camera is about to enter it, not earlier
   const inHead = () => !ctx.player?.model?.getEye || out.pos.distanceTo(ctx.player.model.getEye(tmp)) < 0.55;
 

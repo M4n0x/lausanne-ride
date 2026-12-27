@@ -221,8 +221,8 @@ def postprocess(structures, ways, hf, report):
         if st.d.get('notch'):                   # the stair starts there
             side, a, _, _ = st.d['notch']
             gaps[side].append((a - 0.12, a + 0.14))
-        for a, b in st.d.pop('open', []):       # the deck lies on solid ground there
-            for side in (-1, 1):
+        for a, b, *only in st.d.pop('open', []):       # the deck lies on solid ground there (on this side of it)
+            for side in only or (-1, 1):
                 gaps[side].append((a, b))
         out = []
         for side in (-1, 1):

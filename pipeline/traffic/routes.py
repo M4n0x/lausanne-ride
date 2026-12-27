@@ -6,6 +6,8 @@ Cache: data-raw/traffic/tl_routes.json (Overpass, fetched by fetch_routes.sh):
 import json
 import os
 
+import older  # (pipeline/roads: the Place de la Gare as in 2020)
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))
 CACHE = os.path.join(ROOT, 'data-raw', 'traffic', 'tl_routes.json')
@@ -15,7 +17,7 @@ def load_routes():
     """[(relation, {node id: node})] for the tl routes (operator TL), or [] without the cache."""
     if not os.path.exists(CACHE):
         return [], {}
-    els = json.load(open(CACHE))['elements']
+    els = older.nodes(older.routes(json.load(open(CACHE))['elements']))
     nodes = {e['id']: e for e in els if e['type'] == 'node'}
     rels = [e for e in els if e['type'] == 'relation' and e.get('tags', {}).get('operator', '').upper() == 'TL'
             and e['tags'].get('route') in ('bus', 'trolleybus')]

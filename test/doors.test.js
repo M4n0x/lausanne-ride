@@ -7,6 +7,7 @@ import { parseDetails } from '../src/world/buildings/details.js';
 import { encodeNumbers, packText, parseNumbers, plateSpot, plateWidth } from '../src/world/buildings/numbers.js';
 import { addressList, beforeDoor, findPlaces } from '../src/ui/report/places.js';
 import { band, doorPaths } from '../pipeline/cover/paths.mjs';
+import { drawnWalls, wallNear, REPLACED } from '../tools/ghost-walls.mjs';
 
 const read = (p) => fs.readFileSync(new URL(`../${p}`, import.meta.url));
 const gz = (p) => { const b = gunzipSync(read(`public/data/${p}`)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); };
@@ -129,4 +130,13 @@ test('Go to: an address stands before its door; a street name alone means the st
   const c = beforeDoor({ x: 10, z: 20, h: Math.PI / 2 }, () => 5);
   assert.ok(c.x > 15 && Math.abs(c.z - 20) < 1e-9 && c.y > 6 && c.tx === 10);
   assert.ok(beforeDoor({ x: 10, z: 20, h: Math.PI / 2 }, () => 5, (x) => x > 14).x < 14, 'not in the house across the lane');
+});
+
+test('house doors and balconies stand on a wall, not free before it (w20: 34 doors and 420 balconies and awnings stood 0.2 to 1 m off)', async () => {
+  const walls = await drawnWalls(), off = (x, y, z) => wallNear(walls, x, y, z) > 0.18;
+  const free = doors.filter((d) => !REPLACED.has(d.b) && off(d.x, d.y + 1, d.z));
+  assert.ok(free.length <= 2, `${free.length} doors: ${free.slice(0, 5).map((d) => `${d.b} at ${d.x.toFixed(1)}, ${d.z.toFixed(1)}`).join('; ')}`);
+  let n = 0;
+  for (let i = 0; i < D.n; i++) if (D.kind[i] !== 3 && !REPLACED.has(D.building[i]) && off(D.x[i], D.y[i] - 0.1, D.z[i])) n++;
+  assert.ok(n <= 15, `${n} balconies and awnings`);
 });

@@ -3,5 +3,7 @@
   {"k": "asphalt", "n": "Chemin de la Source, on past the end of the mapped way to the yard (8 m of lawn and a hedge lay across it)", "rgb": [127, 124, 121],
    "p": [[1016.0, 421.2], [1024.0, 420.9], [1034.0, 420.7], [1034.0, 427.3], [1024.0, 427.3], [1016.0, 427.3]]},
   {"k": "asphalt", "n": "hairpin of the drive below the Avenue Charles-Ferdinand-Ramuz, up to the wall", "rgb": [127, 130, 133],
-   "p": [[473.7, 536.5], [472.0, 543.1], [475.6, 547.9], [477.5, 550.5], [483.0, 548.5], [481.0, 540.0], [477.0, 536.0]]}
+   "p": [[473.7, 536.5], [472.0, 543.1], [475.6, 547.9], [477.5, 550.5], [483.0, 548.5], [481.0, 540.0], [477.0, 536.0]]},
+  {"k": "asphalt", "n": "yard before the steps below the wall at (-190, 548), under crowns: asphalt right up to them (they ended on lawn)", "rgb": [143, 140, 137],
+   "p": [[-198.0, 545.0], [-190.5, 547.1], [-190.9, 550.3], [-191.0, 553.4], [-184.2, 555.6], [-184.4, 557.0], [-198.2, 553.6]]}
  ]}

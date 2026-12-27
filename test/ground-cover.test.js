@@ -7,6 +7,7 @@ import earcut from 'earcut';
 import { parseCover, classAt, inRing, tileMesh, KIND, TILE_M } from '../src/world/terrain/cover.js';
 import { shrubsOf, parsePlants, parseHedges } from '../src/world/grass/format.js';
 import { decodeRail } from '../src/world/rail/format.js';
+import { Heightfield } from '../src/core/heightfield.js';
 
 const read = (p) => fs.readFileSync(new URL(`../${p}`, import.meta.url)), gz = (p) => zlib.gunzipSync(read(p));
 const cover = parseCover(gz('pipeline/cover/cover.bin.gz'));
@@ -130,6 +131,21 @@ test('corner Rue du Maupas / Place Chauderon: the lawn beside the post building,
   assert.ok(hedge.length >= 9, `${hedge.length} pieces of hedge round the bed`);
 });
 
+test('gravel under the tracks of the railway: no asphalt looks out between the sleepers (w20)', async () => {
+  const laid = parseCover(gz('public/data/terrain/cover.bin.gz')), hf = await Heightfield.load();
+  const { tracks } = decodeRail(JSON.parse(gz('public/data/rail/rail.json.gz')));
+  let n = 0, gravel = 0;
+  for (const t of tracks) {
+    if (t.bridge) continue;
+    for (let i = 0; i + 5 < t.P.length; i += 3) {
+      const x = (t.P[i] + t.P[i + 3]) / 2, z = (t.P[i + 1] + t.P[i + 4]) / 2, y = (t.P[i + 2] + t.P[i + 5]) / 2, dx = t.P[i + 3] - t.P[i], dz = t.P[i + 4] - t.P[i + 1], l = Math.hypot(dx, dz) || 1;
+      if (l < 2 || Math.abs(hf.getHeight(x, z) - y) > 0.7) continue; // (under a terrace, over a street)
+      for (const o of [-1.5, 0, 1.5]) { n++; if (classAt(laid, x - (dz / l) * o, z + (dx / l) * o) === KIND.loose) gravel++; }
+    }
+  }
+  assert.ok(n > 6000 && gravel > 0.97 * n, `${gravel} of ${n}`);
+});
+
 test('no lawn on a straight running track, none between the rails of the tram (w19)', () => {
   const drawn = parseCover(gz('public/data/terrain/cover.bin.gz')), read1 = (p) => JSON.parse(read(`public/data/${p}`));
   const tracks = read1('terrain/pitches.json').pitches.filter((p) => p.m === 4 && p.w < 12), bad = [];
@@ -142,4 +158,47 @@ test('no lawn on a straight running track, none between the rails of the tram (w
     if ((f & 9) === 9 && (flags[i - 1] & 9) === 9 && classAt(drawn, pts[3 * i], pts[3 * i + 1]) === KIND.grass) bad.push(`tram ${pts[3 * i]}, ${pts[3 * i + 1]}`);
   });
   assert.equal(bad.length, 0, `${bad.length}: ${bad.slice(0, 5)}`);
+});
+
+test('no blade grows through a street or through the treads of a stair (w19, stairs2)', async () => {
+  const THREE = await import('three');
+  const { GroundCover } = await import('../src/world/terrain/cover.js');
+  const root = new THREE.Group(); root.name = 'layer:roads';
+  for (const n of ['roads:tile:7', 'roads:structures', 'roads:rails', 'roads:drains']) { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1)); m.name = n; root.add(m); }
+  const scene = new THREE.Scene(); scene.add(root);
+  const c = Object.assign(Object.create(GroundCover.prototype), { ctx: { THREE, scene, layers: { roads: {} } }, roads: null, wipe: new THREE.MeshBasicMaterial(), scenes: [new THREE.Scene(), new THREE.Scene()] });
+  c.addRoads();
+  assert.equal(c.roads.length, 2, 'the streets and the stone bodies (treads, landings), not rails or drains');
+  assert.ok(c.roads.every((m) => m.userData.box), 'each with its box: only what lies in the picture is drawn');
+});
+
+test("a yard keeps its own colour: the photo's shadows and parked cars do not show in it (w20)", () => {
+  // the shader's own lines, worked out with numbers: greys for colours, `nat` 1 = lawn, bed or gravel, 0 = asphalt or paving
+  const src = String(read('src/world/terrain/ground-shader.js')), a = src.indexOf('float own = max(gLum(covC)'), b = src.indexOf('covWarm = covK * covAsph', a);
+  assert.ok(a > 0 && b > a, 'the lines are there');
+  const clamp = (x, lo, hi) => Math.min(Math.max(x, lo), hi), smoothstep = (lo, hi, x) => { const t = clamp((x - lo) / (hi - lo), 0, 1); return t * t * (3 - 2 * t); };
+  const run = new Function('covC', 'cb1', 'c', 'nat', 'gLum', 'max', 'mix', 'clamp', 'smoothstep', `${src.slice(a, b).replace(/\bfloat\b/g, 'var')}; return { patchy, photo: lit1 };`);
+  const at = (own, photo6m, photo, nat) => run(own, photo6m, photo, nat, (v) => v, Math.max, (x, y, t) => x + (y - x) * t, clamp, smoothstep);
+  for (const nat of [0, 1]) {
+    assert.ok(Math.abs(at(0.2, 0.2, 0.2, nat).patchy - 1) < 1e-9, 'in the sun it is its own colour');
+    const dark = at(0.2, 0.06, 0.05, nat);                                    // a house's shadow in the photo: a third of the light and less
+    assert.ok(Math.abs(dark.patchy - 1) < 1e-9 && dark.photo === 0, `a shadow in the photo leaves no trace (${dark.patchy})`);
+    for (let k = 0.05; k < 2; k += 0.01) assert.ok(at(0.2, 0.2 * k, 0.2 * k, nat).patchy >= (nat ? 0.82 : 0.88) - 1e-6, `no darker than a real patch at ${k.toFixed(2)}`);
+  }
+  assert.ok(at(0.2, 0.17, 0.17, 0).patchy < 0.93, 'a darker patch of asphalt stays darker');
+  for (const car of [0.02, 0.12, 0.5]) { const p = at(0.2, 0.2, car, 0); assert.ok(p.patchy === 1 && p.photo === 0, `a car of ${car} in the photo does not show on asphalt`); }
+  assert.ok(at(0.2, 0.2, 0.17, 1).patchy < 0.95, 'a lawn keeps its small worn spots');
+  assert.match(src, /blob \* 0\.75 \* \(1\.0 - covK\)/, 'and nothing pulls it back to the photo afterwards');
+});
+
+test('the picture of the colours is nowhere black: its soft edges drew a dark line round every yard (w20)', async () => {
+  const THREE = await import('three'), { GroundCover } = await import('../src/world/terrain/cover.js');
+  const g = new GroundCover({ THREE, heightfield: { data: new Float32Array(4), cols: 2, rows: 2, x0: 0, z0: 0, res: 1 }, layers: {} }, {}, cover, earcut), { bare } = g;
+  assert.ok(g.scenes[1].children.includes(bare) && !g.scenes[0].children.includes(bare), 'under the colours, not under the classes');
+  assert.ok(bare.renderOrder < 0 && !bare.frustumCulled, 'before all pieces, always');
+  assert.ok(bare.geometry.index.count === 3, 'three.js draws nothing without an index where no attribute is called position');
+  const [r, gr, b, a] = bare.material.fragmentShader.match(/vec4\(([^)]*)\)/)[1].split(',').map(Number);
+  assert.ok(Math.min(r, gr, b) > 0.3 && Math.max(r, gr, b) < 0.55 && a === 0, 'a middling tone, no blades of grass');
+  assert.ok(r > gr && gr > b, 'warmer than grey: coverPaint takes nothing of it for paint');
+  g.dispose();
 });

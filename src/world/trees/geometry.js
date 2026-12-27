@@ -9,17 +9,18 @@ export const ATLAS = [4, 3]; // columns, rows of materials/trees-foliage; the la
 const bell = (t, c, k) => Math.sqrt(Math.max(0, 1 - ((t - c) * k) ** 2));
 // radius(t) = crown profile 0..1 up the crown; clumps = leaf masses, card = leaf-cluster half size
 // cards = leaf cards per tree (broadleaves), wide = usual crown width / height (keeps leaves from stretching)
+// medium models: airy = small leaves with gaps between them, a third card per leaf mass; skirt = boughs per whorl of a conifer
 const SPECIES = [
   // quay plane: camouflage bark, low-domed umbrella with a flat underside
   { bark: 'plane', trunk: 0.025, limbs: 8, clumps: 34, cards: 470, card: 0.073, wide: 0.8, radius: (t) => bell(t, 0.3, 1.35) },
   { bark: 'furrow', trunk: 0.024, limbs: 7, clumps: 38, cards: 520, card: 0.071, wide: 0.6, radius: (t) => bell(t, 0.4, 1.62) },
   { bark: 'flaky', trunk: 0.027, limbs: 7, clumps: 42, cards: 440, card: 0.086, wide: 0.6, radius: (t) => bell(t, 0.46, 1.75) },
   { bark: 'furrow', trunk: 0.023, limbs: 7, clumps: 34, cards: 480, card: 0.078, wide: 0.6, radius: (t) => bell(t, 0.48, 1.8) },
-  { bark: 'birch', trunk: 0.019, limbs: 6, clumps: 24, cards: 400, card: 0.07, wide: 0.7, radius: (t) => 0.9 * bell(t, 0.4, 1.6) },
-  { bark: 'furrow', trunk: 0.025, limbs: 6, clumps: 34, cards: 640, card: 0.085, wide: 0.6, radius: (t) => bell(t, 0.42, 1.7) },
-  { bark: 'flaky', trunk: 0.026, limbs: 14, cards: 300, card: 0.14, wide: 0.6, radius: (t) => (1 - t) ** 0.65, tiers: 11 },
+  { bark: 'birch', trunk: 0.019, limbs: 6, clumps: 24, cards: 400, card: 0.07, airy: true, wide: 0.7, radius: (t) => 0.9 * bell(t, 0.4, 1.6) },
+  { bark: 'furrow', trunk: 0.025, limbs: 6, clumps: 34, cards: 640, card: 0.085, airy: true, wide: 0.6, radius: (t) => bell(t, 0.42, 1.7) },
+  { bark: 'flaky', trunk: 0.026, limbs: 14, cards: 300, card: 0.14, wide: 0.6, radius: (t) => (1 - t) ** 0.65, tiers: 11, skirt: 5 },
   { bark: 'pine', trunk: 0.026, limbs: 6, clumps: 20, cards: 400, card: 0.08, wide: 0.6, radius: (t) => bell(t, 0.35, 1.5) },
-  { bark: 'cedar', trunk: 0.034, limbs: 12, cards: 340, card: 0.13, wide: 0.6, radius: (t) => (1 - t) ** 0.5 * (0.75 + 0.25 * Math.sin(t * 19)), tiers: 7 },
+  { bark: 'cedar', trunk: 0.034, limbs: 12, cards: 340, card: 0.13, wide: 0.6, radius: (t) => (1 - t) ** 0.5 * (0.75 + 0.25 * Math.sin(t * 19)), tiers: 7, skirt: 8 },
   // recently planted: thin stem, small airy crown with sky through it
   { bark: 'flaky', leaf: 3, trunk: 0.02, limbs: 5, clumps: 17, cards: 190, card: 0.055, wide: 0.45, radius: (t) => bell(t, 0.42, 1.65) },
   // cypress, columnar yew, thuja: a dense dark column down to the ground (w19)
@@ -83,6 +84,7 @@ function builder() {
       vert(centre.clone().addScaledVector(right, u).addScaledVector(up, w), normal, tileUV(tile, (u + 1) / 2, (w + 1) / 2), ao, 1));
     index.push(ids[0], ids[1], ids[2], ids[0], ids[2], ids[3]);
   }
+  const count = () => pos.length / 3;
   function build() {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -93,7 +95,7 @@ function builder() {
     g.setIndex(index);
     return g;
   }
-  return { tube, stem, card, build };
+  return { tube, stem, card, count, build };
 }
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -123,6 +125,7 @@ function model(type, lod, variant) {
   const woodShade = (y) => 0.95 - 0.4 * Math.min(1, Math.max(0, (y - s.base * 0.8) / 0.2));
   if (near) b.stem([-0.03, 0, 0.007, 0.016, 0.03, 0.055, 0.11, fork * 0.6, fork, (fork + top) / 2, top].sort((p, q) => p - q), 20, axis, radius, bark, woodShade);
   else b.stem([-0.03, 0.005, 0.03, fork, top], 6, axis, radius, bark, woodShade);
+  const ownStem = b.count();
 
   // leaf masses on and inside the crown shell: they make the lumpy outline, the gaps and the light and shade
   const clumps = [];
@@ -185,9 +188,20 @@ function model(type, lod, variant) {
     b.card(p, right, up, n, s.leaf, ao);
   };
 
-  if (conical) {
-    const count = near ? s.cards : Math.round(s.cards / 7);
-    const size = s.card * (near ? 1 : 2.2);
+  if (conical && !near) {
+    // whorl by whorl a skirt of boughs, steep enough to hide the stem from the side (w20: the flat boughs of the near model, a seventh of them, left it bare from 60 m on)
+    const per = s.skirt, step = crown / s.tiers;
+    for (let i = 0; i < s.tiers * per; i++) {
+      const row = Math.floor(i / per), t = Math.min(0.97, (row + 0.15 + 0.5 * rnd()) / s.tiers), a = (i % per + 0.5 * (row % 2) + 0.5 * (rnd() - 0.5)) / per * 2 * Math.PI;
+      const R = 0.5 * s.radius(t) * (0.88 + 0.3 * rnd()), out = V(Math.cos(a), 0, Math.sin(a));
+      const drop = step * (type === 6 ? 1.35 : i % 2 ? 0.95 : 0.1);
+      const right = V(-out.z, (rnd() - 0.5) * 0.25, out.x).multiplyScalar(1.25 * R * Math.tan(Math.PI / per));
+      b.card(out.clone().multiplyScalar(0.52 * R).setY(s.base + crown * t), right, out.clone().multiplyScalar(0.56 * R).setY(-0.5 * drop), out.clone().multiplyScalar(0.85).setY(0.5).normalize(), s.leaf, Math.min(1, 0.62 + 0.2 * rnd() + 0.15 * t));
+    }
+    for (let k = 0; k < 2; k++) b.card(V(0, 0.955, 0), V(k ? 0 : 0.035, 0, k ? 0.035 : 0), V(0, 0.055, 0), V(0, 1, 0), type, 0.9);
+  } else if (conical) {
+    const count = s.cards;
+    const size = s.card;
     for (let i = 0; i < count; i++) {
       // whorls of drooping (spruce) or flat (cedar) boughs
       let t = (i + rnd()) / count;
@@ -219,10 +233,13 @@ function model(type, lod, variant) {
         const size = near ? s.card * 1.25 * (0.75 + rnd() * 0.45) : k.size * 1.3;
         leafCard(p, n, size, shade(p, d.y), up, right);
         if (!near) leafCard(p, n, size, shade(p, d.y), up.clone().cross(right).normalize(), V(rnd() - 0.5, 0, rnd() - 0.5).normalize());
+        if (!near && s.airy) leafCard(p.clone().multiplyScalar(0.8).setY(p.y + (rnd() - 0.5) * k.size), n, size, shade(p, d.y), V(0, 1, 0), V(rnd() - 0.5, 0, rnd() - 0.5).normalize());
       }
     });
   }
-  return b.build();
+  const g = b.build();
+  g.userData.stem = ownStem;                    // its first corners are the stem's, then boughs, twigs and leaves
+  return g;
 }
 
 /** Height of the lowest leaf vertex, in tree heights. */
@@ -233,7 +250,8 @@ export function leafBottom(g) {
   return y;
 }
 
-/** Stretch the stem and squeeze the crown so that no leaf sits below `base`. */
+/** Stretch the stem and squeeze the crown so that no leaf sits below `base`. A bough goes up as a whole (w20: stretched like the stem, the lowest
+ *  one of a cedar hung from the foot of the trunk like a hammock). */
 function raise(g, base) {
   const p = g.attributes.position, leaf = g.attributes.leaf, lowest = leafBottom(g);
   if (lowest >= base) return g;
@@ -246,6 +264,7 @@ function raise(g, base) {
     let to = y;
     if (y > low) to = base + (y - low) * (top - base) / (top - low);
     else if (!wood) to = base;
+    else if (i >= g.userData.stem) to = base - (low - y);
     else if (y > foot) to = foot + (y - foot) * (base - foot) / (low - foot);
     p.setY(i, to);
     if (wood) col.setZ(i, col.getZ(i) + to - y); // bark keeps its scale

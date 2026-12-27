@@ -8,6 +8,9 @@
 // road text is, so strokes are defined in glyph units and stretched with it.
 import { OFF, LV, PAINT_UP, COLORS, waySeed } from './build.js';
 
+/** level of the paint that lies on the ground itself, with no street drawn under it: index.js pulls it forward less near the camera, else it looks like a board */
+export const ON_GROUND = -1;
+
 // paint colours: white, yellow, blue (zone bleue), red (cycle lanes across junctions), beige (strips in the middle of a street), concrete (slabs at bus stops); filled on first use (build.js imports this module
 // before its own COLORS exist)
 const PAINT = [];
@@ -121,7 +124,8 @@ export function chequers(n, first) {
 const nrm = { x: 0, y: 1, z: 0 };
 function put(geo, hf, x, z, level, color) {
   hf.getNormal(x, z, nrm);
-  return geo.v(x, hf.getHeight(x, z) + OFF + level * LV + PAINT_UP, z, nrm.x, nrm.y, nrm.z, 0, 0, level, color);
+  const y = hf.getHeight(x, z) + OFF + level * LV + PAINT_UP;
+  return geo.v(x, y, z, nrm.x, nrm.y, nrm.z, 0, 0, hf.bare ? ON_GROUND : level, color);
 }
 
 /** Quad strip between two rows of (x, z), subdivided so it follows the terrain. */
@@ -220,6 +224,32 @@ function cutRun(a, b, inside) {
   return out;
 }
 
+/** Is the way from (x0, z0, height y0) to (x1, z1, y1) a wall, not a slope? No paint goes up one (w19: a parking line shot up a wall into the sky). */
+export const isWall = (x0, y0, z0, x1, y1, z1) => { const d = Math.abs(y1 - y0); return d > 0.25 && d > 0.6 * Math.hypot(x1 - x0, z1 - z0); };
+
+/** The rows of a line ([x, z, tx, tz]) without those beyond a wall: the longest part that lies on one ground. */
+function onOneLevel(hf, rows, hw, at) {
+  const Y = (r) => [-hw, 0, hw].map((u) => hf.getHeight(r[0] - r[3] * u, r[1] + r[2] * u));
+  const wall = (a, b, A = Y(a), B = Y(b)) => A.some((y, i) => isWall(a[0], y, a[1], b[0], B[i], b[1])) || (hw < 0.3 && isWall(0, Math.min(...B), 0, 2 * hw, Math.max(...B), 0));
+  const Ys = rows.map(Y);
+  if (!rows.some((r, k) => k && wall(rows[k - 1], r, Ys[k - 1], Ys[k]))) return rows;
+  const fine = [rows[0]];
+  for (let k = 1; k < rows.length; k++) {
+    const n = Math.ceil(Math.hypot(rows[k][0] - rows[k - 1][0], rows[k][1] - rows[k - 1][1]) / 0.4);
+    for (let j = 1; j < n; j++) fine.push(at(k - 1 + j / n));
+    fine.push(rows[k]);
+  }
+  let best = [], part = [fine[0]];
+  for (let k = 1; k <= fine.length; k++) {
+    if (k < fine.length && !wall(fine[k - 1], fine[k])) { part.push(fine[k]); continue; }
+    if (part.length > best.length) best = part;
+    part = [fine[k]];
+  }
+  if (best.length < 2) return [];
+  // (every 2 m)
+  return best.filter((_, k) => k === best.length - 1 || k % 5 === 0);
+}
+
 export function paintLine(geo, hf, pts, width, dash, gap, color, level = 6, clip = null, mask = null) {
   const n = pts.length / 2;
   if (n < 2) return 0;
@@ -242,7 +272,9 @@ export function paintLine(geo, hf, pts, width, dash, gap, color, level = 6, clip
     const s0 = (L - (count * period - gap)) / 2;
     for (let d = 0; d < count; d++) runs.push([s0 + d * period, s0 + d * period + dash]);
   }
-  const hw = width / 2, across = Math.max(1, Math.ceil(width / 1.5));
+  // (w20) long wide strips (the red of a cycle lane) and paint on the ground itself in short pieces: with 3 m they dipped under a bend
+  const wide = !clip && width > 0.75 && L > 6, hw = width / 2, across = Math.max(1, Math.ceil(width / (wide ? 0.6 : 1.5)));
+  const step = (s) => { if (wide) return 1; const p = at(s); hf.getHeight(p[0], p[1]); return hf.bare ? 1.5 : 3.1; };
   let quads = 0;
   if (mask) {   // break where the line enters a zebra or a stencil (its half width + 0.25 m clear)
     const m = hw + 0.25;
@@ -263,7 +295,7 @@ export function paintLine(geo, hf, pts, width, dash, gap, color, level = 6, clip
     ss.push(b);
     const dense = [];
     for (let k = 0; k < ss.length - 1; k++) {
-      const m = Math.max(1, Math.ceil((ss[k + 1] - ss[k]) / 3.1));
+      const m = Math.max(1, Math.ceil((ss[k + 1] - ss[k]) / step((ss[k] + ss[k + 1]) / 2)));
       for (let j = 0; j < m; j++) dense.push(ss[k] + ((ss[k + 1] - ss[k]) * j) / m);
     }
     dense.push(b);
@@ -276,12 +308,13 @@ export function paintLine(geo, hf, pts, width, dash, gap, color, level = 6, clip
       const tl = Math.hypot(tx, tz) || 1;
       return [p[0], p[1], tx / tl, tz / tl];
     });
+    const lay = clip ? rowsP : onOneLevel(hf, rowsP, hw, (k) => { const i = Math.floor(k), p = rowsP[i], q = rowsP[i + 1], f = k - i; return p.map((v, j) => v + (q[j] - v) * f); });
     for (const [u0, u1] of parts) {
       let us = null;
       if (clip) us = barColumns(hf, rowsP, u0, u1);
       else { us = []; for (let c = 0; c <= across; c++) us.push(u0 + ((u1 - u0) * c) / across); }
       let prev = null;
-      for (const [px, pz, tx, tz] of rowsP) {
+      for (const [px, pz, tx, tz] of lay) {
         const row = [];
         for (const u of us) row.push(put(geo, hf, px - tz * u, pz + tx * u, level, color));
         if (prev) for (let c = 0; c < us.length - 1; c++) { geo.up(prev[c], row[c], prev[c + 1]); geo.up(prev[c + 1], row[c], row[c + 1]); quads++; }
@@ -318,6 +351,8 @@ function drawGlyph(geo, hf, type, x, z, dx, dz, len, wid, color, level = 6) {
       else { const M = [(C[0] + A[0]) / 2, (C[1] + A[1]) / 2]; sub(A, B, M, depth + 1); sub(M, B, C, depth + 1); }
       return;
     }
+    const y = [A, B, C].map((p) => hf.getHeight(p[0], p[1]));
+    if (isWall(A[0], y[0], A[1], B[0], y[1], B[1]) || isWall(B[0], y[1], B[1], C[0], y[2], C[1]) || isWall(C[0], y[2], C[1], A[0], y[0], A[1])) return;
     geo.up(put(geo, hf, A[0], A[1], level, color), put(geo, hf, B[0], B[1], level, color), put(geo, hf, C[0], C[1], level, color));
   };
   const polys = (list) => {
@@ -397,6 +432,20 @@ export function paintZebra(geo, hf, [ax, az, bx, bz, width, slant, , bars], colo
   return quads;
 }
 
+/**
+ * A stroke of a parking bay ends at the kerb: up to OVER m of either end that lie on the pavement go (w19: 149 strokes, the kerb measured a hand's breadth or two
+ * nearer than the paint). One that lies further on it is meant: cars half on the pavement. pts: [x0, z0, x1, z1], changed in place.
+ */
+const OVER = 0.8;
+export function offKerb(pts, walk) {
+  if (pts.length !== 4) return pts;
+  const [ax, az, bx, bz] = pts, L = Math.hypot(bx - ax, bz - az), at = (s) => [ax + ((bx - ax) * s) / L, az + ((bz - az) * s) / L];
+  const cut = [0, 1].map((end) => { let s = 0; while (s <= OVER && s < L - 0.3 && walk(...at(end ? L - s : s))) s += 0.1; return s > OVER || s >= L - 0.3 ? 0 : s; });
+  if (cut[0]) [pts[0], pts[1]] = at(cut[0]);
+  if (cut[1]) [pts[2], pts[3]] = at(L - cut[1]);
+  return pts;
+}
+
 export async function buildMarkings(geo, hf, data, inside, tick = null, mask = null, glyphOk = null, on = () => hf) {
   const stats = { lines: 0, strips: 0, zebras: 0, glyphs: 0, masked: glyphOk ? glyphOk.filter((v) => !v).length : 0 };
   if (!data) return stats;
@@ -411,6 +460,7 @@ export async function buildMarkings(geo, hf, data, inside, tick = null, mask = n
     // parking outlines and stop lines stay whole; longitudinal lines break at zebras and stencils
     const cuttable = width < 0.4 && wid !== 0;
     // (red: the coloured surface of a cycle lane, under the other paint)
+    if (!dash && width === 0.12 && hf.walk) offKerb(pts, hf.walk);
     paintLine(geo, on(wid), pts, width, dash, gap, PAINT[col], col === 3 ? 5.5 : 6, null, cuttable ? mask : null);
     stats.lines++;
     if (tick && (stats.lines & 63) === 0) await tick();

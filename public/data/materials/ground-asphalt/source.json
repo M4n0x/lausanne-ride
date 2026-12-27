@@ -6,11 +6,11 @@
  "author": "Poly Haven",
  "sizeM": 3.0,
  "meanAlbedoLinear": [
-  0.112,
-  0.1104,
-  0.0983
+  0.1136,
+  0.1118,
+  0.0996
  ],
- "note": "Ground detail layer (src/world/terrain/ground-shader.js); built by reports/ground/pipeline/build_materials.py",
+ "note": "Ground detail layer (src/world/terrain/ground-shader.js); its cracks healed by pipeline/materials/heal_asphalt.py",
  "maps": [
   "albedo",
   "normal",

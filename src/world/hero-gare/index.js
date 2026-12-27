@@ -10,6 +10,8 @@
 import { Builder, rgb, faceNormal } from './geom.js';
 import { stationTasks } from './station.js';
 import { buildCanopies } from './canopy.js';
+import { buildSquare, fountain, JETS } from './square.js';
+import { poolMaterial, jetMesh, poolTick } from '../water/pool.js';
 import { createMaterials } from './materials.js';
 import { run } from '../../core/slice.js';
 import { SIGN_REGIONS } from './textures.js';
@@ -142,6 +144,7 @@ export default {
     const outF = {};
     for (const t of stationTasks(Bf, D, env, 'far', outF)) t();
     buildCanopies(Bf, D, 'far');
+    buildSquare(Bf, env, 'far');
     buildSigns(Bf, D, outF.hallSigns, outF.G);
     M.uniforms.uGround.value = outF.G;
     const far = toMeshes(THREE, Bf, M.mats, 'far');
@@ -152,6 +155,16 @@ export default {
     const nearGroup = new THREE.Group(); nearGroup.name = 'hero-gare:near'; nearGroup.visible = false;
     root.add(nearGroup);
     scene.add(root);
+    // the fountain in the western roundabout, in world metres (its jets turn to the viewer): two draw calls, near only
+    const wet = new THREE.Group(); wet.name = 'hero-gare:fountain'; wet.visible = false;
+    {
+      const F = fountain(env), [x, z] = fr.toWorld(...F.at), g = new THREE.CircleGeometry(F.r, 48).rotateX(-Math.PI / 2).translate(x, F.y, z), slab = rgb('#c9b795');
+      g.setAttribute('color', new THREE.BufferAttribute(Float32Array.from({ length: 3 * g.attributes.position.count }, (_, i) => slab[i % 3]), 3));
+      const film = new THREE.Mesh(g, poolMaterial(ctx, { name: 'hero-gare:film', depth: 0.02 }));
+      film.name = 'hero-gare:film'; film.receiveShadow = true;
+      wet.add(film, jetMesh(ctx, F.jets.map((p) => { const [a, b] = fr.toWorld(...p); return { x: a, y: F.y, z: b, h: JETS.h, w: JETS.w, ring: F.y }; })));
+    }
+    scene.add(wet);
 
     const shadows = () => !!ctx.quality?.shadows;
     const applyShadow = (list) => { for (const m of list) { m.castShadow = m.userData.shadow && shadows(); m.receiveShadow = m.material !== M.mats.glazing; } };
@@ -162,7 +175,7 @@ export default {
     let near = [];
     const Bn = new Builder();
     const outN = {};
-    const tasks = [...stationTasks(Bn, D, env, 'near', outN), () => buildCanopies(Bn, D, 'near'), () => buildSigns(Bn, D, outN.hallSigns, outN.G), () => buildInterior(Bn, D)];
+    const tasks = [...stationTasks(Bn, D, env, 'near', outN), () => buildCanopies(Bn, D, 'near'), () => buildSquare(Bn, env, 'near'), () => buildSigns(Bn, D, outN.hallSigns, outN.G), () => buildInterior(Bn, D)];
     let nearStarted = false, disposed = false, pbrStarted = false;
     const buildNear = async () => {
       nearStarted = true;
@@ -195,7 +208,7 @@ export default {
     // LOD switch: distance from the camera to the footprint (station frame rectangle incl. the hall)
     const cam = new THREE.Vector3();
     let isNear = false, clockT = 0, frames = 0;
-    const box = { u0: -70, u1: 290, v0: -12, v1: 84 };
+    const box = { u0: -70, u1: 290, v0: -48, v1: 84 };     // (with the square in front)
     ctx.heroGare = stats;
     const countCalls = () => { stats.drawCalls = (isNear ? near : far).length; };
     countCalls();
@@ -210,7 +223,8 @@ export default {
         const du = Math.max(box.u0 - u, 0, u - box.u1), dv = Math.max(box.v0 - v, 0, v - box.v1);
         const d = Math.hypot(du, dv, Math.max(0, cam.y - 480));
         const want = near.length ? (isNear ? d < NEAR_DIST + HYST : d < NEAR_DIST) : false;
-        if (want !== isNear) { isNear = want; nearGroup.visible = isNear; farGroup.visible = !isNear; countCalls(); }
+        if (want !== isNear) { isNear = want; nearGroup.visible = wet.visible = isNear; farGroup.visible = !isNear; countCalls(); }
+        if (isNear) poolTick(ctx.time);
         clockT += dt || 0;
         if (M.clock && clockT > 30) { clockT = 0; if (d < 600) M.clock.draw(); }
       },
@@ -219,8 +233,9 @@ export default {
         const k = ctx.cameraCeilings?.indexOf(ceiling) ?? -1;
         if (k >= 0) ctx.cameraCeilings.splice(k, 1);
         if (typeof offQuality === 'function') offQuality();
-        scene.remove(root);
-        for (const m of [...far, ...near]) m.geometry.dispose();
+        scene.remove(root, wet);
+        for (const m of [...far, ...near, ...wet.children]) m.geometry.dispose();
+        for (const m of wet.children) m.material.dispose();
         for (const m of Object.values(M.mats)) { m.userData.disposed = true; m.dispose(); }
         for (const t of M.textures) t.dispose();
       },

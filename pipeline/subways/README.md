@@ -23,6 +23,7 @@ ends (straight), widths (the opening's or the map's), heights (2.3 to 2.5 m), ti
 | 126785734 | Place du Tunnel to Riponne | (122, -1255) 514.9 · (179, -1251) 516.15 | wall · wall | through, 56 m |
 | 44180386, 44660100 | Gare, western subway | stair (-415, -383) 445.95, ramp (-408, -382) 446.0 · half way up the wall over the Rue du Simplon (-442.5, -243) 443.5, on to the footbridge of 2025 and its stairs | nothing · nothing · house front | through, 142 m; stair and ramp in the north are new. The floor at 443.5 is not measured: the stairs to the platforms and those of the footbridge are as long as that takes |
 | 26367627 ... 637107274, 1224458670 | Gare, central subway | stair 445.75 · Place des Saugettes (-308.5, -226) 439.35, under the canopy of `src/world/simplon/` | recess · wall behind a bank | through, 134 m, 35 steps inside, beside the last 26 an escalator (drawn only); its own way to the lift (-304, -225). The stairs up to the platforms and the lift itself are not built |
+| 329876641 | Flon, between the two yards (`flon-weg`) | (-287, -733) 476.2, foot of 26 steps · (-289, -727) 476.3 | shut · shut | through, 6 m; width and height of the inside are guesses |
 | 61189066 | Riponne, garden court | stair 61189065 501.4 · court 501.0 | recess · wall | through, 3 m |
 | 688002505 | Jordils, ramp to the m2 | station 393.0 · Avenue d'Ouchy (-476, 511) 395.05 | shut · house front | through, 33 m |
 | 1223205797 | Vennes | stair 488.05 · street 485.15 | recess · nothing | through, 6 m, 17 steps |

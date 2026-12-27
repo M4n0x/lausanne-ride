@@ -20,7 +20,7 @@ pieces; a piece within max(half width + 0.6, 1.7) m of any non-tunnel way, or 1.
 So is a piece that runs along the foot of a retaining wall, or behind one that has a parapet of its own (`is_retaining`, w15):
 OSM maps those walls a metre off, and they stood there twice. Re-run when docks.json or walls.json.gz changes too.
 
-`clear.json`: [x, z] spots where the robot cyclist still got stuck on a prop; 2.5 m around each is kept empty.
+`clear.json`: [x, z] spots where the robot cyclist still got stuck on a prop; 2.5 m around each is kept empty. Also the way in of the Royal Savoy (no lamp, no stop in it).
 
     .venv/bin/python pipeline/props/textures.py   # CC0 ambientCG sets -> public/data/materials/props-*
 
@@ -81,8 +81,9 @@ After a change: `build.py`, the bushes, `guards.mjs`, then the people, in the or
 ## Edges by hand (`edges.json`, w19)
 
 Railings, chain-link fences and hedges along the edge of a pavement or a yard, traced on the laser points (0.5 to 1.3 m over the ground); what each is made of: free street photos.
-`kind` is `railing`, `chainlink` or `hedge`, `h` its height, `w` a hedge's width, `p` its points. `build.py` adds railings and chain-link to `fences` (chain-link: height + 10 m, i.e. 100 in
-the file, `CHAINLINK` in `src/world/props/format.js`); they are not cut at trunks, but stop at a way (`stats.edges_m_on_a_way`). The hedges go to `grass/build_mask.py`, which
+`kind` is `railing`, `chainlink`, `balustrade` (stone: Esplanade de Montbenon), `none` (draws nothing, only takes away what the map or the laser puts within 0.7 m: the way in of the Royal Savoy, whose railing is part of its model) or `hedge`, `h` its height, `w` a hedge's width, `p` its points. `build.py` adds railings and chain-link to `fences` (chain-link: height + 10 m, i.e. 100 in
+the file, `CHAINLINK` in `src/world/props/format.js`; a balustrade: + 30 m, `BALUSTRADE`; its piers divide each line into even bays of about 4.5 m) and takes away any other
+railing within 0.7 m of them; they are not cut at trunks, but stop at a way (`stats.edges_m_on_a_way`). The hedges go to `grass/build_mask.py`, which
 drops what other hedges it finds within 1 m of them.
 
 ## Railings by rule (`guards.mjs`, w19)
@@ -93,6 +94,7 @@ end of `rebuild.sh city`, reads the finished world and writes its railings to th
 A height of 200 + h (`HUNG`) is a railing on the outer face of a wall whose top is all path: it stands on the higher ground beside it.
 Checked against the unfiltered laser of 2025: something stands on 60 % of the edges it closes, on 67 % of those that had a guard already, on 26 % of a line 1.5 m further in: about 84 % right.
 Nothing tells a hedge from a railing here: where the laser shows plants (about a fifth of the length) the game has a railing too.
+No railing beside another one: a piece all of which has a railing within 0.5 m on its own level is left out; one that goes on past the end of a railing closes a gap and stays.
 Before that, a mapped railing whose line runs just outside the wall it crowns goes from the foot of that wall to its top (`crowns`).
 
 `guards.json`: `none` = places where it must not put one, `open` = edges over 3 m it cannot close, with the reason. `test/guards.test.js` allows no others.
@@ -101,7 +103,7 @@ Before that, a mapped railing whose line runs just outside the wall it crowns go
 
     .venv/bin/python -W ignore pipeline/props/objects.py <answer.json>   # Overpass answer to its QUERY -> objects.json (only when the map is new)
 
-`objects.json`: [kind, x, z, OSM id] of cash machines, taxi ranks, car sharing, charging posts, pumps, repair stands, newspaper and dog bag boxes, signposts, lift gates, gates, cycle barriers,
+(Taken out by hand: the gates 12817107927 and 12817107941, the lift gates of the Royal Savoy, which its model has.) `objects.json`: [kind, x, z, OSM id] of cash machines, taxi ranks, car sharing, charging posts, pumps, repair stands, newspaper and dog bag boxes, signposts, lift gates, gates, cycle barriers,
 blocks, bollards, toilets (a WC sign only), what hangs indoors left out. `build.py` calls `place()`: what hangs on a wall goes to the nearest drawn wall (`wall_spots.mjs`), beside doors and shop
 windows; what stands goes to the nearest free ground, off kerbs, bays, parked cars, garage gates and doors; what would end up in a landmark or behind a drawn wall is dropped (`in_solid.mjs`, reads the finished
 world: on a first build without buildings it lets everything pass). Counts: `stats.objectsNoRoom`, `stats.objectsMoved` (over 2 m from the map).

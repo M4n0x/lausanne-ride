@@ -9,8 +9,8 @@ can tell gravel from asphalt: single footways without a surface in the map are j
 Tone: the photo in the sun, without cars and green, against the median of all carriageways (0.20 in the game); one tone from joint to joint.
 
 In the file: `ways`: { way: [left, right] }, each side the stretches from the start of the way on, "<surface><tone><up to m>…", the last without its end:
-surface G gravel, P slabs, S setts, none = asphalt; tone a = not measured, b … p = 0.66 … 1.75 times the carriageways, 7 % a step. `foot`: { way: the same for a
-path of its own }; `guess`: ways without a surface in the map: what the photo shows; `corners`, `islands`: one after the other as in the survey."""
+surface G gravel, P slabs, S setts, none = asphalt; tone a = not measured, b … u = 0.66 … 2.48 times the carriageways, 7 % a step (above p only gravel). `foot`: { way:
+the same for a path of its own, and for a drive of gravel }; `guess`: ways without a surface in the map: what the photo shows; `corners`, `islands`: one after the other as in the survey."""
 import argparse
 import json
 import math
@@ -21,14 +21,17 @@ import sys
 import numpy as np
 from scipy.spatial import cKDTree
 
+import older
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))
 TABLE = os.path.join(HERE, 'pavements.json')
 ASPHALT, SLABS, SETTS, GRAVEL = '', 'P', 'S', 'G'
 OF = {'sett': SETTS, 'cobblestone': SETTS, 'unhewn_cobblestone': SETTS, 'paving_stones': SLABS, 'concrete:plates': SLABS, 'stone': SLABS,
       'grass_paver': SLABS, 'stepping_stones': SLABS, 'gravel': GRAVEL, 'fine_gravel': GRAVEL, 'compacted': GRAVEL, 'pebblestone': GRAVEL}
-STEP, MID, LEVELS = 0.07, 7, 15                 # a tone is exp(STEP x (level - MID)) times the carriageways'
+STEP, MID, LEVELS = 0.07, 7, 20                 # a tone is exp(STEP x (level - MID)) times the carriageways'
 LEAST, MOST = math.log(.7), math.log(1.5)       # beyond: an eave, a car, a white line, the rim of a shadow
+PALEST = math.log(2.5)                          # gravel: half of it is more than 1.7 times as pale as the carriageways
 WALKS = ('footway', 'path', 'pedestrian', 'cycleway')
 # read by eye off the photo where the map is silent: { way: (left, right) }, None = as the rule says
 SEEN = {
@@ -37,6 +40,8 @@ SEEN = {
     37042420: (SETTS, SETTS), 591815519: (SETTS, None), 31694005: (SETTS, None),            # Rue Pépinet, Rue de la Grotte
     550675155: (SETTS, None), 238239023: (SETTS, None),                                     # Place Saint-François, at the church
 }
+# paths of their own, read by eye: { way: as in `foot` }. The map says setts, they are the same small pale pavers as the terrace they cross
+PATHS = {339247313: 'Pp', 1024238811: 'Pp'}      # Olympic park, the terrace of the kiosk and the canal (w19)
 
 
 def lin(c):
@@ -112,9 +117,9 @@ def text(runs):
 
 def measure(folder):
     ways = json.load(open(os.path.join(ROOT, 'public', 'data', 'roads', 'roads.json')))['ways']
-    osm = {e['id']: e.get('tags', {}) for e in json.load(open(os.path.join(ROOT, 'data-raw', 'osm', 'osm.json')))['elements'] if e['type'] == 'way'}
+    osm = {e['id']: e.get('tags', {}) for e in older.elements(json.load(open(os.path.join(ROOT, 'data-raw', 'osm', 'osm.json')))['elements']) if e['type'] == 'way'}
     survey, T = json.load(open(os.path.join(HERE, 'street_survey.json'))), Tones(folder)
-    ours = set(json.load(open(TABLE))['guess']) if os.path.exists(TABLE) else set()     # (build_roads.py puts those into roads.json)
+    ours = json.load(open(TABLE))['guess'] if os.path.exists(TABLE) else {}      # (build_roads.py puts those into roads.json; a guess once made stays: the rule's line moves a little with every way)
     said = lambda w: osm.get(w['id'], {}).get('footway:surface') or osm.get(w['id'], {}).get('surface')    # noqa: E731
     streets = [w for w in ways if w.get('e') and not w['bridge'] and not w['tunnel']]
     walks = [w for w in ways if w['kind'] in WALKS and w.get('footway') != 'crossing' and not w['bridge'] and not w['tunnel'] and not w.get('area')]
@@ -242,7 +247,8 @@ def measure(folder):
 
     # paths of their own
     F = []
-    for w in walks:
+    drives = [w for w in ways if w['kind'] in ('service', 'track') and OF.get(w.get('surface')) == GRAVEL and not w['bridge'] and not w['tunnel'] and not w.get('area')]
+    for w in walks + drives:
         s, x, z, u = along(w['pts'], .5)
         if not len(s):
             continue
@@ -251,7 +257,7 @@ def measure(folder):
         lit = sun.sum() + green.sum()
         F.append((w, said(w) or (None if str(w['id']) in ours else w['surface']), float(np.median(y[sun])) if sun.sum() > 10 else None, float(np.median(warm[sun])) if sun.sum() > 10 else 0, green.sum() / max(1, lit), float(s[-1])))
     feat = lambda r: [math.log(r[2] / .25), r[3], min(r[4], .6)]    # noqa: E731
-    known = [r for r in F if r[2]]
+    known = [r for r in F[:len(F) - len(drives)] if r[2]]
     A, G = (np.array([feat(r) for r in known if OF.get(r[1], ASPHALT if r[1] == 'asphalt' else None) == k]) for k in (ASPHALT, GRAVEL))
     pull = np.linalg.solve(np.cov(A.T) + np.cov(G.T), G.mean(0) - A.mean(0))
     line = float(np.percentile(A @ pull, 89))
@@ -259,9 +265,9 @@ def measure(folder):
     for w, m, y, *_ , length in (r for r in F):
         r = (w, m, y, *_, length)
         if not m and w['kind'] == 'footway':
-            m = 'fine_gravel' if y and w.get('footway') != 'sidewalk' and np.dot(feat(r), pull) >= line else 'asphalt'
+            m = 'fine_gravel' if (ours[str(w['id'])] == GRAVEL if str(w['id']) in ours else y and w.get('footway') != 'sidewalk' and np.dot(feat(r), pull) >= line) else 'asphalt'
             out['guess'][str(w['id'])] = GRAVEL if m == 'fine_gravel' else 'A'
-        if y and LEAST < math.log(y / T.street) < MOST:
+        if y and LEAST < math.log(y / T.street) < (PALEST if OF.get(m) == GRAVEL else MOST):
             out['foot'][str(w['id'])] = OF.get(m, ASPHALT) + chr(97 + T.level(y))
 
     # corners take what the pavement beside them has; islands: a mapped one within 2 m, and the photo
@@ -281,6 +287,7 @@ def measure(folder):
         y, _, sun, _ = T.at(x - uz * a + ux * b, z + ux * a + uz * b)
         d, i = tree3.query([x + ux * long / 2, z + uz * long / 2])
         out['islands'].append((OF.get(isles[i][1], ASPHALT) if d < 2.5 + long / 2 else ASPHALT) + (chr(97 + T.level(float(np.median(y[sun])))) if sun.sum() > 12 and LEAST < math.log(np.median(y[sun]) / T.street) < MOST else 'a'))
+    out['foot'].update({str(k): v for k, v in PATHS.items()})
     return out, metres
 
 
@@ -295,9 +302,10 @@ def packed(recs):
     usual = lambda c: c == 'a' or len(c) == 1 and abs(ord(c) - 97 - MID - 1) <= 2    # noqa: E731
     bridged = {w['id'] for w in recs if w['bridge']}
     isles = [q[0] for q in json.load(open(os.path.join(HERE, 'street_survey.json')))['islands']]
-    foot = {k: c for k, c in d['foot'].items() if k in by and c[0] != GRAVEL and not usual(c)}
+    foot = {k: c for k, c in d['foot'].items() if k in by and c != GRAVEL + 'a' and not usual(c)}
     return {'ways': {k: v for k, v in d['ways'].items() if k in by and any(s not in ('', 'a') for s in v)}, 'foot': foot,
-            'corners': d['corners'], 'islands': ' '.join(c for c, w in zip(d['islands'].split(), isles) if w not in bridged)}
+            'corners': d['corners'], 'islands': ' '.join([c for c, w in zip(d['islands'].split(), isles) if w not in bridged]
+                                                         + [q['paved'] for q in json.load(open(os.path.join(HERE, 'roundabouts.json')))['islands'] if 'paved' in q])}
 
 
 if __name__ == '__main__':

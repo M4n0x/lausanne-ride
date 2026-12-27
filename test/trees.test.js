@@ -8,7 +8,7 @@ import { CollisionWorld } from '../src/physics/collision.js';
 import { registerColliders as buildings } from '../src/world/buildings/colliders.js';
 import { registerColliders } from '../src/world/trees/colliders.js';
 import { loadExclusions } from '../pipeline/trees/exclusions.mjs';
-import { parseTrees, SPECIES_COUNT, TREES_FILE } from '../src/world/trees/format.js';
+import { parseTrees, SPECIES_COUNT, TREES_FILE, TYPE } from '../src/world/trees/format.js';
 import { inside } from '../src/world/hero-flon/kit.js';
 import { pieces, edgeGap } from './spans.js';
 import { parapets, atParapet } from '../src/world/shore/layout.js';
@@ -195,6 +195,24 @@ test('models: flared foot, bark coordinates on wood, triangle budget', async () 
   }
 });
 
+test('models: from 60 m on a spruce and a cedar still hide their stem (w20: a tuft of leaves on a bare pole)', async () => {
+  const { createModels, VARIANTS } = await import('../src/world/trees/geometry.js'), mid = createModels(1);
+  for (const [type, from, share] of [[TYPE.SPRUCE, 0.15, 0.93], [TYPE.CEDAR, 0.3, 0.75]]) for (let v = 0; v < VARIANTS; v++) {
+    const g = mid[type * VARIANTS + v], p = g.attributes.position, I = g.index.array, T = [];
+    for (let t = 0; t < I.length; t += 3) if (g.attributes.leaf.getX(I[t]) > 0) T.push([0, 1, 2].flatMap((k) => [p.getX(I[t + k]), p.getY(I[t + k]), p.getZ(I[t + k])]));
+    let hid = 0, n = 0;
+    for (let a = 0; a < 2 * Math.PI; a += Math.PI / 6) for (let y = from; y < 0.94; y += 0.01) {          // from the stem outwards: is there a bough before it?
+      const c = Math.cos(a), s = Math.sin(a); n++;
+      hid += T.some(([ax, ay, az, bx, by, bz, dx, dy, dz]) => {
+        const side = (x, z) => x * s - z * c, q = [[side(ax, az), ay - y], [side(bx, bz), by - y], [side(dx, dz), dy - y]];
+        const w = [0, 1, 2].map((k) => q[(k + 1) % 3][0] * q[(k + 2) % 3][1] - q[(k + 2) % 3][0] * q[(k + 1) % 3][1]), all = w[0] + w[1] + w[2];
+        return Math.abs(all) > 1e-9 && w.every((u) => u / all >= 0) && (w[0] * (ax * c + az * s) + w[1] * (bx * c + bz * s) + w[2] * (dx * c + dz * s)) / all > 0;
+      }) ? 1 : 0;
+    }
+    assert.ok(hid / n > share, `species ${type}, variant ${v}: ${(100 * hid / n).toFixed(0)} % of the stem hidden`);
+  }
+});
+
 test('viewOrders: every order holds the same triangles, whole leaf cards, those on the camera\'s side first', async () => {
   const { createModels, viewOrders, sideOf, SIDES } = await import('../src/world/trees/geometry.js');
   const models = createModels(0);
@@ -214,4 +232,29 @@ test('viewOrders: every order holds the same triangles, whole leaf cards, those 
     }
   }
   assert.equal(sideOf(1, -1e-9), 0);
+});
+
+test('trees: those planted by hand with a height stand there as high as that (w20: the wooded bank at the Chemin des Epinettes was bald)', () => {
+  const want = JSON.parse(fs.readFileSync(new URL('../pipeline/trees/planted.json', import.meta.url))).filter((p) => p.h);
+  assert.ok(want.length >= 17);
+  const none = want.filter((p) => !trees.some((t) => Math.hypot(t.x - p.x, t.z - p.z) < 4 && t.height > p.h - 1.5));
+  assert.deepEqual(none.map((p) => `(${p.x}, ${p.z})`), []);
+});
+
+test('a raised crown takes its boughs along: none hangs from the foot of the trunk like a hammock (w20)', async () => {
+  const { createModels, leafBottom } = await import('../src/world/trees/geometry.js'), { LIFT } = await import('../src/world/trees/format.js');
+  const near = createModels(0), per = near.length / LIFT.length;
+  LIFT.forEach((base, l) => {
+    if (!base) return;
+    for (let k = 0; k < per; k++) {
+      const g = near[l * per + k], p = g.attributes.position, leaf = g.attributes.leaf, plain = near[k].attributes.position;
+      if (leafBottom(near[k]) >= base) continue;
+      let low = 1, stretch = 0;
+      for (let i = g.userData.stem; i < p.count; i++) if (leaf.getX(i) < 0) low = Math.min(low, p.getY(i));
+      const I = g.index.array;
+      for (let t = 0; t < I.length; t += 3) if (I[t] >= g.userData.stem && leaf.getX(I[t]) < 0) for (const [a, b] of [[I[t], I[t + 1]], [I[t + 1], I[t + 2]]]) stretch = Math.max(stretch, Math.abs(p.getY(a) - p.getY(b)) - Math.abs(plain.getY(a) - plain.getY(b)));
+      assert.ok(low > base - 0.12, `model ${k} raised to ${base}: a bough starts at ${low.toFixed(3)}`);
+      assert.ok(stretch < 0.02, `model ${k} raised to ${base}: a bough is drawn out by ${stretch.toFixed(3)} of the tree's height`);
+    }
+  });
 });

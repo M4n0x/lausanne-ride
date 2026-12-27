@@ -2,8 +2,8 @@
 // bike of bike-model.js, with a fitted helmet and backpack. Owner: people agent.
 //
 // Skinned meshes on one skeleton of 56 bones: body (own material: photographed colour + normal map), backpack (the bike's
-// cloth material) and helmet (its clear-coated paint). In first person a fourth takes their place, what one sees of oneself
-// (data.js, ownView); the three then only cast their shadow, a whole person's. They exist from the start with one empty triangle, so their
+// cloth material) and helmet (its clear-coated paint). Looking ahead in first person a fourth takes their place, what one then sees of
+// oneself (data.js, ownView); their shadow stays a whole person's. They exist from the start with one empty triangle, so their
 // programs compile with the scene. public/data/rider/rider.bin.gz loads after `ready`; worker.js unpacks it and
 // compresses the textures; then one upload per frame, and the stand-in body gives way in a single frame. If anything
 // fails, the stand-in stays.
@@ -36,15 +36,21 @@ export function createRider(THREE, { parent, cloth, paint, setRider, swap }) {
   };
   const body = make('rider-body', material, false), pack = make('rider-pack', cloth, true), helmet = make('rider-helmet', paint, true);
   const own = make('rider-own', material, false), meshes = [body, pack, helmet, own];
+  let disposed = false, renderer = null, solver = null, queue = [], fp = false, eye = null, inside = false, headless = Infinity, worker = null;
+  // Who looks decides what is drawn (w20): the player's own camera, while it looks out of the person's eyes, sees them without head and helmet; looking
+  // ahead it stands a little behind the eyes, `inside` the chest, and sees `own`, forearms, hands and legs. The sun and the lake's
+  // mirror always see the whole person (before, their shadow was that of two arms and two legs with light between them).
   own.castShadow = own.visible = false;
-  const away = () => fp && self.on;
-  for (const m of [body, pack, helmet]) {
-    m.onBeforeShadow = () => { if (away()) m.geometry.setDrawRange(0, Infinity); };
-    m.onAfterShadow = () => { if (away()) m.geometry.setDrawRange(0, 0); };
+  const mine = (camera) => fp && (!eye || camera === eye);
+  for (const mesh of [body, pack, helmet]) {
+    mesh.onBeforeRender = (r, scene, camera) => {
+      renderer = r;
+      mesh.geometry.setDrawRange(0, !mine(camera) ? Infinity : inside || mesh === helmet ? 0 : mesh === body ? headless : Infinity);
+    };
+    mesh.onBeforeShadow = () => mesh.geometry.setDrawRange(0, Infinity);
   }
+  own.onBeforeRender = (r, scene, camera) => own.geometry.setDrawRange(0, mine(camera) ? Infinity : 0);
   const ELBOW = 0.02, elbow = new THREE.Vector3(), wrist = new THREE.Vector3(), arms = []; // m the closed end stands out over the joint
-  let disposed = false, renderer = null, solver = null, queue = [], fp = false, worker = null;
-  body.onBeforeRender = (r) => { renderer = r; };
 
   const self = {
     on: false, meshes, material, stats: { triangles: 0, state: 'waiting' },
@@ -58,12 +64,8 @@ export function createRider(THREE, { parent, cloth, paint, setRider, swap }) {
         bones[n + k].matrixWorld.makeScale(1e-4, 1e-4, 1e-4).setPosition(elbow.addScaledVector(wrist.sub(elbow).normalize(), -ELBOW));
       });
     },
-    setFirstPerson(v) {
-      fp = v;
-      if (!self.on) return;
-      for (const m of [body, pack, helmet]) m.geometry.setDrawRange(0, fp ? 0 : Infinity);
-      own.visible = fp;
-    },
+    /** `camera`: the one that looks out of the person's eyes (none given: every camera does); `chest`: it stands in the chest, not in the head */
+    setFirstPerson(v, camera = null, chest = false) { fp = v; eye = camera; inside = v && chest; own.visible = self.on && inside; },
     /** Parsed file → geometry and skeleton, without textures (tests, viewers). */
     setModel(R) {
       solver = setRider(R.rest);
@@ -83,13 +85,14 @@ export function createRider(THREE, { parent, cloth, paint, setRider, swap }) {
         mesh.bind(skeleton, new THREE.Matrix4());
         self.stats.triangles += G.index.length / 3;
       }
+      headless = R.body.headless;
       const g = new THREE.BufferGeometry();
       for (const name of Object.keys(R.body.attributes)) g.setAttribute(name, name === 'skinIndex' ? new THREE.BufferAttribute(R.body.own.skinIndex, 4) : body.geometry.getAttribute(name));
       g.setIndex(new THREE.BufferAttribute(R.body.own.index, 1));
       own.geometry.dispose(); own.geometry = g; own.bind(skeleton, new THREE.Matrix4());
     },
     show() {
-      swap(); self.on = true; self.stats.state = 'on'; self.setFirstPerson(fp);
+      swap(); self.on = true; self.stats.state = 'on'; own.visible = inside;
     },
     dispose() {
       disposed = true; worker?.terminate();

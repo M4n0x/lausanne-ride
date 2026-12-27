@@ -6,7 +6,8 @@
    "key": "museum",
    "name": "Musée Olympique",
    "ids": [
-    2540
+    2540,
+    2640
    ],
    "nearDist": 230,
    "frame": {

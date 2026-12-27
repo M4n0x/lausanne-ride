@@ -25,9 +25,11 @@ test('of every kind most of what the map has is there', () => {
   assert.ok(data.meters.length >= 20 && data.postboxes.length >= 57, `${data.meters.length} pay machines, ${data.postboxes.length} post boxes`);
 });
 
-test('each stands near its place on the map', () => {
+test('each stands near its place on the map, or right where it was put by hand (places.json)', () => {
+  const placed = JSON.parse(read('pipeline/props/places.json'));
   const far = { taxiSign: 9, carShareSign: 7, wcSign: 7, cashMachine: 7.3, defibBox: 6.3 };
   for (const p of things.filter((q) => q.kind !== 'carParkSign')) {
+    if (placed.some((q) => q.k === p.kind && Math.hypot(q.x - p.x, q.z - p.z) < 0.02)) continue;
     const d = Math.min(...mapped.filter((q) => q[0] === p.kind).map((q) => Math.hypot(q[1] - p.x, q[2] - p.z)));
     assert.ok(d < (far[p.kind] ?? 6) + 0.1, `${p.kind} at ${p.x}, ${p.z}: ${d.toFixed(1)} m off`);
   }

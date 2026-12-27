@@ -10,6 +10,8 @@
 
 export const KIND = { none: 0, grass: 1, bed: 2, loose: 3, soil: 4, asphalt: 5, paving: 6 };
 export const TILE_M = 125;
+/** Meshes of the roads layer that take the blades away: the streets, and (w19) the bodies built of stone and concrete: the treads and landings of the stairs. */
+export const WIPES = /^roads:(tile|structures)/;
 export const WINDOW = 245.76, TEXELS = 1536, SHIFT = 12.8;    // m, texels, m (a whole number of texels: edges stand still)
 const X0 = -1250, Z0 = -1500, COLS = 20, ROWS = 24, STEP = 0.1;
 
@@ -107,10 +109,19 @@ export const coverPicture = (ctx) => (ctx.coverPicture ??= { uCovCol: { value: n
 
 /** (w19) The colours of ground painted by hand: the bands and circles on the Place de la Riponne (pipeline/cover/riponne.json), sRGB. */
 export const PAINTS = [[38, 134, 190], [92, 184, 224], [146, 214, 190], [198, 208, 146], [224, 233, 192]];
+/** (report 113) Warm grey-brown asphalt: the colour that marks its pieces (sRGB), what it throws back, the same for the flush stone lines in it (`line`, `stone`), where such pieces lie (x0, z0, x1, z1: the street shader looks nowhere else). */
+export const WARM_ASPHALT = { rgb: [150, 132, 112], albedo: [0.42, 0.342, 0.262], line: [214, 200, 172], stone: [0.66, 0.6, 0.49], box: [-465, 262, -378, 345] };
 const paint3 = (c) => `vec3(${c.map((v) => (v / 255).toFixed(4)).join(', ')})`;
 /** coverPaint(cs, px): colour of the paint (sRGB) and how much of it lies here, from a colour of that picture and the metres per pixel. The picture has
  *  16 cm texels: close by, its soft edges are read as so much paint on so much stone and cut where half is paint, as sharp as the screen shows it. */
 export const PAINT_GLSL = /* glsl */`
+// (report 113) asphalt mixed with brown stone: the drive of the Royal Savoy (pipeline/cover/savoy.json has pieces of exactly this colour). How much of it lies here; its albedo.
+const vec3 WARM_ASPHALT = vec3(${WARM_ASPHALT.albedo.map((v) => v.toFixed(3)).join(', ')});
+const vec3 WARM_STONE = vec3(${WARM_ASPHALT.stone.map((v) => v.toFixed(3)).join(', ')});
+// how far cs is on the way from that asphalt to the stone lines in it (0 to 1), and how much of either lies here
+float warmStep(vec3 cs) { const vec3 a = ${paint3(WARM_ASPHALT.rgb)}, d = ${paint3(WARM_ASPHALT.line)} - a; return clamp(dot(cs - a, d) / dot(d, d), 0.0, 1.0); }
+float coverWarm(vec3 cs) { const vec3 a = ${paint3(WARM_ASPHALT.rgb)}, d = ${paint3(WARM_ASPHALT.line)} - a; return 1.0 - smoothstep(0.012, 0.024, distance(cs, a + d * warmStep(cs))); }
+vec3 warmGround(vec3 cs, float px) { float e = clamp(px * 3.0, 0.08, 0.4); return mix(WARM_ASPHALT, WARM_STONE, smoothstep(0.6 - e, 0.6 + e, warmStep(cs))); }
 vec4 coverPaint(vec3 cs, float px) {
   float hi = max(max(cs.r, cs.g), cs.b), sat = (hi - min(min(cs.r, cs.g), cs.b)) / max(hi, 1e-3);
   if (sat < 0.09 || cs.g + 0.004 < cs.r || hi < 0.6) return vec4(0.0);   // stone, brick, asphalt: nearly everywhere
@@ -149,6 +160,11 @@ export class GroundCover {
     Object.assign(this.wipe.uniforms, { uHeight: { value: this.height }, uHf: { value: new THREE.Vector3(hf.x0, hf.z0, hf.res) } });
     this.scenes = [new THREE.Scene(), new THREE.Scene()];
     for (const s of this.scenes) s.matrixWorldAutoUpdate = false;
+    // (w20) where no piece lies the colour picture holds a middling grey-brown (no blades): out of black, its soft edges drew a dark line round every yard
+    this.bare = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('xz', new THREE.BufferAttribute(new Float32Array([-1, -1, 3, -1, -1, 3]), 2)).setIndex([0, 1, 2]),
+      raw('in vec2 xz; void main() { gl_Position = vec4(xz, 0.0, 1.0); }', 'precision highp float; out vec4 c; void main() { c = vec4(0.45, 0.43, 0.40, 0.0); }', { blending: THREE.NoBlending }));
+    this.bare.frustumCulled = false; this.bare.renderOrder = -1;
+    this.scenes[1].add(this.bare);
     this.camera = new THREE.OrthographicCamera();                 // (the shaders place everything themselves)
   }
 
@@ -178,7 +194,8 @@ export class GroundCover {
     if (!root) return;
     this.roads = [];
     root.traverse((o) => {
-      if (!o.isMesh || !/^roads:tile/.test(o.name)) return;
+      if (!o.isMesh || !WIPES.test(o.name)) return;
+      if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();      // (only what lies in the picture is drawn)
       const m = new this.ctx.THREE.Mesh(o.geometry, this.wipe);
       m.frustumCulled = false; m.renderOrder = 1; m.userData.box = o.geometry.boundingBox;
       this.scenes[1].add(m); this.roads.push(m);
@@ -224,6 +241,6 @@ export class GroundCover {
   dispose() {
     for (const t of this.targets) t.dispose();
     for (const pair of this.meshes.values()) for (const m of pair || []) m.geometry.dispose();
-    this.paint.dispose(); this.wipe.dispose(); this.height.dispose();
+    this.paint.dispose(); this.wipe.dispose(); this.height.dispose(); this.bare.geometry.dispose(); this.bare.material.dispose();
   }
 }

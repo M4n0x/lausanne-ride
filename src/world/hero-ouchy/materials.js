@@ -11,6 +11,7 @@
 import { loadPbrSet } from '../../core/pbr.js';
 import { PATTERNS } from './build.js';
 import { hash } from './geom.js';
+import { glassShader } from '../hero-palud/glass.js';
 
 const PAT_W = 64, PAT_H = 128;
 
@@ -22,8 +23,8 @@ export function patternPixels() {
   const data = new Uint8Array(PAT_W * PAT_H * PATTERNS.length * 4);
   const rnd = hash;
   // muted, weathered brick reds (not the bright glaze of a new tile), slate-black lozenges
-  const reds = ['#80463a', '#774034', '#894d3e', '#6d3a31', '#8d5443', '#7b4637', '#653630'].map(hex);
-  const darks = ['#2d2a2a', '#353031', '#262425'].map(hex);
+  const reds = ['#a05f4b', '#965542', '#a9654d', '#8d4c3c', '#ab6b53', '#9a5b48', '#864a3b'].map(hex);
+  const darks = ['#45434b', '#4d4a51', '#3c3a42'].map(hex);
   const browns = ['#4d3427', '#573b2c', '#432d22', '#5e4230'].map(hex);
   const yellows = ['#b3955a', '#a88a50', '#bb9f66'].map(hex);
   const greens = ['#4d5a42', '#566349'].map(hex);
@@ -31,15 +32,18 @@ export function patternPixels() {
   const plainR = ['#94614a', '#875642', '#9d6a50', '#7d5140', '#a27256', '#8c5d4a'].map(hex);
   const pick = (arr, i, j, k) => arr[Math.floor(rnd(i, j, k) * arr.length)];
   const zig = (i, period, amp) => { const m = ((i % period) + period) % period; return (Math.abs(m - period / 2) / (period / 2)) * amp; };
+  const castle = (i, j, band, h) => {
+    const a = j - band - 6 - zig(i, 16, h - 5), c = (((i + 8) % 16) + 16) % 16;
+    if ((j >= band && j < band + 1) || (j >= band + 2.5 && j < band + 4)) return pick(darks, i, j, 1);
+    if (a >= 0 && a < 4.5) return pick(darks, i, j, 2);
+    if (h > 15 && Math.abs(c - 8) / 2 + Math.abs(j - band - h * 0.42 - 6) / 2.5 < 1) return pick(darks, i, j, 3);
+    if (j === band + h + 5) return pick(darks, i, j, 4);
+    return pick(reds, i, j, 3);
+  };
   const fns = {
-    // château: red glazed tiles with a double dark zigzag (W) across the middle of each slope
-    chevron: (i, j) => {
-      const z = zig(i, 16, 11);
-      const a = j - 14 - z;
-      if ((a >= 0 && a < 3) || (a >= 6 && a < 9)) return pick(darks, i, j, 1);
-      if (j < 2) return pick(darks, i, j, 2);
-      return pick(reds, i, j, 3);
-    },
+    // château: red glazed tiles, two dark bands half way up, over them one bold dark zigzag with small lozenges in it (photos of 2014)
+    chevron: (i, j) => castle(i, j, 34, 21),
+    gate: (i, j) => castle(i, j, 17, 13),
     // keep: plain red below; above a dark double band, big nested lozenges, a second band and small lozenges
     // (av-ouchy-1, chateau-ouchy-1)
     keep: (i, j) => {
@@ -119,10 +123,10 @@ float hoAshlar(vec2 uv, float ch, float l0, float l1, float aa, out float joint)
   vec2 f = vec2(fract(x) * L, fract(uv.y / ch) * ch);
   vec2 e = min(f, vec2(L, ch) - f); // metres to the joints
   float dj = min(e.x, e.y);
-  float jw = 0.007 + aa * 0.5;
+  float jw = 0.005 + aa * 0.4;
   joint = 1.0 - smoothstep(jw, jw + max(aa, 0.004), dj);
   float fade = clamp(1.4 - aa * 30.0, 0.0, 1.0);
-  joint *= fade;
+  joint *= clamp(1.5 - aa * 20.0, 0.0, 1.0);
   // rock face: pillow bevel + lumpy noise
   vec2 id = vec2(bi, cr);
   float lump = hoFbm(uv * 7.0 + id * 3.3);
@@ -130,7 +134,7 @@ float hoAshlar(vec2 uv, float ch, float l0, float l1, float aa, out float joint)
   vec2 gd = vec2(e.x < e.y ? sign(f.x - L * 0.5) : 0.0, e.y <= e.x ? sign(f.y - ch * 0.5) : 0.0);
   float gl = 1.0 - smoothstep(0.0, 0.05, dj);
   hoG = (-gd * gl * 1.2 + (vec2(hoNoise(uv * 11.0 + id), hoNoise(uv * 11.0 + id + 5.0)) - 0.5) * 0.9) * fade;
-  float tint = 0.9 + 0.2 * hoHash(id + 0.7);
+  float tint = 0.86 + 0.28 * hoHash(id + 0.7);
   return tint * (0.92 + 0.16 * lump) * mix(1.0, 0.92, 1.0 - bev);
 }
 `;
@@ -204,15 +208,16 @@ export function createMaterials(ctx) {
         hoRough = 0.88; hoG = vec2(0.0);
         float m = 1.0; float joint = 0.0;
         vec3 grain = texture2D(tGrain, uv / 2.2).rgb / uGrainMean;
-        grain = mix(vec3(1.0), grain, 0.55);
+        grain = mix(vec3(1.0), grain, kind == 0 ? 0.16 : 0.55);
         if (kind == 0 || kind == 3) {
-          float ch = kind == 0 ? 0.33 : 0.42;
-          m = hoAshlar(uv, ch, kind == 0 ? 0.55 : 0.7, kind == 0 ? 1.15 : 1.5, aa, joint);
+          float ch = kind == 0 ? 0.235 : 0.42;
+          m = hoAshlar(uv, ch, kind == 0 ? 0.34 : 0.7, kind == 0 ? 0.8 : 1.5, aa, joint);
           diffuseColor.rgb *= m * grain;
           diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * (kind == 0 ? 0.74 : 0.6), joint);
           hoRough = 0.9;
         } else if (kind == 1) {
           vec3 t = texture2D(tRubble, uv / 3.0).rgb / uRubbleMean;
+          t = mix(min(t, vec3(1.25)), vec3(1.0), 0.2) * (0.84 + 0.32 * hoFbm(uv * 0.8 + 11.0)); // (the few white stones of the set repeat every 3 m)
           diffuseColor.rgb *= t;
           vec3 nm = texture2D(tRubbleN, uv / 3.0).xyz * 2.0 - 1.0;
           hoG = nm.xy * uRubbleN * 1.3;
@@ -283,6 +288,10 @@ export function createMaterials(ctx) {
           diffuseColor.rgb *= (0.9 + 0.2 * hoFbm(uv * vec2(0.6, 2.0))) * (1.0 + 0.2 * seam * fade);
           hoG.x = (fx < 0.275 ? 1.0 : -1.0) * seam * fade;
           hoRough = 0.5; hoMetal = 0.55;
+        } else if (kind == 4) { // planted flat roof: dry grass, moss, gravel
+          float g = hoFbm(uv * 0.55), f = hoNoise(uv * 9.0) * 0.6 + hoNoise(uv * 23.0) * 0.4;
+          diffuseColor.rgb *= mix(vec3(0.75, 0.72, 0.8), vec3(0.95, 1.15, 0.7), smoothstep(0.35, 0.65, g)) * (0.72 + 0.56 * f);
+          hoRough = 0.96;
         } else {
           float fx = fract(uv.x / 0.75) * 0.75;
           float rib = 1.0 - step(0.05, min(fx, 0.75 - fx));
@@ -296,89 +305,11 @@ export function createMaterials(ctx) {
   };
   roof.customProgramCacheKey = () => 'hero-ouchy-roof';
 
-  // glass: sky/env reflections (Fresnel) over an interior-mapped room behind each pane. The room is a box in the
-  // pane's own frame (width along the façade, storey height, depth into the building), ray-traced per fragment:
-  // back wall, side walls, wooden floor, lit ceiling, varied per room (hash), darker with depth. It is added as
-  // emission scaled by the transmitted part (1 − Fresnel) and by how clear the pane's vertex colour is (light
-  // curtains keep their colour). Vertical panes only: glass roofs and skylights stay plain reflective.
-  const glass = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.05, metalness: 0.0, side: THREE.DoubleSide, envMapIntensity: 1.6 });
+  // glass: the look of hero-palud/glass.js, one for all hand-made houses: a dim room behind every upright pane, some with curtains, the sky in
+  // the pane. It needs two more attributes (pane, room), which index.js adds. Glass roofs belong to `roof`.
+  const glass = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.07, metalness: 0.0, side: THREE.DoubleSide, envMapIntensity: 1.4 });
   glass.name = 'hero-ouchy:glass';
-  const glassU = { uInterior: { value: 0.24 } };
-  glass.userData.interior = glassU.uInterior;
-  glass.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, glassU);
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vHoWp;')
-      .replace('#include <project_vertex>', `#include <project_vertex>
-      {
-        vec4 hoW = vec4(transformed, 1.0);
-        #ifdef USE_BATCHING
-        hoW = batchingMatrix * hoW;
-        #endif
-        #ifdef USE_INSTANCING
-        hoW = instanceMatrix * hoW;
-        #endif
-        vHoWp = (modelMatrix * hoW).xyz;
-      }`);
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>
-      varying vec3 vHoWp; uniform float uInterior;
-      float hoH1(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
-      vec3 hoRoom(vec3 wp, vec3 N, vec3 V) {
-        vec3 T = normalize(cross(vec3(0.0, 1.0, 0.0), N));
-        const vec3 S = vec3(3.4, 3.3, 5.5); // room width, storey, depth
-        vec2 q = vec2(dot(wp, T), wp.y - 0.35) / S.xy;
-        vec2 cell = floor(q);
-        vec3 p = vec3(fract(q) * S.xy, 0.0);
-        vec3 d = vec3(dot(V, T), V.y, -dot(V, N));
-        d.z = max(d.z, 1e-3);
-        d.xy += vec2(1e-5);
-        vec2 tw = (step(0.0, d.xy) * S.xy - p.xy) / d.xy;
-        float tz = S.z / d.z;
-        float t = min(min(tw.x, tw.y), tz);
-        vec3 h = p + d * t;
-        float r = hoH1(vec3(cell, floor(dot(wp, N) * 0.5)));
-        float r2 = fract(r * 17.31);
-        vec3 wall = mix(vec3(0.55, 0.47, 0.37), vec3(0.66, 0.63, 0.56), r2);
-        if (r > 0.82) wall = vec3(0.45, 0.38, 0.30);
-        vec3 col;
-        if (t == tz) {
-          col = wall * 0.75;
-          // a picture or a doorway on the back wall
-          vec2 b = abs(h.xy - vec2(S.x * (0.3 + 0.4 * r2), 1.5));
-          if (b.x < 0.45 && b.y < 0.35) col = mix(vec3(0.25, 0.18, 0.12), vec3(0.5, 0.42, 0.3), r);
-        } else if (t == tw.x) {
-          col = wall * 0.6;
-        } else if (d.y < 0.0) {
-          float plank = step(0.04, fract(h.x * 5.0 + floor(h.z * 0.7) * 0.37));
-          col = mix(vec3(0.20, 0.12, 0.07), vec3(0.32, 0.21, 0.12), r2) * (0.8 + 0.2 * plank);
-        } else {
-          col = vec3(0.85, 0.82, 0.76);
-          float lamp = length(h.xz - vec2(S.x * 0.5, S.z * 0.45));
-          col += vec3(1.0, 0.8, 0.55) * 1.6 * smoothstep(0.5, 0.05, lamp) * step(0.45, r);
-        }
-        float lit = r < 0.2 ? 0.35 : 1.0;           // some rooms dark
-        float fall = mix(1.0, 0.4, clamp(h.z / S.z, 0.0, 1.0));
-        return col * lit * fall;
-      }`)
-      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-      {
-        vec3 hoN = normalize(inverseTransformDirection(normalize(vNormal), viewMatrix));
-        vec3 hoV = normalize(vHoWp - cameraPosition);
-        if (dot(hoN, hoV) > 0.0) hoN = -hoN;
-        float vert = 1.0 - smoothstep(0.3, 0.6, abs(hoN.y));
-        #ifdef USE_COLOR
-        float clear = 1.0 - smoothstep(0.06, 0.3, dot(vColor.rgb, vec3(0.333)));
-        #else
-        float clear = 1.0;
-        #endif
-        float cosT = clamp(-dot(hoN, hoV), 0.0, 1.0);
-        float fres = 0.04 + 0.96 * pow(1.0 - cosT, 5.0);
-        if (vert * clear > 0.001)
-          totalEmissiveRadiance += hoRoom(vHoWp, hoN, hoV) * uInterior * vert * clear * (1.0 - fres);
-      }`);
-  };
-  glass.customProgramCacheKey = () => 'hero-ouchy-glass-v2';
+  glassShader(glass);
   const paint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.0, side: THREE.DoubleSide });
   paint.name = 'hero-ouchy:paint';
 

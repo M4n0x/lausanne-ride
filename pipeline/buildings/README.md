@@ -180,7 +180,7 @@ defect in the raw mesh (~11 s). Run it on the mesh before and after any change h
   these rules replace the `add` entries with the ones of the new log, then run `node tools/robot.mjs --quick`.
 - **Colours.** `ERA_PALETTE` is mostly off-white, grey and pale beige, with single pink, ochre and salmon houses. One
   colour per real house (nearest GWR entry). In the old town `facade.js` splits long walls into houses; the first keeps
-  the pipeline's colour. `HOUSE_LOOKS` gives single houses their own colour, ground floor band and balconies.
+  the pipeline's colour. `HOUSE_LOOKS` gives single houses their own colour, ground floor band and balconies: one front (`line`) or all walls (`at`, a place in the house).
 - **Shops.** A shop goes to the nearest outside wall (planes inside a block do not count). A facade is a shop only if it faces a way (within 9 m, or within 20 m without a bank above 0.8 m).
   `shopfronts.mjs` applies the same test to the panels and prints the ones it drops.
 - **`ROOF_STRIPS`**: walkways on a roof that `roof_walkways()` cannot find by itself (the paved edge along the front of the
@@ -226,6 +226,31 @@ Three measured files, used by `build.py` (walls) and `shopfronts.mjs` (gates, do
 
 Both measuring scripts need the classified laser points (`LASER=<folder>`, as `overhangs.py`) and run only when the houses change; about 30 s each.
 Tests: `test/ground-floors.test.js`, `test/gates.test.js`.
+
+## Fronts under a terrace (wave 19, `podiums.py`)
+
+The laser calls a garden on a one-storey shop front "ground". The game made a terrace with a plain wall (`top-p…`) out of such places and put the shops of
+the storey below up on the garden (Avenue de la Gare 20 to 26). `podiums.json` lists the walls that are house fronts in reality:
+
+- `fronts`: `line` on the pavement (outside on the left of its direction as seen on the map from above with north up: a south front runs east to west), `roof` (laser), look, and bays: `bays`
+  one by one, or `bay` with `shops`, `doors` and `fill` for a row laid out by itself. Each has `why`, `source`, `guessed`.
+  `wall` instead of `line`: the line of the terrace's wall in `walls.json`, the front stands 30 cm before it. `rows`: windows of a storey above the shops, at one level.
+  `boards`: panels before the wall. Both for the shopping centre Rue de la Borde 3, two storeys high.
+- `houses`: lines that cut the wall of a merged block into its houses, each with its own look (`HOUSE_LOOKS` of `build.py`, and `panel`: painted fields between windows).
+
+A front is a strip of house 28 cm thick before the terrace's wall. That wall and the cut in the ground stay, so ground, roads and props need no new build. The strips come last:
+their numbers follow those of all other houses. `meta.json` `podiums` hands the bays on to `pipeline/signs/build.py` (a shop named there hangs in its bay and nowhere else)
+and to `shopfronts.mjs` (glass for the bays without a shop, doors). Houses, signs, houses, signs: the shop bays upstairs go in the second round.
+
+```sh
+.venv/bin/python -W ignore pipeline/buildings/podiums.py        # the fronts and their bays
+```
+
+How the wrong ones were told from the right ones (68 shops with a wall down to a street before them): between door and wall there is no way of the map, and the
+register of buildings or the map has the entrance out on the terrace, next to the wall. Where a lane or a pavement passes the door the shop stands right (Rue du Maupas,
+Rue Louis-Auguste-Curtat, Rue du Grand-Pont). Rue du Rôtillon is such a lane too.
+
+Test: `test/podiums.test.js`.
 
 ## Wave 17 rules (churches, shopfronts on their own wall)
 
@@ -341,6 +366,15 @@ LASER=... .venv/bin/python -W ignore pipeline/buildings/laser_parts.py places.js
 - **Leaning walls** (`solid_roofs`): a face of a solid that starts at its foot is a wall, not a roof (white plank in the Avenue de Béthusy).
 - **Missing triangles** (`slits.wedges`, called by `close_slits`): two leaning open edges that meet in one point have a triangle of wall
   between them, which LOD2 leaves out on 9 houses. It is put in unless a way crosses it; `join_wedges` makes it part of the wall beside it.
+- **Fronts with a hole** (`see_through.py`, `see_through.json`, w20): LOD2 leaves out parts of walls, often one of the two triangles of a front, now and then
+  the whole of it; walls are drawn from the outside only, so one looked from the street into the hollow block (334 houses). `node tools/hollow-fronts.mjs`
+  looks from every street and path at the drawn houses and lists the ones where the back of a wall comes first; `--add` puts those lines of sight into
+  `see_through.json`. The build follows each: the rest of a front in the plane of the part that is there, else the face the closed solid has, else a wall over
+  the outline, else the slit itself from side to side. A piece is refused where one sees a real front or the sky behind it (`hollow`). `anew` in the same
+  file: five fronts whose corners are joined askew in the source, built anew over a line. After a change to walls or roofs run the tool again: a look that
+  no longer ends in a hole does nothing, a new hole needs its look. Left open on purpose: porches, open corners, passages. Test: `test/hollow-fronts.test.js`.
+- **A way through a low part** (`passages.py`, "notch" by rule) cuts the low part free to the sky; a wall that goes up more than `TALL` = 6 m over the way
+  is cut only up to the headroom, or left whole where it runs along the edge of the way (three houses had lost a strip of front up to the roof).
 - **Slopes down to the ground** (`ground_slopes`): below one storey they are the edge of a terrace and get concrete, no tin or tiles (20 houses).
 - **Roofs level with the lawn** are kept 0.3 m under it (`sink`: in pieces, below the lowest ground around each; a piece at a step is left out), not dropped, so that no hall under a garden stands open to the sky; they are
   dropped where a stair or a tunnel goes down through them.

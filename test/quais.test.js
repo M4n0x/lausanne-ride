@@ -30,7 +30,7 @@ test('mudac: one wall with an even top runs along the garden, nothing else stand
   const edge = [];
   for (const w of walls) for (let i = 0; i + 4 <= (w.p?.length || 0); i += 4) {
     assert.ok(!inside([w.p[i], w.p[i + 1]]), `${w.id} stands in the garden`);
-    if (w.id === 'top-mudac-g.0' && w.p[i + 1] > -510.1) edge.push(w.p[i + 3]);
+    if (w.id === 'top-mudac-g.0' && w.p[i + 1] > -509.8) edge.push(w.p[i + 3]);      // (north of it the wall climbs with the stair beside it)
   }
   assert.ok(edge.length >= 3 && Math.max(...edge) - Math.min(...edge) < 0.45, `tops ${edge}`);
 });

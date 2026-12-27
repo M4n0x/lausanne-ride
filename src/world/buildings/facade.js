@@ -107,6 +107,21 @@ float bPanel(vec2 p, vec2 nH) {
   return step(0.5, pv) * step(0.9, dot(nH, n)) * step(abs(dl), 0.3);
 }
 float bHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+// (w20) the gravel of a flat roof, mean 1: stones, handfuls and patches, each only as long as a pixel can show it. It was a chequer of 7 cm squares,
+// all of them square to the map. bRnd after Dave Hoskins' hash12: the sine above has no decimals left for cell 30,000
+float bRnd(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float bSpeck(vec2 p, float f, float fw) {
+  float a = 1.0 - smoothstep(0.3, 0.9, fw * f);
+  if (a <= 0.0) return 0.0;
+  p *= f;
+  vec2 i = floor(p), u = fract(p);
+  u = u * u * (3.0 - 2.0 * u);
+  return (mix(mix(bRnd(i), bRnd(i + vec2(1, 0)), u.x), mix(bRnd(i + vec2(0, 1)), bRnd(i + vec2(1, 1)), u.x), u.y) - 0.5) * a;
+}
+float bGravel(vec2 p, float fw) {
+  vec2 q = mat2(0.829, 0.559, -0.559, 0.829) * p, o = mat2(0.342, 0.940, -0.940, 0.342) * p;   // (turned, each its own way: no lattice)
+  return 1.0 + 0.42 * bSpeck(q, 31.0, fw) + 0.42 * bSpeck(o, 23.0, fw) + 0.22 * bSpeck(q + 7.7, 8.3, fw) + 0.16 * bSpeck(o + 3.1, 1.9, fw);
+}
 float bNoise(vec2 p) {
   vec2 i = floor(p), f = fract(p);
   f = f * f * (3.0 - 2.0 * f);
@@ -929,8 +944,7 @@ if (bKind > 0.5 && bKind < 2.5 && bFacade > 0.5 && bEra > 5.5) {
       bAlbedo *= 1.0 - 0.3 * bLines(bUvR.x / 0.6, 0.06, bFwR.x / 0.6) * (1.0 - smoothstep(0.3, 1.0, bFwR.x / 0.6));   // standing seams
       if (bRoof > 4.5) bRough = 0.65;
     } else {
-      float fg = 1.0 - smoothstep(0.3, 0.9, max(bFwR.x, bFwR.y) * 14.0);
-      bAlbedo *= 1.0 + (bHash(floor(mod(bP.xz, 256.0) * 14.0)) - 0.5) * 0.25 * fg;
+      bAlbedo *= bGravel(bP.xz, fwM);
     }
   }
   // underside of an eave / overhang (back face of an outward-wound roof): a plastered / timber soffit

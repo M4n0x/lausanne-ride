@@ -19,7 +19,7 @@ def front(s):
 
 
 FRONTS = [front(s).buffer(1.2 if s.get('both') else 2.0) for s in TRACED['shores']] + [LineString([p[:2] for p in s['pts']]).buffer(3.5, cap_style='flat') for s in TRACED['shores'] if s.get('cope') or s.get('wall')]
-OPEN_EDGE = [LineString([p[:2] for p in s['pts']]).buffer(6) for s in TRACED['shores'] if s['kind'] == 'riprap']   # level paving, or the parapet that src/world/shore draws: no wall of the map on it
+OPEN_EDGE = [LineString([p[:2] for p in s['pts']]).buffer(6) for s in TRACED['shores'] if s['kind'] == 'riprap' or s.get('wall')]   # level paving, or the parapet that src/world/shore draws: no wall of the map on it
 
 
 def no_quay(p):
@@ -45,10 +45,24 @@ def resample(pts, step):
 
 def quay_steps():
     """The steps down to the water at the openings of the quay's parapet: middle of the top edge a, of the foot b, width, top and foot over
-    the lake, number of steps, way of the map (measured: all eight are 1.9 m wide and fall 45 cm a metre)."""
+    the lake, number of steps, way of the map (measured: they fall 45 cm a metre, eight are 1.9 m wide, the two at the round platform wider)."""
     Q = TRACED['quaysteps']
-    return [{'a': [x, z], 'b': [round(x + dx * Q['tread'] * n, 2), round(z + dz * Q['tread'] * n, 2)], 'd': [dx, dz], 'w': Q['w'], 'top': top, 'foot': round(top - Q['rise'] * n, 2), 'n': n, 'id': i}
-            for x, z, dx, dz, top, n, i in Q['at']]
+    return [{'a': [x, z], 'b': [round(x + dx * Q['tread'] * n, 2), round(z + dz * Q['tread'] * n, 2)], 'd': [dx, dz], 'w': w[0] if w else Q['w'], 'top': top, 'foot': round(top - Q['rise'] * n, 2), 'n': n, 'id': i}
+            for x, z, dx, dz, top, n, i, *w in Q['at']]
+
+
+def cheeks():
+    """The slim walls that go down beside those steps, on the side away from the long wall (photos of 2020 and 2023, at every one of them):
+    [x0, z0, top over the lake at the head, x1, z1, top at the foot, thickness], along their middle."""
+    thick, high = TRACED['quaysteps']['cheek']
+    out = []
+    for q in quay_steps():
+        n = (-q['d'][1], q['d'][0])
+        off = lambda p, s: [p[k] + n[k] * s * (q['w'] + thick) / 2 for k in (0, 1)]
+        side = max((1, -1), key=lambda s: min(w.distance(Point(off(q['b'], s))) for w in PARAPET))
+        a, b = off(q['a'], side), off(q['b'], side)
+        out.append([round(v, 2) for v in (*a, q['top'] + high, *b, q['foot'] + high, thick)])
+    return out
 
 
 def quay_flights(lake=372.13, landing=0.5):
@@ -101,7 +115,7 @@ def beside_parapet(x, z, clear):
 def quay_ground(meta, lake=372.13, inland=3.3):
     """Corners of the ground along the parapet (pipeline/terrain/path_levels.py) -> (rows [x, z, y] to lay, rows not to rise above).
     The promenade is level up to the wall (laser of 2025: 2 cm lower at its foot than 2 m inland), where the survey of 2021 already falls
-    towards the stones; under the steps the bank lies low."""
+    towards the stones; it slopes to the head of the steps, 5 to 15 cm lower; under the steps the bank lies low."""
     from scipy.spatial import cKDTree
     p, n = _runs()
     tree, r = cKDTree(p[:, :2]), meta['res']
@@ -117,6 +131,8 @@ def quay_ground(meta, lake=372.13, inland=3.3):
         a, b = np.array(q['a']), np.array(q['b'])
         L = np.hypot(*(b - a))
         u, v = (G - a) @ (b - a) / L, (G - a) @ np.array([-(b - a)[1], (b - a)[0]]) / L
+        head = {tuple(g) for g, s, t in zip(G.tolist(), u, v) if -1.8 < s <= 0 and abs(t) < q['w'] / 2 + 0.9}      # else a slit of that height across the opening (report 120)
+        lay = [[x, z, round(float(lake + q['top'] - 0.01), 2)] if (x, z) in head else [x, z, y] for x, z, y in lay]
         for g, s, t, o in zip(G.tolist(), u, v, out):
             if o >= 0 and -1.5 < s < L + 1.5 and abs(t) < q['w'] / 2 + 1.7:
                 low.append([*g, round(lake + max(0.0, q['top'] - (q['top'] - q['foot']) * max(0, s + 1) / L - 0.35), 2)])

@@ -12,9 +12,10 @@ import { Heightfield } from '../src/core/heightfield.js';
 import * as assets from '../src/core/assets.js';
 import { buildGraph } from '../src/robot/graph.js';
 import { parseSubways, wallsOf, lampsOf } from '../src/world/subways/layout.js';
-import { buildSubway } from '../src/world/subways/mesh.js';
+import { buildSubway, LAMP } from '../src/world/subways/mesh.js';
 import { cutArrays, cutRooms, roomsOf, through } from '../src/world/subways/cut.js';
 import { withOpenings } from '../src/world/subways/openings.js';
+import { parseProps, footOf } from '../src/world/props/format.js';
 
 const json = (f) => JSON.parse(fs.readFileSync(new URL(`../public/data/${f}`, import.meta.url)));
 const subways = parseSubways(json('subways/subways.json'));
@@ -72,6 +73,15 @@ for (const s of subways) {
     for (const p of lampsOf(s)) assert.ok(world.ceilingAt(p.x, p.z, p.y - 1.2) - (p.y - 0.07) > -0.1);
   });
 
+  // the light inside is baked into the colours and stands beside real daylight: seen from the street a mouth was a pure white panel (w19)
+  test(`${s.id}: no brighter than the shade in the street, and not black`, () => {
+    const { col: C, mat: M } = buildSubway(s, hf).inside, Y = [];
+    for (let i = 0; i < C.length; i += 3) if (M[i] !== LAMP) Y.push(0.2126 * C[i] + 0.7152 * C[i + 1] + 0.0722 * C[i + 2]);
+    Y.sort((a, b) => a - b);
+    assert.ok(Y.at(-1) < 0.13, `${Y.at(-1).toFixed(2)} at the brightest spot`);
+    assert.ok(Y[Y.length >> 1] > 0.006, `${Y[Y.length >> 1].toFixed(4)} in the middle`);
+  });
+
   test(`${s.id}: a bicycle comes through in both directions`, () => {
     for (const l of s.lines) if (l.L > 4) for (const dir of [1, -1]) {
       const P = along(l, 0.25, 0.3); if (dir < 0) P.reverse();
@@ -110,6 +120,25 @@ for (const s of subways) {
     }
   });
 }
+
+test('no railing over a mouth hangs down through the ceiling (w19, Place Chauderon: the ground over the stair lay 2 m too low, three black posts under it)', () => {
+  const { fences, walls } = parseProps(json('props/props.json')), found = [];
+  for (const f of [...fences, ...walls]) {
+    const foot = footOf(f, (x, z) => hf.getHeight(x, z));
+    for (const [k, b] of f.pts.entries()) for (const t of k ? [0.25, 0.5, 0.75, 1] : [0]) {
+      const a = f.pts[k - 1] ?? b, x = a[0] + (b[0] - a[0]) * t, z = a[1] + (b[1] - a[1]) * t;
+      for (const s of subways) for (const l of s.lines) {
+        const q = l.at(0, 0, {});
+        if (Math.hypot(q.x - x, q.z - z) > l.L + 5) continue;
+        for (const p of along(l, 0.25)) if (Math.hypot(p.x - x, p.z - z) < l.w / 2) {
+          const y = foot(x, z);
+          if (y < p.y + s.h && y > p.y + 0.3) { found.push(`${l.id}: ${x.toFixed(1)}, ${z.toFixed(1)}, ${(p.y + s.h - y).toFixed(2)} m under its ceiling`); break; }
+        }
+      }
+    }
+  }
+  assert.deepEqual([...new Set(found)], []);
+});
 
 test('no skirt of the ground hangs down into a subway', () => { // the ground's squares end at 250 k + 1 m, their skirts reach up to 12 m down
   let n = 0;
@@ -158,6 +187,16 @@ test('houses: the part of a wall in a subway goes, its areas and the houses\' ru
   assert.deepEqual(out.c.bld[1].slice(1), [n, 2]);
   assert.deepEqual([...out.idx.slice(-6)], [4, 5, 6, 4, 6, 7]);
   assert.equal(cutRooms(part, []), part);
+});
+
+test('houses: a pavilion over the stair leaves the foot of the stair free', () => {
+  const [s] = parseSubways({ subways: [{ id: 't', h: 2.4, lines: [{ p: [50, 0, 50, 20], w: 3, y: [0, 100, 20, 100], ends: [1, 1] }],
+    mouths: [{ k: 'well', x: 50, z: 0, y: 100, ux: 0, uz: -1, w: 3, fit: [2.5, 2.4] }] }] });
+  const inside = (rooms, x, z) => through(rooms, x - 0.01, z, x + 0.01, z).length > 0;
+  for (const [x, z, yes] of [[50, -1, true], [52.3, -2, true], [47.7, -2, true], [52.8, -1, false], [50, -3, false]]) assert.equal(inside(roomsOf([s], true), x, z), yes, `${x}, ${z}`);
+  assert.ok(!inside(roomsOf([s]), 50, -1), 'walls that stand there on purpose stay');
+  // real ones: the pavilion at Saint-François hung into the stair on both sides
+  assert.ok(roomsOf(subways, true).length > roomsOf(subways).length + 10);
 });
 
 test('bridges: what of a pier or an abutment stands in a subway is left out, the rest stays as it is', () => {

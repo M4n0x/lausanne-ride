@@ -5,10 +5,14 @@ import assert from 'node:assert/strict';
 import { assets } from '../src/core/assets.js';
 import { Heightfield } from '../src/core/heightfield.js';
 import { CollisionWorld } from '../src/physics/collision.js';
-import { registerColliders, DATA_FILE, pavilionRing } from '../src/world/hero-ouchy/colliders.js';
+import { registerColliders, DATA_FILE } from '../src/world/hero-ouchy/colliders.js';
 import { buildBuilding, decodeBuilding } from '../src/world/hero-ouchy/build.js';
 import { wallsOf } from '../src/world/hero-ouchy/avenue.js';
 import { PLAN, wallOf } from '../src/world/hero-ouchy/port.js';
+import { LINK, GABLE, frontFrame } from '../src/world/hero-ouchy/chateau.js';
+import { panchaudWalls, at as panchaudAt } from '../src/world/hero-ouchy/panchaud.js';
+import { LAKE, DOME, lakeAt, lakeUC } from '../src/world/hero-ouchy/beaurivage.js';
+import { SQ, squareAt, squareUC } from '../src/world/hero-ouchy/navigation.js';
 import { subtractRects } from '../src/world/hero-ouchy/geom.js';
 import { patternPixels } from '../src/world/hero-ouchy/materials.js';
 
@@ -40,7 +44,7 @@ test('ouchy.json: every building, ids / parts to hide, features near the real bu
   assert.ok(br.planes.some((p) => p.kind === 'slate'), 'slate mansards');
   const c = byKey.chateau;
   assert.ok(Math.hypot(c.center[0] + 515, c.center[1] - 824) < 15, 'château centre');
-  assert.ok(c.windows.length > 80 && c.dormers.length > 10 && c.turrets.length === 4 && c.ivy.length >= 1);
+  assert.ok(c.windows.length > 80 && c.dormers.length > 10 && c.turrets.length === 3 && c.ivy.length >= 1);
   assert.ok(byKey.navigation.spire && byKey.navigation.spire.pts.length === 4, 'clock tower spire');
   for (const b of data.buildings) {
     for (const w of b.windows) assert.ok(w[0] >= 0 && w[0] < b.facets.length, 'window facet');
@@ -107,22 +111,22 @@ test('tile patterns: one texel per tile, every pattern filled', () => {
   for (let i = 3; i < px.length; i += 4) if (px[i] !== 255) assert.fail('alpha');
 });
 
-test('colliders: the west veranda and the Beau-Rivage are solid, the quay and the park stay free', async () => {
+test('colliders: the entrance of the castle and the Beau-Rivage are solid, the quay, the park and the car park west of the castle stay free', async () => {
   const hf = await Heightfield.load();
   const world = new CollisionWorld();
   const r = await registerColliders(world, { assets, heightfield: hf });
-  assert.equal(r.colliders, 4);
+  assert.equal(r.colliders, 5); // with the garden steps of the Maison Panchaud
   // Beau-Rivage (no generic footprint collider): Palace wing, 1861 wing and rotunda are solid; the park south of it,
   // the quay and the Chemin de Beau-Rivage north of it are free
   for (const [x, z] of [[-350, 700], [-260, 682], [-302, 715]]) assert.ok(world.insideSolid(x, z, hf.getHeight(x, z) + 0.5), `solid ${x},${z}`);
   for (const [x, z] of [[-300, 760], [-300, 800], [-300, 655]]) assert.ok(!world.insideSolid(x, z, hf.getHeight(x, z) + 0.5), `free ${x},${z}`);
-  const pv = byKey.chateau.pavilions[0];
-  const cx = pv.poly.reduce((a, p) => a + p[0], 0) / 4, cz = pv.poly.reduce((a, p) => a + p[1], 0) / 4;
-  assert.ok(world.insideSolid(cx, cz, hf.getHeight(cx, cz)), 'veranda solid');
-  const ring = pavilionRing(pv);
-  assert.equal(ring.length, 8);
-  // 6 m out from the veranda (lawn / promenade) is free
-  assert.ok(!world.insideSolid(cx - 7, cz - 2, hf.getHeight(cx - 7, cz - 2)));
+  // portal and tubs stand before the surveyed outline; the pavement before them is free (report 121)
+  const { F, L } = frontFrame(LINK), at = (u, c) => { const p = F(u, 0, c); return world.insideSolid(p[0], p[2], hf.getHeight(p[0], p[2]) + 0.5); };
+  for (const [u, c] of [[0, 0.5], [2.8, 0.7], [-2.8, 0.7], [-5, 0.2], [5, 0.2]]) assert.ok(at(u, c), `solid ${u}, ${c}`);
+  for (let u = -LINK.mid; u < L - LINK.mid; u += 0.5) assert.ok(!at(u, 1.3), `free ${u}`);
+  // no veranda along the west front: the laser of 2025 has only the ground there (384 of 395 points), photos show parked cars
+  assert.equal(byKey.chateau.pavilions.length, 0);
+  for (const [x, z] of [[-530.5, 827], [-532, 831], [-528, 822]]) assert.ok(!world.insideSolid(x, z, hf.getHeight(x, z) + 0.5), `free ${x},${z}`);
 });
 
 // ---- the row at the Place du Port (w19, report 61: "building seems half cut")
@@ -163,3 +167,99 @@ test('Place du Port: the veranda and the outside stair are solid, the pavement b
   for (const [x, z] of [[-468, 778.5], [-461, 776.5], [-500.4, 774.5]]) assert.ok(world.insideSolid(x, z, hf.getHeight(x, z) + 0.5), `solid ${x}, ${z}`);
   for (const [x, z] of [[-468, 782.5], [-461, 781], [-502.5, 774.5], [-478, 781]]) assert.ok(!world.insideSolid(x, z, hf.getHeight(x, z) + 0.5), `free ${x}, ${z}`);
 });
+
+// ---- the street side of the Château d'Ouchy (w19, report 121: "model is not accurate")
+const castle = Object.fromEntries(['near', 'far'].map((l) => [l, buildBuilding(byKey.chateau, l).parts]));
+/** Everything a ray meets that looks at a front from the street: [[distance before the front, part], …], the nearest first. */
+function hits(parts, { F, N }, a, y) {
+  const o = F(a, y, 30), out = [];
+  for (const [m, { pos: P }] of Object.entries(parts)) for (let i = 0; i < P.length; i += 9) {
+    const e = [P[i + 3] - P[i], P[i + 4] - P[i + 1], P[i + 5] - P[i + 2]], f = [P[i + 6] - P[i], P[i + 7] - P[i + 1], P[i + 8] - P[i + 2]], d = [-N[0], 0, -N[2]];
+    const h = [d[1] * f[2] - d[2] * f[1], d[2] * f[0] - d[0] * f[2], d[0] * f[1] - d[1] * f[0]], det = e[0] * h[0] + e[1] * h[1] + e[2] * h[2]; if (Math.abs(det) < 1e-9) continue;
+    const s = [o[0] - P[i], o[1] - P[i + 1], o[2] - P[i + 2]], u = (s[0] * h[0] + s[1] * h[1] + s[2] * h[2]) / det; if (u < 0 || u > 1) continue;
+    const q = [s[1] * e[2] - s[2] * e[1], s[2] * e[0] - s[0] * e[2], s[0] * e[1] - s[1] * e[0]], v = (d[0] * q[0] + d[1] * q[1] + d[2] * q[2]) / det; if (v < 0 || u + v > 1) continue;
+    out.push([30 - (f[0] * q[0] + f[1] * q[1] + f[2] * q[2]) / det, m]);
+  }
+  return out.filter(([c]) => c < 30).sort((p, q) => q[0] - p[0]);
+}
+test('Château d’Ouchy: the portal stands in the link and its arch is open to the glass doors', () => {
+  const W = frontFrame(LINK), G = LINK.ground;
+  for (const lod of ['near', 'far']) {
+    for (const a of [-1.2, -0.3, 0.9]) { const [c, m] = hits(castle[lod], W, a, G + 1.3)[0]; assert.equal(m, 'glass', `${lod} at ${a}: ${m}`); assert.ok(LINK.front - c > 0.5, `${lod}: the glass lies ${(LINK.front - c).toFixed(2)} m deep`); }
+    for (const a of [-2.2, 2.2]) { const [c, m] = hits(castle[lod], W, a, G + 2.5)[0]; assert.equal(m, 'stone'); assert.ok(Math.abs(c - LINK.front) < 0.06, `${lod} jamb at ${c.toFixed(2)}`); }
+    const top = topOf(Object.values(castle[lod]).flatMap(({ pos: P }) => Array.from({ length: P.length / 9 }, (_, i) => P.slice(9 * i, 9 * i + 9))), ...((p) => [p[0], p[2]])(W.F(-1.95, 0, 0.4)));
+    assert.ok(Math.abs(top - 379.5) < 0.15, `end post ${top.toFixed(2)}, laser 379.5`);
+  }
+  for (const a of [-3.69, 3.69]) assert.equal(hits(castle.near, W, a + 0.12, G + 1.8)[0][1], 'glass', 'triple window');
+  for (const a of [-5.8, 5.88]) assert.equal(hits(castle.near, W, a + 0.1, G + 1.2)[0][1], 'paint', 'small door');
+});
+test('Château d’Ouchy: the north-west house has one gable on the street, as high as the laser has it, and nothing hangs in front of it', () => {
+  const c = byKey.chateau, W = frontFrame(GABLE), front = c.facets.map((f, i) => [f, i]).filter(([f]) => f.n[0] * W.N[0] + f.n[1] * W.N[2] > 0.99 && Math.abs(GABLE.a[0] * f.n[0] + GABLE.a[1] * f.n[1] - f.d) < 0.3).map(([, i]) => i);
+  assert.ok(front.length >= 1); assert.equal(c.dormers.filter((d) => front.includes(d[0])).length, 0, 'no dormers beside it');
+  assert.ok(Math.abs(GABLE.tip - 385.35) < 0.15);
+  for (const lod of ['near', 'far']) for (const [a, y] of [[0, 384.4], [-1.3, 382.6], [1.3, 382.6], [0, 381.7], [1.2, 381.8]]) { const [o, m] = hits(castle[lod], W, GABLE.u + a, y)[0]; assert.equal(m, 'stone', `${lod} ${a} ${y}`); assert.ok(o < 0.2, `${lod} ${a} ${y}: ${o.toFixed(2)}`); }
+  for (const a of [-3, 3]) assert.ok(!hits(castle.near, W, GABLE.u + a, 384.4).some(([o]) => o > -0.5), 'roof, no wall, beside it');
+});
+test('Château d’Ouchy: turrets where the laser of 2025 has them, none at the south-west corner', () => {
+  const T = Object.values(castle.near).flatMap(({ pos: P }) => Array.from({ length: P.length / 9 }, (_, i) => P.slice(9 * i, 9 * i + 9)));
+  const stair = byKey.chateau.turrets.find((t) => t.sides === 8); assert.ok(stair && Math.hypot(stair.x + 506.9, stair.z - 827.3) < 0.3);
+  // height over the stair turret: near its axis, half way out, at the eaves
+  for (const [x, z, y] of [[-506.75, 827.75, 398.6], [-508.2, 827.0, 395.2], [-507.2, 825.6, 393.6]]) assert.ok(Math.abs(topOf(T, x, z) - y) < 1.2, `${topOf(T, x, z).toFixed(1)}, laser ${y}`);
+  for (const [x, z] of [[-530.3, 836.2], [-530.6, 836.6]]) assert.ok(topOf(T, x, z) < 387.5, `south-west corner ${topOf(T, x, z).toFixed(1)}`);
+  assert.ok(topOf(T, -502.6, 845.2) > 391, 'south-east corner');
+});
+
+test('Maison Panchaud: two storeys and a mansard, every window of the bow is there, walls and roof on the laser of 2025', () => {
+  const W = panchaudWalls(), bow = W.filter((w) => w[0] === 'bow');
+  assert.equal(bow.length, 9);
+  assert.equal(bow.reduce((n, w) => n + w[4].length, 0), 3, 'three windows in the bow');
+  for (let i = 0; i < W.length; i++) assert.ok(Math.hypot(W[i][2][0] - W[(i + 1) % W.length][1][0], W[i][2][1] - W[(i + 1) % W.length][1][1]) < 0.02, 'the outline is closed');
+  const B = buildBuilding(byKey.panchaud, 'near'), top = (x, z) => highest(B, x, z);
+  // ridge, long slope, flat tops of the dormers east and in the bow, attic on the garden side, hipped end in the south [u, v, y]
+  for (const [u, v, y] of [[0.2, 0, 391.5], [2.8, 0, 389.45], [6.4, -6, 387.25], [9.2, 0, 387.2], [-6.5, 0, 388.2], [0, -8, 387.75], [0, 9.2, 387.3]]) {
+    const h = top(...panchaudAt(u, v)); assert.ok(Math.abs(h - y) < 0.35, `${u},${v}: ${h.toFixed(2)} instead of ${y}`);
+  }
+});
+
+test('Beau-Rivage: five parts of the lake front stand on the laser of 2025, with nothing of the shell before them', () => {
+  const b = byKey.beaurivage;
+  assert.ok(b.lake && b.lakeGone.length > 5);
+  for (const f of b.lakeGone) assert.ok(!b.windows.some((w) => w[0] === f), 'no window on a wall that is gone');
+  for (let i = 0; i < b.pos.length; i += 9) { // no wall of the shell before the new front
+    const p = [0, 3, 6].map((k) => [b.origin[0] + b.pos[i + k] / 100, b.origin[1] + b.pos[i + k + 1] / 100, b.origin[2] + b.pos[i + k + 2] / 100]), q = p.map((v) => lakeUC(v[0], v[2]));
+    for (const f of LAKE.parts) assert.ok(!(q.every(([u, c]) => u > f.u[0] && u < f.u[1] && c > f.c + 0.02 && c < 12) && Math.max(...p.map((v) => v[1])) > 389), 'shell before the front');
+  }
+  const P = LAKE.parts; assert.deepEqual(P.map((p) => p.win.length), [3, 4, 5, 4, 3]);
+  for (let i = 1; i < P.length; i++) assert.equal(P[i].u[0], P[i - 1].u[1]);
+  for (const p of P) for (const u of p.win) assert.ok(u - 0.9 > p.u[0] && u + 0.9 < p.u[1], 'window inside its part');
+  const B = buildBuilding(b, 'near');
+  for (const [u, c, y] of [[-10, 8, 387.25], [8, 7.5, 387.7], [23, 8, 387.25], [-0.6, 5.2, 404.9], [36, 5.6, 399.6]]) { const h = highest(B, ...lakeAt(u, c)); assert.ok(Math.abs(h - y) < 0.4, `${u},${c}: ${h.toFixed(2)} instead of ${y}`); }
+  for (const [r, y] of [[8.6, 391.9], [6.5, 394.6], [3.7, 398.0]]) { const a = 0.2445 + Math.PI / 2 + Math.PI / 8 + 0.12, h = highest(B, DOME.x + r * Math.cos(a), DOME.z + r * Math.sin(a)); assert.ok(Math.abs(h - y) < 0.5, `dome at ${r}: ${h.toFixed(2)} instead of ${y}`); }
+});
+
+test('Place de la Navigation: stone base, veranda and loggia stand on the laser of 2025, round heads only under the eaves, nothing of the shell before the front', () => {
+  const b = byKey.navigation, o = b.origin;
+  for (let t = 0; t < b.tri.length / 3; t++) {
+    const q = [0, 1, 2].map((i) => squareUC(o[0] + b.pos[9 * t + 3 * i] / 100, o[2] + b.pos[9 * t + 3 * i + 2] / 100)), y = [0, 1, 2].map((i) => o[1] + b.pos[9 * t + 3 * i + 1] / 100);
+    if (b.tri[3 * t] !== 9 && q.every(([u, c]) => u > -19 && u < 26.6 && c > 2.9)) assert.fail(`shell before the front at ${q[0].map((v) => v.toFixed(1))}, ${y[0].toFixed(1)}`);
+  }
+  const plan = b.windows.filter((w) => w[5] === 'arch' && !b.facets[w[0]].r); // (the Aulac's front on the avenue has storeys of its own)
+  for (const w of plan) assert.ok(w[2] > 390, `round head at ${w[2]}, below the top floor`);
+  assert.ok(plan.length > 10, 'round heads on the top floor');
+  const low = b.facets.findIndex((f) => f.r === 'riviera' && f.u[1] - f.u[0] > 12); // the low yellow house: its front has three rows of shuttered windows over the shops
+  assert.equal(new Set(b.windows.filter((w) => w[0] === low).map((w) => w[2])).size, 4);
+  const B = buildBuilding(b, 'near');
+  for (const [u, c, y] of [[-4.6, 5.5, 384.2], [13, 5.5, 380.6], [0, 5.0, 394.7]]) { const h = highest(B, ...squareAt(u, c)); assert.ok(Math.abs(h - y) < 0.6, `${u},${c}: ${h.toFixed(2)} instead of ${y}`); }
+  for (const u of [...SQ.west, ...SQ.east]) assert.ok(u - 0.8 > SQ.u[0] && u + 0.8 < SQ.u[1], 'axis inside the front');
+});
+
+/** Height of the topmost triangle over a point. */
+function highest(B, x, z) {
+  let best = -1e9;
+  for (const { pos: p } of Object.values(B.parts)) for (let i = 0; i < p.length; i += 9) {
+    const d = (p[i + 5] - p[i + 8]) * (p[i] - p[i + 6]) + (p[i + 6] - p[i + 3]) * (p[i + 2] - p[i + 8]); if (Math.abs(d) < 1e-9) continue;
+    const a = ((p[i + 5] - p[i + 8]) * (x - p[i + 6]) + (p[i + 6] - p[i + 3]) * (z - p[i + 8])) / d, c = ((p[i + 8] - p[i + 2]) * (x - p[i + 6]) + (p[i] - p[i + 6]) * (z - p[i + 8])) / d;
+    if (a >= -1e-6 && c >= -1e-6 && a + c <= 1 + 1e-6) best = Math.max(best, a * p[i + 1] + c * p[i + 4] + (1 - a - c) * p[i + 7]);
+  }
+  return best;
+}

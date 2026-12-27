@@ -10,8 +10,8 @@ import { footprint as olympicFountain } from '../../src/world/shore/olympic-plan
 
 const CELL = 16;
 
-/** → (x, z) => 'metro' | 'stairwell' | 'tram' | 'rail' | 'platform' | 'shelter' | 'stop' | 'signal' | 'park' | 'deck' | 'hero' | null */
-export async function loadExclusions() {
+/** → (x, z) => 'metro' | 'viaduct' | 'stairwell' | 'tram' | 'rail' | 'platform' | 'shelter' | 'stop' | 'signal' | 'park' | 'deck' | 'hero' | null */
+export async function loadExclusions({ stems = false } = {}) {     // stems: of trees, which reach up past a deck; a bush may grow under its edge
   const grid = new Map(), rings = [];
   const add = (kind, x0, z0, x1, z1, r) => {
     for (let i = Math.floor((Math.min(x0, x1) - r) / CELL); i <= Math.floor((Math.max(x0, x1) + r) / CELL); i++)
@@ -27,7 +27,9 @@ export async function loadExclusions() {
     for (const t of line.tracks) {
       for (let i = 0; i + 1 < t.flags.length; i++) {
         if (!((t.flags[i] | t.flags[i + 1]) & 1)) continue;
-        add(line.kind === 'tram' ? 'tram' : 'metro', t.pts[3 * i], t.pts[3 * i + 1], t.pts[3 * i + 3], t.pts[3 * i + 4], 3);
+        // (w19) the deck of the m1's viaduct reaches 3 m out (metro/structures.js), and a stem is no line and leans
+        const deck = stems && (t.flags[i] & t.flags[i + 1]) & 2;
+        add(deck ? 'viaduct' : line.kind === 'tram' ? 'tram' : 'metro', t.pts[3 * i], t.pts[3 * i + 1], t.pts[3 * i + 3], t.pts[3 * i + 4], deck ? 3.7 : 3);
       }
     }
   }

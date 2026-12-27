@@ -2,7 +2,7 @@
 // Outline, roofs, gangway, plant: 2025 laser survey. North and west fronts, colours, entrance: free photo of 2013. South and east fronts: the same rows of windows (no free photo).
 // The lower buildings around stay as the survey and the houses layer have them; the surveyed outline still carries the collider.
 import { box, rgb, planeFan, rectOutline } from './geom.js';
-import { world, face, windows, deck, sides, rail, PANEL, SLAB, STRIP, LOUVRE, CURTAIN, WIN } from './facade.js';
+import { world, face, windows, deck, sides, rail, PANEL, SLAB, STRIP, LOUVRE, CURTAIN, WIN, SMOOTH } from './facade.js';
 
 export const MT = {
   // roof edge of the slab and of the entrance wing: south-west, south-east, north-east, north-west
@@ -12,7 +12,7 @@ export const MT = {
   // the drawn walls go down to the lowest ground or roof before them
   foot: [580.5, 580.5, 589, 586],
 };
-const K = { plaster: rgb('#b7a58d'), agg: rgb('#a19e96'), panel: rgb('#8b979a'), blue: rgb('#5d7886'), soffit: rgb('#a98a66'), roof: rgb('#a19d94'), steel: rgb('#596a74'), dark: rgb('#17191b'), glass: rgb('#44545a'), plant: rgb('#8e989e'), white: rgb('#dadad5') };
+const K = { plaster: rgb('#bcb1a3'), agg: rgb('#a19e96'), panel: rgb('#8b979a'), blue: rgb('#5d7886'), sky: rgb('#4d7590'), pale: rgb('#b4bfc0'), mixed: rgb('#7f98a4'), soffit: rgb('#a98a66'), roof: rgb('#a19d94'), steel: rgb('#596a74'), dark: rgb('#17191b'), glass: rgb('#44545a'), plant: rgb('#8e989e'), white: rgb('#dadad5') };
 /** Rings (world, flat) of the surveyed parts that go. */
 export const mtHide = () => { const [a, b, c, d] = MT.slab.plan, e = 0.25; return [[a[0] - e, a[1] + e, b[0] + e, b[1] + e, c[0] + e, c[1] - e, d[0] - e, d[1] - e], MT.wing.plan.flat()]; };
 const shrink = (P, e) => { const n = P.length, D = P.map((a, i) => { const b = P[(i + 1) % n], l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; }); return P.map((p, i) => { const u = D[(i + n - 1) % n], v = D[i]; return [p[0] + (v[0] - u[0]) * e, p[1] + (v[1] - u[1]) * e]; }); };
@@ -26,11 +26,11 @@ export function buildMaternite(B, { lod = 'near' } = {}) {
   const walk = shrink(M.plan, 0.35), G = sides(F, walk); ring(walk, body, M.walk, K.steel, 1); ring(walk, body, M.walk - 0.2, K.steel, -1);
   for (const s of G) { box(B, s.F, 0, s.L, M.walk - 0.2, M.walk, -0.1, 0, K.steel, 'f'); if (near) rail(ctx, { ...s, e0: 0, e1: 0 }, M.walk, M.walk + 1.05, 0, K.steel, 2.2); }
   S.forEach(({ F: Q, L }, i) => {
-    // top storey: panes and light panels in turn, a dark ribbon through them
-    const n = Math.round(L / 1.1); windows(ctx, Q, 0, L, M.walk, M.top - 0.3, 0, n, K.panel, CURTAIN); windows(ctx, Q, 0.5, L - 0.5, M.walk + 1.0, M.walk + 2.6, 0.03, Math.round((L - 1) / 1.1), K.panel, STRIP);
-    if (near) for (let k = 3; k * 1.1 < L - 2; k += 6) face(ctx, Q, k * 1.1, k * 1.1 + 2.2, M.walk + 0.1, M.top - 0.4, 0.05, K.panel, PANEL);
+    // top storey: four rows of panes in thin light frames from the gangway to the roof, blue ones and pale ones in groups of three (photo of 2013)
+    const n = Math.max(1, Math.round(L / 3.3)), g = L / n; if (!near) windows(ctx, Q, 0, L, M.walk, M.top - 0.3, 0, n * 3, K.mixed, CURTAIN, 4);
+    else for (let k = 0; k < n; k++) windows(ctx, Q, k * g, (k + 1) * g, M.walk, M.top - 0.3, 0, 3, k % 2 ? K.sky : K.pale, CURTAIN, 4);
     // plaster below
-    const f = MT.foot[i]; face(ctx, Q, 0, L, f, y1, 0, K.plaster, 0);
+    const f = MT.foot[i]; face(ctx, Q, 0, L, f, y1, 0, K.plaster, SMOOTH);
     if (i === 3) { // west end: thin slots beside a strip of glass
       B.use('paint'); if (near) for (const y of [603.2, 599.4]) for (let k = 0; k < 5; k++) planeFan(B, Q, rectOutline(L - 3.2 - k * 0.5, L - 3.1 - k * 0.5, y, y + 1.4), 0.02, K.dark);
       windows(ctx, Q, L * 0.42, L * 0.42 + 1.3, 594, 604.6, 0.03, 1, K.blue, WIN, 4); return;
@@ -40,7 +40,7 @@ export function buildMaternite(B, { lod = 'near' } = {}) {
       if (pat === LOUVRE) { for (let k = 0; k < m; k++) if (near) face(ctx, Q, a + k * 3.35 + 0.35, a + k * 3.35 + 3, y0, h, 0.02, K.steel, LOUVRE, (u, y) => [y, u]); } else if (near) for (let k = 0; k < m; k++) windows(ctx, Q, a + k * 3.35 + 0.35, a + k * 3.35 + 3, y0, h, 0.02, 2, K.white, WIN);
       else windows(ctx, Q, a, a + m * 3.35, y0, h, 0.03, m * 2, K.white, WIN);
     }
-    if (near) { B.F = Q; B.use('stone'); for (let k = 0; k <= m; k++) box(B, Q, a + k * 3.35 - 0.12, a + k * 3.35 + 0.12, Math.max(f, 590), y1, 0, 0.07, K.plaster, 'flr'); }
+    if (near) { B.F = Q; B.use('stone'); B.pat = SMOOTH; for (let k = 0; k <= m; k++) box(B, Q, a + k * 3.35 - 0.12, a + k * 3.35 + 0.12, Math.max(f, 590), y1, 0, 0.07, K.plaster, 'flr'); }
     if (i === 2) { windows(ctx, Q, L - 5.4, L - 3.4, 597.4, 604.8, 0.03, 5, K.blue, STRIP); } // tall slots by the corner
   });
   for (const { F: Q, L } of sides(F, MT.plant.plan)) face(ctx, Q, 0, L, M.top, MT.plant.y, 0, K.plant, PANEL); deck(ctx, F, MT.plant.plan, MT.plant.y, K.plant);

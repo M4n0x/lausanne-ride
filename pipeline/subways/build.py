@@ -20,6 +20,7 @@ SNAP = 3.0                                 # m: an opening looks for its wall th
 CHUNK = 250                                 # m: squares of the ground, their edges at 250 k + 1
 SKIRT = 12                                  # m: no skirt is deeper
 OUT, INTO = 2.9, 4.0                       # m: the ground is cut away so far in front of a mouth and behind it
+CHORD = 0.2                                # m: so far a bend may lie from the straight line of its cut
 
 
 def read(*p):
@@ -67,6 +68,30 @@ def crossing(walls, p, u):
             if 0 <= t <= 1 and abs(s) < SNAP and (best is None or abs(s) < abs(best[0])):
                 best = [s]
     return best
+
+
+def cuts(Q, w, h):
+    """The openings in the ground along the line Q of a passage w wide and h high: one for as much of a bend as lies within CHORD of it, wider by
+    as much, and longer at both ends, so that no wedge stays between two of them. (w19: one for every step of a bend, 9 at the Place Chauderon; a
+    square of the ground has 24 slots.)"""
+    def off(i, j):                                              # how far the points between lie from the chord, in the plan or in height
+        a, d = np.array(Q[i]), np.subtract(Q[j], Q[i])
+        l = np.hypot(*d[:2])
+        return max([max(abs((q - a)[0] * d[1] - (q - a)[1] * d[0]) / l, 2 * abs((q - a)[2] - d[2] * (q - a)[:2] @ d[:2] / l ** 2)) for q in np.array(Q[i + 1:j])], default=0.0)
+    I = [0]
+    while I[-1] < len(Q) - 1:
+        j = I[-1] + 1
+        while j + 1 < len(Q) and off(I[-1], j + 1) <= CHORD:
+            j += 1
+        I.append(j)
+    D = [np.subtract(Q[j], Q[i]) / math.dist(Q[i][:2], Q[j][:2]) for i, j in zip(I, I[1:])]      # one metre along each
+    turn = [0.0] + [math.acos(max(-1.0, min(1.0, float(p[:2] @ q[:2])))) for p, q in zip(D, D[1:])] + [0.0]
+    out = []
+    for k, (i, j) in enumerate(zip(I, I[1:])):
+        r = w / 2 + 0.1 + off(i, j)
+        A, B = Q[i] - D[k] * min(1.5, r * math.tan(turn[k] / 2)), Q[j] + D[k] * min(1.5, r * math.tan(turn[k + 1] / 2))
+        out.append([round(float(v), 2) for v in (*A[:2], *B[:2], r, A[2] + h, h + 0.25, 0, 0, B[2] + h)])
+    return out
 
 
 def main():
@@ -126,7 +151,7 @@ def main():
                     M = dict(k=E['k'], x=x, z=z, y=y, ux=float(u[0]), uz=float(u[1]), w=w)
                     if fit:
                         M['fit'] = fit
-                    M.update({k: E[k] for k in ('apron', 'own', 'top', 'wide') if k in E})
+                    M.update({k: E[k] for k in ('apron', 'own', 'top', 'wide', 'frame') if k in E})
                     rec['mouths'].append({k: round(v, 3) if isinstance(v, float) else [round(q, 2) for q in v] if isinstance(v, list) else v for k, v in M.items()})
                     ends[e] = 1
             R = rounded(P, w)
@@ -176,10 +201,7 @@ def main():
                 while D and D[0] - b < 0.3:
                     b = D.pop(0)
                 a, b = max(0.0, a - 0.5), min(s[-1], b + 0.5)
-                C = [a] + [v for v in s if a + 0.3 < v < b - 0.3] + [b]
-                for c, d in zip(C, C[1:]):
-                    A, B = ([float(np.interp(v, s, [r[i] for r in R])) for i in (0, 1, 2)] for v in (c, d))
-                    rec['holes'].append([round(v, 2) for v in (*A[:2], *B[:2], w / 2 + 0.1, A[2] + S['h'], S['h'] + 0.25, 0, 0, B[2] + S['h'])])
+                rec['holes'] += cuts([[float(np.interp(v, s, [r[i] for r in R])) for i in (0, 1, 2)] for v in [a] + [v for v in s if a + 0.3 < v < b - 0.3] + [b]], w, S['h'])
                 print(f"  {S['id']}: the ground is cut away from {a:.1f} to {b:.1f} m")
             for k in range(0, int(s[-1]), 2):                    # does the ground come down into it?
                 q = [np.interp(k, s, [r[i] for r in R]) for i in (0, 1, 2)]

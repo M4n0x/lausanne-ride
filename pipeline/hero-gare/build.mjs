@@ -22,6 +22,7 @@ export const IDS = {
   hall: 2779, // big platform hall (tracks 3–8) + its narrow east tail
   east1: 2796, // platform 5-6 east canopy
   east2: 2800, // platform 7-8 east canopy
+  hut: 3139, // a container of the building years in front of the west wing, in the lane of 2020: nothing takes its place
 };
 
 const r2 = (v) => Math.round(v * 100) / 100;

@@ -1,5 +1,5 @@
 // City e-bike + rider (wave 5, photoreal). Owner: bike-model agent.
-//   createBikeModel(THREE) -> { object3D, update(state, dt), dispose(), getEye(out), setFirstPerson(bool), stats }
+//   createBikeModel(THREE) -> { object3D, update(state, dt), dispose(), getEye(out), setFirstPerson(bool, camera, inChest), stats }
 //
 // Model space: metres, forward = −z, up = +y, origin = tyre contact point midway between the wheels.
 // The player positions/yaws object3D; update() animates pitch (rotation.x = +pitch), lean
@@ -1744,7 +1744,7 @@ export function createBikeModel(THREE) {
     },
     /** The middle of the handlebar, where the bike leans to. */
     getBar(out = new THREE.Vector3()) { leanG.updateWorldMatrix(true, false); return leanG.localToWorld(out.copy(STEM)); },
-    setFirstPerson(v) { rider.setFirstPerson(!!v); anim.fp = !!v; for (const b of FP_HIDE) bones[b].scale.setScalar(anim.fp ? 1e-3 : 1); },
+    setFirstPerson(v, camera, inChest) { rider.setFirstPerson(!!v, camera, inChest); anim.fp = !!v; for (const b of FP_HIDE) bones[b].scale.setScalar(anim.fp ? 1e-3 : 1); },
     dispose() {
       disposed = true;
       rider.dispose();

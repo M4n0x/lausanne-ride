@@ -239,3 +239,28 @@ test('breakwater: riprap boulders on the island off the Jetée d\'Osches, harbou
   checkMesh(k, 'breakwater');
   assert.ok(k.triangleCount < 20000, `${k.triangleCount} triangles`);
 });
+
+test('decks, cabin roofs, cockpit floors and covers of every boat look up: a face that looks down keeps itself in the shade', async () => {
+  const { buildLanding } = await import('../src/world/boats/landing.js');
+  // seen from above a two-sided face is lit as if it looked up, but its shadow is looked up behind it: all decks of the harbour lay in the dark (w23)
+  const share = (g, part, from = -9) => {      // of the level faces of `part` above `from`: how much looks up
+    let up = 0, all = 0; const { position: V, normal: N, index: I, part: P } = g;
+    for (let t = 0; t < I.length; t += 3) {
+      const [a, b, c] = [I[t] * 3, I[t + 1] * 3, I[t + 2] * 3]; if (P[I[t]] !== part || V[a + 1] < from) continue;
+      const y = (N[a + 1] + N[b + 1] + N[c + 1]) / 3; if (Math.abs(y) < 0.6) continue;
+      const u = [0, 1, 2].map((k) => V[b + k] - V[a + k]), v = [0, 1, 2].map((k) => V[c + k] - V[a + k]);
+      const A = Math.hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]); all += A; if (y > 0) up += A;
+    }
+    assert.ok(all > 0, 'has such faces'); return up / all;
+  };
+  for (const lod of [0, 1, 2]) {
+    const g = buildKit(lod);
+    for (const part of ['DECK', 'SUPER', ...(lod < 2 ? ['TEAK'] : [])]) assert.ok(share(g, PART[part]) > 0.85, `boat, detail ${lod}: ${(share(g, PART[part]) * 100).toFixed(0)} % of ${part} looks up`);
+  }
+  for (const lod of [0, 1]) {
+    const g = buildSteamer(data.steamer, lod);
+    assert.ok(share(g, PART.SDECK) > 0.97, `steamer, detail ${lod}: decks`);
+    assert.ok(share(g, PART.SWHITE, 6.72) > 0.9, `steamer, detail ${lod}: the sun roof`);
+  }
+  assert.ok(share(buildLanding(data.steamer), PART.SDECK) > 0.97, 'the landing stage and its gangways');
+});

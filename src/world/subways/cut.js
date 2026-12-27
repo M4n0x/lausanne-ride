@@ -1,9 +1,11 @@
 // Houses give way to a subway (w19): their walls reach down through the ground and stood across it. What of a drawn chunk of houses
 // (src/world/buildings) lies inside a subway is cut out, once, while the chunk is built. Node-safe. Owner: subways.
 const SIDE = 0.12, OVER = 0.04, UNDER = 0.3, FRONT = 0.7; // m: wider than the walls, above the ceiling, under the floor, in front of a mouth
+const FOOT = 2.6; // m of a stair in front of a mouth that houses leave free too
 
-/** The rooms of parsed subways as convex bodies: [{ box: [x0, y0, z0, x1, y1, z1], planes: [[a, b, c, d], …] (inside: a x + b y + c z + d < 0) }] */
-export function roomsOf(subways) {
+/** The rooms of parsed subways as convex bodies: [{ box: [x0, y0, z0, x1, y1, z1], planes: [[a, b, c, d], …] (inside: a x + b y + c z + d < 0) }];
+ *  `feet`: and the feet of the stairs that lead down to them (a pavilion over the stair hung into it with its walls) */
+export function roomsOf(subways, feet = false) {
   const out = [];
   const body = (A, B, s) => { // A, B: { l, r: [x, z], y } on both sides at the two ends
     const R = [A.l, A.r, B.r, B.l]; let area = 0;
@@ -24,6 +26,9 @@ export function roomsOf(subways) {
     for (const m of s.mouths) if (m.k === 'wall' || m.k === 'portal' || m.k === 'side') {
       const d = Math.max(m.apron ?? 0, FRONT), h = m.w / 2 + SIDE, at = (o) => ({ l: [m.x + m.ux * o + m.uz * h, m.z + m.uz * o - m.ux * h], r: [m.x + m.ux * o - m.uz * h, m.z + m.uz * o + m.ux * h], y: m.y });
       body(at(-0.4), at(d), s);
+    } else if (feet) {
+      const h = Math.max(m.w / 2, m.fit?.[0] ?? 0), at = (o) => ({ l: [m.x + m.ux * o + m.uz * h, m.z + m.uz * o - m.ux * h], r: [m.x + m.ux * o - m.uz * h, m.z + m.uz * o + m.ux * h], y: m.y });
+      body(at(-0.4), at(FOOT), s);
     }
   }
   return out;

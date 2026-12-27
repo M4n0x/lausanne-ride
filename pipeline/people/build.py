@@ -48,6 +48,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'pipeline/metro'))
 from wells import STAIRWELLS, UNDERPASSES, footprint  # noqa: E402
 sys.path.insert(0, str(ROOT / 'pipeline/roads'))
+import older  # noqa: E402
 import street as cross  # noqa: E402  (the real kerbs and pavements)
 sys.path.insert(0, str(ROOT / 'pipeline/shore'))
 from basins import basins  # noqa: E402
@@ -171,7 +172,7 @@ def busy_at(x, z, name=None):
 roads = json.loads((ROOT / 'public/data/roads/roads.json').read_text())
 CLOSED = {342162505, 342162508, 1191917768, 1191917769, 1191917770, 1191917771}     # courtyards behind a locked gate, stubs that end at a statue (src/world/props/parks.js CLOSED_WAYS): nobody walks in there
 roads['ways'] = [w for w in roads['ways'] if w['id'] not in CLOSED]
-osm = json.loads((ROOT / 'data-raw/osm/osm.json').read_text())['elements']
+osm = older.elements(json.loads((ROOT / 'data-raw/osm/osm.json').read_text())['elements'])      # (the Place de la Gare as in 2020)
 props = json.loads((ROOT / 'public/data/props/props.json').read_text())
 stops = json.loads((ROOT / 'public/data/roads/busstops.json').read_text())['stops']
 
@@ -256,6 +257,7 @@ for w in roads['ways']:
         surface.append(cross.outline(w) if w.get('e') else LineString(pts).buffer(w['width'] / 2))
 ctree = STRtree([c[0] for c in carriage])
 stree = STRtree(surface)
+aisles = STRtree([cross.outline(w) for w in roads['ways'] if w['kind'] == 'service' and not w.get('tunnel') and w.get('e')])   # taxi lanes, parking aisles: one crosses them, nobody stops there for a chat
 
 
 def crosses_carriage(a, b):
@@ -823,6 +825,8 @@ for (gi, gj), (a, b) in grid_nodes.items():
     if b < 0.45 or (gi * 31 + gj * 17) % 5:
         continue
     x, z = nodes[a][0], nodes[a][1]
+    if len(aisles.query(Point(x, z), 'dwithin', 0.6)):
+        continue
     if len(SOLIDTREE.query(Point(x, z), predicate='within')):  # in a pedal boat, a climbing frame, ...
         continue
     h = ((gi * 977 + gj * 131) % 628) / 100

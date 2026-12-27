@@ -31,6 +31,8 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import forecourts  # noqa: E402
 import ground25  # noqa: E402
 import laser25  # noqa: E402
+import mounds  # noqa: E402
+import under_roofs  # noqa: E402
 from surface import bare, surface  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -44,6 +46,9 @@ SEEN, AHEAD = 4, 0.25     # of nine looks at the survey round a corner; how squa
 KEPT = [(46, -906, 61, -890),     # x0, z0, x1, z1: edges laid by hand (the terrace of the cathedral)
         (44, -846, 50, -842)]     # (the lane beside the houses under the landing of the stair 342145006, Rue Pierre-Viret)
 SEEN_INTO = [((501.5, -648.6), (545.7, -621.4), (519.6, -579.1), (475.5, -606.3))]     # halls one sees into (the pool of Mon-Repos): the ground inside stays under the floor
+# entrances set back behind the front of a model, where the survey has open ground under the floor above and reads it too high: the corners by hand
+# (`hand` in path_levels.json) are the ground there, no cell gets heights of its own
+SET_BACK = [((331.72, -566.7), (328.5, -567.5), (328.02, -565.55), (331.24, -564.76))]     # Rue Etraz 4, its step is at 503.57
 TIGHT = 0.3           # m from a wall
 CLOSE = 0.8           # m before a front its level goes before what the laser saw right at the corner
 SLOT = 1.6            # m ... where the laser saw deeper down: a light trench along the house stays closed, one corner in it would be a hole
@@ -344,7 +349,7 @@ def cells(H, meta, F, y, no, held, ways, log=print):
     H = H.copy()
     was = H.ravel()[u[f]]
     to = ly[o][at][f]
-    roof = surface(x0 + (u[f] % cols) * res, z0 + (u[f] // cols) * res)
+    roof = under_roofs.roof(x0 + (u[f] % cols) * res, z0 + (u[f] // cols) * res)
     deep = (to > roof - 0.3) & ~fixed[u[f]]       # (the ground behind a house that is lower than it)
     to = np.where(deep, np.minimum(to, roof - UNDER), to)
     shore = meta['lakeLevel'] + 0.6
@@ -410,7 +415,7 @@ def under_roof(a, house, h, x, z, res):
     q = shapely.contains_xy(house, x + fx * res, z + fz * res)
     fx, fz = fx[q], fz[q]
     y = np.where(fx + fz <= 1, h[0] + (h[1] - h[0]) * fx + (h[2] - h[0]) * fz, h[3] + (h[2] - h[3]) * (1 - fx) + (h[1] - h[3]) * (1 - fz))
-    P = np.column_stack([fx, fz])[y > surface(x + fx * res, z + fz * res) - 0.3]
+    P = np.column_stack([fx, fz])[y > under_roofs.roof(x + fx * res, z + fz * res) - 0.3]
     if not len(P):
         return None
     A, best = (np.asarray(a.exterior.coords) - (x, z)) / res, None
@@ -477,7 +482,10 @@ def lay(H, meta, held, ways, footprints, log=print, out=OUT):
     X, Z = np.meshgrid(meta['x0'] + meta['res'] * np.arange(H.shape[1]), meta['z0'] + meta['res'] * np.arange(H.shape[0]))
     held |= shapely.contains_xy(shapely.union_all(forecourts.rings()), X, Z)
     H = corners(H, meta, F, y, no, held, ways, log)
+    H, y = mounds.lay(H, meta, F, y, no, held, ways, walls, log)
     H, found = cells(H, meta, F, as_drawn(H, meta, F, y, no, walls), no, held, ways, log)
+    back, n = shapely.union_all([shapely.Polygon(p) for p in SET_BACK]), H.shape[1]
+    found = [f for f in found if not back.intersects(shapely.box(X[0, f[0] % n], Z[f[0] // n, 0], X[0, f[0] % n] + meta['res'], Z[f[0] // n, 0] + meta['res']))]
     write(found, out)
     log(f'fronts: {out.name}, {out.stat().st_size} B')
     return H

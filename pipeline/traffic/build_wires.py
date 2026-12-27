@@ -33,6 +33,7 @@ from shapely.geometry import LineString, Point, Polygon
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [os.path.join(HERE, '..', 'roads'), os.path.join(HERE, '..', 'walls')]
+import older  # noqa: E402  (places as they were before their building works)
 import ouchy  # noqa: E402  (the stone arch under the railway)
 import street as cross  # noqa: E402  (the real cross-sections)
 from common import ROOT, RAW_OSM, Heightfield, r1, r2, to_local, write_json  # noqa: E402
@@ -125,9 +126,9 @@ def relax(pairs, spans, held, report):
 
 
 def main():
-    osm = json.load(open(RAW_OSM))['elements']
+    osm = older.elements(json.load(open(RAW_OSM))['elements'])
     roads = json.load(open(os.path.join(ROOT, 'public', 'data', 'roads', 'roads.json')))
-    routes = json.load(open(ROUTES))['elements']
+    routes = older.routes(json.load(open(ROUTES))['elements'])
     docks = json.load(open(os.path.join(ROOT, 'public', 'data', 'docks', 'docks.json')))['docks']
     hf = Heightfield()
     tags_of = {e['id']: e.get('tags', {}) for e in osm if e['type'] == 'way'}
@@ -406,7 +407,7 @@ def main():
 
     def pole_ok(x, z, road_y, footway_ok=False):
         pt = Point(x, z).buffer(0.2)
-        if any(m.intersects(pt) for m in mouth):
+        if any(m.intersects(pt) for m in mouth) or any(math.hypot(x - q['at'][0], z - q['at'][1]) < q['ring'] for q in cross.roundabouts()):      # (w20: nor in the middle of a roundabout)
             return None
         if footway_ok:  # last resort: at the edge of a pavement, still clear of carriageways and docks
             if any(keep_car[i].intersects(pt) for i in ktree_car.query(pt)):

@@ -1,7 +1,7 @@
 // hero-lakeside layer (Wave 9, MCBA in round 4 of Wave 11): hand-built models of landmarks, replacing
 // the generic swissBUILDINGS3D boxes (ARCHITECTURE §5.6). Owner: hero-lakeside agent.
 //   - Musée Olympique (museum.js): white marble and glass under the grey roof louvres, the rings over the entrance,
-//     the eight columns of the esplanade, the flame cauldron and the stele of the Parc Olympique,
+//     the flame cauldron, and its forecourt and park (olympic-court.js): pools, columns, slabs, sails, canal,
 //   - Tour Haldimand (haldimand.js): the 1825 romantic ruin tower, rubble base, ashlar shaft, broken crown,
 //   - Pavillon thaïlandais (thai.js): open hall on twelve gilded columns, crossing roofs of orange tiles, gold spire,
 //   - Église Anglaise / Christ Church (anglaise.js): Gothic Revival stone church with slate roofs and its flèche,
@@ -16,10 +16,12 @@
 // Shadows: the batches cast into the near cascades (SHADOW_NEAR_LAYER); a merged far-LOD proxy casts into the far one.
 import { buildSite } from './models.js';
 import { DATA_FILE, MATS, PBR } from './layout.js';
+import { engrave } from './olympic-names.js';
+import { STAIRS_FILE } from '../stairs/pits.js';
 import { pbrMaps } from '../../core/pbr.js';
 import { SHADOW_NEAR_LAYER, SHADOW_PROXY_LAYER } from '../sky/math.js';
 
-const HYST = 15;
+const HYST = 15, NAMES_R = 25;
 const later = () => new Promise((r) => setTimeout(r, 0));
 
 const DEF = {
@@ -41,6 +43,7 @@ function createMaterials(ctx) {
     const d = DEF[name];
     const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: d.roughness, metalness: d.metalness ?? 0, side: THREE.DoubleSide });
     m.name = `hero-lakeside:${name}`;
+    if (name === 'granite' || name === 'glass') { m.polygonOffset = true; m.polygonOffsetFactor = -7; m.polygonOffsetUnits = -7; } // slabs and water of the Olympic forecourt lie on the ways of the map, which have -4 themselves (roads layer)
     mats[name] = m;
     const p = PBR[name];
     if (!p) continue;
@@ -152,6 +155,9 @@ export default {
       proxy.matrixAutoUpdate = false;
       root.add(proxy);
     }
+    // the names on the steps through the Olympic park: one more draw call, within NAMES_R
+    let names = null;
+    assets.loadJSON(STAIRS_FILE).then((s) => { if (!alive) return; names = engrave(THREE, s.flights); names.visible = false; root.add(names); }).catch(() => {});
     ctx.camera?.layers?.enable(SHADOW_NEAR_LAYER);
     scene.add(root);
 
@@ -184,6 +190,7 @@ export default {
         if (show) t += want ? it.nearTris : it.farTris;
       });
       stats.triangles = t;
+      if (names) names.visible = names.geometry.boundingSphere.distanceToPoint(cam) < NAMES_R;
     };
     // dev / before-after shots: ctx.heroLakeside.show('museum', false) puts the generic building back
     stats.show = (key, on) => {
@@ -210,6 +217,7 @@ export default {
         scene.remove(root);
         for (const { bm } of Object.values(batches)) bm.dispose();
         proxy?.geometry.dispose();
+        if (names) { names.geometry.dispose(); names.material.alphaMap.dispose(); names.material.dispose(); }
         M.dispose();
         for (const id of ids) ctx.hiddenBuildings?.delete(id);
         ctx.events?.emit?.('buildings:hidden', { ids: [] });

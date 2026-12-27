@@ -6,16 +6,20 @@
 import { Builder, rgb, mix3, scale3, hash, facetFrame, frame, subtractRects } from './geom.js';
 import { avenue, dressAvenue, REGIONS } from './avenue.js';
 import { port } from './port.js';
+import { dressLake, lakeFront } from './beaurivage.js';
+import { dressSquare, squareFront } from './navigation.js';
+import { panchaud } from './panchaud.js';
+import { chateauStreet, GABLE } from './chateau.js';
 
 // shader codes (materials.js)
 export const STONE = { ashlar: 0, rubble: 1, plaster: 2, retaining: 3, trim: 4, rustic: 5, ivy: 6 };
-export const ROOF = { tile: 0, slate: 1, zinc: 2, glass: 3 };
-export const PATTERNS = ['chevron', 'keep', 'nav', 'navtower', 'plain', 'brown', 'terracotta'];
+export const ROOF = { tile: 0, slate: 1, zinc: 2, glass: 3, moss: 4 };
+export const PATTERNS = ['chevron', 'keep', 'nav', 'navtower', 'plain', 'brown', 'terracotta', 'gate'];
 const PAT = Object.fromEntries(PATTERNS.map((p, i) => [p, i]));
 
 /** Real albedo (sRGB picked from the reference photos, converted to linear). */
 const C = {
-  chateau: rgb('#aca79c'), chateauTrim: rgb('#b8b3a8'), plinth: rgb('#98948a'), rubble: rgb('#857e72'), retaining: rgb('#8c9195'),
+  chateau: rgb('#9b9891'), chateauTrim: rgb('#a8a59d'), keepTrim: rgb('#b8b1a2'), sash: rgb('#837d73'), moss: rgb('#8d8358'), timber: rgb('#5d3226'), plinth: rgb('#98948a'), rubble: rgb('#857e72'), retaining: rgb('#8c9195'),
   plaster: rgb('#b8a88f'), plasterTrim: rgb('#ccc3b2'), rustic: rgb('#b7a78e'), navStone: rgb('#c9c0ae'),
   tile: rgb('#ffffff'), slate: rgb('#4b4f55'), zinc: rgb('#72787c'), glassRoof: rgb('#3a4248'),
   frameWhite: rgb('#e8e5de'), frameCream: rgb('#efe8d8'), iron: rgb('#2a2e2c'), verdigris: rgb('#6a9a86'), copper: rgb('#7b5a3a'),
@@ -30,13 +34,12 @@ const C = {
 };
 
 const STYLES = {
-  chateau: { wall: C.chateau, trim: C.chateauTrim, frame: C.frameWhite, depth: 0.3, surround: 0.16, frieze: 'corbels' },
+  chateau: { wall: C.chateau, trim: C.chateauTrim, frame: C.sash, depth: 0.3, surround: 0.16, frieze: 'corbels' },
   navigation: { wall: C.plaster, trim: C.plasterTrim, frame: C.frameCream, depth: 0.22, surround: 0.14, frieze: 'cornice',
     regionWall: Object.fromEntries(Object.entries(REGIONS).map(([k, v]) => [k, v.wall])), regions: REGIONS },
   beaurivage: { wall: C.brWall, trim: C.brTrim, frame: C.frameWhite, depth: 0.25, surround: 0.13, frieze: 'cornice', roof: 'slate',
     awning: C.brAwning, verFrame: C.brFrame, regionWall: { east: C.brEast, centre: C.brEast } },
   angleterre: { wall: C.angWall, trim: C.angTrim, frame: C.frameWhite, depth: 0.2, surround: 0.15, frieze: 'cornice', shutter: C.angShutter },
-  panchaud: { wall: C.angWall, trim: C.angTrim, frame: C.frameWhite, depth: 0.2, surround: 0.13, frieze: 'cornice', shutter: C.panShutter },
   annex: { wall: C.annexWall, trim: C.angTrim, frame: C.frameWhite, depth: 0.18, surround: 0.12, frieze: 'cornice' },
 };
 
@@ -60,7 +63,7 @@ export function decodeBuilding(b) {
     b.planes = b.planes.map((q) => ({ n: q.slice(0, 3), dp: q[3], slope: q[4], yE: q[5], yT: q[6], kind: KINDS[q[7]], pat: PATTERNS[q[8]] ?? 'plain',
       fall: q.slice(9, 11), uv: q.length > 11 ? q.slice(11, 15) : null }));
   }
-  dressAvenue(b);
+  dressAvenue(b); dressLake(b); dressSquare(b);
   return b;
 }
 
@@ -104,6 +107,23 @@ function wallKindCol(b, kind, S, region) {
   return [STONE.ashlar, S.wall];
 }
 
+/** The feet of the gable on the street, at its two sides: [x, z] each. */
+function gableEnds() {
+  const { a, b, u, hw } = GABLE, L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  return [-1, 1].map((s) => [a[0] + (b[0] - a[0]) * (u + s * hw) / L, a[1] + (b[1] - a[1]) * (u + s * hw) / L]);
+}
+/** Flat convex polygon in space less a rectangle of its projection `to2(p)`. */
+function cutFlat(v, to2, rect) {
+  const q = v.map(to2);
+  if (Math.max(...q.map((p) => p[0])) <= rect[0] || Math.min(...q.map((p) => p[0])) >= rect[1] || Math.max(...q.map((p) => p[1])) <= rect[2] || Math.min(...q.map((p) => p[1])) >= rect[3]) return [v];
+  const det = (q[1][0] - q[0][0]) * (q[2][1] - q[0][1]) - (q[2][0] - q[0][0]) * (q[1][1] - q[0][1]);
+  if (Math.abs(det) < 1e-6) return [v];
+  return subtractRects(q, [rect]).map((pc) => pc.map((p) => {
+    const l1 = ((p[0] - q[0][0]) * (q[2][1] - q[0][1]) - (q[2][0] - q[0][0]) * (p[1] - q[0][1])) / det, l2 = ((q[1][0] - q[0][0]) * (p[1] - q[0][1]) - (p[0] - q[0][0]) * (q[1][1] - q[0][1])) / det;
+    return [0, 1, 2].map((k) => (1 - l1 - l2) * v[0][k] + l1 * v[1][k] + l2 * v[2][k]);
+  }));
+}
+
 function* shell(B, b, X, near) {
   const holes = new Map();
   if (near) for (const w of b.windows) {
@@ -128,19 +148,27 @@ function* shell(B, b, X, near) {
       B.quad(a, b2, [b2[0], y, b2[2]], [a[0], y, a[2]], F.N);
     }
   };
+  // the eaves of the castle do not run on in front of its stone dormers and its gable: [frame, u0, u1]
+  const breaks = b.key !== 'chateau' ? [] : b.dormers.filter((d) => d[6] === 'gothic').map((d) => [X.frames[d[0]], d[1] - d[3] / 2, d[1] + d[3] / 2]);
+  if (breaks.length) { const [p, q] = gableEnds(), F = X.frames.find((f) => f.nz < -0.9 && [p, q].every(([x, z]) => Math.abs(x * f.nx + z * f.nz - f.d) < 0.3)); if (F) breaks.push([F, ...[p, q].map(([x, z]) => x * F.tx + z * F.tz).sort((a, c) => a - c)]); }
   let n = 0;
   for (const t of X.tris) {
     if (t.kind === 9) { // roof
       const P = b.planes[t.ref];
       const kind = P.kind === 'glass' ? ROOF.glass : P.kind === 'flat' ? ROOF.zinc : P.kind === 'slate' ? ROOF.slate : ROOF.tile;
       const col = kind === ROOF.glass ? C.glassRoof : kind === ROOF.zinc ? C.zinc : kind === ROOF.slate ? C.slate : C.tile;
-      B.set('roof', col, kind, P.pat === 'plain' && b.key !== 'chateau' ? PAT.terracotta : PAT[P.pat] ?? 4);
+      const castle = b.key === 'chateau', low = castle && P.pat === 'chevron' && P.yT < 389.7; // the short slopes carry their zigzag lower down
+      if (castle && kind === ROOF.zinc && Math.abs(P.yE - 378.88) < 0.1) B.set('roof', C.moss, ROOF.moss, 0); // the planted roof of the entrance hall
+      else B.set('roof', col, kind, P.pat === 'plain' && !castle ? PAT.terracotta : low ? PAT.gate : PAT[P.pat] ?? 4);
       const fx = P.fall[0], fz = P.fall[1];
       // the keep's roof is steeper above its kick: count the tile rows on from the lower part (47 rows), one pattern
-      const v0 = P.pat === 'keep' && P.yE > 405 ? 47 * 0.125 : 0;
+      const v0 = P.pat === 'keep' && P.yE > 405 ? 47 * 0.125 : (castle && b.kicks?.find(([y]) => Math.abs(P.yE - y) < 0.1)?.[1]) || 0;
       const [sx, sz, yE, sinS] = P.uv ?? [-fz, fx, P.yE, Math.sin((P.slope * Math.PI) / 180) || 1]; // strike (along the eave)
       B.uvf = P.slope < 10 ? (p) => [p[0] * -fz + p[2] * fx, -(p[0] * fx + p[2] * fz)] : (p) => [p[0] * sx + p[2] * sz, v0 + (p[1] - yE) / sinS];
-      B.tri(t.v[0], t.v[1], t.v[2], [0, 1, 0]);
+      const br = breaks.filter(([F]) => F.nx * fx + F.nz * fz > 0.9);
+      let pieces = [t.v];
+      for (const [F, u0, u1] of br) pieces = pieces.flatMap((v) => cutFlat(v, (p) => [p[0] * F.tx + p[2] * F.tz, p[0] * F.nx + p[2] * F.nz - F.d], [u0, u1, -0.03, 0.8]));
+      for (const v of pieces) B.poly(v, [0, 1, 0]);
       B.uvf = null;
     } else {
       const f = b.facets[t.ref];
@@ -197,13 +225,14 @@ function* windows(B, b, X, near) {
     const rnd = hash(fi * 131 + Math.round(u * 10), Math.round(sill * 10));
     const isKeep = b.facets[fi].r === 'keep';
     const depth = type === 'slit' ? 0.55 : type === 'arcade' ? 0.45 : isKeep ? 0.6 : S.depth;
-    const light = isKeep && sill > 398; // the arcaded triplets under the keep's eaves are dressed in pale stone
-    const stoneTrim = isKeep && !light ? C.rubble : S.trim;
+    const light = isKeep && b.key === 'chateau'; // the arcaded triplets under the keep's eaves are dressed in pale stone, and so are its other openings
+    const stoneTrim = isKeep ? (light ? C.keepTrim : C.rubble) : S.trim;
     // glass (curtains / dark interiors vary per window)
-    const glassCol = flags & 16 ? rgb('#3a352d', 0.35) : rnd < 0.28 ? rgb('#b9b2a4', 0.32) : rnd < 0.4 ? rgb('#6a5d4c', 0.25) : rgb('#20262b', 0.5 + rnd * 0.4);
+    const glassCol = flags & 16 ? rgb('#3a352d', 0.35) : rgb('#20262b', 0.5 + rnd * 0.4); // (rooms and curtains: hero-palud/glass.js)
+    const room = type === 'slit' || isKeep || rnd < 0.45 ? 0 : 1; // hero-palud/glass.js: 0 a dim room, 1 perhaps curtains
     if (!near) {
       // flush dark pane with a light surround, 3 cm proud
-      B.set('glass', glassCol, 0);
+      B.set('glass', glassCol, room);
       const pts = arch ? [[u - hw, sill], [u + hw, sill], [u + hw, spring], ...archPts(u, spring, hw, 4).reverse().slice(1, -1), [u - hw, spring]] : [[u - hw, sill], [u + hw, sill], [u + hw, head], [u - hw, head]];
       B.poly(pts.map(([a, y]) => P(a, y, 0.04)), N);
       if (++n % 150 === 0) yield;
@@ -234,7 +263,7 @@ function* windows(B, b, X, near) {
       B.quad(P(u - hw, head, 0), P(u - hw, head, -depth), P(u + hw, head, -depth), P(u + hw, head, 0), [0, -1, 0]);
     }
     // glass
-    B.set('glass', glassCol, 0);
+    B.set('glass', glassCol, room);
     const gpts = arch ? [[u - hw, sill], [u + hw, sill], ...archPts(u, spring, hw, 8).reverse()] : [[u - hw, sill], [u + hw, sill], [u + hw, head], [u - hw, head]];
     B.poly(gpts.map(([a, y]) => P(a, y, -gd)), N);
     // frames (painted): perimeter + mullion / transom
@@ -282,7 +311,7 @@ function* windows(B, b, X, near) {
     }
     // stone surround, sill, hood mould
     B.set('stone', stoneTrim, isKeep && !light ? STONE.rubble : STONE.trim);
-    const sw = type === 'slit' ? 0.12 : S.surround, so = 0.05;
+    const sw = isKeep ? 0.2 : type === 'slit' ? 0.12 : S.surround, so = 0.05;
     if (type !== 'arcade') {
       B.box(Fr, u - hw - sw, u - hw, sill, spring, 0, so, ['c0']);
       B.box(Fr, u + hw, u + hw + sw, sill, spring, 0, so, ['c0']);
@@ -343,13 +372,13 @@ function* courses(B, b, X, near) {
       if (near) B.box(P, ua, ub, y - 0.1, y, 0, 0.1, ['c0']);
     } else if (type === 'frieze' || type === 'machi') {
       // neo-Gothic corbel table: projecting cornice on a row of corbels (machicolation-like on the keep)
-      const mat = isKeep ? C.rubble : S.trim, kind = isKeep ? STONE.rubble : STONE.trim;
+      const mat = isKeep ? C.keepTrim : S.trim, kind = STONE.trim;
       B.set('stone', mat, kind);
-      const proj = type === 'machi' ? 0.45 : 0.3;
+      const proj = type === 'machi' ? 0.3 : 0.3;
       B.box(P, ua - proj, ub + proj, y - 0.22, y, 0, proj, ['c0']);
       if (near) {
         B.box(P, ua - proj * 0.6, ub + proj * 0.6, y - 0.34, y - 0.22, 0, proj * 0.65, ['c0']);
-        const step = type === 'machi' ? 0.9 : 0.62, cw = type === 'machi' ? 0.3 : 0.2;
+        const step = type === 'machi' ? 0.62 : 0.62, cw = type === 'machi' ? 0.17 : 0.2;
         const ch = h - 0.34;
         const k = Math.max(1, Math.round((ub - ua - 0.2) / step));
         const st = (ub - ua - 0.2) / k;
@@ -363,6 +392,18 @@ function* courses(B, b, X, near) {
         }
         if (type === 'machi') B.box(P, ua, ub, y - h - 0.12, y - h, 0, 0.05, ['c0']);
       } else B.box(P, ua, ub, y - h, y - 0.22, 0, proj * 0.45, ['c0']);
+    } else if (type === 'eave') { // plain moulded cornice with its gutter, broken by the stone dormers and the gable (houses on the street)
+      const cut = b.dormers.filter((d) => d[0] === fi && d[6] === 'gothic').map((d) => [d[1] - d[3] / 2 - 0.12, d[1] + d[3] / 2 + 0.12]);
+      const gu = gableEnds();
+      if (gu.every(([x, z]) => Math.abs(x * F.nx + z * F.nz - F.d) < 0.3)) cut.push(gu.map(([x, z]) => x * F.tx + z * F.tz).sort((p, q) => p - q));
+      let from = ua - 0.28;
+      for (const [p, q] of [...cut.sort((p, q) => p[0] - q[0]), [ub + 0.28, 0]]) {
+        if (p - from > 0.05) {
+          B.set('stone', S.trim, STONE.trim); B.box(P, from, p, y - 0.2, y - 0.02, 0, 0.28, ['c0']); B.box(P, from, p, y - h, y - 0.2, 0, 0.13, ['c0', 'b1']);
+          if (h > 0.3) { B.set('paint', C.sash, 0); B.box(P, from, p, y - 0.02, y + 0.09, 0.16, 0.32, ['b0']); }
+        }
+        from = q;
+      }
     } else if (type === 'quoin') {
       // dressed-stone corner chain: alternating long and short blocks, proud of the plaster
       B.set('stone', S.trim, STONE.trim);
@@ -486,17 +527,17 @@ function* dormers(B, b, X, near) {
   const S = X.S;
   let n = 0;
   for (const d of b.dormers) {
-    const [fi, u, yb, w, h, pi, style, win] = d;
+    const [fi, u, yb, w, h, pi, style, win, set] = d;
     const F = X.frames[fi], P = F.P, N = F.N;
     const gothic = style === 'gothic';
-    const o = gothic ? 0 : -0.55; // front face offset (mansard dormers stand on the brisis)
+    const timber = style === 'timber', o = set ?? (gothic ? 0 : timber ? -0.45 : -0.55); // front face offset (mansard dormers stand on the brisis)
     const roofAt = (s) => { const p = P(u, 0, -s); return X.planeY(pi, p[0], p[2]); };
     const r0 = roofAt(-o), g1 = roofAt(-o + 1) - r0; // roof height at the front, rise per metre inward
     if (!(g1 > 0.2)) continue;
     const sAt = (y) => -o + (y - r0) / g1; // inward distance where the roof reaches y
-    const hw = w / 2, ye = yb + h, ya = ye + hw * (gothic ? 1.6 : 0.62);
+    const hw = w / 2, ye = yb + h, ya = ye + hw * (gothic || timber ? 1.6 : 0.62);
     const ybot = Math.min(r0, yb) - 0.3;
-    const wallCol = gothic ? S.wall : S.trim, wallKind = gothic ? STONE.ashlar : STONE.trim;
+    const wallCol = timber ? C.timber : gothic ? S.wall : S.trim, wallKind = gothic ? STONE.ashlar : STONE.trim;
     // front wall with the window opening
     const ww = Math.min(win, w - 0.5) / 2, wy0 = Math.max(yb, r0) + 0.35, wy1 = ye - 0.3;
     const th = 0.3;
@@ -513,9 +554,10 @@ function* dormers(B, b, X, near) {
       B.quad(P(u + ww, wy0, o), P(u + ww, wy1, o), P(u + ww, wy1, o - 0.2), P(u + ww, wy0, o - 0.2), [-F.T[0], 0, -F.T[2]]);
       B.quad(P(u - ww, wy1, o), P(u - ww, wy1, o - 0.2), P(u + ww, wy1, o - 0.2), P(u + ww, wy1, o), [0, -1, 0]);
       B.box(Fr, u - ww - 0.08, u + ww + 0.08, wy0 - 0.12, wy0, o, o + 0.09, ['c0']);
-      B.set('paint', S.frame, 0);
-      B.box(Fr, u - ww, u + ww, (wy0 + wy1) / 2 + 0.15, (wy0 + wy1) / 2 + 0.22, o - 0.2, o - 0.13);
-      B.box(Fr, u - 0.03, u + 0.03, wy0, wy1, o - 0.2, o - 0.13);
+      const bar = gothic ? 0.06 : 0.03, front = gothic ? o - 0.04 : o - 0.13, yb2 = gothic ? lerp(wy0, wy1, 0.62) : (wy0 + wy1) / 2 + 0.15;
+      if (!gothic) B.set('paint', S.frame, 0); // (stone cross in the stone dormers)
+      B.box(Fr, u - ww, u + ww, yb2, yb2 + bar * 2, o - 0.2, front);
+      B.box(Fr, u - bar, u + bar, wy0, wy1, o - 0.2, front);
     } else {
       B.box(Fr, u - hw, u + hw, ybot, ye, o - th, o);
       B.set('glass', rgb('#1f252a', 0.7), 0);
@@ -534,16 +576,19 @@ function* dormers(B, b, X, near) {
     if (style === 'scroll') B.set('roof', C.zinc, ROOF.zinc, 0);
     else if (S.roof === 'slate') B.set('roof', C.slate, ROOF.slate, 0);
     else B.set('roof', C.tile, ROOF.tile, gothic ? PAT.plain : b.key === 'navigation' ? PAT.brown : PAT.terracotta);
-    const ov = 0.18;
+    const ov = 0.18, of = gothic ? -0.1 : ov; // (a stone gable hides the tiles behind it)
     for (const s of [-1, 1]) {
       const a = u + s * (hw + ov);
-      const pts = [P(a, ye - ov * 0.5, o + ov), P(u, ya, o + ov), P(u, ya, -sA), P(a, ye - ov * 0.5, -sE)];
+      const pts = [P(a, ye - ov * 0.5, o + of), P(u, ya, o + of), P(u, ya, -sA), P(a, ye - ov * 0.5, -sE)];
       const sl = Math.hypot(hw + ov, ya - ye + ov * 0.5);
       B.uvf = (p) => { const rel = p[0] * F.tx + p[2] * F.tz - u; return [p[0] * F.nx + p[2] * F.nz, (Math.abs(rel) / (hw + ov)) * -sl + sl]; };
       B.poly(pts, [F.T[0] * s * 0.7, 0.7, F.T[2] * s * 0.7]);
       B.uvf = null;
     }
-    if (gothic) {
+    if (timber) { // brown boards, barge boards under the tiles
+      B.set('stone', C.timber, STONE.trim);
+      if (near) for (const s of [-1, 1]) { const a = u + s * (hw + 0.15); B.quad(P(a, ye - 0.16, o + 0.17), P(u, ya - 0.1, o + 0.17), P(u, ya + 0.02, o + 0.17), P(a, ye - 0.02, o + 0.17), N); }
+    } else if (gothic) {
       B.set('stone', S.trim, STONE.trim);
       // coping on the gable rakes, proud of the dormer roof
       for (const s of [-1, 1]) {
@@ -552,24 +597,17 @@ function* dormers(B, b, X, near) {
         B.quad(P(A[0], A[1], o + 0.06), P(Z[0], Z[1], o + 0.06), P(Z[0], Z[1] + 0.22, o + 0.06), P(A[0], A[1] + 0.22, o + 0.06), N);
         B.quad(P(A[0], A[1] + 0.22, o + 0.06), P(Z[0], Z[1] + 0.22, o + 0.06), P(Z[0], Z[1] + 0.22, o - 0.5), P(A[0], A[1] + 0.22, o - 0.5), [F.T[0] * s, 1, F.T[2] * s]);
       }
-      // pinnacles at the gable feet + finial at the apex
+      // kneelers at the gable's feet, stone knob on its tip, coat of arms in the field
       for (const s of [-1, 1]) {
-        const a = u + s * (hw + 0.1);
-        B.box(Fr, a - 0.12, a + 0.12, ye - 0.6, ye + 0.75, o - 0.18, o + 0.08);
-        if (near) {
-          const c = P(a, 0, o - 0.05);
-          B.cyl(c[0], c[2], ye + 0.75, ye + 1.35, 0.16, 0.0, 4, { a0: Math.atan2(F.nz, F.nx) + Math.PI / 4, a1: Math.atan2(F.nz, F.nx) + Math.PI / 4 + Math.PI * 2 });
-        }
+        const a = u + s * hw;
+        B.box(Fr, Math.min(a, a + s * 0.24), Math.max(a, a + s * 0.24), ye - 0.12, ye + 0.16, o - 0.25, o + 0.09);
+        if (near) B.box(Fr, Math.min(a, a + s * 0.13), Math.max(a, a + s * 0.13), ye - 0.3, ye - 0.12, o - 0.2, o + 0.07);
       }
       if (near) {
-        const c = P(u, 0, o - 0.05);
-        B.set('paint', C.verdigris, 0);
-        B.cyl(c[0], c[2], ya + 0.3, ya + 1.1, 0.05, 0.01, 6);
-        B.box(Fr, u - 0.18, u + 0.18, ya + 0.75, ya + 0.8, o - 0.07, o - 0.03);
-        // ornament disc in the gable
-        B.set('stone', S.trim, STONE.trim);
-        const yc = ye + (ya - ye) * 0.38;
-        B.box(Fr, u - 0.2, u + 0.2, yc - 0.2, yc + 0.2, o, o + 0.05, ['c0']);
+        const c = P(u, 0, o - 0.08);
+        for (const [y0, y1, r0, r1] of [[0.1, 0.42, 0.09, 0.07], [0.42, 0.52, 0.07, 0.17], [0.52, 0.64, 0.17, 0.09], [0.64, 0.78, 0.13, 0.03]]) B.cyl(c[0], c[2], ya + y0, ya + y1, r0, r1, 7);
+        const yc = ye + (ya - ye) * 0.36;
+        B.poly([[-0.17, 0.2], [0.17, 0.2], [0.17, -0.04], [0, -0.24], [-0.17, -0.04]].map(([p, q]) => P(u + p, yc + q, o + 0.05)), N);
       }
     } else {
       // classical dormer: pilasters + cornice under the pediment
@@ -595,6 +633,7 @@ function* turrets(B, b, X, near) {
   for (const t of b.turrets) {
     const { x, z, r } = t;
     B.set('stone', S.wall, STONE.ashlar);
+    if (t.sides) { yield* octagon(B, t, S, near); continue; }
     B.cyl(x, z, t.yb, t.yt, r, r, seg);
     if (t.corbel) { // corbelled base: moulded rings narrowing to a pendant
       B.set('stone', S.trim, STONE.trim);
@@ -609,7 +648,7 @@ function* turrets(B, b, X, near) {
     B.set('stone', S.trim, STONE.trim);
     B.cyl(x, z, t.yt - 0.25, t.yt, r + 0.22, r + 0.22, seg, { cap: true });
     B.cyl(x, z, t.yt - 0.4, t.yt - 0.25, r + 0.05, r + 0.18, seg);
-    if (near) {
+    if (near && !t.plain) {
       const k = Math.round((2 * Math.PI * r) / 0.55);
       for (let i = 0; i < k; i++) {
         const a = (i / k) * Math.PI * 2, cx = x + Math.cos(a) * r, cz = z + Math.sin(a) * r;
@@ -618,6 +657,11 @@ function* turrets(B, b, X, near) {
         B.box(F, -0.07, 0.07, t.yt - 1.05, t.yt - 0.85, -0.05, 0.08);
       }
       B.cyl(x, z, t.yb + 0.0, t.yb + 0.18, r + 0.05, r + 0.05, seg);
+    }
+    if (t.mid) { // moulding on small corbels where the turret passes the eaves of the house
+      B.cyl(x, z, t.mid - 0.12, t.mid + 0.12, r + 0.26, r + 0.26, seg, { cap: true }); B.cyl(x, z, t.mid + 0.12, t.mid + 0.3, r + 0.2, r + 0.02, seg);
+      B.cyl(x, z, t.mid - 0.3, t.mid - 0.12, r + 0.04, r + 0.22, seg);
+      if (near) for (let i = 0, k = Math.round((2 * Math.PI * r) / 0.5); i < k; i++) { const a = (i / k) * Math.PI * 2, F = frame([x + Math.cos(a) * r, 0, z + Math.sin(a) * r], -Math.sin(a), Math.cos(a), Math.cos(a), Math.sin(a)); B.box(F, -0.09, 0.09, t.mid - 0.65, t.mid - 0.2, -0.05, 0.14); }
     }
     // windows: narrow lights facing outward (away from the building centre)
     const away = Math.atan2(z - b.center[1], x - b.center[0]);
@@ -635,6 +679,7 @@ function* turrets(B, b, X, near) {
         }
       }
     }
+    for (const l of t.lights ?? []) turretLight(B, t, r, l, S, near);
     // conical roof (bell-cast eave) + finial
     B.set('roof', t.roof === 'slate' ? C.turretCone : C.tile, t.roof === 'slate' ? ROOF.slate : ROOF.tile, t.roof === 'slate' ? 0 : PAT.keep);
     const re = r + 0.3, yk = t.yt + 0.35;
@@ -653,11 +698,53 @@ function* turrets(B, b, X, near) {
     B.uvf = null;
     B.set('paint', C.verdigris, 0);
     if (t.roof === 'slate') { const h = (t.apex - yk) * 0.3, rr = (r + 0.08) * 0.3; B.cyl(x, z, t.apex - h, t.apex, rr + 0.03, 0.03, near ? 14 : 8); } // weathered copper tip
-    B.cyl(x, z, t.apex - 0.1, t.apex + 0.35, 0.1, 0.08, 8);
-    B.cyl(x, z, t.apex + 0.35, t.apex + 0.55, 0.16, 0.05, 8);
-    B.cyl(x, z, t.apex + 0.55, t.apex + 1.7, 0.04, 0.008, 6);
+    finial(B, x, t.apex, z, 1.7, near);
     yield;
   }
+}
+
+/** A window of a turret: l = [direction, sill, width, height], on a face `r` from the axis. */
+function turretLight(B, t, r, [a, y0, w, h], S, near) {
+  const c = Math.cos(a), s = Math.sin(a), N = [c, 0, s], F = frame([t.x + c * r, 0, t.z + s * r], -s, c, c, s), y1 = y0 + h, e = w / 2, d = 0.04;
+  B.uvf = null;
+  B.set('glass', rgb('#20262b', 0.6), 0); B.quad(F(-e, y0, d), F(e, y0, d), F(e, y1, d), F(-e, y1, d), N);
+  if (!near) return;
+  B.set('stone', S.trim, STONE.trim);
+  for (const k of [-1, 1]) B.box(F, k < 0 ? -e - 0.14 : e, k < 0 ? -e : e + 0.14, y0, y1, -0.1, 0.12, ['c0']);
+  B.box(F, -e - 0.14, e + 0.14, y1, y1 + 0.16, -0.1, 0.12, ['c0']); B.box(F, -e - 0.18, e + 0.18, y0 - 0.13, y0, -0.1, 0.16, ['c0']);
+  if (w > 0.5) { B.set('paint', S.frame, 0); B.box(F, -0.03, 0.03, y0, y1, d, d + 0.05, ['c0']); B.box(F, -e, e, y0 + h * 0.68, y0 + h * 0.68 + 0.05, d, d + 0.05, ['c0']); }
+}
+
+/** The stair turret of the court: a prism of `sides` faces with string courses, a steep pointed tile roof with a slight kick, copper tip. */
+function* octagon(B, t, S, near) {
+  const n = t.sides, st = (2 * Math.PI) / n, { x, z } = t, k = 1 / Math.cos(st / 2), at = (r, i, y) => { const a = (i + 0.5) * st; return [x + r * k * Math.cos(a), y, z + r * k * Math.sin(a)]; };
+  const ring = (r0, r1, y0, y1) => { for (let i = 0; i < n; i++) { const m = (i + 1) * st, T = [-Math.sin(m), Math.cos(m)]; B.uvf = (p) => [p[0] * T[0] + p[2] * T[1] + i * 7.3, p[1]]; B.quad(at(r0, i, y0), at(r0, i + 1, y0), at(r1, i + 1, y1), at(r1, i, y1), [Math.cos(m), (r0 - r1) * 0.2 + 1e-4, Math.sin(m)]); } B.uvf = null; };
+  const lid = (r, y, up) => B.poly(Array.from({ length: n }, (_, i) => at(r, i, y)), [0, up, 0]);
+  const r = t.r, yt = t.yt, top = 387.95; // the uppermost storey stands out a little on a moulding
+  B.set('stone', S.wall, STONE.ashlar); ring(r - 0.12, r - 0.12, t.yb, top); ring(r, r, top, yt);
+  B.set('stone', S.trim, STONE.trim);
+  ring(r - 0.12, r + 0.05, top - 0.16, top); ring(r + 0.05, r + 0.05, top, top + 0.1); lid(r + 0.05, top + 0.1, 1);
+  ring(r - 0.02, r - 0.02, 383.35, 383.55); lid(r - 0.02, 383.55, 1);
+  ring(r, r + 0.22, yt - 0.3, yt - 0.08); ring(r + 0.22, r + 0.22, yt - 0.08, yt + 0.02);
+  for (const l of t.lights ?? []) { const i = Math.round(l[0] / st), a = i * st; turretLight(B, t, l[1] > top - 0.6 ? r : r - 0.12, [a, ...l.slice(1)], S, near); }
+  yield;
+  B.set('roof', C.tile, ROOF.tile, PAT.keep);
+  const re = r + 0.32, yk = yt + 0.75, rk = r - 0.12, slope = Math.hypot(re, t.apex - yt);
+  const face = (r0, y0, r1, y1, v0, v1) => { for (let i = 0; i < n; i++) { const m = (i + 1) * st, T = [-Math.sin(m), Math.cos(m)]; B.uvf = (p) => [(p[0] - x) * T[0] + (p[2] - z) * T[1], Math.abs(p[1] - y0) < 1e-6 ? v0 : v1]; B.quad(at(r0, i, y0), at(r0, i + 1, y0), at(r1, i + 1, y1), at(r1, i, y1), [Math.cos(m), 0.4, Math.sin(m)]); } B.uvf = null; };
+  const vk = Math.hypot(re - rk, yk - yt), tip = 0.17; // (the pattern of tiles starts where that of the keep has its lozenges)
+  face(re, yt - 0.02, rk, yk, 3.4, 3.4 + vk); face(rk, yk, rk * tip, lerp(yk, t.apex, 1 - tip), 3.4 + vk, 3.4 + slope * (1 - tip));
+  B.set('paint', C.verdigris, 0);
+  const yc = lerp(yk, t.apex, 1 - tip) - 0.05; B.cyl(x, z, yc, t.apex, rk * tip * k + 0.03, 0.05, near ? 8 : 6);
+  finial(B, x, t.apex, z, 1.9, near);
+}
+
+/** Copper finial: rod with knobs and four leaves, `h` high. */
+function finial(B, x, y, z, h, near) {
+  const n = near ? 7 : 4;
+  B.set('paint', C.verdigris, 0);
+  B.cyl(x, z, y - 0.2, y + h, 0.055, 0.015, n);
+  if (!near) { B.cyl(x, z, y + h * 0.3, y + h * 0.45, 0.16, 0.05, 4); return; }
+  for (const [f, r] of [[0.08, 0.13], [0.36, 0.17], [0.62, 0.12], [0.84, 0.07]]) { const c = y + h * f; B.cyl(x, z, c - r * 0.6, c, r * 0.35, r, n); B.cyl(x, z, c, c + r * 0.7, r, r * 0.3, n); }
 }
 
 // ------------------------------------------------------------------------------------------ balconies (continuous)
@@ -770,6 +857,14 @@ function* chimneys(B, b, X, near) {
   for (const c of b.chimneys) {
     const F = frame([c.x, 0, c.z], tx, tz, -tz, tx);
     const col = c.brick ? C.brick : X.S.trim;
+    if (b.key === 'chateau') {
+      const w = c.w / 2 - (c.stack ? 0 : 0.07), d = c.d / 2 - (c.stack ? 0 : 0.07), top = c.top, y0 = c.foot ?? c.g - 0.8, box = (e, p, q) => B.box(F, -w - e, w + e, p, q, -d - e, d + e, ['b0']);
+      B.set('stone', X.S.wall, STONE.trim); box(0, y0, top - 0.42);
+      B.set('stone', col, STONE.trim); box(0.13, top - 0.42, top - 0.28); box(0.06, top - 0.28, top - 0.1); if (!near) continue;
+      box(0.07, top - 0.56, top - 0.42); box(-0.06, top - 0.1, top);
+      if (!c.stack) { const y1 = c.foot ? c.foot + 0.45 : c.g + 0.75; box(0.1, y0, y1); box(0.05, y1, y1 + 0.15); } // foot, a hand wider than the shaft
+      continue;
+    }
     B.set('stone', col, STONE.trim);
     B.box(F, -c.w / 2, c.w / 2, c.g - 0.8, c.top - 0.3, -c.d / 2, c.d / 2, ['b0']);
     B.box(F, -c.w / 2 - 0.08, c.w / 2 + 0.08, c.top - 0.3, c.top - 0.12, -c.d / 2 - 0.08, c.d / 2 + 0.08, ['b0']);
@@ -785,6 +880,7 @@ function* chimneys(B, b, X, near) {
   for (const [x, y, z] of b.finials) {
     const big = b.keep && x > b.keep.box[0] && x < b.keep.box[2] && z > b.keep.box[1] && z < b.keep.box[3];
     const hgt = big ? 3.2 : 1.6;
+    if (b.key === 'chateau' && !big) { finial(B, x, y, z, 1.75, near); continue; }
     B.set('paint', C.verdigris, 0);
     B.cyl(x, z, y - 0.2, y + 0.3, 0.13, 0.1, near ? 8 : 5);
     B.cyl(x, z, y + 0.3, y + 0.5, 0.18, 0.06, near ? 8 : 5);
@@ -815,7 +911,7 @@ function* ivy(B, b, X, near) {
     return;
   }
   for (const [fi, ua, ub, y0, y1] of b.ivy ?? []) {
-    const F = X.frames[fi], P = F.P, N = F.N;
+    const F = X.frames[fi], P = F.P, N = F.N, free = b.windows.filter((w) => w[0] === fi); // the windows are kept clear
     const W = ub - ua, H = y1 - y0;
     // leaf clusters, densest at the bottom-middle, thinning to a ragged top edge
     const n = Math.round(W * H * 3.2);
@@ -825,6 +921,7 @@ function* ivy(B, b, X, near) {
       const yy = y0 + H * Math.pow(hy, 1.25);
       const env = 1 - Math.pow((yy - y0) / H, 2) * (0.7 + 0.6 * Math.abs(hu - 0.5));
       if (hash(fi, i, 4) > env + 0.15) continue;
+      if (free.some((w) => Math.abs(ua + W * hu - w[1]) < w[3] / 2 + 0.45 && yy > w[2] - 0.45 && yy < w[2] + w[4] + 0.45)) continue;
       const u = ua + W * hu, s = 0.35 + hs * 0.55, out = 0.04 + hash(fi, i, 5) * 0.22;
       const col = mix3(C.ivy, rgb('#56662f'), hash(fi, i, 6) * 0.8);
       B.col = scale3(col, 0.75 + hash(fi, i, 7) * 0.5);
@@ -997,6 +1094,7 @@ function* spire(B, b, X, near) {
 /** Generator: fills B (Builder) with the building at the given LOD, yielding between pieces. */
 export function* buildSteps(B, b, lod = 'near') {
   const near = lod === 'near';
+  if (b.model === 'panchaud') { yield* panchaud(B, b, near, { STONE, ROOF, PAT, windows }); return; }
   if (b.model === 'port') { yield* port(B, b, near, { STONE, ROOF, PAT, windows }); return; }
   const X = context(b);
   yield* shell(B, b, X, near);
@@ -1006,10 +1104,13 @@ export function* buildSteps(B, b, lod = 'near') {
   yield* dormers(B, b, X, near);
   yield* avenue(B, b, X, near, { STONE, C });
   yield* turrets(B, b, X, near);
-  yield* domes(B, b, X, near);
+  if (!b.lake) yield* domes(B, b, X, near); // (the rotunda's: beaurivage.js)
   yield* balconies(B, b, X, near);
   yield* chimneys(B, b, X, near);
   yield* pavilions(B, b, X, near);
+  if (b.key === 'navigation') yield* squareFront(B, b, near, { STONE, ROOF });
+  if (b.key === 'beaurivage') yield* lakeFront(B, b, near, { STONE, ROOF });
+  if (b.key === 'chateau') yield* chateauStreet(B, b, near, { STONE, ROOF, PAT, C, wall: X.S.wall, trim: X.S.trim, planeY: X.planeY });
   yield* ivy(B, b, X, near);
   yield* clock(B, b, X, near);
   yield* spire(B, b, X, near);

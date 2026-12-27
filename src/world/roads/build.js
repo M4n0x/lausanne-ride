@@ -500,8 +500,9 @@ function emitPatch(geo, hf, m, level, flat = false, span = null) {
 }
 
 /** Filled disc at a junction node (draped or flat at y). */
-export function disc(geo, hf, x, z, r, level, y = null, top = null, fit = true) {
-  const seg = r > 4 ? 10 : r > 2 ? 8 : 5;   // (on the ribbons now: fewer sides needed)
+export function disc(geo, hf, x, z, r, level, y = null, top = null, fit = true, rings = []) {
+  // (on the ribbons now: fewer sides needed; `rings`, w20: the islands of a roundabout it would reach into: it ends at their kerb)
+  const seg = rings.length ? 48 : r > 4 ? 20 : r > 2 ? 10 : 5;
   const off = OFF + level * LV;
   // draped discs sit on the ribbons that meet there (`top`: their drawn surface, + 1 mm), so no polygon stands
   // over them and cuts the crossing paint (QA w11 flon-16, slopes-12, stfrancois-08); off them, on the ground
@@ -513,12 +514,24 @@ export function disc(geo, hf, x, z, r, level, y = null, top = null, fit = true) 
   PATCH.reset(0, y !== null);
   PATCH.vert(x, z, vy(x, z), 0, 0, x, z);
   for (let i = 0; i < seg; i++) {
-    const a = (i / seg) * Math.PI * 2, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r;
+    const a = (i / seg) * Math.PI * 2, ux = Math.cos(a), uz = Math.sin(a), d = rings.reduce((m, q) => Math.min(m, toRing(q, x, z, ux, uz)), r), px = x + ux * d, pz = z + uz * d;
     PATCH.vert(px, pz, vy(px, pz), 0, 0, px, pz);
     PATCH.tri(0, i + 1, ((i + 1) % seg) + 1, (i + seg - 1) % seg, -1, (i + 1) % seg, 0);
   }
   if (y === null && fit) { PATCH.fit(hf, vy, off); PATCH.thin(); }
   emitPatch(geo, hf, PATCH, level, y !== null);
+}
+
+/** How far it is from (x, z) in the direction (ux, uz) to the ring [x, z, x, z …], Infinity: never. */
+function toRing(ring, x, z, ux, uz) {
+  let d = Infinity;
+  for (let i = 0, j = ring.length - 2; i < ring.length; j = i, i += 2) {
+    const ax = ring[j] - x, az = ring[j + 1] - z, ex = ring[i] - ring[j], ez = ring[i + 1] - ring[j + 1], den = ux * ez - uz * ex;
+    if (Math.abs(den) < 1e-9) continue;
+    const t = (ax * ez - az * ex) / den, f = (ax * uz - az * ux) / den;
+    if (t > 0 && f >= 0 && f <= 1 && t < d) d = t;
+  }
+  return d;
 }
 
 /** Dashed marking along a polyline (centre dashes). */
@@ -1295,6 +1308,7 @@ function joinCorners(plan, corners) {
       const rx = q.x - x, rz = q.z - z, a = rx * dx + rz * dz, s = q.run.samples[q.e ? q.run.samples.length - 2 : 1];
       // (the run leads away from the corner)
       if (q.done || a < -0.3 || a > bd || Math.abs(rx * dz - rz * dx) > 0.7 || (s.x - q.x) * dx + (s.z - q.z) * dz <= 0) continue;
+      if (a > 0.5 && (ends.at(q.x, q.z) || []).some((o) => o.run !== q.run && Math.hypot(o.x - q.x, o.z - q.z) < 0.3)) continue;   // (w19: the kerb of the next way goes on from there)
       bd = a; best = q;
     }
     if (!best) continue;
@@ -1341,11 +1355,23 @@ export function keepRun(run, keep) {
     const a = S[i - 1], b = S[i], n = a ? Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 0.25) : 1;
     for (let k = 1; k <= n; k++) {
       const s = k < n ? mix(a, b, k / n) : b;
-      if (!keep(s.x, s.z)) end(); else if (k === n || !cur) add(s);
+      if (!keep(s.x, s.z, s)) end(); else if (k === n || !cur) add(s);
     }
   }
   end();
   return out;
+}
+
+/** Is (x, z) in the ring [x, z, x, z …] or less than `by` m beside it? */
+export function nearRing(ring, x, z, by) {
+  let within = false;
+  for (let i = 0, j = ring.length - 2; i < ring.length; j = i, i += 2) {
+    const ax = ring[j], az = ring[j + 1], dx = ring[i] - ax, dz = ring[i + 1] - az;
+    const f = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+    if (Math.hypot(ax + dx * f - x, az + dz * f - z) < by) return true;
+    if ((az > z) !== (az + dz > z) && x < ax + (dx * (z - az)) / dz) within = !within;
+  }
+  return within;
 }
 
 /** → (x, z) => may a kerb stand there? Not on the stripes of a crossing (a metre from its ends on: it may reach over the kerb) nor on an island. */
@@ -1355,14 +1381,72 @@ export function clearOfKerbs(hints, markings) {
     const l = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / (l || 1), uz = (bz - az) / (l || 1);
     if (l > 2.6) grid.add(ax, az, bx, bz, width / 2, { x: ax, z: az, ux, uz, from: 1.2, to: l - 1.2, hw: width / 2 });
   }
-  for (const [x, z, ux, uz, width, len, free] of hints?.islands || []) {
+  for (const [x, z, ux, uz, width, len, free, ring] of hints?.islands || []) {
+    if (ring) { for (let i = 0, j = ring.length - 2; i < ring.length; j = i, i += 2) grid.add(ring[j], ring[j + 1], ring[i], ring[i + 1], len / 2, { ring, near: 0.1 }); continue; }
     const from = free ? -len / 2 : 0;
     grid.add(x + ux * from, z + uz * from, x + ux * (from + len), z + uz * (from + len), width / 2, { x, z, ux, uz, from: from - 0.1, to: from + len + 0.1, hw: width / 2 + 0.1 });
   }
+  // (w20: nor in the island of a roundabout or up to half a metre beside it: its kerb goes round it in one piece, ringKerb)
+  for (const ring of hints?.rings || []) for (let i = 0, j = ring.length - 2; i < ring.length; j = i, i += 2) {
+    grid.add(ring[j], ring[j + 1], ring[i], ring[i + 1], 0.5, { ring });
+  }
   return (x, z) => !(grid.at(x, z) || []).some((b) => {
+    if (b.ring) return nearRing(b.ring, x, z, b.near ?? 0.5);
     const a = (x - b.x) * b.ux + (z - b.z) * b.uz;
     return a > b.from && a < b.to && Math.abs((z - b.z) * b.ux - (x - b.x) * b.uz) < b.hw;
   });
+}
+
+/** A kerb's samples without an end that climbs a wall (w19: the last metre lay up its face like a plank): its last metres (TAIL / 2 at most) from the last place on that rises more than STEEP. */
+const TAIL = 5, STEEP = 0.45;                 // (no street of the city is that steep)
+export function offWall(samples, height) {
+  const long = (S) => { let l = 0; for (let k = 1; k < S.length; k++) l += Math.hypot(S[k].x - S[k - 1].x, S[k].z - S[k - 1].z); return l; };
+  const at = (a, b, f) => ({ ...a, x: a.x + (b.x - a.x) * f, z: a.z + (b.z - a.z) * f, t: a.t + (b.t - a.t) * f });
+  for (const last of [false, true]) {
+    const S = last ? [...samples].reverse() : samples; let l = 0, best = null;
+    for (let i = 0; i < S.length - 1 && l < TAIL / 2; i++) {
+      const L = Math.hypot(S[i + 1].x - S[i].x, S[i + 1].z - S[i].z), n = Math.max(1, Math.round(L / 0.25));
+      for (let k = 0; k < n && l + (k / n) * L < TAIL / 2; k++) {
+        const a = at(S[i], S[i + 1], k / n), b = at(S[i], S[i + 1], (k + 1) / n);
+        if (height(a.x, a.z) - height(b.x, b.z) > STEEP * L / n && L / n > 0.1) best = { i, f: (k + 1) / n, l: l + ((k + 1) / n) * L };
+      }
+      l += L;
+    }
+    if (!best || long(S) - best.l < 0.5) continue;
+    const rest = [at(S[best.i], S[best.i + 1], best.f), ...S.slice(best.i + 1)].filter((q, k, A) => !k || Math.hypot(q.x - A[k - 1].x, q.z - A[k - 1].z) > 0.01);
+    if (rest.length > 1) samples = last ? rest.reverse() : rest;
+  }
+  return samples;
+}
+
+/** The pieces of a kerb's samples between the walls it runs through: from the foot of a wall (RISE m up, steeper than STEEP) to where the ground is back down, OVER m on at most; a higher step than that takes its steep part only. */
+const RISE = 0.45, OVER = 8;
+export function betweenWalls(samples, height) {
+  const S = [samples[0]];
+  for (let i = 1; i < samples.length; i++) {
+    const a = samples[i - 1], b = samples[i], n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 0.5 - 1e-6);
+    for (let k = 1; k < n; k++) S.push({ ...a, x: a.x + (b.x - a.x) * k / n, z: a.z + (b.z - a.z) * k / n, y: a.y + (b.y - a.y) * k / n, t: a.t + (b.t - a.t) * k / n });
+    S.push(b);
+  }
+  const N = S.length, H = S.map((s) => height(s.x, s.z)), l = [0], off = new Uint8Array(N);
+  for (let i = 1; i < N; i++) l.push(l[i - 1] + Math.hypot(S[i].x - S[i - 1].x, S[i].z - S[i - 1].z));
+  for (const d of [1, -1]) {
+    for (let i = d > 0 ? 0 : N - 1; i + d >= 0 && i + d < N; i += d) {
+      let j = i; const far = (k) => Math.abs(l[k] - l[i]);
+      while (j + d >= 0 && j + d < N && H[j + d] - H[j] > STEEP * Math.abs(l[j + d] - l[j])) j += d;
+      if (H[j] - H[i] < RISE) continue;
+      let k = j;
+      while (k >= 0 && k < N && far(k) < OVER && H[k] > H[i] + 0.3 + 0.1 * far(k)) k += d;
+      const end = k >= 0 && k < N && far(k) < OVER ? k : j;
+      for (let q = i + d; q !== end; q += d) off[q] = 1;      // (i and `end` stand at the feet)
+      if (end === j) off[j - d] = 1;
+      i = end - d;
+    }
+  }
+  if (!off.includes(1)) return [samples];
+  const out = []; let run = [];
+  for (let i = 0; i <= N; i++) { if (i < N && !off[i]) run.push(S[i]); else { if (run.length > 1) out.push(run); run = []; } }
+  return out;
 }
 
 /**
@@ -1370,9 +1454,9 @@ export function clearOfKerbs(hints, markings) {
  * inside of a sharp bend, what is left over (up to TAIL m) goes; so does a last piece that turns across the street and ends there, and a
  * crumb (under 2.5 m; under 8 m without a pavement) that touches nothing. `clear(x, z)`: see clearOfKerbs.
  */
-const TAIL = 5;
+const BEHIND = 2, LINK = 3;
 export function tidyKerbs(plan, corners, clear) {
-  const stats = { cut: 0, tails: 0, across: 0, crumbs: 0 }, plans = [...plan.values()].filter((p) => !p.way.bridge);
+  const stats = { low: 0, doubled: 0, links: 0, cut: 0, tails: 0, across: 0, crumbs: 0 }, plans = [...plan.values()].filter((p) => !p.way.bridge);
   const cross = (a, b, c, d) => {
     const rx = b.x - a.x, rz = b.z - a.z, sx = d.x - c.x, sz = d.z - c.z, den = rx * sz - rz * sx;
     if (Math.abs(den) < 1e-9) return null;
@@ -1381,6 +1465,17 @@ export function tidyKerbs(plan, corners, clear) {
   };
   const long = (S, i, j) => { let l = 0; for (let k = i; k < j; k++) l += Math.hypot(S[k + 1].x - S[k].x, S[k + 1].z - S[k].z); return l; };
   const at = (a, b, f) => ({ ...a, x: a.x + (b.x - a.x) * f, z: a.z + (b.z - a.z) * f, t: a.t + (b.t - a.t) * f });
+  // where a rounded corner was measured, it is the kerb: a straight one that runs on in front of it or up to BEHIND m behind it is the same stone once more
+  const arcs = new Grid(8), list0 = corners.filter((c) => !c.bare && c.arc);
+  for (const c of list0) arcs.add(c.cx, c.cz, c.cx, c.cz, c.R + 1, c);
+  const doubled = (self, x, z, ox, oz) => (arcs.at(x, z) || []).some((c) => {
+    if (c === self) return false;
+    const dx = c.cx - x, dz = c.cz - z, r = Math.hypot(dx, dz) || 1, off = c.R - r;        // (off: m behind the arc, towards its centre)
+    if (off < -0.25) return self === null && off < -0.4 && c.drives(x, z);
+    return off > 0.25 && off < Math.min(BEHIND, c.R - 0.5) && (dx * ox + dz * oz) / r > 0.7 && c.rays.every(([ux, uz]) => dx * ux + dz * uz >= 0);
+  });
+  for (const c of list0) c.free = (x, z) => { const r = Math.hypot(c.cx - x, c.cz - z) || 1; return !doubled(c, x, z, (c.cx - x) / r, (c.cz - z) / r); };
+  if (list0.length) for (const p of plans) p.runs = p.runs.flatMap((r) => { const k = keepRun(r, (x, z, s) => !doubled(null, x, z, s.ox, s.oz)); if (k.length !== 1 || k[0].samples.length !== r.samples.length) stats.doubled++; return k; });
   for (const p of plans) p.runs = p.runs.flatMap((r) => { const k = keepRun(r, clear); if (k.length !== 1 || k[0].samples.length !== r.samples.length) stats.cut++; return k; });
   // a run that crosses itself: the loop goes
   for (const { runs } of plans) for (const r of runs) {
@@ -1425,7 +1520,84 @@ export function tidyKerbs(plan, corners, clear) {
   // (w19: neither does a stone of up to 8 m with no pavement behind it and no other kerb near its ends: such pieces lay about in yards and on the asphalt)
   const lone = (p, r, l) => { const S = r.samples, a = S[0], b = S[S.length - 1]; return l < 8 && p.strips && !p.strips[r.side].some(([f, t]) => t > a.t && f < b.t) && open(r, a, l < 4 ? 0.8 : 3) && open(r, b, l < 4 ? 0.8 : 3); };
   for (const p of plans) p.runs = p.runs.filter((r) => { const S = r.samples, l = long(S, 0, S.length - 1), ok = !lone(p, r, l) && (l > 2.5 || !open(r, S[0]) || !open(r, S[S.length - 1])); if (!ok) stats.crumbs++; return ok; });
+  stats.links = linkKerbs(plans, list0, clear, plan.taken);
+  // a short piece that still ends free on both sides, at the corner of a yard or between two drives: its stones lie flush, nothing stands up in the asphalt
+  const now = new Grid(8), tips = (r) => [r.samples[0], r.samples[r.samples.length - 1]];
+  for (const p of plans) for (const r of p.runs) for (const s of tips(r)) now.add(s.x, s.z, s.x, s.z, 1.5, { r, x: s.x, z: s.z });
+  for (const c of list0) for (const k of [0, 1]) { const [x, z] = c.tangent(k); now.add(x, z, x, z, 1.5, { x, z }); }
+  for (const p of plans) for (const r of p.runs) {
+    r.low = long(r.samples, 0, r.samples.length - 1) < 6 && tips(r).every((s) => !(now.at(s.x, s.z) || []).some((e) => e.r !== r && Math.hypot(e.x - s.x, e.z - s.z) < 1.5));
+    if (r.low) stats.low++;
+  }
   return stats;
+}
+
+/**
+ * A kerb that stops and goes on within LINK m, on the same line or a step beside it, is one kerb (w19: 190 such gaps, with the ends of the
+ * stones and hooks in them): the first goes on to the second. Not where a street or a crossing comes in between. `taken`: see planCurbs.
+ */
+function linkKerbs(plans, corners, clear, taken) {
+  const grid = new Grid(8), ends = [];
+  const put = (o) => { ends.push(o); grid.add(o.x, o.z, o.x, o.z, LINK, o); };
+  const look = (S, last) => {      // the end of a run: where it lies and which way it leads out, a hook of up to 1.5 m not counted
+    const at = (i) => S[last ? S.length - 1 - i : i];
+    let k = 0, l = 0;
+    while (k < S.length - 2 && l < 1.5) {
+      const a = at(k), b = at(k + 1), c = at(k + 2), u = Math.hypot(a.x - b.x, a.z - b.z), v = Math.hypot(b.x - c.x, b.z - c.z);
+      if (u > 1.5 || (u > 1e-3 && v > 1e-3 && ((a.x - b.x) * (b.x - c.x) + (a.z - b.z) * (b.z - c.z)) / u / v > 0.8)) break;
+      l += u; k++;
+    }
+    const a = at(k), b = at(k + 1), d = Math.hypot(a.x - b.x, a.z - b.z) || 1;
+    return { x: a.x, z: a.z, ox: a.ox, oz: a.oz, ux: (a.x - b.x) / d, uz: (a.z - b.z) / d, hook: k };
+  };
+  const tips = new Grid(8), tip = (run, x, z) => tips.add(x, z, x, z, 0.3, { run, x, z });
+  for (const p of plans) for (const run of p.runs) { const S = run.samples; tip(run, S[0].x, S[0].z); tip(run, S[S.length - 1].x, S[S.length - 1].z); }
+  for (const c of corners) for (const k of [0, 1]) tip(c, ...c.tangent(k));
+  const joined = (run, s) => (tips.at(s.x, s.z) || []).some((o) => o.run !== run && Math.hypot(o.x - s.x, o.z - s.z) < 0.3);
+  for (const p of plans) for (const run of p.runs) for (const last of [false, true]) if (!joined(run, run.samples[last ? run.samples.length - 1 : 0])) put({ p, run, last, ...look(run.samples, last) });
+  for (const c of corners) {
+    const arc = c.arc();
+    for (const k of [0, 1]) {
+      const [x, z, ox, oz] = arc[k ? arc.length - 1 : 0];
+      if (c.free(x, z) && clear(x, z)) put({ x, z, ox, oz, ux: c.rays[k][0], uz: c.rays[k][1] });
+    }
+  }
+  const near = (e) => { let best = null, bd = LINK; for (const q of grid.at(e.x, e.z) || []) if (q !== e && (!e.run || q.run !== e.run)) { const d = Math.hypot(q.x - e.x, q.z - e.z); if (d < bd) { bd = d; best = q; } } return best; };
+  let n = 0;
+  for (const e of ends) {
+    const q = e.run && !e.done && near(e);
+    if (!q || q.done || near(q) !== e || (q.p && (q.p.way.layer || 0) !== (e.p.way.layer || 0))) continue;
+    const dx = q.x - e.x, dz = q.z - e.z, d = Math.hypot(dx, dz), on = (f) => [e.x + dx * f, e.z + dz * f];
+    if (d < 0.05) continue;
+    if (e.ux * q.ux + e.uz * q.uz > -0.5) {      // (w20) both stop short of the corner of a pavement: round it, where the two lines meet, with the pavement of both on the same side
+      const det = q.ux * e.uz - e.ux * q.uz, a = (q.ux * dz - q.uz * dx) / det, b = (e.ux * dz - e.uz * dx) / det;
+      if (Math.abs(det) < 0.5 || Math.min(a, b) < -0.3 || Math.max(a, b) > LINK || (e.ox * q.ux + e.oz * q.uz) * (q.ox * e.ux + q.oz * e.uz) <= 0.1) continue;
+      const cx = e.x + e.ux * a, cz = e.z + e.uz * a, r = Math.min(0.6, Math.max(0.15, Math.min(a, b))), bend = [0, 0.5, 1].map((f) => {
+        const ox = e.ox * (1 - f) + q.ox * f, oz = e.oz * (1 - f) + q.oz * f, l = Math.hypot(ox, oz) || 1;
+        return { x: cx - (e.ux * (1 - f) ** 2 + q.ux * f * f) * r, z: cz - (e.uz * (1 - f) ** 2 + q.uz * f * f) * r, ox: ox / l, oz: oz / l };
+      });
+      if ([[(e.x + cx) / 2, (e.z + cz) / 2], [(q.x + cx) / 2, (q.z + cz) / 2], ...bend.map((o) => [o.x, o.z])].some(([x, z]) => !clear(x, z)) || bend.some((o) => taken?.(o.x + o.ox * 0.8, o.z + o.oz * 0.8, e.p.way, 0))) continue;
+      e.done = q.done = true; n++;
+      for (const o of [e, q]) if (o.run) for (let k = 0; k < o.hook; k++) o.run.samples[o.last ? 'pop' : 'shift']();
+      const S = e.run.samples, to = q.run ? q.run.samples[q.last ? q.run.samples.length - 1 : 0] : q;
+      for (const o of [...bend, to]) { const own = S[e.last ? S.length - 1 : 0], l = Math.hypot(o.x - own.x, o.z - own.z); if (l > 0.05) S[e.last ? 'push' : 'unshift']({ ...own, x: o.x, z: o.z, ox: o.ox, oz: o.oz, y: o.y ?? own.y, t: own.t + (e.last ? l : -l) }); }
+      continue;
+    }
+    if (e.ox * q.ox + e.oz * q.oz < 0.5) continue;
+    if ([0.25, 0.5, 0.75].some((f) => !clear(...on(f)) || taken?.(on(f)[0] + e.ox * 0.8, on(f)[1] + e.oz * 0.8, e.p.way, 0))) continue;
+    e.done = q.done = true; n++;
+    // a step to the side: both draw back by as much, so that the stones lead over in a slant
+    const back = Math.min(1.5, Math.abs(dx * e.uz - dz * e.ux));
+    for (const o of [e, q]) if (o.run) {
+      const S = o.run.samples, drop = () => S[o.last ? 'pop' : 'shift'](), now = () => S[o.last ? S.length - 1 : 0];
+      for (let k = 0; k < o.hook; k++) drop();
+      const from = now();
+      while (back > 0.3 && S.length > 2 && Math.hypot(now().x - from.x, now().z - from.z) < back) drop();
+    }
+    const S = e.run.samples, own = S[e.last ? S.length - 1 : 0], to = q.run ? q.run.samples[q.last ? q.run.samples.length - 1 : 0] : q;
+    S[e.last ? 'push' : 'unshift']({ ...own, x: to.x, z: to.z, ox: to.ox, oz: to.oz, y: to.y ?? own.y, t: own.t + (e.last ? 1 : -1) * Math.hypot(to.x - own.x, to.z - own.z) });
+  }
+  return n;
 }
 
 /**
@@ -1521,7 +1693,7 @@ export async function planCurbs(roads, hints, areaData = null, tick = null, { co
   }
   joinCorners(new Map([...out].filter(([, p]) => p.strips)), corners);
   dropScraps(out, roads, corners);
-  out.carry = carry;
+  out.carry = carry; out.taken = taken;
   return out;
 }
 
@@ -1550,6 +1722,23 @@ function footParts(pts, hw, paved, road) {
     if (piece) out.push(piece);
   }
   return out;
+}
+/** The metres along `way` of a point (x, z) that lies s metres along `pts`, a piece of it that begins later or was moved aside (render.json counts from the way's first point). */
+export function alongWay(way, pts) {
+  const seg = [];
+  for (let i = 0, c = 0; i + 3 < way.length; i += 2) { const dx = way[i + 2] - way[i], dz = way[i + 3] - way[i + 1], l = Math.hypot(dx, dz); if (l > 1e-6) seg.push([way[i], way[i + 1], dx / l, dz / l, l, c]); c += l; }
+  const near = (x, z, from, to) => {
+    let d = Infinity, at = null;
+    for (const [ax, az, ux, uz, l, c] of seg) {
+      const a = Math.max(0, from - c), b = Math.min(l, to - c);
+      if (a > b) continue;
+      const t = Math.max(a, Math.min(b, (x - ax) * ux + (z - az) * uz)), q = Math.hypot(x - ax - ux * t, z - az - uz * t);
+      if (q < d - 1e-6) { d = q; at = c + t; }
+    }
+    return at;
+  };
+  const start = near(pts[0], pts[1], 0, Infinity) ?? 0;
+  return (x, z, s) => near(x, z, start + s - 4, start + s + 4) ?? start + s;      // (within 4 m of where it should be: a way may come back to itself)
 }
 /** → (x, z, tx, tz, hw) => does a foot ribbon that wide lie on a carriageway or its rounded corner there? One along the road: its middle; one across: its edges too. */
 function onStreet(roads, hints, corners) {
@@ -1618,6 +1807,32 @@ export function cornerGround(geos, hf, c, { paved = true, made = 0 } = {}) {
   return { side: 1, samples: arc.map(([x, z, nx, nz], i) => { if (i) t += Math.hypot(x - arc[i - 1][0], z - arc[i - 1][1]); return { x, z, tx: -nz, tz: nx, ox: nx, oz: nz, y: 0, t }; }) };
 }
 
+/** A ring in slices across (ux, uz), half a metre each → [middle x, z, ux, uz, half its length, half its width]: no paint lies in them. */
+function slices(ring, ux, uz) {
+  const P = []; for (let k = 0; k < ring.length; k += 2) P.push([ring[k] * ux + ring[k + 1] * uz, ring[k + 1] * ux - ring[k] * uz]);
+  const b0 = Math.min(...P.map((p) => p[0])), b1 = Math.max(...P.map((p) => p[0])), n = Math.max(1, Math.round((b1 - b0) / 0.5)), h = (b1 - b0) / n / 2, out = [];
+  for (let k = 0; k < n; k++) {
+    const b = b0 + (2 * k + 1) * h, A = [];
+    for (let i = 0; i < P.length; i++) { const p = P[i], q = P[(i + 1) % P.length]; if ((p[0] > b) !== (q[0] > b)) A.push(p[1] + ((q[1] - p[1]) * (b - p[0])) / (q[0] - p[0])); }
+    if (A.length < 2) continue;
+    const a0 = Math.min(...A), a1 = Math.max(...A), a = (a0 + a1) / 2;
+    out.push([b * ux - a * uz, b * uz + a * ux, ux, uz, h, (a1 - a0) / 2]);
+  }
+  return out;
+}
+/** An island of any outline (`ring`: x, z, x, z …, seen whole from its middle): its kerb all round, filled like the others. Returns its kerb line. */
+export function islandShape(geos, hf, ring, made = 0) {
+  const line = ringKerb(geos, hf, ring), g = geos.pavers, tag = g.tag, n = {}, N = ring.length / 2, in_ = CURB_W / 2, P = [];
+  for (let k = 0; k < N; k++) P.push([ring[2 * k], ring[2 * k + 1]]);
+  const c = [0, 1].map((o) => P.reduce((t, p) => t + p[o], 0) / N);
+  const v = (x, z) => { hf.getNormal(x, z, n); return g.v(x, hf.getHeight(x, z) + OFF + 5 * LV + CURB_H - 0.02, z, n.x, n.y, n.z, 0, 0, 5); };
+  g.tag = made;
+  const mid = v(...c), edge = P.map(([x, z], k) => { const a = P[(k + N - 1) % N], b = P[(k + 1) % N], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1; return v(x - (dz / l) * in_, z + (dx / l) * in_); });
+  for (let k = 0; k < N; k++) g.up(mid, edge[k], edge[(k + 1) % N]);
+  g.tag = tag;
+  return line;
+}
+
 /**
  * One end of a refuge island: kerbed, flat towards the crossing at (x, z), round `len` m on along (ux, uz); or, `free`-standing, a whole
  * island with (x, z) in its middle and both ends round. Returns its kerb line.
@@ -1657,6 +1872,21 @@ export function islandNose(geos, hf, x, z, ux, uz, width, len, free = false, mad
   for (let k = 0; k < ring.length; k++) g.up(mid, ring[k], ring[(k + 1) % ring.length]);
   g.tag = tag;
   return free ? line : [...line, line[0], line[1]];
+}
+
+/**
+ * The kerb of the island in the middle of a roundabout (render.json `rings`, from roads/roundabouts.json): all round in one piece, open: in it
+ * lies the ground with its own lawn or bed (w20: put together from the stations of the streets it had gaps and steps). Returns its line.
+ */
+export function ringKerb(geos, hf, ring) {
+  const n = ring.length / 2, xs = ring.filter((_, i) => !(i & 1)), zs = ring.filter((_, i) => i & 1), samples = [];
+  if (hf.around) hf = hf.around(Math.min(...xs) - 2, Math.min(...zs) - 2, Math.max(...xs) + 2, Math.max(...zs) + 2);
+  for (let k = 0, t = 0; k <= n; k++) {
+    const i = k % n, a = (i + n - 1) % n, b = (i + 1) % n, dx = xs[b] - xs[a], dz = zs[b] - zs[a], l = Math.hypot(dx, dz) || 1;
+    if (k) t += Math.hypot(xs[i] - xs[a], zs[i] - zs[a]);
+    samples.push({ x: xs[i], z: zs[i], tx: dx / l, tz: dz / l, ox: -dz / l, oz: dx / l, y: 0, t });      // (o: into the island)
+  }
+  return curbRun(geos.curb, hf, { samples }, 5, false);
 }
 
 /**
@@ -1726,6 +1956,10 @@ export function withDrops(run, height) {
 
 /** Granite curb along one run: road-side face, top, back face, end caps; `height(x, z)`: how high it stands (all of it CURB_H). Returns the kept edge line. */
 export function curbRun(geo, hf, run, level, deck, height = null) {
+  if (!deck && !run.whole) {
+    const h = (x, z) => hf.getHeight(x, z), parts = betweenWalls(offWall(run.samples, h), h);
+    return parts.flatMap((samples) => [...curbRun(geo, hf, { ...run, samples, whole: true }, level, deck, height)]);
+  }
   const S = run.samples;
   const W = CURB_W, up = (s) => (height ? height(s.x, s.z) : CURB_H);
   const base = (s) => (deck ? s.y + DECK_UP + level * LV : hf.getHeight(s.x, s.z) + OFF + level * LV);
@@ -1734,12 +1968,13 @@ export function curbRun(geo, hf, run, level, deck, height = null) {
   const U = S.map(up), Y = S.map((s, k) => base(s) + U[k]), keep = new Uint8Array(S.length), todo = [[0, S.length - 1]];
   /** The sample between i and j furthest off the straight stone between them, -1: none by too much. */
   const worst = (i, j) => {
-    const a = S[i], b = S[j], dx = b.x - a.x, dz = b.z - a.z, L = Math.hypot(dx, dz) || 1;
+    const a = S[i], b = S[j], dx = b.x - a.x, dz = b.z - a.z, round = Math.hypot(dx, dz) < 0.01, L = round ? 1 : Math.hypot(dx, dz);
     let far = 1, at = -1;
     for (let k = i + 1; k < j; k++) {
       const rx = S[k].x - a.x, rz = S[k].z - a.z, f = (rx * dx + rz * dz) / (L * L);
       // (the ground under it to 5 cm; where the stone itself is lowered, to 2 cm)
-      const d = Math.max(Math.abs(rx * dz - rz * dx) / L, Math.abs(Y[i] + (Y[j] - Y[i]) * f - Y[k]), height ? 2.5 * Math.abs(U[i] + (U[j] - U[i]) * f - U[k]) : 0) / 0.05;
+      // (round, w20: from the end back to the start of a closed kerb: on level ground nothing of it was left)
+      const d = Math.max(round ? Math.hypot(rx, rz) : Math.abs(rx * dz - rz * dx) / L, Math.abs(Y[i] + (Y[j] - Y[i]) * f - Y[k]), height ? 2.5 * Math.abs(U[i] + (U[j] - U[i]) * f - U[k]) : 0) / 0.05;
       if (d > far) { far = d; at = k; }
     }
     return at < 0 && L > 24 && j - i > 1 ? (i + j) >> 1 : at;
@@ -2287,7 +2522,7 @@ export async function buildRoads({ roads, render, bridges, areaData, hf: ground,
   const nodeInfo = new Map(); // node -> {count, end, mats: {mat: {r, level}}, x, z, y}
   // (dx, dz: unit direction in which the way leaves its end node)
   /** what a walk is made of (0: not one, or its material says it all) */
-  const walk = (w, st) => (st.foot || (st.mat === 'sidewalk' && !MOTOR.has(w.kind)) ? made.foot(w) : 0);
+  const walk = (w, st) => (st.mat === 'gravel' ? made.gravel(w) : st.foot || (st.mat === 'sidewalk' && !MOTOR.has(w.kind)) ? made.foot(w) : 0);
   const touch = (node, x, z, mat, r, level, isEnd, y, dx = 0, dz = 0, joined = false, tag = 0) => {
     let e = nodeInfo.get(node);
     if (!e) { e = { count: 0, end: false, mats: {}, x, z, y: null }; nodeInfo.set(node, e); }
@@ -2406,9 +2641,11 @@ export async function buildRoads({ roads, render, bridges, areaData, hf: ground,
           stats.carried = (stats.carried || 0) + 1;
         }
       } else {
-        // a mapped sidewalk is drawn only where no surveyed pavement lies already, and no path on a carriageway or in a square (that is the surface)
-        const strip = st.mat === 'sidewalk' || st.foot, squares = render?.inPart?.[w.id] || [];
-        const parts = !ys && (FOOT_FIT.has(w.kind) || squares.length) ? footParts(pts, w.width / 2, (x, z, s) => (strip && pavedThere(x, z)) || squares.some(([a, b]) => s + s0 > a && s + s0 < b), onRoad) : null;
+        // a mapped sidewalk is drawn only where no surveyed pavement lies already, and no path on a carriageway, in a square or across a yard of one
+        // surface (that is the surface; pipeline/roads/yard_paths.py)
+        const strip = st.mat === 'sidewalk' || st.foot, squares = [...(render?.inPart?.[w.id] || []), ...(render?.yards?.[w.id] || [])];
+        const along = pts === w.pts || !squares.length ? null : alongWay(w.pts, pts);      // (a path that ends at the kerb begins metres further on than its way)
+        const parts = !ys && (FOOT_FIT.has(w.kind) || squares.length) ? footParts(pts, w.width / 2, (x, z, s) => { if (strip && pavedThere(x, z)) return true; const at = along ? along(x, z, s) : s; return squares.some(([a, b]) => at > a && at < b); }, onRoad) : null;
         if (parts) stats.footCut = (stats.footCut || 0) + 1;
         const span = ys && !notch && !off && clipped === true && FOOT_FIT.has(w.kind) ? deckWalkSpan(w, onDeck) : null;
         if (span) stats.deckWalks = (stats.deckWalks || 0) + 1;
@@ -2420,7 +2657,7 @@ export async function buildRoads({ roads, render, bridges, areaData, hf: ground,
       stats.ribbons++;
       if (plan) {
         for (const run of plan.runs) {
-          const line = curbRun(geos.curb, hf, ys ? run : withDrops(run, drops), 5, !!ys, ys ? null : drops);
+          const height = run.low ? () => CURB_LOW : drops, line = curbRun(geos.curb, hf, ys ? run : withDrops(run, height), 5, !!ys, ys ? null : height);
           curbs.push({ way: w.id, side: run.side, pts: line });
           stats.curbs = (stats.curbs || 0) + 1;
           if (ys) continue;
@@ -2454,7 +2691,7 @@ export async function buildRoads({ roads, render, bridges, areaData, hf: ground,
       for (let k = 0, s = 0; k < nn; k++) {
         const x = w.pts[2 * k], z = w.pts[2 * k + 1];
         if (k) s += Math.hypot(x - w.pts[2 * k - 2], z - w.pts[2 * k - 1]);
-        if ((st.mat === 'sidewalk' || st.foot) && !ys && pavedThere(x, z)) continue;
+        if ((st.mat === 'sidewalk' || st.foot) && !ys && pavedThere(x, z) || render?.yards?.[w.id]?.some(([a, b]) => s > a - 0.3 && s < b + 0.3)) continue;
         if (x < bounds.x0 || x > bounds.x1 || z < bounds.z0 || z > bounds.z1) continue;
         const isEnd = k === 0 || k === nn - 1, k2 = k ? k - 1 : 1;
         const ex = isEnd ? w.pts[2 * k2] - x : 0, ez = isEnd ? w.pts[2 * k2 + 1] - z : 0, el = Math.hypot(ex, ez) || 1;
@@ -2503,13 +2740,13 @@ export async function buildRoads({ roads, render, bridges, areaData, hf: ground,
     }
     if (m.r < 0.6 || m.n < 2 || (m.n === 2 && (m.dx === 9 || m.joined === 2 || Math.hypot(m.dx, m.dz) < 0.05))) continue;
     geos[mat].tag = m.tag || 0;
-    const ground = hf.getHeight(e.x, e.z);
+    const ground = hf.getHeight(e.x, e.z), rings = (render?.rings || []).filter((q) => nearRing(q, e.x, e.z, m.r));
     const y = e.y !== null && e.y > ground + 0.3 ? e.y : null;
     // a touch above the ribbons that meet here: the junction shows plain surface (no lane wear / gutter)
     if (e.grade) {
       const lv = OFF + (m.level + 0.25) * LV - 0.001;
-      disc(geos[mat], hf, e.x, e.z, m.r, m.level + 0.25, null, (px, pz) => { const t = ribTop(px, pz, e.y); return t > -Infinity ? t : e.y + lv; }, false);
-    } else disc(geos[mat], hf, e.x, e.z, m.r, m.level + 0.25, y, ribTop);
+      disc(geos[mat], hf, e.x, e.z, m.r, m.level + 0.25, null, (px, pz) => { const t = ribTop(px, pz, e.y); return t > -Infinity ? t : e.y + lv; }, false, rings);
+    } else disc(geos[mat], hf, e.x, e.z, m.r, m.level + 0.25, y, ribTop, true, rings);
     geos[mat].tag = 0;
     stats.discs++;
   }
@@ -2519,16 +2756,23 @@ export async function buildRoads({ roads, render, bridges, areaData, hf: ground,
     if (!inside(c.x, c.z)) continue;
     const run = cornerGround(geos, hf, c, { made: made.corners[c.nth] ?? ASPHALT });
     if (c.bare) continue;
-    for (const r of keepRun(run, kerbHere)) curbs.push({ way: 0, side: 1, pts: curbRun(geos.curb, hf, withDrops(r, drops), 5, false, drops) });
+    for (const r of keepRun(run, (x, z) => kerbHere(x, z) && (c.free?.(x, z) ?? true))) curbs.push({ way: 0, side: 1, pts: curbRun(geos.curb, hf, withDrops(r, drops), 5, false, drops) });
     stats.corners = (stats.corners || 0) + 1;
   }
-  for (const [nth, [x, z, ux, uz, width, len, free]] of (render?.islands || []).entries()) {
+  for (const [nth, [x, z, ux, uz, width, len, free, ring]] of (render?.islands || []).entries()) {
     if (!inside(x, z)) continue;
+    if (ring) {
+      curbs.push({ way: 0, side: 1, island: true, pts: islandShape(geos, hf, ring, made.islands[nth] ?? ASPHALT) });
+      for (const b of slices(ring, ux, uz)) mask.add(...b, 1);
+      stats.islands = (stats.islands || 0) + 1;
+      continue;
+    }
     curbs.push({ way: 0, side: 1, island: true, pts: islandNose(geos, hf, x, z, ux, uz, width, len, !!free, made.islands[nth] ?? ASPHALT) });
     const mid = free ? 0 : len / 2;
     mask.add(x + ux * mid, z + uz * mid, ux, uz, len / 2 + 0.2, width / 2, 1);
     stats.islands = (stats.islands || 0) + 1;
   }
+  for (const ring of render?.rings || []) if (inside(ring[0], ring[1])) curbs.push({ way: 0, side: 1, island: true, pts: ringKerb(geos, hf, ring) });
   await tick();
   }
   // paved areas (squares); what follows has no way's seed: the two workers draw it after different ones

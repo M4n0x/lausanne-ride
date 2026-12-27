@@ -1,12 +1,14 @@
 // What stands in parks and squares: chess boards, play equipment, table-tennis tables, sculptures (pipeline/props/parks.py). Node-safe.
 // PARK[kind] = { s: [width x, height, depth z] of the model at scale 1, far: m, big: casts into every shadow cascade,
 //   flat: lies on the slope of the ground, c: colliders in model metres: [x, z, r, h] a round thing, [x0, z0, x1, z1, h] a block }
+import { SPORT } from './sport.js';
 const box = (w, d, h) => [-w / 2, -d / 2, w / 2, d / 2, h];
 /** Courtyards behind a locked gate (OSM ways): no route and no walk leads in (pipeline/people/build.py, src/robot/graph.js).
  *  342162505: the yard of the Gymnase de la Cité (Mercerie) beside the Escaliers des Grandes-Roches; 342162508: the 3 m of path that lead to its gate only.
  *  119191776…: four stubs of path in the park of the Olympic Museum, 6 to 8 m long, that end at a statue, which stands on their end (laser 2025, OSM). */
 export const CLOSED_WAYS = new Set([342162505, 342162508, 1191917768, 1191917769, 1191917770, 1191917771]);
 export const PARK = {
+  ...SPORT,
   chessBoard: { s: [3.15, 0.02, 3.15], far: 160, flat: true, c: [] },
   chessSet: { s: [3.15, 0.7, 3.15], far: 130, c: [box(3, 3, 0.5)] },
   pingPong: { s: [2.74, 0.9, 1.53], far: 220, c: [box(2.74, 1.53, 0.9)] },
@@ -16,6 +18,13 @@ export const PARK = {
   yardGate: { s: [2.3, 1.8, 0.12], far: 220, c: [box(2.4, 0.12, 1.8)] },
   yardWall: { s: [1, 0.85, 0.35], far: 220, c: [box(1, 0.35, 0.85)] },
   seatWall: { s: [2.4, 0.46, 0.6], far: 240, c: [box(2.4, 0.6, 0.46)] },
+  starMast6: { s: [2.72, 10.15, 2.72], far: 520, big: true, c: [[0, 0, 0.14, 10]] },     // in the middle of two other roundabouts: masts with a star of six and of four lamps
+  starMast4: { s: [2.52, 10.15, 2.52], far: 520, big: true, c: [[0, 0, 0.14, 10]] },
+  croixRing: { s: [7.76, 3.24, 7.76], far: 420, big: true, c: [[0, 0, 3.2, 0.84]] },      // the island of the roundabout at the Croix-d'Ouchy (w20)
+  woodSeat: { s: [0.8, 0.8, 0.7], far: 160, c: [box(0.78, 0.6, 0.45)] },      // the single wooden seats at the Avenue des Jordils (w19)
+  meetingZone: { s: [1.02, 2.5, 0.08], far: 240, c: [[-0.51, -0.04, -0.43, 0.04, 2.4], [0.43, -0.04, 0.51, 0.04, 2.4]] },
+  dryBasin: { s: [6.2, 0.36, 6.2], far: 260, big: true, c: [] },      // the empty basins at the Rue du Bugnon: origin on the floor, 0.33 m under the paving
+  cornerSeat: { s: [3.2, 0.25, 3.2], far: 200, c: [[-1.5, -1.48, 0.1, -0.74, 0.24], [0.1, -1.47, 0.45, -0.66, 0.24], [0.55, -1.2, 1.2, -0.55, 0.24], [0.66, -0.45, 1.47, -0.1, 0.24], [0.74, -0.1, 1.48, 1.5, 0.24]] },
   roundSeat: { s: [1.5, 0.58, 1.5], far: 260, c: [[0, 0, 0.75, 0.58]] },
   corolla: { s: [5.24, 3.2, 5.24], far: 420, big: true, c: [[0, 0, 0.9, 1.6]] },
   swing: { s: [3.6, 2.4, 1.6], far: 220, c: [[-1.75, 0, 0.3, 2.4], [1.75, 0, 0.3, 2.4]] },
@@ -57,6 +66,7 @@ export const PARK = {
   gymnast: { s: [2.3, 2.5, 0.9], far: 260, c: [box(2.3, 0.3, 1.1), box(0.6, 0.4, 2.3)] },
   jumpingHorse: { s: [0.62, 2.2, 2.6], far: 300, c: [box(0.6, 2.2, 1.6)] },                                                           // Jappeloup
   totemPole: { s: [2.1, 5.8, 0.9], far: 450, big: true, c: [[0, 0, 0.45, 5]] },
+  parkLamp: { s: [0.24, 0.95, 0.24], far: 110, c: [[0, 0, 0.12, 0.95]] },      // (w19) low lamps along the ways of the Olympic park
   heavyTorso: { s: [4.2, 4.2, 2.9], far: 450, big: true, c: [box(4, 2.7, 4)] },
   runnerOnBlock: { s: [0.8, 2.6, 2], far: 300, c: [box(0.8, 1.6, 2.4)] },                                                          // Paavo Nurmi
   diadoumenos: { s: [0.85, 1.85, 0.75], far: 260, c: [box(0.6, 0.6, 1.8)] },
@@ -135,6 +145,8 @@ export const PARK = {
   hospitalPost: { s: [0.6, 2.2, 0.12], far: 200, c: [box(0.6, 0.12, 2.2)] },
   speedCamera: { s: [0.38, 2.56, 0.38], far: 220, c: [[0, 0, 0.19, 2.5]] },
   beachShower: { s: [1.2, 2.3, 1.2], far: 160, c: [[0, 0.1, 0.1, 2.2]] },
+  posterColumn: { s: [1.72, 4.02, 1.72], far: 420, c: [[0, 0, 0.72, 3]] },
+  globeLamp: { s: [1.02, 3.86, 0.42], far: 340, c: [] },         // on the end pier of a balustrade, which is in the way
 };
 
 /** Rows of 7 in props.json `park`: kind, x cm, z cm, heading deg, scale x / y / z in %. */

@@ -10,7 +10,8 @@
 
 // The ground may stand UNDER over a road surface or lie OVER below it; places further off get a vertex where at
 // least about SPOT m2 are affected (less where it is much worse: BIG).
-const UNDER = 0.03, OVER = 0.045, SPOT = 0.4, BIG = 0.03;   // m, m, m2, m
+const UNDER = 0.03, SPOT = 0.4, BIG = 0.03;   // m, m2, m
+export const OVER = 0.045;    // m (the occlusion in render/shaders.js takes no notice of a step this high on level ground)
 const NEAR = 0.12;             // m: no new vertex this close to another one
 const SLACK = 0.009;          // m the ground may stand further over a small place in what `thin` closes: they add up, and 4 cm of ground show
 const HOLE = 0.1;              // m2: a triangle this small may be cut at a wall as it is

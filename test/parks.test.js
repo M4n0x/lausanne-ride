@@ -13,6 +13,7 @@ import { PARK, CLOSED_WAYS, parkSolids, parkPoint } from '../src/world/props/par
 import { STREET_MODELS } from '../src/world/props/street-models.js';
 import { PARK_MODELS } from '../src/world/props/park-models.js';
 import { STATUES } from '../src/world/props/statues.js';
+import { SPORT } from '../src/world/props/sport.js';
 import { buildModel } from '../src/world/props/geometry.js';
 import { BLOCKS, CLOCK, GAMES, bars, layout, nextGames, timeLeft } from '../src/world/props/countdown.js';
 
@@ -22,7 +23,7 @@ const roads = await assets.loadJSON('roads/roads.json');
 const inParks = data.park.filter((p) => !STREET_MODELS[p.kind]);
 // (statues.json takes the place of what parks.json has under the same id)
 const load = (f) => JSON.parse(fs.readFileSync(new URL(`../pipeline/props/${f}.json`, import.meta.url))), works = load('statues'), ownId = new Set(works.map((w) => w.id).filter(Boolean));
-const measured = ['parks', 'theatre', 'quay', 'places'].flatMap(load).filter((o) => !ownId.has(o.id)).concat(works)
+const measured = ['parks', 'theatre', 'quay', 'places'].flatMap(load).concat(load('sport').things).filter((o) => !ownId.has(o.id)).concat(works)
   .concat(JSON.parse(fs.readFileSync(new URL('../pipeline/props/objects.json', import.meta.url))).filter((q) => ['infoBoard', 'bookBooth'].includes(q[0])).map(([k, x, z]) => ({ k, x, z })));
 const outline = (it) => parkSolids(it).map(({ circle, ring }) => circle
   ? Array.from({ length: 12 }, (_, i) => [circle[0] + Math.cos(i * Math.PI / 6) * circle[2], circle[1] + Math.sin(i * Math.PI / 6) * circle[2]])
@@ -98,7 +99,11 @@ test('models: true size, light enough, no face missing', () => {
     assert.ok(Math.abs(s.x - m.s[0]) < 0.25 * m.s[0] + 0.35 && Math.abs(hi.boundingBox.max.y - m.s[1]) < 0.2 * m.s[1] + 0.2, `${name} ${s.x.toFixed(2)} x ${hi.boundingBox.max.y.toFixed(2)}`);
     assert.ok(n < 5500 && lo.attributes.position.count / 3 <= n, `${name}: ${n} triangles`);
     assert.ok(hi.attributes.position.array.every(Number.isFinite), name);
-    if (STATUES[name]) near += n; else others += n;
+    for (let p = hi.attributes.position.array, i = 0; i < p.length; i += 9) {                        // (w20: no underside that lies in the ground)
+      const ny = (p[i + 5] - p[i + 2]) * (p[i + 6] - p[i]) - (p[i + 3] - p[i]) * (p[i + 8] - p[i + 2]);
+      assert.ok(ny > -1e-4 || Math.max(p[i + 1], p[i + 4], p[i + 7]) > 0.02 || Math.abs(p[i + 1] - p[i + 4]) + Math.abs(p[i + 1] - p[i + 7]) > 0.001, `${name}: a face nobody sees`);
+    }
+    if (STATUES[name]) near += n; else if (!SPORT[name]) others += n;      // (nets, hoops and goals have their own limit: sport.test.js)
   }
   // (the works of art have a limit of their own, those of the task: 45,000 near; what is left of the 75,000 all models shared before is 58,500)
   assert.ok(near < 45000, `${near} triangles for the works of art`);

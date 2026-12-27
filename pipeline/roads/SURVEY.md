@@ -16,7 +16,7 @@ draw it. The map still says where streets run, what they are called, who may dri
 
 They disagree where the city has worked since. The newest one wins: map objects edited after spring 2025, then the laser, then the
 photo. So a cycle lane painted in 2024 is in the game although the photo has none (Avenue de Montchoisi, Avenue de Béthusy), and
-Place de la Gare follows the map of 2026.
+Place de la Gare is the one exception: it is shown as it was in spring 2020, before the building works (below).
 
 The canton's official survey (the plan with every kerb) is not used: it can only be downloaded with an approval.
 
@@ -39,7 +39,7 @@ The canton's official survey (the plan with every kerb) is not used: it can only
 | `slabs` | pale concrete under the buses at stops, `[way, left x, z, right x, z, …]` |
 | `triangles` | `[way, m long, m wide, x, z, dx, dz, …]`, each by its middle and where it points: white ones up a ramp (0.8 to 1.4 m long), give-way rows not beside a surveyed line (0.55 m) |
 | `guides`, `tracks` | broken lines stroke by stroke, `[way, colour, width, ax, az, bx, bz, …]`: through junctions; cycle tracks and waiting boxes on pavements (the way is a path) |
-| `zigzags`, `starts`, `halts` | bus stops: zigzag, start of a lane, box |
+| `zigzags`, `starts`, `halts` | bus stops: zigzag, start of a lane, box. A start: `[way, x, z, ux, uz, side, chevrons]`, and where its three stripes lie in the sun on the photo also `pitch, slant, length across`, m |
 | `yellow`, `white`, `boxes`, `noparking`, `foot`, `strips` | everything else as single strokes: crossed boxes, no-parking lines with crosses, pedestrian strips, pale bands |
 | `bays` | parking bays along a street, stroke by stroke: `[way, 0 white / 1 yellow / 2 blue, width, xz]`; width 0.13 where a bay lies on the pavement |
 | `stalls` | the same bays (cars only, no motorbikes) as places to park, one record per row: `[way, colour, length, width, x, z, heading in degrees, x, z, heading, …]` |
@@ -52,6 +52,10 @@ In `roads.json` a measured way has `e` (its `ways` row), `lc` (`[[lanes against 
 the middle) and `bus` (1 where the outermost lane is a bus lane). `render.json` gets `corners`, `islands` and `lips`: where a street
 leaves a bridge the ground rises to the deck over 1.5 to 8 m, `[x, z, ux, uz, m left, m right, height, run]`, with a ramp of the same
 shape in `bridges.json` (`bridge_fix.end_lips`).
+
+The islands in the middle of roundabouts stand in a table of their own, `roundabouts.json` (its fields: `about` in the file). The street
+round one ends at the island's outline whatever its stations say (`street.round_island`), `render.json` gets the outline as one closed
+kerb (`rings`), wires and lamps keep out of it, and what grows in it is in `pipeline/cover/roundabouts.json`.
 
 ## How it was measured
 
@@ -90,6 +94,13 @@ shape in `bridges.json` (`bridge_fix.end_lips`).
    At 1288 kerb ends near a junction the step was measured metre by metre: 2.4 km are flush now, 19 loose pieces without any step are out. Beside that
    build.js `tidyKerbs` cuts what is left over where two kerbs cross, a last piece that turns across the street, and kerbs on a crossing or an island.
 
+11. **Kerbs without a step.** Over the whole map the step was measured again against the laser of 2025: 5 heights on either side of the stones, the mean over 10 m
+   of kerb (single points lie 3 to 5 cm off). About 95 % of the kerbs have one. 544 stretches (4.9 km) have none and are `flush` now; 87 stretches (0.8 km) with a
+   kerb and a verge behind it (-1) lie level with that verge: 0, no kerb. The Passage des Saugettes has one surface from wall to wall (report 117).
+
+`RESHAPE` in `build_roads.py` corrects a mapped line: `(node, None, x, z)` moves a node, `(node, x, z)` puts a point in after it, `(node, x, z, id)` puts in the
+point `id` of another way, so that the two meet there. A node shared by several ways must be moved in each of them.
+
 ## What the pavements are made of (wave 19, `pavements.json`, `pavements.py`)
 
 Asphalt nearly everywhere: of the pavements the map gives a surface, 99 %. They used to be drawn as pale slabs. `pavements.py` (8 s, needs the photo and `osm.json`) goes along
@@ -100,6 +111,8 @@ keep the usual one, 7 % paler than the street. Single footways without a surface
 of the known ones this gets 89 % of the asphalt and 82 % of the gravel right. `build_roads.py` writes those into `roads.json` (`surface`) and the rest into
 `render.json` (`pavements`), read by `src/world/roads/pavement.js`. After a change of the kerbs or of `roads.json` ids run it again, then `build_roads.py`.
 
+Paths of their own that the map paves wrongly: `SURFACES` in `build_roads.py` says what lies there, `PATHS` in `pavements.py` how pale it is (both by eye, off the photo).
+
 ## After a change
 
 Correct `street_survey.json`. The ground, the walls and everything on a street follow its kerbs, so rebuild all of it (about ten minutes;
@@ -109,7 +122,7 @@ the raw data each step needs is listed in its folder's README):
 pipeline/rebuild.sh ground && pipeline/rebuild.sh city && npm test      # then `pipeline/rebuild.sh signs` with the game running
 ```
 
-For paint alone (`lines`, `zebras`, `bars`, `arrows` …) `pipeline/roads/markings.py` is enough, then traffic, docks and props as in
+For paint alone (`lines`, `zebras`, `bars`, `arrows` …) `pipeline/roads/markings.py` and `node pipeline/roads/paint_ends.mjs` (lines end at the kerb) are enough, then traffic, docks and props as in
 `rebuild.sh`.
 
 ## Checks
@@ -161,7 +174,7 @@ paint was still there in 2025 (brighter than the asphalt beside it). Every accep
 
 - Not measured, default widths: 5.8 of 63 km of drives, 9.4 of 45 km of footpaths, 1.5 of 6.5 km of trails, 1.8 of 5.6 km of stairs (roofs and arcades over them, or open paved ground on
   both sides), tunnels, cycle paths on the carriageway, and the bridge of Chemin du Languedoc (outside the map, no laser points).
-- Rue de Genève and Rue de Sébeillon are being rebuilt for the tram, Place de la Gare too: shown as the map has them.
+- Rue de Genève and Rue de Sébeillon are being rebuilt for the tram: shown as the map has them.
 - Where a house is drawn further out than its ground floor stands (arcades, eaves), the pavement still ends at it: about 640 m, 0.5 to 1.3 m too narrow.
 - Parking bays: rows whose paint neither source shows (cars or trees over all of it, about 150 rows) are left out, and so are service ways
   and car parks. Where the 2025 laser and the 2023 photo differ the laser counts. In some 400 bays the measured kerb line runs through the
@@ -181,3 +194,29 @@ bays where the rules leave no place for a car. `share`: that part of the bays, r
 
 **Kerbs through bays.** The kerb line ran through 1,370 measured bays. In 443 of them (60 rows of three and more) the laser has no step at that line (under 3 cm) but one of 4 cm and more at the back of the bays: `ways` has the kerb
 there now, the pavement behind it as much narrower. Where the step at the back is over 25 cm it is a wall: the kerb stays 0.35 m before the back. Left as they were: rows with a real step at the line (cars half on the pavement), rows covered by cars, one or two bays.
+
+**Kerbs, teeth and bare patches (w19).** `street.behind_teeth` opens the kerb where a row of give-way teeth lies across the mouth of a side street (433 m of pavement became asphalt) and sets it behind the end of a row (88 m); a stretch
+under 1.2 m is no mouth. `street.thin` then drops the stations that say nothing. `scraps.json`: 217 bare patches of 1.4 to 10 m2 in the middle of the paving, grey on the photo, with no tree, no lawn and no step over 0.35 m; `build_roads.py`
+adds them to the asphalt. Smaller ones are left (triangle budget). `street_paint.once` drops a stroke measured twice. Blue bays with one unbroken line along the kerb, and blue strokes painted through, are in `bays` as on the photo.
+The kerb of the Avenue Marc-Dufour at its roundabout (ways 921499177, 160277238) was read off the photo, +-0.5 m; around 110 m along the second it is a guess, trees hide it.
+In the game `tidyKerbs` (`src/world/roads/build.js`) keeps one kerb where two were measured, a rounded corner before a straight line, and joins ends up to 3 m apart; `offKerb` (`markings.js`) ends a bay stroke at the kerb.
+
+## Place de la Gare as in spring 2020 (w19, report 125)
+
+The square is a building site; the game shows it as it was before: two roads, the island, a roundabout at each end. `gare_2020.json` has the ways of the OpenStreetMap of
+1 September 2019 with their lines set on SWISSIMAGE 2020 (0.1 m), and what is gone of today's: ways, points, the two stops (moved back), the bus routes over them. `older.py` puts
+them in the place of today's for every step that reads the map: streets, stops, pavements, traffic, wires, props, people. To show the square of today again, empty `TABLES` there
+and take the survey's records of these ways out. Kerbs, crossings, stop bars, teeth, zigzags, bays and lines were read off the same photo at 24 px per metre, +-0.15 m in the sun, about
++-0.3 m in the station's shade. `lanes`: two on each road, the outer one leads into the bus bays; nothing is painted between them. Not measured but set: the yellow lines of the taxi rows where the
+station's shade hides them, the parking boxes under cars. On the Avenue de la Gare the centre line runs from today's (x > -231) to that of 2020 within 15 m; the slanted bays north of it are those of 2020.
+What stood on the square: `src/world/hero-gare/square.js`, trees in `pipeline/trees/planted.json`, flags in `pipeline/props/places.json`. Test: `test/place-gare.test.js`.
+
+## How pale the asphalt is (wave 20, `tones.py`, `yard_paths.py`, `../cover/relight.py`)
+
+All streets had one grey. In the photo one in ten is paler than 1.4 times the median and one in ten darker than 0.75: old asphalt and new. `tones.py` measures every
+street, drive and car park in the sun and writes `public/data/roads/tones.bin.gz`; a street keeps its tone from joint to joint. Paths of gravel had 1.2 times the
+carriageways' tone, the photo has 1.7: they take their own from `pavements.py` (`foot`, letters up to `u`), and the usual gravel is as pale as the middle of them.
+`relight.py` does the same for the yards (`pipeline/cover/cover.bin.gz`): a fifth of them were too dark, half shades had been counted. A yard nobody can see in the
+sun has the tone of its drive, a drive nobody can see that of its yard. `yard_paths.py` finds the stretches where a path is only a line on the map, over a yard that is one
+surface from wall to wall in the photo: nothing is drawn there. Order, all by hand and with the photo, about a minute: `pavements.py`, `../cover/relight.py`,
+`node pipeline/cover/install.mjs`, `yard_paths.py`, then `build_roads.py`. After a change of a few ways nothing has to be measured again: tones lie on the map, not on ways.

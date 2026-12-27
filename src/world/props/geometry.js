@@ -79,7 +79,7 @@ function kit(hi) {
     add,
     cyl(mat, rt, rb, h, x, y, z, n = 16, open = false) { add(new THREE.CylinderGeometry(rt, rb, h, seg(n), 1, open).translate(x, y, z), mat); },
     box(mat, w, h, d, x, y, z, { r = 0, rx = 0, ry = 0, rz = 0 } = {}) {
-      const g = hi && r ? softBox(w, h, d, r) : new THREE.BoxGeometry(w, h, d);
+      const g = hi && r > 0.0125 ? softBox(w, h, d, r) : new THREE.BoxGeometry(w, h, d);      // (w20: an edge rounded by a centimetre shows from nowhere on a saddle, and costs 32 triangles)
       g.rotateX(rx).rotateY(ry).rotateZ(rz).translate(x, y, z);
       add(g, mat);
     },
@@ -100,6 +100,8 @@ function kit(hi) {
       if (flat) g.computeVertexNormals();
       add(g, mat);
     },
+    /** a sheet round a drum: from angle a on, `w` wide */
+    sheet(mat, r, y0, y1, a, w, n = 3) { add(new THREE.CylinderGeometry(r, r, y1 - y0, hi ? n : 1, 1, true, a, w).translate(0, (y0 + y1) / 2, 0), mat); },
     disc(mat, r, y, n = 24) { add(new THREE.CircleGeometry(r, seg(n)).rotateX(-Math.PI / 2).translate(0, y, 0), mat); },
     /** flat polygon in the xy plane facing -z */
     plate(mat, pts, z) {
@@ -418,5 +420,24 @@ export const MODEL_NAMES = Object.keys(MODELS);
 export function buildModel(name, hi) {
   const k = kit(hi);
   MODELS[name](k);
-  return k.done();
+  return seen(k.done());
+}
+
+/** The model without the triangles nobody can see: undersides that lie on or in the ground, and slivers of less than 0.3 cm² (the tips of turned parts). */
+export function seen(g) {
+  const p = g.attributes.position.array, keep = [];
+  for (let i = 0; i < p.length; i += 9) {
+    const ax = p[i + 3] - p[i], ay = p[i + 4] - p[i + 1], az = p[i + 5] - p[i + 2], bx = p[i + 6] - p[i], by = p[i + 7] - p[i + 1], bz = p[i + 8] - p[i + 2];
+    const nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx, l = Math.hypot(nx, ny, nz);
+    if (l < 6e-5 || (ny < -0.9 * l && Math.max(p[i + 1], p[i + 4], p[i + 7]) <= 0.021)) continue;
+    keep.push(i / 3);
+  }
+  if (keep.length * 9 === p.length) return g;
+  const o = new THREE.BufferGeometry();
+  for (const [name, a] of Object.entries(g.attributes)) {
+    const n = a.itemSize * 3, out = new a.array.constructor(keep.length * n);
+    keep.forEach((v, j) => out.set(a.array.subarray(v * a.itemSize, v * a.itemSize + n), j * n));
+    o.setAttribute(name, new THREE.BufferAttribute(out, a.itemSize, a.normalized));
+  }
+  return o;
 }

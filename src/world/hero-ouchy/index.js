@@ -20,6 +20,7 @@
 import { Builder } from './geom.js';
 import { buildSteps, decodeBuilding } from './build.js';
 import { createMaterials } from './materials.js';
+import { panes } from '../hero-palud/glass.js';
 import { run } from '../../core/slice.js';
 import { DATA_FILE } from './colliders.js';
 import { SHADOW_NEAR_LAYER, SHADOW_PROXY_LAYER } from '../sky/math.js';
@@ -57,6 +58,11 @@ function toGeometries(THREE, parts) {
     g.setAttribute('color', new THREE.Float32BufferAttribute(p.col, 3));
     g.setAttribute('aUv', new THREE.Float32BufferAttribute(p.uv, 2));
     g.setAttribute('aK', new THREE.Float32BufferAttribute(p.k, 2));
+    if (m === 'glass') { // size of each pane and its room (hero-palud/glass.js); the kind of room is in aK.x
+      const w = p.pane ? p : panes({ pos: p.pos, nrm: p.nrm, pat: p.k.filter((_, i) => i % 2 === 0) });
+      g.setAttribute('pane', new THREE.Float32BufferAttribute(w.pane, 4));
+      g.setAttribute('room', new THREE.Float32BufferAttribute(w.room, 1));
+    }
     g.computeBoundingSphere();
     out[m] = g;
   }

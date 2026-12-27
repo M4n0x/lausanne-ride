@@ -28,6 +28,8 @@ Owner: rail agent. Runtime: `src/world/rail/` (layer `rail`, colliders `rail`).
    the bare-earth DTM has no bridges), Gaussian along the track, averaged at shared nodes, bridges straight;
    then a floor so the ballast stays above the ground (lower side only, narrow bumps opened away so a
    platform's blurred edge in the 2 m DTM does not lift the rails). RDP-simplified (2.5 cm) for output.
+   At load `src/world/rail/track.js` lifts a shoulder that the ground overtops, but never on to the bed of a nearer
+   track; where the ground still looks out between the sleepers it is gravel (`railBeds` in `pipeline/cover/install.mjs`).
 3. Switches (nodes of degree ≥ 3), buffer stops, signals (OSM `railway=signal`, mast or gantry).
 4. Platforms `platforms.json`: track pairs (`a`, `b` = OSM `ref`) and the x range; edges at 1.68 m from the
    axes, top = rail + 0.55 m (P55); the canopy is the union of the OSM `building=roof` parts (drawn by the

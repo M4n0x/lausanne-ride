@@ -7,6 +7,7 @@ const LIP = 0.03;          // m: an edge stone lies this far over the higher of 
 const UPRIGHT = 1.0;       // m: from this step of the ground beside a flight on its cheek ends upright
 const WALL = 0.5;          // m: from here the side is a wall, not an edge
 const GUARD_FROM = 1.0;    // m: a drop from here on has a railing
+const needsGuard = (o) => o.y - o.lo > GUARD_FROM || o.g - o.y > GUARD_FROM;
 const BRIDGE = 0.08;       // m: so far over the ground a street's edge may lie
 export const GUARD = 1.0, HAND = 0.9;
 const WHOLE = [1, 1, 1], TINT = WHOLE, TOP = [1.12, 1.11, 1.08], STEEL = [0.32, 0.33, 0.34];
@@ -61,7 +62,9 @@ export function sides(f, side, hf) {
   // the top runs smoothly: no dip or tooth of a single station
   for (let k = 0; k < out.length; k++) {
     const m = [out[Math.max(0, k - 1)], out[k], out[Math.min(out.length - 1, k + 1)]].map((p) => p.g - p.y).sort((u, v) => u - v)[1], o = out[k];
-    o.over = Math.max(0, Math.min(m, 9));
+    // at an end: the edge of a wall of its own runs between the two samples and the next station lies below it: a tooth of a single station, too
+    const e = out[k ? k - 1 : 1], tooth = (k === 0 || k === out.length - 1) && o.g - o.lo > 1 && e.g - e.y < o.lo - o.y + 0.5;
+    o.over = Math.max(0, Math.min(tooth ? o.lo - o.y : m, 9));
     const riser = f.n.some((v) => v) ? 0.5 * Math.min(0.2, Math.abs(f.y[f.y.length - 1] - f.y[1]) / Math.max(1, f.n.reduce((u, v) => u + v, 0))) : 0;
     o.top = o.y + Math.max(o.over, riser) + LIP;
     if (f[side > 0 ? 'pr' : 'pl']) o.top += 0.95;
@@ -71,8 +74,8 @@ export function sides(f, side, hf) {
   const keep = [out[0]];
   for (let a = 0; a < out.length - 1;) {
     let b = a + 1;
-    // (`lo` and `g` only say how deep the outer face goes, 45 cm into the ground)
-    while (b + 1 < out.length && out[b + 1].s - out[a].s < 12 && out.slice(a + 1, b + 1).every((o) => {
+    // (`lo` and `g` only say how deep the outer face goes, 45 cm into the ground; and where the railing begins: a drop that grows evenly had none up to its next corner)
+    while (b + 1 < out.length && out[b + 1].s - out[a].s < 12 && needsGuard(out[b + 1]) === needsGuard(out[a]) && out.slice(a + 1, b + 1).every((o) => {
       const p = out[a], q = out[b + 1], t = (o.s - p.s) / (q.s - p.s), off = (k) => Math.abs(p[k] + (q[k] - p[k]) * t - o[k]);
       return off('top') < 0.03 && off('y') < 0.03 && off('lo') < 0.25 && off('g') < 0.25 && off('x') < 0.015 && off('z') < 0.015;
     })) b++;
@@ -83,8 +86,23 @@ export function sides(f, side, hf) {
 
 /** A bridge or a path runs over the edge there: no railing. */
 export const gapAt = (f, side, s) => (f.gap || []).some(([d, a, b]) => d === side && s >= a - 1e-6 && s <= b + 1e-6);
-/** Is side `side` of a flight open at s (way in from the side)? */
-export const openAt = (f, side, s) => (f.open || []).some(([d, a, b]) => d === side && s >= a - 1e-6 && s <= b + 1e-6);
+const STEP_IN = 0.5;      // m between the treads and the ground beside them up to which a side can be open
+const APRON = 0.3, UNDER = 0.08;   // m: the paving of an open side goes on so far under the edge of the ground, and under the treads
+const LEVEL_IN = 0.2;     // m ... up to which a level end is open by itself
+/** Is side `side` of a flight open at s (way in from the side)? With its stations P (sides): only where the ground there is on the level of the treads; elsewhere
+ *  the side is closed, one looked and fell through (w19: 30 places, among them flights that go on further down than the map has them). */
+export function openAt(f, side, s, P) {
+  const listed = (f.open || []).some(([d, a, b]) => d === side && s >= a - 1e-6 && s <= b + 1e-6);
+  if (!listed) {      // its level ends: street, yard or path like the ground beside them (w20: 935 m of stone edge, 11 cm high, ran on over streets and lawns, at 150 flights)
+    if (!P) return false;
+    const [a, b] = (f.stepSpan ??= stepped(f));
+    if (s > a - PAST && s < b + PAST) return false;
+  }
+  if (!P) return true;
+  let k = 1; while (k < P.length - 1 && P[k].s < s) k++;
+  const a = P[k - 1], b = P[k], t = Math.max(0, Math.min(1, (s - a.s) / (b.s - a.s || 1)));
+  return Math.abs(a.g - a.y + (b.g - b.y - a.g + a.y) * t) <= (listed ? STEP_IN : LEVEL_IN);
+}
 
 const PAST = 0.4;         // m: a handrail goes on so far past the last step
 /** From where to where along a flight its steps go: the level pieces before the first and after the last one are street or path. */
@@ -98,19 +116,19 @@ export function stepped(f) {
 /** Runs of a side: { kind: 'guard' (railing against a drop, on the edge) | 'hand' (handrail along the steps) | 'wall' (solid higher than one steps), a, b } */
 export function runs(f, side, P) {
   const out = [], hand = f.h & (side > 0 ? 2 : 1), parapet = f[side > 0 ? 'pr' : 'pl'];
-  const kind = (o) => openAt(f, side, o.s) ? null : { guard: !parapet && !f.isFree(side) && !gapAt(f, side, o.s) && (o.y - o.lo > GUARD_FROM || o.g - o.y > GUARD_FROM), wall: o.top - o.y > WALL, drop: o.y - o.lo > 0.6 };
+  const kind = (o) => openAt(f, side, o.s, P) ? null : { guard: !parapet && !f.isFree(side) && !gapAt(f, side, o.s) && needsGuard(o), wall: o.top - o.y > WALL, drop: o.y - o.lo > 0.6 };
   for (const k of ['guard', 'wall', 'drop']) {
     let a = -1;
     for (let i = 0; i <= P.length; i++) {
       const on = i < P.length && kind(P[i])?.[k];
       if (on && a < 0) a = i;
-      if (!on && a >= 0) { if (i - 1 > a) out.push({ kind: k, a, b: i - 1 }); a = -1; }
+      if (!on && a >= 0) { if (i - 1 > a) out.push({ kind: k, a, b: i - 1 }); else if (k === 'guard' && i < P.length && a > 0 && P[i].s - P[a - 1].s > 4) out.push({ kind: k, a: a - 1, b: i }); a = -1; }   // (one station alone: the drop lies between its neighbours)
     }
   }
   if (hand) {
     let a = -1; const [s0, s1] = stepped(f);
     for (let i = 0; i <= P.length; i++) {
-      const on = i < P.length && P[i].s > s0 - PAST && P[i].s < s1 + PAST && !openAt(f, side, P[i].s) && !gapAt(f, side, P[i].s);
+      const on = i < P.length && P[i].s > s0 - PAST && P[i].s < s1 + PAST && (f.rail || !openAt(f, side, P[i].s, P) && !gapAt(f, side, P[i].s));      // (`rail`: a handrail seen there, though people step in from the side)
       if (on && a < 0) a = i;
       if (!on && a >= 0) { if (P[i - 1].s - P[a].s > 0.8) out.push({ kind: 'hand', a, b: i - 1 }); a = -1; }
     }
@@ -156,11 +174,11 @@ export function bar(geo, line, r, c = STEEL, N = 5, tol = 0.004) {
 // (three sides, as wide to the eye as a round one of 2 cm: 3.4 to 3.9 cm)
 const post = (geo, x, z, y0, y1, r = 0.02) => bar(geo, [[x, y0, z], [x, y1, z]], r * 1.13, STEEL, 3);
 
-/** Railing or handrail along stations (x, z, foot y): posts every 1.75 m or so, the rail, and for a guard three bars under it. */
-function rail(geo, line, height, bars, tol = 0.025) {
-  bar(geo, line.map((p) => [p[0], p[1] + height, p[2]]), 0.025, STEEL, 4, tol);
+/** Railing or handrail along stations (x, z, foot y): posts every 2 m or so, the rail, and for a guard three bars under it. */
+function rail(geo, line, height, bars, tol = 0.04) {
+  bar(geo, line.map((p) => [p[0], p[1] + height, p[2]]), 0.0265, STEEL, 3, tol);
   for (let k = 1; k <= bars; k++) bar(geo, line.map((p) => [p[0], p[1] + (height * k) / (bars + 1), p[2]]), 0.009, STEEL, 3, tol);
-  for (const p of spaced(line, 1.75)) post(geo, p[0], p[2], p[1] - 0.05, p[1] + height);
+  for (const p of spaced(line, 2.25)) post(geo, p[0], p[2], p[1] - 0.05, p[1] + height);
 }
 
 /** Points along a line, evenly, about `gap` m apart, both ends included. */
@@ -174,7 +192,7 @@ function spaced(line, gap) {
   return out;
 }
 
-/** The last station up to which a wall beside a flight runs on straight from P[k] in one piece: face to a centimetre, top to two, its foot, 0.45 m in the ground, to twenty. */
+/** The last station up to which a wall beside a flight runs on straight from P[k] in one piece: face to a centimetre, top to three, its foot, 0.45 m in the ground, to twenty. */
 function straightTo(P, k, open) {
   const a = P[k], gap = open((a.s + P[k + 1].s) / 2);
   let n = k + 1;
@@ -183,14 +201,16 @@ function straightTo(P, k, open) {
     const b = P[n + 1];
     for (let i = k + 1; i <= n; i++) {
       const c = P[i], t = (c.s - a.s) / (b.s - a.s || 1), off = (q) => Math.abs(a[q] + (b[q] - a[q]) * t - c[q]);
-      if (off('x') > 0.01 || off('z') > 0.01 || off('ox') > 0.01 || off('oz') > 0.01 || off('top') > 0.02 || off('y') > 0.2 || off('lo') > 0.2) return n;
+      if (off('x') > 0.01 || off('z') > 0.01 || off('ox') > 0.01 || off('oz') > 0.01 || off('top') > 0.03 || off('y') > 0.2 || off('lo') > 0.2) return n;
     }
   }
   return n;
 }
 
+/** Colour of the treads: `tone` [r, g, b] by hand (by_hand.json), an escalator's steel, or as the stone is. */
+const toneOf = (f) => f.tone ?? (f.esc ? [0.42, 0.43, 0.45] : WHOLE);
 function flight(geos, f, hf) {
-  const geo = geos.treads, q = {}, T = treads(f), lv = 0, TINT = f.esc ? [0.42, 0.43, 0.45] : WHOLE, [hl, hr] = [-1, 1].map((side) => f.half + (f.row?.includes(side) ? 2 * JOINT : 0)); // (over the joint to the next strip)
+  const geo = geos.treads, q = {}, T = treads(f), lv = 0, TINT = toneOf(f), [hl, hr] = [-1, 1].map((side) => f.half + (f.row?.includes(side) ? 2 * JOINT : 0)); // (over the joint to the next strip)
   const cross = (s) => { f.at(s, -hl, q); const l = [q.x, q.z], tx = q.tx, tz = q.tz; f.at(s, hr, q); return { l, r: [q.x, q.z], tx, tz }; };
   const split = (a, b) => [a, ...f.P.map((p) => p.s).filter((s) => s > a + 0.01 && s < b - 0.01), b];
   for (let k = 0; k < T.length; k++) {
@@ -203,11 +223,11 @@ function flight(geos, f, hf) {
       const i2 = geo.v(B.l[0], y1, B.l[1], 0, 1, 0, 0, v(S[i + 1]), lv, TINT), i3 = geo.v(B.r[0], y1, B.r[1], 0, 1, 0, 1, v(S[i + 1]), lv, TINT);
       geo.up(i0, i2, i1); geo.up(i1, i2, i3);
     }
-    if (k + 1 < T.length) riser(geo, cross(b), top(T[k], 1), top(T[k + 1], 0), lv);
+    if (k + 1 < T.length) riser(geo, cross(b), top(T[k], 1), top(T[k + 1], 0), lv, 0, TINT);
   }
   // both ends reach into the ground, so nothing shows under the first and the last tread
   const e0 = cross(0), e1 = cross(f.L), t0 = top(T[0], 0), t1 = top(T[T.length - 1], 1);
-  riser(geo, e0, t0 - 0.35, t0, lv, -1); riser(geo, e1, t1 - 0.35, t1, lv, 1);
+  riser(geo, e0, t0 - 0.35, t0, lv, -1, TINT); riser(geo, e1, t1 - 0.35, t1, lv, 1, TINT);
   for (const [end, y] of [[0, t0], [1, t1]]) for (const [p, q, hp, hq] of sill(f, end, y, hf)) {
     const n = f.at(end ? f.L : 0, 0, {}), d = end ? -1 : 1, V = [[p, y - 0.02], [q, y - 0.02], [q, hq], [p, hp]].map(([o, h]) => geo.v(o.x, h, o.z, n.tx * d, 0, n.tz * d, o.u, 0.98, lv, TINT));
     if (d > 0) { geo.t(V[0], V[2], V[1]); geo.t(V[0], V[3], V[2]); } else { geo.t(V[0], V[1], V[2]); geo.t(V[0], V[2], V[3]); }
@@ -224,12 +244,15 @@ function flight(geos, f, hf) {
     }
     const P = sides(f, side, hf);
     for (let k = 0, n = 1; k + 1 < P.length; k = n) {
-      n = straightTo(P, k, (o) => openAt(f, side, o));
+      n = straightTo(P, k, (o) => openAt(f, side, o, P));
       const a = P[k], b = P[n];
-      if (openAt(f, side, (a.s + b.s) / 2)) { // a way in from the side: a strip of paving from the treads to the ground closes the cut between them (w19: a dark slot)
-        if (Math.max(Math.abs(a.g - a.y), Math.abs(b.g - b.y)) > 0.5) continue;
-        const V = [[a.x, a.y, a.z], [b.x, b.y, b.z], [b.ox, b.g - 0.005, b.oz], [a.ox, a.g - 0.005, a.oz]].map((p, i) => geo.v(p[0], p[1] - 0.005, p[2], 0, 1, 0, i > 1 ? 1 : 0, 0.5, lv, TINT));
-        geo.up(V[0], V[1], V[2]); geo.up(V[0], V[2], V[3]);
+      if (openAt(f, side, (a.s + b.s) / 2, P)) { // a way in from the side: a strip of paving from the treads to the ground closes the cut between them (w19: a dark slot).
+        // It begins a little way under the treads and ends in an apron under the edge of the ground: the three bend differently between their points, light came through the slits as white lines (w20)
+        const row = (o) => { const l = Math.hypot(o.ox - o.x, o.oz - o.z) || 1, nx = (o.ox - o.x) / l, nz = (o.oz - o.z) / l;
+          return [[o.x - nx * UNDER, o.y - 0.025, o.z - nz * UNDER, 0], [o.x, o.y - 0.01, o.z, 0], [o.ox, o.g - 0.01, o.oz, 1], [o.ox + nx * APRON, o.g - 0.4 * APRON - 0.01, o.oz + nz * APRON, 1]]
+            .map(([x, y, z, u]) => geo.v(x, y, z, 0, 1, 0, u, 0.5, lv, TINT)); };
+        const A = row(a), B = row(b);
+        for (let i = 0; i < 3; i++) { geo.up(A[i], B[i], B[i + 1]); geo.up(A[i], B[i + 1], A[i + 1]); }
         continue;
       }
       const inA = a.y - 0.45, inB = b.y - 0.45, outA = Math.min(a.lo, a.y) - 0.45, outB = Math.min(b.lo, b.y) - 0.45;
@@ -237,7 +260,7 @@ function flight(geos, f, hf) {
       masonry(stone, [[a.x, a.top, a.z], [b.x, b.top, b.z], [b.ox, b.top, b.oz], [a.ox, a.top, a.oz]], coping, [0, 0, 0, 0], [a.top - a.y, b.top - b.y, b.top - b.lo, a.top - a.lo]);
       masonry(stone, [[a.ox, outA, a.oz], [b.ox, outB, b.oz], [b.ox, b.top, b.oz], [a.ox, a.top, a.oz]], body, [a.top - outA, b.top - outB, 0, 0], [0, 0, b.top - b.lo, a.top - a.lo]);
     }
-    for (const o of [P[0], P[P.length - 1]]) if (!openAt(f, side, o.s)) { const y = Math.min(o.lo, o.y) - 0.45; masonry(stone, [[o.x, y, o.z], [o.ox, y, o.oz], [o.ox, o.top, o.oz], [o.x, o.top, o.z]], body, [o.top - y, o.top - y, 0, 0], [0, 0, o.top - o.lo, o.top - o.y]); }
+    for (const o of [P[0], P[P.length - 1]]) if (!openAt(f, side, o.s, P)) { const y = Math.min(o.lo, o.y) - 0.45; masonry(stone, [[o.x, y, o.z], [o.ox, y, o.oz], [o.ox, o.top, o.oz], [o.x, o.top, o.z]], body, [o.top - y, o.top - y, 0, 0], [0, 0, o.top - o.lo, o.top - o.y]); }
     const R = runs(f, side, P);
     for (const r of R) {
       const L = P.slice(r.a, r.b + 1), mid = (o) => [(o.x + o.ox) / 2, o.top, (o.z + o.oz) / 2];
@@ -335,9 +358,9 @@ function handrail(geo, f, side, P, r, guards) {
   const done = () => {
     if (run.length > 1) {
       if (high) {
-        bar(geo, run.map((p) => [p[0], p[1] + HAND, p[2]]), 0.023, STEEL, 4, 0.025);
+        bar(geo, run.map((p) => [p[0], p[1] + HAND, p[2]]), 0.0265, STEEL, 3, 0.04);
         const o = run[0].o, l = Math.hypot(o.ox - o.x, o.oz - o.z) || 1, ux = ((o.ox - o.x) / l) * 0.09, uz = ((o.oz - o.z) / l) * 0.09;
-        for (const p of spaced(run, 1.75)) bar(geo, [[p[0], p[1] + HAND - 0.02, p[2]], [p[0] + ux, p[1] + HAND - 0.07, p[2] + uz]], 0.009, STEEL, 3);
+        for (const p of spaced(run, 2)) bar(geo, [[p[0], p[1] + HAND - 0.02, p[2]], [p[0] + ux, p[1] + HAND - 0.07, p[2] + uz]], 0.009, STEEL, 3);
       } else rail(geo, run.map((p) => [p[0], p.o.top, p[2]]), HAND - 0.05, 0);
     }
     run = [];
@@ -351,7 +374,7 @@ function handrail(geo, f, side, P, r, guards) {
   done();
 }
 
-function riser(geo, c, y0, y1, lv, face = 0) {
+function riser(geo, c, y0, y1, lv, face = 0, TINT = WHOLE) {
   if (Math.abs(y1 - y0) < 0.004) return;
   const d = face || (y1 > y0 ? -1 : 1), nx = c.tx * d, nz = c.tz * d, lo = Math.min(y0, y1), hi = Math.max(y0, y1);
   const a = geo.v(c.l[0], lo, c.l[1], nx, 0, nz, 0, 0.98, lv, TINT), b = geo.v(c.r[0], lo, c.r[1], nx, 0, nz, 1, 0.98, lv, TINT);

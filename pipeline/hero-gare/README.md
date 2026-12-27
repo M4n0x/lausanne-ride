@@ -30,3 +30,8 @@ Other scripts:
 
 - `views.mjs` writes `reports/hero-gare/views.json`, the camera poses for `tools/shot.mjs`.
 - `vite-nohmr.config.mjs` is a dev server on port 5286 without HMR, for stable screenshots while other agents edit.
+
+## The square in front (w19)
+
+`src/world/hero-gare/square.js` draws what stood on the Place de la Gare in spring 2020: the glass roofs of the four stops, the two pavilions, the low walls of the island, two poster columns, the stone
+discs of the fountains in both roundabouts and the long roof over the bicycles in the east. Places from SWISSIMAGE 2020, heights by eye from photos. It needs no data file: the ground gives the heights.

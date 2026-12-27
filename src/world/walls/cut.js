@@ -616,6 +616,21 @@ export function cutHeight(cuts, c, fx, fz) {
   return planeHeight(buf, buf[p + 3 * n + m], fx, fz);
 }
 
+/**
+ * Cut cell number `c` in fours of numbers, for a shader (w20: the grass's ground.js): per line a, b, c and 1 if a wall stands on it (0: a cut inside a
+ * house), then A, B, C, D of every piece in the order of the bit masks, as cutHeight() reads them. Written to `out` from `o` on; → number of lines, 0: no room.
+ */
+export function cutRecord(cuts, c, out, o) {
+  const { n, L, ls } = cuts.cell(c), { buf } = cuts, at = c * SLOT;
+  if (o + 4 * (n + (1 << n)) > out.length) return 0;
+  for (let l = 0; l < n; l++, o += 4) { out[o] = L[3 * l]; out[o + 1] = L[3 * l + 1]; out[o + 2] = L[3 * l + 2]; out[o + 3] = ls[l].s ? 1 : 0; }
+  for (let m = 0; m < 1 << n; m++) {
+    const h = n === 1 ? at + 4 + 4 * m : buf[buf[at + 1] + 3 * n + m];
+    for (let e = 0; e < 4; e++) out[o++] = buf[h + e];
+  }
+  return n;
+}
+
 /** Where the lines of a cell cross the grid edge from corner p to corner r (cell units) → ts in (0, 1). */
 export function edgeCuts(cell, p, r, out) {
   for (let l = 0; l < cell.n; l++) {

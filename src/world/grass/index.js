@@ -19,8 +19,10 @@ import {
   parseMask, createTileIndex, selectTiles, bladeLayout, parseHedges, parsePlants, shrubsOf, shrubKey, parseBushes, parseBare, BUSHES,
 } from './format.js';
 import { makeGrassMaterial } from './material.js';
+import { groundWindow } from './ground.js';
 import { halfView, pickInView, stale } from './pick.js';
 import { inRing, tileOf } from '../terrain/cover.js';
+import { domeRecords } from '../hero-lakeside/olympic-green.js';      // (w19) the yews of the Olympic park, wider than the file of the hedges holds
 import { hedgeGeometry, makeHedgeMaterial, makeHedgeDepthMaterial } from './hedge.js';
 import { RIDE_CASCADES, SHADOW_NEAR_LAYER } from '../sky/math.js';
 import { castUpTo } from '../sky/casters.js';
@@ -97,7 +99,7 @@ export default {
     const dummy = new THREE.DataTexture(new Uint8Array(4), 1, 1);
     dummy.needsUpdate = true;
     const u = {
-      uHeight: { value: dummy }, uHf: { value: new THREE.Vector3() },
+      uGround: { value: dummy }, uGroundWin: { value: new THREE.Vector3() },
       uDens: { value: dummy }, uLen: { value: dummy }, uMask: { value: new THREE.Vector4(0, 0, 1, 1) },
       uLenMax: { value: 0.6 },
       uCovCol: { value: dummy }, uCovWin: { value: new THREE.Vector4(0, 0, 1, 0) },
@@ -111,7 +113,7 @@ export default {
       uDebug: { value: Number(typeof location !== 'undefined' && new URLSearchParams(location.search).get('grassdebug')) || 0 },
     };
 
-    let mask = null, index = null, near = null, far = null, hedge = null, plants = null, bushes = null, farBushes = null, bare = new Set();
+    let mask = null, index = null, under = null, near = null, far = null, hedge = null, plants = null, bushes = null, farBushes = null, bare = new Set();
     let started = false, disposed = false;
     const textures = [];
 
@@ -166,9 +168,9 @@ export default {
       u.uLen.value = dataTex(l8, mask.lcols, mask.lrows, THREE.RedFormat, THREE.UnsignedByteType, THREE.LinearFilter);
       u.uMask.value.set(mask.x0, mask.z0, mask.cols * mask.res, mask.rows * mask.res);
       u.uLenMax.value = mask.lengthMax;
-      // heightfield (exact terrain triangles in the shader)
-      u.uHeight.value = dataTex(heightfield.data, heightfield.cols, heightfield.rows, THREE.RedFormat, THREE.FloatType, THREE.NearestFilter);
-      u.uHf.value.set(heightfield.x0, heightfield.z0, heightfield.res);
+      // the ground round the camera (exact terrain triangles in the shader)
+      under = groundWindow(heightfield);
+      u.uGround.value = dataTex(under.data, under.width, under.height, THREE.RGBAFormat, THREE.FloatType, THREE.NearestFilter);
 
       // the outlines of the lawns, painted round the camera by the terrain layer: the same uniform objects
       const ground = ctx.layers?.terrain?.ground;
@@ -220,7 +222,7 @@ export default {
         root.add(m);
         return set;
       };
-      if (hbuf) add(hedge = kindOf('grass:hedges', undefined, HEDGE_R, HEDGE_SHADOW_R, MAX_HEDGES), parseHedges(new Uint8Array(hbuf)));
+      if (hbuf) add(hedge = kindOf('grass:hedges', undefined, HEDGE_R, HEDGE_SHADOW_R, MAX_HEDGES), [...parseHedges(new Uint8Array(hbuf)), ...domeRecords()]);
       plants = kindOf('grass:plants', PLANT_CARDS, PLANT_R, PLANT_SHADOW_R, MAX_PLANTS, PLANT_RINGS);
       if (bbuf) {
         bushes = kindOf('grass:bushes', BUSH_CARDS, BUSH_R, BUSH_SHADOW_R, MAX_BUSHES, PLANT_RINGS, BUSH_LEAF, 0.04);
@@ -348,6 +350,7 @@ export default {
         root.visible = !hidden;
         if (hidden) { near.geo.instanceCount = far.geo.instanceCount = 0; return; }
         updateOrtho(c, cx, cz);
+        if (under.follow(cx, cz)) { u.uGround.value.needsUpdate = true; u.uGroundWin.value.set(under.x0, under.z0, under.res); }
         const p = c.player?.state;
         if (p) u.uBike.value.set(p.x, p.y, p.z, p.speed ?? 0);
         const h = c.renderer?.domElement?.height || 1080;

@@ -209,6 +209,12 @@ for (let ci = 0; ci < cand.length; ci++) {
   const style = (arched ? 1 : 0) | (frame << 1) | (((h >> 8) & 15) << 4);
   recs.push([x0, z0, x1, z1, yb0, yb1, ytop, TYPE[f.type] ?? KIND[f.type] ?? KIND[f.kind] ?? 6, style, Math.min(65535, f.building + 1)]);
 }
+// fronts under a terrace (podiums.py, w19): glass without a name, and doors, where podiums.json has them
+const PODIUMS = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/data/buildings/meta.json'), 'utf8')).podiums ?? [];
+for (const p of PODIUMS) for (const [x0, z0, x1, z1, h, kind, frame, sill] of p.panels) {      // (sill: a window upstairs)
+  const yb0 = sill ?? hf.getHeight(x0, z0), yb1 = sill ?? hf.getHeight(x1, z1);
+  recs.push([x0, z0, x1, z1, yb0, yb1, Math.max(yb0, yb1) + h, kind, (frame & 7) << 1 | (hash(`${p.id}:${Math.round(x0)}`) & 15) << 4, p.b + 1]);
+}
 const mouths = OPEN.slice().sort((a, b) => (a.do === 'open') - (b.do === 'open')).flatMap((o) => (o.m || []).map(([x0, z0, x1, z1, top]) => {
   const [era] = eras[String(o.b)] || [0];
   return [x0, z0, x1, z1, hf.getHeight(x0, z0), hf.getHeight(x1, z1), top, o.a ? Math.round(o.a * 100) : 0, o.own ? 3 : o.a ? 2 : era >= 3 && era !== 6 ? 1 : 0, Math.min(65535, o.b + 1)];
@@ -256,6 +262,10 @@ for (const g of JSON.parse(fs.readFileSync(path.join(ROOT, 'pipeline', 'building
   gates.push([...w.seg, at(w.seg[0], w.seg[1]), at(w.seg[2], w.seg[3]), top, 0, hash(`${Math.round(g.l[0])},${Math.round(g.l[1])}`) % 4, 0]);
 }
 stats.gates = gates.length;
+for (const p of PODIUMS) for (const [x0, z0, x1, z1, h, look] of p.doors) {
+  const y0 = hf.getHeight(x0, z0), y1 = hf.getHeight(x1, z1);
+  gates.push([x0, z0, x1, z1, y0, y1, Math.max(y0, y1) + h, 0, look, 0]);
+}
 for (const g of HAND.doors) {                                    // doors by hand: nothing else there
   const w = onWall(front, g.l, g.y ?? Math.max(hf.getHeight(g.l[0], g.l[1]), hf.getHeight(g.l[2], g.l[3])), 0.7);
   if (!w) { console.log('no wall for the door', g.why); continue; }

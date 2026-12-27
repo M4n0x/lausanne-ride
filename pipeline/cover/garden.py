@@ -20,8 +20,8 @@ def beds(g):
 
 def theatre():
     """The bushes and hedges along the Avenue du Théâtre (theatre.json), in the garden below the cathedral (cite.json) and in the beds of the quay (quai.json), and the hedges along the
-    Chemin des Pêcheurs (rhodanie.json), like plants()."""
-    return by_hand('theatre.json') + by_hand('cite.json') + by_hand('quai.json') + by_hand('rhodanie.json')
+    Chemin des Pêcheurs (rhodanie.json) and at the Royal Savoy (savoy.json), the flowers of the roundabouts (roundabouts.json) and the hedges round the basins at the Rue du Bugnon (basins.json), like plants()."""
+    return by_hand('theatre.json') + by_hand('cite.json') + by_hand('quai.json') + by_hand('rhodanie.json') + by_hand('savoy.json') + by_hand('roundabouts.json') + by_hand('basins.json')
 
 
 def by_hand(name):
@@ -37,7 +37,7 @@ def by_hand(name):
 
 
 def plants():
-    """-> [x0, z0, x1, z1, height, width, kind] (kind 0 clipped hedge, 1 rose bush, 2 shrub)"""
+    """-> [x0, z0, x1, z1, height, width, kind] (kind 0 clipped hedge, 1 rose bush, 2 shrub, 3 yew cut to a dome, 4 yellow and red flowers, 5 yellow perennials, 6 pale grasses)"""
     rnd, out = random.Random(5), theatre()
     for g in json.loads((HERE / 'gardens.json').read_text())['gardens']:
         for h in g['hedges']:

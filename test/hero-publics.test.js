@@ -10,7 +10,7 @@ import { Builder } from '../src/world/hero-palud/geom.js';
 import { buildCasino, cmFrame, CM } from '../src/world/hero-palud/casino.js';
 import { buildAle, TA } from '../src/world/hero-palud/ale.js';
 import { buildEveche, evFrame, evHide } from '../src/world/hero-palud/eveche.js';
-import { buildParlement, pvFrame, pvHide, pvHideGate, PV } from '../src/world/hero-palud/parlement.js';
+import { buildParlement, pvFrame, pvHide, pvHideGate, pvHideHall, PV } from '../src/world/hero-palud/parlement.js';
 
 const hf = await Heightfield.load(), world = new CollisionWorld(hf), data = await assets.loadJSON('hero-palud/palud.json');
 for (const m of ['buildings', 'walls', 'stairs', 'hero-palud']) await (await import(`../src/world/${m}/colliders.js`)).registerColliders(world, { assets, heightfield: hf, config: {} });
@@ -85,6 +85,14 @@ test('what the models replace: whole houses, and only their part of a merged blo
   assert.ok(inside(E, at(Fe, [4, -4])) && !inside(E, at(Fe, [25, -5])) && !inside(E, at(Fe, [4, -16])), 'évêché: tower and wing, not the museum');
   assert.ok(inside(P, at(Fp, [3, -5])) && !inside(P, at(Fp, [3, -14])) && !inside(P, at(Fp, [-12, -5])), 'Parlement: the house on the esplanade, not the great roof');
   assert.ok(inside(G, at(Fp, [-27.5, -26])) && !inside(G, at(Fp, [-27.5, -31])) && !inside(G, at(Fp, [-27.5, -19])), 'Parlement: the entrance, not its neighbours');
+});
+
+test('Parlement: the great roof ends over a dark gallery, not over a house front; its planes lie on the laser of 2025', () => {
+  const H = pvHideHall(), Fp = pvFrame(), { near } = M.parlement.m; assert.ok(inside(H, at(Fp, [9.5, -24])) && !inside(H, at(Fp, [3, -5])) && !inside(H, at(Fp, [-6, -20])), 'only the hall is replaced');
+  const P = near.parts.roof.pos, top = (u, c) => { const [x, z] = at(Fp, [u, c]); let h = -1; for (let i = 0; i < P.length; i += 9) { const d = (P[i + 5] - P[i + 8]) * (P[i] - P[i + 6]) + (P[i + 6] - P[i + 3]) * (P[i + 2] - P[i + 8]); if (Math.abs(d) < 1e-9) continue;
+    const a = ((P[i + 5] - P[i + 8]) * (x - P[i + 6]) + (P[i + 6] - P[i + 3]) * (z - P[i + 8])) / d, b = ((P[i + 8] - P[i + 2]) * (x - P[i + 6]) + (P[i] - P[i + 6]) * (z - P[i + 8])) / d; if (a >= 0 && b >= 0 && a + b <= 1) h = Math.max(h, a * P[i + 1] + b * P[i + 4] + (1 - a - b) * P[i + 7]); } return h; };
+  for (const [u, c, y] of [[2, -24, 552.6], [16, -24, 554.8], [18, -24, 549.5], [9.5, -32, 550.6], [9.5, -30, 555.8], [9.5, -16, 551.3], [9.5, -18, 556.5]]) assert.ok(Math.abs(top(u, c) - y) < 0.7, `${u}, ${c}: ${top(u, c).toFixed(2)} instead of ${y}`);
+  const [e0, e1, e2, e3] = PV.hall.eave; assert.ok(PV.hall.slab[1] < PV.hall.y - 3 && e1 - e0 > 20 && e3 - e2 > 20, 'a storey between gallery and eaves');
 });
 
 test('Casino de Montbenon: up both flights onto the terrace; portal, railing and towers stop', () => {

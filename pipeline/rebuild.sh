@@ -31,7 +31,7 @@ ground() {
     run bridges$n $PY pipeline/roads/build_roads.py --bridges-only
   done
   say "streets, squares, markings"
-  run roads $PY pipeline/roads/build_roads.py && run markings $PY pipeline/roads/markings.py
+  run roads $PY pipeline/roads/build_roads.py && run markings $PY pipeline/roads/markings.py && run paintEnds node pipeline/roads/paint_ends.mjs
 }
 
 shells() { # houses with doors at street level, roofs, colliders
@@ -66,11 +66,12 @@ city() {
   run cover node pipeline/cover/install.mjs   # the measured outlines of lawns, beds, gravel ..., and the paths to the house doors (on the trees and hedges of the last run)
   run paved0 node pipeline/grass/paved.mjs && run grass0 $PY pipeline/grass/build_mask.py   # props keep clear of the hedges, and the hedges of the fences (below)
   run props $PY pipeline/props/build.py
-  run green $PY pipeline/trees/green.py && run trees node pipeline/trees/build.mjs
+  run trees node pipeline/trees/build.mjs
   run paved node pipeline/grass/paved.mjs && run grass $PY pipeline/grass/build_mask.py   # no blade of grass on a street
   run bushes node pipeline/trees/bushes.mjs    # after trees and hedges: they keep clear of both
   run guards node pipeline/props/guards.mjs    # railings along every edge over a drop that has none yet (after all that stands on the ground, before the people)
   run validate node pipeline/traffic/validate.mjs & run docks node pipeline/docks/build.mjs --spawns-only & wait
+  run pits node pipeline/trees/pits.mjs        # the openings in the paving round the trunks: after all that stands beside them
   say "people"
   node pipeline/people/obstacles.mjs > data-raw/people/obstacles.json 2> "$LOG/obstacles.log" || { echo "FAILED obstacles"; echo obstacles >> "$LOG/failed"; }
   run people $PY pipeline/people/build.py

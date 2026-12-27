@@ -7,6 +7,10 @@ import {
   parseMask, densityAt, lengthAt, createTileIndex, keepAt, bladeLayout, selectTiles, parseHedges,
   TILE, NEAR_R, FAR_R, FAR_FRACTION, MAX_CAM_AGL,
 } from '../src/world/grass/format.js';
+import { groundWindow, bladeGround, CELLS } from '../src/world/grass/ground.js';
+import { Heightfield } from '../src/core/heightfield.js';
+import { parseWalls, THICK } from '../src/world/walls/format.js';
+import { holdsGround } from '../src/world/walls/cut.js';
 import { pieces, edgeGap } from './spans.js';
 
 const DIR = new URL('../public/data/grass/', import.meta.url);
@@ -297,4 +301,40 @@ test('hedges, bushes and plants: what casts is there whichever way it lies, what
     assert.ok(stale(view, 4.1, 0, view.dx, view.dz, view.half, 4) && stale(view, 0, 0, Math.cos(1), Math.sin(1), view.half, 4));
   }
   assert.ok(kept < 0.62 * all.length, `${kept.toFixed(0)} of ${all.length} drawn`);
+});
+
+test('blades stand on the ground of their own side of every garden wall, and none in a wall (w20: they stuck out of the walls\' faces)', async () => {
+  const hf = await Heightfield.load(), win = groundWindow(hf);
+  const walls = parseWalls(JSON.parse(zlib.gunzipSync(fs.readFileSync(new URL('../walls/walls.json.gz', DIR))))).filter((w) => holdsGround(w));
+  let seen = 0, plain = 0, inWall = 0; const grown = [];
+  for (let q = 0; q < walls.length; q += 23) {
+    const w = walls[q], p = w.pts[w.pts.length >> 1];
+    assert.ok(win.follow(p.x, p.z));
+    assert.equal(win.left, 0, `no room for ${win.left} cut cells round (${p.x.toFixed()}, ${p.z.toFixed()})`);
+    assert.ok(!win.follow(p.x + 11, p.z - 11), 'a few metres on it is still the same window');
+    for (let k = 0; k < 400; k++) { // points all round, most of them close to the wall
+      const r = k < 300 ? 6 : 78, x = p.x + (((k * 0.618034) % 1) * 2 - 1) * r, z = p.z + (((k * 0.754878) % 1) * 2 - 1) * r;
+      const i = Math.floor((x - hf.x0) / hf.res), j = Math.floor((z - hf.z0) / hf.res), fx = (x - hf.x0) / hf.res - i, fz = (z - hf.z0) / hf.res - j;
+      if (!hf.contains(x, z) || hf.pits?.tiles[(j >> 3) * hf.pits.tw + (i >> 3)]) continue; // (an open stairwell has no lawn)
+      const y = hf.getHeight(x, z), b = bladeGround(win, x, z);
+      assert.ok(Math.abs(b.y - y) < 0.002, `(${x.toFixed(2)}, ${z.toFixed(2)}): the blade stands at ${b.y.toFixed(3)}, the ground lies at ${y.toFixed(3)}`);
+      seen++;
+      const A = hf.heightAt(i, j), B = hf.heightAt(i + 1, j), C = hf.heightAt(i, j + 1), D = hf.heightAt(i + 1, j + 1);
+      if (Math.abs((fx + fz <= 1 ? A + (B - A) * fx + (C - A) * fz : D + (C - D) * (1 - fx) + (B - D) * (1 - fz)) - y) > 0.05) plain++;
+    }
+  }
+  // the middle of every wall's body, away from its corners, also where it stands in the cell next to its line (w20i: there grass grew out of the coping)
+  for (const w of walls) {
+    for (let e = 0; e + 1 < w.pts.length; e++) {
+      const a = w.pts[e], b = w.pts[e + 1], l = Math.hypot(b.x - a.x, b.z - a.z), nx = (b.z - a.z) / l, nz = -(b.x - a.x) / l, s = nx * a.nx + nz * a.nz > 0 ? 1 : -1;
+      const x = (a.x + b.x) / 2 - nx * s * THICK / 2, z = (a.z + b.z) / 2 - nz * s * THICK / 2;
+      if (l < 3 || !hf.contains(x, z)) continue;
+      win.follow(x, z);
+      if (bladeGround(win, x, z).ny === 0) inWall++; else grown.push(`(${x.toFixed(2)}, ${z.toFixed(2)})`);
+    }
+  }
+  assert.ok(seen > 20000 && inWall > 5000, `${seen} points, ${inWall} walls`);
+  assert.ok(grown.length < 12, `blades in ${grown.length} walls: ${grown.slice(0, 20).join(' ')}`); // (7: pieces of walls shortened at their joints; without the walls of the next cell it were 206)
+  assert.ok(plain > 1000, `on the plain grid ${plain} of them would stand more than 5 cm off`);
+  assert.ok(win.data.length * 4 < 300_000, 'the texture stays small');
 });

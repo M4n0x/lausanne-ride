@@ -69,6 +69,10 @@ To add or correct one, look at its points from the side, enter the line in `DECK
 the ground and the streets. `test/bridges.test.js` fails when a deck leaves its line by more than 0.25 m. Decks that ran
 through a drawn building need `pipeline/buildings/deck_cuts.mjs` and an entry in `collider_patches.json`.
 
+## Places as they were before building works (w19)
+
+`older.py` with `gare_2020.json`: the Place de la Gare of spring 2020, put in for every step that reads the map. See the end of [SURVEY.md](SURVEY.md).
+
 ## Wave 5: photoreal surfaces
 
 ```sh
@@ -101,6 +105,7 @@ set total is 3.1 MB.
 ```sh
 .venv/bin/python pipeline/roads/build_roads.py                # squares: setts / slabs / gravel / asphalt from the OSM surface
 .venv/bin/python pipeline/roads/markings.py                   # -> public/data/roads/markings.json.gz
+node pipeline/roads/paint_ends.mjs                            # lines that run up to 3.5 m onto a pavement end at the kerb (changes markings.json.gz, so always after markings.py)
 ```
 
 Area material now follows the OSM `surface` tag:

@@ -7,6 +7,8 @@ import { opening } from '../roads/vault.js';
 
 /** The rooms of all subways (cut.js), [] without data */
 export const loadRooms = (assets) => assets.loadJSON(SUBWAYS_FILE).then((j) => roomsOf(parseSubways(j)), () => []);
+/** ... with the feet of their stairs: for the houses */
+export const loadHouseRooms = (assets) => assets.loadJSON(SUBWAYS_FILE).then((j) => roomsOf(parseSubways(j), true), () => []);
 /** ... and the open vault of the Pont Bessières: for the walls only (the bridge itself is built round it, it would lose its face) */
 export const loadWallRooms = (assets) => loadRooms(assets).then((r) => [...r, opening()]);
 

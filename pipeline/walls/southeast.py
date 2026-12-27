@@ -33,11 +33,15 @@ WALLS = {
     'juste-olivier': [(144.2, 48.8, 445.8, 454.6), (147.7, 48.35, 445.8, 454.0)],
     # Avenue des Alpes, south side: the street stands 3 to 4 m over the yards of the houses. The sidewalk was mapped on the wall and a metre
     # past it, so no rule set one there (roads/build_roads.py RESHAPE has the sidewalk behind it now)
+    # Tour Edipresse (w19, report 124): the north side of the drive that passes under its lobby, between the walls found on both sides of the house. The forecourt fell into the drive as a green bank
+    'edipresse-drive': [(63.2, -290.4, 458.4, 462.4), (69.2, -286.8, 458.4, 462.4), (75.13, -283.21, 458.3, 462.5)],
+    # and the east end of the wall under its forecourt, where that comes down to the pavement (laser 2025: 462.5 over 462.0)
+    'edipresse-parvis': [(80.15, -293.39, 461.95, 462.5), (77.7, -293.46, 461.8, 462.5), (75.28, -293.53, 461.6, 462.5)],
     'alpes-sud': [
         (528.70, 35.75, 458.7, 462.3), (530.93, 35.94, 458.7, 462.2), (532.41, 35.85, 458.7, 462.2), (533.61, 35.47, 458.7, 462.2), (535.55, 34.92, 458.6, 462.1), (538.53, 34.61, 458.6, 462.0), (545.38, 33.32, 458.7, 461.9), (550.35, 32.63, 458.7, 461.9), (551.60, 32.50, 458.7, 461.8), (553.05, 32.18, 458.7, 461.8), (554.25, 31.85, 458.7, 461.8), (558.14, 30.95, 458.7, 461.8), (570.95, 28.82, 458.7, 461.6), (574.85, 27.89, 458.7, 461.6), (577.78, 27.29, 458.7, 461.6), (580.00, 26.65, 457.8, 461.6), (582.80, 26.08, 458.7, 461.5), (583.87, 25.70, 458.9, 461.5), (590.23, 23.49, 460.1, 461.7), (591.28, 23.08, 460.2, 461.7)],
 }
 RAIL = {'ouchy-terrasse', 'treyblanc-cour', 'alpes-sud', 'ouchy3-cour'}
-CONCRETE = {'ouchy-terrasse', 'treyblanc-parking', 'treyblanc-cour', 'ouchy-deck', 'juste-olivier', 'ouchy3-cour'} | {name for name, w in MEASURED.items() if w[1]}
+CONCRETE = {'ouchy-terrasse', 'treyblanc-parking', 'treyblanc-cour', 'ouchy-deck', 'juste-olivier', 'ouchy3-cour', 'edipresse-drive', 'edipresse-parvis'} | {name for name, w in MEASURED.items() if w[1]}
 
 
 def join(spots, drops, exact, fine, levels):

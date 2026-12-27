@@ -12,6 +12,7 @@ import math
 import os
 import re
 import sys
+from collections import Counter
 
 import numpy as np
 
@@ -101,6 +102,40 @@ def clean(y):
     return out
 
 
+def mend(f, m):
+    """The ends of a flight by hand (`ends` in by_hand.json, w19): `edge` [m left of its line, m right] = its true edges; `cut` [m at the start, m at the end] = what is
+    level ground there, no flight; `start`, `end` [[m past that end, height], ...] = landings and steps the survey left out; `shut` (bits) = ends at a wall."""
+    if 'edge' in m:
+        widths.apply(f, m['edge'])
+    p = np.array(f['p'], float).reshape(-1, 2); y = [[a, b] for a, b in zip(f['y'][::2], f['y'][1::2])]; n = list(f['n']); L0 = y[-1][0]; g = {k: f[k] for k in 'lr' if f.get(k)}
+    s0, s1 = 0.0, L0
+    a, b = m.get('cut', [0, 0])
+    if a or b:
+        from shapely.geometry import LineString
+        from shapely.ops import substring
+        s0, s1 = a, L0 - b; at = lambda s: float(np.interp(s, *zip(*y)))
+        k = [i for i in range(len(n)) if y[i + 1][0] > s0 + 0.02 and y[i][0] < s1 - 0.02]
+        n, y = [n[i] for i in k], [[s0, at(s0)], *[y[i + 1] for i in k[:-1]], [s1, at(s1)]]
+        l = LineString(p); q = l.length / L0; p = np.array(substring(l, s0 * q, s1 * q).coords)
+    for e, key in ((0, 'start'), (1, 'end')):
+        q = m.get(key)
+        if not q:
+            continue
+        a, b = (p[0], p[1]) if e == 0 else (p[-1], p[-2]); u = (a - b) / np.hypot(*(a - b)); t = a + u * q[-1][0]
+        new = [[y[-1][0] + d, h] for d, h in q] if e else [[y[0][0] - d, h] for d, h in q[::-1]]
+        if e:
+            n += steps([y[-1], *new], None); y += new; p = np.r_[p[:-1], [t]]; s1 = y[-1][0]
+        else:
+            n = steps([*new, y[0]], None) + n; y = new + y; p = np.r_[[t], p[1:]]; s0 = y[0][0]
+    f['p'] = [round(float(c), 2) for c in p.ravel()]; f['y'] = [round(float(c), 2) for a, b in y for c in (a - s0, b)]; f['n'] = n
+    for k, v in g.items():                             # the ground beside it at even distances of the new length
+        f[k] = [round(float(c), 2) for c in np.interp(np.linspace(s0, s1, max(2, int(round(s1 - s0)) + 1)), np.linspace(0, L0, len(v)), v)] if len(v) > 1 else v
+    if 'shut' in m:
+        f['shut'] = m['shut']
+    if 'tone' in m:                                     # colour of the treads against the common stone
+        f['tone'] = m['tone']
+
+
 def shut(f):
     """`shut` (bit 1 start, bit 2 end): the foot of a flight that leads to a door or a passage under the terrace. The survey shows the pit's end wall
     up to 2.5 m past the mapped end: the flight is carried on to it, and the ground behind it stays up there."""
@@ -154,9 +189,62 @@ def gaps(flights, ways):
     print(n, 'gaps in railings for bridges and paths on the edge')
 
 
-def ways_in(flights, ways):
+LANDING = 0.5          # m of level slabs a flight keeps beyond its last step
+
+
+def surface(w):
+    """What a street covers: carriageway and pavements, from its sections (`e`: s dm, left, right, pavement left, right cm) or its width"""
+    from shapely import union_all
+    from shapely.geometry import LineString, Polygon
+    p = np.reshape(w['pts'], (-1, 2)).astype(float)
+    if not w.get('e'):
+        return LineString(p).buffer(w['width'] / 2, cap_style='flat')
+    e = np.reshape(w['e'], (-1, 5)).astype(float); s = np.r_[0, np.cumsum(np.hypot(*np.diff(p, axis=0).T))]; at = np.clip(e[:, 0] / 10, 0, s[-1])
+    c = np.column_stack([np.interp(at, s, p[:, 0]), np.interp(at, s, p[:, 1])]); t = np.gradient(c, axis=0) if len(c) > 1 else np.array([p[-1] - p[0]])
+    n = np.column_stack([t[:, 1], -t[:, 0]]) / np.maximum(1e-6, np.hypot(*t.T))[:, None]          # to the left (z runs south)
+    if len(c) < 2:
+        return LineString(p).buffer(w['width'] / 2, cap_style='flat')
+    a, b = c + n * (e[:, 1:2] + np.maximum(0, e[:, 3:4])) / 100, c - n * (e[:, 2:3] + np.maximum(0, e[:, 4:5])) / 100
+    bays = LineString(p).buffer(w['width'] / 2, cap_style='flat')          # (its width counts the parking bays too, the sections stop at the lanes)
+    return union_all([bays, *(Polygon([a[i], a[i + 1], b[i + 1], b[i]]).convex_hull for i in range(len(c) - 1))])        # (piece by piece: the edges cross each other in a bend)
+
+
+def off_streets(flights, ways, hand):
+    """A mapped flight goes on to the middle line of the street it leads to. Its level end was drawn as a strip of slabs across the pavement and the lanes
+    (w20: at 53 ends, up to 5 m of it on the carriageway). It ends where the street begins, LANDING after its last step at the earliest."""
+    from shapely.geometry import LineString, Point
+    from shapely.prepared import prep
+    from shapely.strtree import STRtree
+    foot = {'footway', 'path', 'steps', 'corridor', 'cycleway', 'track', 'platform', 'elevator', 'bridleway'}
+    S = [q for q in (surface(w) for w in ways.values() if w['kind'] not in foot and not w['bridge'] and not w['tunnel'] and not w.get('area') and len(w['pts']) > 3) if not q.is_empty]
+    tree, done = STRtree(S), []
+    for f in flights:
+        if any(k in f for k in ('with', 'sub', 'shut')) or {'cut', 'start', 'end'} & set(hand.get(str(f['id']), {})):
+            continue
+        y = np.reshape(f['y'], (-1, 2)); up = np.flatnonzero(np.abs(np.diff(y[:, 1])) >= 0.12)
+        if not len(up):
+            continue
+        line = LineString(np.reshape(f['p'], (-1, 2))); q = line.length / y[-1, 0]; near = [prep(S[i]) for i in tree.query(line)]
+        cut = [0.0, 0.0]
+        for e, (s, to) in enumerate(((y[up[0], 0], 0.0), (y[up[-1] + 1, 0], y[-1, 0]))):
+            d = np.arange(0, abs(to - s) + 1e-6, 0.25)
+            if len(d) < 5:
+                continue
+            at = s + np.sign(to - s) * d; on = np.array([any(g.contains(Point(line.interpolate(v * q))) for g in near) for v in at])
+            beside = [np.abs(np.interp(at, np.linspace(0, y[-1, 0], len(f[k])), f[k]) - np.interp(at, *y.T)) for k in 'lr' if f.get(k) and len(f[k]) > 1]
+            if not on.any():
+                continue
+            i = max(int(np.argmax(on)), int(round(LANDING / 0.25)))
+            if i < len(d) - 2 and on[i:].mean() > 0.7 and all(np.median(b[i:]) < 0.3 for b in beside):
+                cut[e] = round(float(abs(to - s) - d[i]), 2)
+        if max(cut) > 0:
+            mend(f, {'cut': cut}); done.append((f['id'], cut))
+    print(f'{sum(c > 0 for _, q in done for c in q)} level ends that ran on over a street end at it, {sum(sum(q) for _, q in done):.0f} m')
+
+
+def ways_in(flights, ways, held=()):
     """Where another path crosses the side of a flight it is open there (`open`: [side, from s, to s]), and no wall stands across a path beside an end
-    (`nowing`: [end, side]). Only paths at the level of the treads."""
+    (`nowing`: [end, side]). Only paths at the level of the treads. `held`: (flight, side, station) set by hand, which stay."""
     from shapely.geometry import LineString
     from shapely.strtree import STRtree
     gaps(flights, ways)
@@ -165,6 +253,12 @@ def ways_in(flights, ways):
     at = {m: w['pts'][2 * k:2 * k + 2] for w in ways.values() for k, m in enumerate(w['nodes'])}
     meet = {f['id']: {m for i in [f['id'], *f.get('with', [])] if i in ways for m in ways[i]['nodes']} for f in flights}
     level = lambda f, s: float(np.interp(s, f['y'][::2], f['y'][1::2]))
+    tips = {}                                          # {flight: {0: its nodes at the start, 1: at the end}}
+    for f in flights:
+        if f['id'] in ways:
+            count = Counter(m for i in [f['id'], *f.get('with', [])] if i in ways for m in (ways[i]['nodes'][0], ways[i]['nodes'][-1])); q = f['p']
+            for m in (m for m, c in count.items() if c == 1):
+                tips.setdefault(f['id'], {}).setdefault(int(math.dist(at[m], q[:2]) > math.dist(at[m], q[-2:])), []).append(m)
     for f in flights:
         p = np.array(f['p'], float).reshape(-1, 2); own = LineString(p); T = own.length; h = f['w'] / 2 + 0.12
         for side in (-1, 1):
@@ -186,10 +280,18 @@ def ways_in(flights, ways):
                     a = own.interpolate(max(0, s - .2)); b = own.interpolate(min(T, s + .2)); t = np.array([b.x - a.x, b.y - a.y]); t /= np.hypot(*t)
                     k = lines[i].project(q); a, b = lines[i].interpolate(max(0, k - .3)), lines[i].interpolate(k + .3); v = np.array([b.x - a.x, b.y - a.y]); v /= max(1e-6, np.hypot(*v))
                     half = min(2.5, (min(w['width'], 3) / 2 + 0.3) / max(0.3, abs(t[0] * v[1] - t[1] * v[0])))
-                    f.setdefault('open', []).append([side, round(max(0, s - half), 2), round(min(T, s + half), 2)]); n += 1
+                    s0, s1 = max(0, s - half), min(T, s + half); reach = half + 0.5 * T / max(1, len(g or ()) - 1); end = None
+                    e = next((e for m in meets for e in (0, 1) if m in tips.get(f['id'], {}).get(e, ())), None)
+                    if e is not None:                  # it comes aslant to the foot or the head: one goes in over the last two steps
+                        end = f['y'][-1 if e else 1]; near = [c for c in np.arange(s0, s1 + 0.01, 0.05) if abs(level(f, c) - end) < 0.36]
+                        if near:
+                            s0, s1 = (min(near), s1) if e else (s0, max(near))
+                    f.setdefault('open', []).append([side, round(s0, 2), round(s1, 2)]); n += 1
                     if meets and g and len(g) > 1:     # it joins the flight there: the ground beside it is on the level of the treads (the survey may have read a wall or the bank)
                         for c, v in zip(np.linspace(0, T, len(g)), range(len(g))):
-                            if abs(c - s) < half + 0.5 * T / (len(g) - 1) and abs(g[v] - level(f, c)) > 0.3:
+                            if abs(c - s) < reach and abs(g[v] - level(f, c)) > 0.3 and (f['id'], 'r' if side > 0 else 'l', v) not in held:
+                                if end is not None and min(end, level(f, c)) - 0.4 < g[v] < max(end, level(f, c)) + 0.4 and not s0 - 0.01 <= c <= s1 + 0.01:
+                                    continue           # (further along, on the level of the foot or between: as surveyed. It stood up to the treads, a heap before the wall of the stairs)
                                 g[v] = round(level(f, c), 2); level_n += 1
         for e in (0, 1):
             a, b = (p[0], p[1]) if e == 0 else (p[-1], p[-2]); u = (a - b) / np.hypot(*(a - b)); r = np.array([-u[1], u[0]]) * (1 if e else -1)
@@ -241,6 +343,45 @@ def free(flights):
 
 
 FREE = {949415049}                                     # Escalier de Bel-Air: both sides are terraces on houses
+
+
+def by_rule(flights, osm):
+    """w19: more than five steps with an open side get a handrail where OSM says nothing about one: on the side that is open (lower than a railing over the
+    treads), the lower one of two. A guess by rule; `handrail=no`, seen by a mapper on the spot, stays without. -> their ids"""
+    got = []
+    for f in flights:
+        tags = osm.get(f.get('id'))
+        if sum(f['n']) <= 5 or f.get('h') or f.get('own') or f.get('fixed') or f['w'] > 6 or tags is None or any(k.startswith('handrail') for k in tags):
+            continue
+        y, L, h = f['y'], f['y'][-2], 0
+        for bit, k in ((1, 'l'), (2, 'r')):
+            if f.get(k) and not f.get('p' + k):
+                s = np.linspace(0, L, len(f[k]))
+                if np.median(np.array(f[k]) - np.interp(s, y[::2], y[1::2])) < 0.9:
+                    h |= bit
+        if h == 3:                                    # one is enough: on the side where the ground lies lower
+            h = 1 if np.mean(f['l']) <= np.mean(f['r']) else 2
+        if h:
+            f['h'] = h
+            got.append(f['id'])
+    return got
+
+
+FOLD = 0.8         # m
+
+
+def calm(f):
+    """The ground beside a flight, station by station: one that stands out more than FOLD from both its neighbours, up or down, is the edge of a wall or a bush and
+    takes the level of the nearer one (w19: cheeks and railings folded down into such a slot and up again). In place; how many."""
+    n = 0
+    for k in 'lr':
+        v = f.get(k) or []
+        for i in range(1, len(v) - 1):
+            a, b = v[i - 1] - v[i], v[i + 1] - v[i]
+            if min(abs(a), abs(b)) > FOLD and a * b > 0:
+                v[i] = v[i - 1] if abs(a) < abs(b) else v[i + 1]
+                n += 1
+    return n
 
 
 def main():
@@ -299,6 +440,10 @@ def main():
     for f in flights:
         if str(f['id']) in narrow:
             widths.apply(f, narrow[str(f['id'])])
+    hands = [dict(f, id=int(i)) for i, f in hand['flights'].items()]
+    for f in flights + hands:
+        if str(f['id']) in hand['ends']:
+            mend(f, hand['ends'][str(f['id'])])
     near = read('pipeline', 'stairs', 'sides.json')      # the ground right beside them, at the width they have now (survey.py --sides)
     for f in flights:
         v = near.get(str(f['id'])); L = f['y'][-2]
@@ -307,21 +452,27 @@ def main():
                 if f.get(k) and any(a is not None for a in v[k]):
                     # (as before: what was not seen there, and a drop of more than a storey's half, whose wall stands a little further out)
                     f[k] = [round(float(a if a is not None and abs(a - b) < 1.5 else b), 2) for a, b in zip(v[k], np.interp(np.linspace(0, L, len(v[k])), np.linspace(0, L, len(f[k])), f[k]))]
+    folds = sum(calm(f) for f in flights)
+    print('single stations beside a flight that stuck out of the ground there:', folds)
+    held = set()
     for f in flights:                                  # single places beside a flight where the survey took the yard below for its side: [side, first, last value, level]
         for k, i, j, h in hand.get('sides', {}).get(str(f['id']), {}).get('set', []):
-            f[k][i:j + 1] = [h] * (j + 1 - i)
+            f[k][i:j + 1] = [h] * (j + 1 - i); held |= {(f['id'], k, v) for v in range(i, j + 1)}
+    off_streets(flights, ways, hand['ends'])
     free(flights)
-    print('pits that end at a wall:', [f['id'] for f in flights if not f.get('with') and shut(f)])
-    flights += [dict(f, id=int(i)) for i, f in hand['flights'].items()]
+    print('pits that end at a wall:', [f['id'] for f in flights if not f.get('with') and 'shut' not in f and shut(f)])
+    flights += hands
     # the covered Escaliers du Marché: opening and levels here, all that is to be seen of them in src/world/heroes/escaliers.js
     flights += [dict({k: v for k, v in f.items() if k not in ('name', 'walls', 'hand')}, own=1, m=OLD, h=0) for f in read('pipeline', 'heroes', 'escaliers.json')['flights']]
     flights += quay
-    ways_in([f for f in flights if not f.get('fixed')], ways)
+    ways_in([f for f in flights if not f.get('fixed')], ways, held)
+    print('handrails by rule:', by_rule(flights, osm))
+    flights = [{k: v for k, v in f.items() if (k not in ('m', 'h') or v) and k != 'why'} for f in flights]      # (0 is what they are without; the reasons stay in by_hand.json)
     out = dict(flights=flights, wells=hand['wells'], solids=[{k: v for k, v in o.items() if k != 'why'} for o in hand['solids']])
     os.makedirs(os.path.join(ROOT, 'public', 'data', 'stairs'), exist_ok=True)
     p = os.path.join(ROOT, 'public', 'data', 'stairs', 'stairs.json')
     with open(p, 'w') as f:
-        json.dump(out, f, separators=(',', ':'))
+        f.write(re.sub(r'(\d)\.0(?=[,\]}])', r'\1', json.dumps(out, separators=(',', ':'))))      # (no `.0`: less to load)
     n = {}
     for q in why.values():
         n[q] = n.get(q, 0) + 1

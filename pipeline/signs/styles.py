@@ -186,9 +186,6 @@ HOTELS = {
     # Place du Port 5: the hotel's own house (hero-ouchy/port.js), under the sills of the second floor (Commons, 2012 and 2019)
     "hôtel du port": dict(font='grotesk', fg='#4a4d52', place='frieze', cap=0.38, yabs=381.5, text='HOTEL DU PORT',
                           track=0.05, at=[-478.13, 778.38, 2.868], w=6.2),
-    # royal-savoy-1: framed panel on the central tower, olive-gold "ROYAL" over a smaller "HOTEL"
-    'royal savoy': dict(font='deco', fg='#a89a5a', place='panel', cap=0.9, yabs=427.0, text='ROYAL', sub='HOTEL', bg='#2b2a26',
-                        at=[-432.0, 327.48, -2.688]),
     # chateau-ouchy-1: nothing readable in the photos -> small gold caps over the quay-side veranda
     "château d'ouchy": dict(font='roman', fg='gold', place='frieze', cap=0.35, y=4.4, text="CHÂTEAU D'OUCHY", track=0.1),
     'mövenpick': dict(font='grotesk-m', fg=WHITE, place='frieze', cap=0.8, y=None, eaves=1.2, text='MÖVENPICK'),

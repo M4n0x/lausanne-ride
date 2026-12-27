@@ -14,6 +14,7 @@ import { buildEtraz, ezNames, ezFrame, ezHide, ezColliders } from './etraz.js';
 import { buildCaroline, crFrame, crHide, crDetails, crColliders } from './caroline.js';
 import { buildParkingMontbenon, pmonFrame, pmonHide, pmonDetails } from './parking-montbenon.js';
 import { buildGalerieSud, buildGalerieNord, gsFrame, gnFrame, gsHide, gnHide } from './galerie-fronts.js';
+import { buildEdipresse, edFrame, edHide, edDetails, edColliders, edNames } from './edipresse.js';
 import { buildCloselet, clFrame, clHide, clDetails } from './closelet.js';
 
 const pt = (F, u, c) => { const p = F(u, 0, c); return [p[0], p[2]]; };
@@ -29,6 +30,7 @@ export const KNOWN = {
   caroline: { frame: crFrame, build: buildCaroline, hide: crHide, details: crDetails, ownSigns: ['Coiffure Athénée'], at: () => [pt(crFrame(), 15, -6)], colliders: crColliders },
   parkingMontbenon: { frame: pmonFrame, build: buildParkingMontbenon, hide: pmonHide, details: pmonDetails, buried: true, at: () => [pt(pmonFrame(), 30, -20)] },
   closelet: { frame: clFrame, build: buildCloselet, hide: clHide, details: clDetails, at: () => [pt(clFrame(), 6, -4)] },
+  edipresse: { frame: edFrame, build: buildEdipresse, hide: edHide, details: edDetails, ownRoof: true, ownSigns: edNames(), at: () => [pt(edFrame(), 6, -12), pt(edFrame(), 22, -16), pt(edFrame(), -5, -14)], colliders: edColliders },
   galerieSud: { frame: gsFrame, build: buildGalerieSud, hide: gsHide, at: () => [pt(gsFrame(), 4, -4), pt(gsFrame(), 15, -4)] },
   galerieNord: { frame: gnFrame, build: buildGalerieNord, hide: gnHide, at: () => [pt(gnFrame(), 4, -4), pt(gnFrame(), 14, -4)] },
 };

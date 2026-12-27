@@ -30,7 +30,8 @@ rendered buildings (used to anchor hotel names on walls the footprint file lacks
 1. **POIs.** Overpass: named `shop`, `amenity` (food, drink, bank, pharmacy, post, cinema, theatre, nightclub…),
    `tourism` hotels, `office` (insurance / estate / travel), `craft`, `healthcare`, fitness. Skipped: upper floors
    (`level` ≥ 1 or < 0) except hotels; ATMs, schools, doctors… Overture `place` fills gaps (storefront categories,
-   confidence ≥ 0.75, with an address, no address-like names). Dedupe: same name / brand within 25 m (OSM first).
+   confidence ≥ 0.75, with an address, no address-like names, none that says it is closed, and no company entry with a street but no
+   number: its pin is the middle of the street, `street_only`). Dedupe: same name / brand within 25 m (OSM first).
 2. **Walls.** `public/data/buildings/footprints.bin.gz` rings → facades (runs of nearly collinear edges; seams between
    rings of one building dropped; parts against another building dropped). A facade is *street facing* when a road
    centreline (`roads.json`, no tunnels / corridors) lies within 20 m in front of it with nothing built in between.
@@ -56,6 +57,8 @@ rendered buildings (used to anchor hotel names on walls the footprint file lacks
    of a wall or a window are glyphs of the SDF atlas (font `@<logo id>`).
 
 **Schools** (w19): `build.py` puts the name of a school over its entrance; house, place and height come from `buildings/meta.json` (`schools`).
+
+**Fronts under a terrace** (w19): a shop named in a bay of `pipeline/buildings/podiums.json` hangs in that bay, not on the house above the garden.
 
 **Houses with a model** (`hidden.mjs`). The game leaves out every sign on a wall a model replaces. `build.py` asks the models which houses and which
 parts of merged blocks that are, as the game does, and hangs the real names on the model's wall (flag 2: scanned by the probe, a smaller sign where there is

@@ -11,7 +11,7 @@ function fill({ B, near }, F, o, h, c) {
   const pat = B.pat, m = B.use('glass'); B.pat = 0;
   if (o.kind === 'dark') { B.use('paint'); planeFan(B, F, h, c, DARK); }
   else if (o.kind === 'door') { B.use('paint'); planeFan(B, F, h, c, o.leaf); }
-  else planeFan(B, F, h, c, mix(GLASS, DARK, hash(Math.round(o.u * 9), Math.round(o.y0 * 3)) * 0.5));
+  else { B.pat = o.drape ?? (B.home ? 1 : 0); planeFan(B, F, h, c, mix(GLASS, DARK, hash(Math.round(o.u * 9), Math.round(o.y0 * 3)) * 0.5)); } // (glass.js: room and curtains)
   const [u0, u1, y0, y1] = span(h);
   if (near && o.kind !== 'dark') {
     B.use('paint');
@@ -24,7 +24,7 @@ function fill({ B, near }, F, o, h, c) {
     } else {
       for (let i = 1; i < cols; i++) { const u = u0 + ((u1 - u0) * i) / cols, e = i * 2 === cols ? w * 1.5 : w; box(B, F, u - e, u + e, y0, top(u), c, c + 0.05, f, 'f'); }
       const ys = o.arch ? y1 - rise : y1; for (let i = 1; i < rows + (o.arch ? 1 : 0); i++) { const y = y0 + ((ys - y0) * i) / rows; box(B, F, u0, u1, y - w, y + w, c, c + 0.045, f, 'f'); }
-      for (const s of [u0, u1 - 0.06]) box(B, F, s, s + 0.06, y0, ys, c, c + 0.06, f, 'f'); box(B, F, u0, u1, y0, y0 + 0.07, c, c + 0.06, f, 'f');
+      for (const s of [u0, u1 - 0.06]) box(B, F, s, s + 0.06, y0, ys, c, c + 0.06, f, 'f'); box(B, F, u0, u1, y0, y0 + 0.07, c, c + 0.06, f, 'f'); if (o.head) box(B, F, u0, u1, y1 - 0.06, y1, c, c + 0.06, f, 'f');
     }
   }
   B.use(m); B.pat = pat;

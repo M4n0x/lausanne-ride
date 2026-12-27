@@ -131,7 +131,7 @@ export function buildThai(kit, site, lod) {
   // roofs: an even skin, and on it (near) diamond tiles, each a little lifted at its lower tip
   /** S(u, v): point of the roof, v = metres down the slope; ok(u, v): inside its outline. */
   const tiles = (S, u0, u1, v1, ok, seed) => {
-    if (!near) return; const w = 0.21, h = 0.25; for (let j = 0; j * h * 0.5 < v1; j++) for (let u = u0 + (j % 2 ? w / 2 : 0); u <= u1; u += w) {
+    if (!near) return; const w = 0.22, h = 0.26; for (let j = 0; j * h * 0.5 < v1; j++) for (let u = u0 + (j % 2 ? w / 2 : 0); u <= u1; u += w) {
       const v = j * h * 0.5; if (!ok(u, v)) continue; const a = S(u, v - h * 0.47, 0.004), b = S(u - w * 0.46, v, 0.008), d = S(u + w * 0.46, v, 0.008), e = S(u, v + h * 0.49, 0.03), t = mul(mix(TILE, TILE_D, 0.45 * rnd(Math.round(u * 50), j, seed)), 0.92 + 0.2 * rnd(j, Math.round(u * 50), seed + 7)); kit.tri('marble', a, b, d, t, [0, 1, 0]); kit.tri('marble', b, e, d, t, [0, 1, 0]);
     }
   };

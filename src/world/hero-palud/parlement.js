@@ -5,7 +5,7 @@
 // Cornices, roof, parapets, depth of the entrance: 2025 laser survey; doors, windows, joints, lettering, colours: free photos. No photo shows the east and west walls of the old house: plain.
 // Frame: u along the esplanade front to the west, y up, c outward to the esplanade (north); c = 0 is the wall between the columns.
 import { subFrame, box, rectOutline, planeFan, moulding, revolve, inscription, makeFrame, mix, rgb } from './geom.js';
-import { wall, band, eaves, railing, GLASS, DARK } from './kit.js';
+import { wall, band, eaves, railing, four, inset, GLASS, DARK } from './kit.js';
 
 export const PV = {
   frame: { o: [105, -1130], t: [-0.94303, -0.33271], n: [0.33271, -0.94303] },
@@ -15,16 +15,20 @@ export const PV = {
   gate: { u: -29.2, c: -28.95, w: 5.5, base: 533.6, floor: 535.05, top: 547.4, depth: 2.8 },
   // the west end of the square, held by a wall: the game's ground, taken from under the old outline, falls away there
   edge: { u0: 8.6, u1: 12.3, c: 4.3, y0: 541.2, y1: 541.42, foot: 533 },
-  hide: [[-8.9, -11.3], [14.7, -11.3], [14.7, 6], [-8.9, 6]], hideGate: [[-29.4, -29.4], [-25.6, -29.4], [-25.6, -21.5], [-29.4, -21.5]],
+  // the hall of 2017 behind: eaves square of the great roof and its open top [u0, u1, c0, c1], gallery round the glazed storey, concrete base (laser 2025; storey, gallery and base: photos of 2017)
+  hall: { eave: [-1.0, 20.0, -34.55, -13.6], y: 544.7, top: [5.3, 13.6, -27.85, -20.0], apex: 561.35, slab: [540.35, 540.75], foot: 529 },
+  hideHall: [[-1.3, -35.0], [20.9, -35.0], [20.9, -13.2], [-1.3, -13.2]],
+  hide: [[-8.9, -11.3], [15.25, -11.3], [15.25, 6], [-8.9, 6]], hideGate: [[-29.4, -29.4], [-25.6, -29.4], [-25.6, -21.5], [-29.4, -21.5]],
 };
 export const pvFrame = () => makeFrame(PV.frame.o, PV.frame.t, PV.frame.n);
 const flat = (r) => { const F = pvFrame(); return r.flatMap(([u, c]) => { const p = F(u, 0, c); return [p[0], p[2]]; }); };
 export const pvHide = () => flat(PV.hide);
 export const pvHideGate = () => flat(PV.hideGate);
+export const pvHideHall = () => flat(PV.hideHall);
 
 const K = {
   stone: rgb('#928c74'), light: rgb('#9d977f'), plinth: rgb('#aaa89e'), parapet: rgb('#a3a195'), oak: rgb('#8e6248'), oakLight: rgb('#a27557'), frame: rgb('#7c4a33'), brown: rgb('#35241f'), letters: rgb('#4d5248'),
-  tile: rgb('#96604a'), ridge: rgb('#7a5344'), lead: rgb('#6d7070'), wood: rgb('#7d7668'), gravel: rgb('#9d9588'), concrete: rgb('#aba9a2'), soffit: rgb('#97958e'), steel: rgb('#2a2d30'), bronze: rgb('#a17d58'), leaf: rgb('#6b4231'), render: rgb('#cfc9ba'),
+  tile: rgb('#96604a'), ridge: rgb('#7a5344'), lead: rgb('#6d7070'), wood: rgb('#7d7668'), gravel: rgb('#9d9588'), concrete: rgb('#aba9a2'), soffit: rgb('#97958e'), steel: rgb('#2a2d30'), bronze: rgb('#a17d58'), leaf: rgb('#6b4231'), render: rgb('#cfc9ba'), hallTile: rgb('#b07253'), hallBase: rgb('#86857f'), black: rgb('#25272a'),
 };
 const S = { pat: 1, col: K.stone, trim: K.light, bar: K.frame, reveal: K.light };
 const disc = (u, y, r, n = 14, ry = r) => Array.from({ length: n }, (_, k) => [u + r * Math.cos((k * 2 * Math.PI) / n), y + ry * Math.sin((k * 2 * Math.PI) / n)]);
@@ -144,8 +148,32 @@ function gate(ctx) {
   if (near) { inscription(B, Q, 'GRAND', (b0 + b1) / 2, 537.72, 0.34, f - 0.06, K.bronze); inscription(B, Q, 'CONSEIL', (b0 + b1) / 2 + 0.02, 537.28, 0.28, f - 0.06, K.bronze); }
 }
 
+/** The hall: a steep roof of flat orange tiles with a flat, glazed top; under its eaves a storey of dark glass behind a gallery, on a base of concrete with tall slots. */
+function hall(ctx) {
+  const { B, near } = ctx, F = pvFrame(), H = PV.hall, E = H.eave, T = H.top, [s0, s1] = H.slab, up = [0, 1, 0], P = ([u0, u1, c0, c1], y) => [F(u0, y, c1), F(u1, y, c1), F(u1, y, c0), F(u0, y, c0)];
+  B.F = F; B.use('roof'); B.pat = 0; const b = P(E, H.y), t = P(T, H.apex); for (let k = 0; k < 4; k++) { const j = (k + 1) % 4; B.oquad(b[k], b[j], t[j], t[k], K.hallTile, up); }
+  B.use('glass'); B.oquad(...t.map((p) => [p[0], p[1] - 0.4, p[2]]), GLASS, up);
+  B.use('paint'); B.oquad(...b.map((p) => [p[0], p[1] - 0.25, p[2]]), K.black, [0, -1, 0]); box(B, F, ...E.slice(0, 2), H.y - 0.25, H.y + 0.03, ...E.slice(2), K.black, 'fblr');
+  for (const [Q, L] of four(F, T)) box(B, Q, 0, L, H.apex - 0.45, H.apex + 0.08, -0.14, 0, K.black, 'fbt');
+  // glazed storey between floor and eaves, wide panes in black frames
+  for (const [Q, L] of four(F, inset(E, 2.3))) {
+    const n = Math.round(L / 2.6); B.F = Q; B.use('glass'); planeFan(B, Q, rectOutline(0, L, s1, H.y - 0.2), 0, GLASS); B.use('paint');
+    box(B, Q, 0, L, s1, s1 + 0.12, 0, 0.1, K.black, 'ft'); box(B, Q, 0, L, H.y - 0.75, H.y - 0.2, 0, 0.1, K.black, 'fd'); for (let i = 0; near && i <= n; i++) { const u = (L * i) / n; box(B, Q, Math.max(0, u - 0.06), Math.min(L, u + 0.06), s1, H.y - 0.2, 0, 0.12, K.black, 'flr'); if (i % 3 === 1) planeFan(B, Q, rectOutline(u, u + L / n, s1, H.y - 0.2), 0.05, K.black); }
+  }
+  // gallery with its rail
+  const G = inset(E, 0.75); box(B, F, G[0], G[1], s0, s1, G[2], G[3], K.black, 'fblrtd');
+  const R = inset(G, 0.06); if (near) railing({ B, near }, F, [[R[0], R[3]], [R[1], R[3]], [R[1], R[2]], [R[0], R[2]], [R[0], R[3]]], s1, 1.05, K.black, 0.26); else for (const [Q, L] of four(F, R)) box(B, Q, 0, L, s1 + 0.95, s1 + 1.05, -0.04, 0, K.black, 'f');
+  // base: grey concrete, board marks, slots to the west (right) and the south (back)
+  for (const [i, [Q, L]] of four(F, inset(E, 3.1)).entries()) {
+    B.F = Q; B.use('stone'); B.pat = 0; planeFan(B, Q, rectOutline(0, L, H.foot, s0), 0, K.hallBase); if (i !== 1 && i !== 2) continue;
+    const slots = i === 1 ? [3.2, 4.9, 6.6, 8.3, 10.0] : [2.4, 5.2, 8.0, 10.8]; B.use('glass'); for (const u of slots) planeFan(B, Q, rectOutline(u - 0.38, u + 0.38, i === 1 ? 533.4 : 535.7, s0 - 0.4), 0.02, GLASS);
+    B.use('paint'); if (near) for (const u of slots) for (const e of [-0.42, 0.34]) box(B, Q, u + e, u + e + 0.08, i === 1 ? 533.4 : 535.7, s0 - 0.4, 0, 0.08, K.black, 'flr');
+    if (near) for (const y of [532.6, 535.4, 538.0]) box(B, Q, 0, L, y, y + 0.025, 0, 0.012, K.soffit, 'fd');
+  }
+}
+
 export function buildParlement(B, { lod = 'near' } = {}) {
-  const ctx = { B, near: lod === 'near' }; esplanade(ctx); house(ctx); gate(ctx); B.F = null; return B;
+  const ctx = { B, near: lod === 'near' }; esplanade(ctx); house(ctx); gate(ctx); hall(ctx); B.F = null; return B;
 }
 
 /** The front stands behind the surveyed outline (cut open in collider_patches.json): walls, columns, the steps as decks. */

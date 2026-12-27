@@ -78,6 +78,9 @@ export default {
   },
 };
 
+/** The bed is drawn a little nearer than the ground it lies on, and all that lies on the bed with it: else it swallows the sleepers (5 cm high) from 25 m on. */
+const onBed = (m) => { m.polygonOffset = true; m.polygonOffsetFactor = -1; m.polygonOffsetUnits = -2; };
+
 async function build(ctx, root, data, timings) {
   const { THREE } = ctx;
   const hf = ctx.heightfield;
@@ -109,12 +112,13 @@ async function build(ctx, root, data, timings) {
   const ballast = new THREE.Mesh(geo({ position: [bal.position, 3], normal: [bal.normal, 3], aTrack: [bal.track, 3] }, bal.index), createBallastMaterial(THREE, U));
   ballast.name = 'rail:ballast';
   ballast.receiveShadow = true;
-  ballast.material.polygonOffset = true; ballast.material.polygonOffsetFactor = -1; ballast.material.polygonOffsetUnits = -2;
+  onBed(ballast.material);
   await add(ballast);
   await slice();
   const rl = buildRails(tracks);
   const rails = new THREE.Mesh(geo({ position: [rl.position, 3], normal: [rl.normal, 3], aShine: [rl.shine, 1] }, rl.index), createRailMaterial(THREE));
   rails.name = 'rail:rails';
+  onBed(rails.material);
   rails.receiveShadow = true;
   rails.userData.reach = { at: ctx.camera.position, r: RAIL_FAR + 1 };   // faded out there
   await slice();
@@ -129,6 +133,7 @@ async function build(ctx, root, data, timings) {
   const cap = Math.min(sl.count, 30000);
   const sleepers = new THREE.InstancedMesh(sGeo, createSleeperMaterial(THREE), cap);
   sleepers.name = 'rail:sleepers';
+  onBed(sleepers.material);
   sleepers.receiveShadow = true;
   sleepers.count = 0;
   sleepers.frustumCulled = false;

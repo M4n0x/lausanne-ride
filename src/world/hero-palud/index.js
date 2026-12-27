@@ -21,6 +21,7 @@
 import { Builder, makeFrame } from './geom.js';
 import { buildHdv } from './hdv.js';
 import { buildVault } from './hdv-passage.js';
+import { buildLouve } from './hdv-louve.js';
 import { buildRumine, porticoCeiling } from './rumine.js';
 import { buildStMaire, buildStLaurent } from './landmarks.js';
 import { ND, ndFrame, buildNotreDame } from './notredame.js';
@@ -32,7 +33,7 @@ import { buildPiscine, pmHide } from './piscine.js';
 import { buildCasino } from './casino.js';
 import { buildAle } from './ale.js';
 import { buildEveche, evHide } from './eveche.js';
-import { buildParlement, pvHide, pvHideGate } from './parlement.js';
+import { buildParlement, pvHide, pvHideGate, pvHideHall } from './parlement.js';
 import { buildChuv } from './chuv.js';
 import { buildBugnon44 } from './bugnon44.js';
 import { buildEnfants } from './enfants.js';
@@ -52,6 +53,7 @@ import { PALUD_FILE } from './colliders.js';
 import { SHADOW_NEAR_LAYER, SHADOW_PROXY_LAYER } from '../sky/math.js';
 import { pbrMaps } from '../../core/pbr.js';
 import { FACADE_PARS } from './facade-shader.js';
+import { glassShader, panes, F0 } from './glass.js';
 
 export const NEAR_DIST = 160; // m (hysteresis ±15 m)
 
@@ -127,13 +129,14 @@ function stoneShader(m) {
         else if (vPat < 5.5) diffuseColor.rgb *= mix(1.05, 0.74, smoothstep(0.35, 0.95, hpS));
         else diffuseColor.rgb = hpFacade(vSUv, vPat, vColor.rgb); // panels and rows of windows (facade-shader.js)`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nif (vPat > 5.5) roughnessFactor = mix(0.9, 0.08, hpGlass);')
+      .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>\nif (vPat > 15.5) { material.specularColor = mix(material.specularColor, vec3(${F0}), hpGlass); material.specularColorBlended = material.specularColor; }`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         float hpB = vPat > 1.5 && vPat < 2.5 ? 0.05 : (vPat > 4.5 ? 0.012 : (vPat > 3.5 ? 0.035 : 0.012));
         vec2 hpD = vec2(dFdx(hpM.z), dFdy(hpM.z)) * hpB * hpM.w;
         if (vPat > 5.5) normal = nonPerturbedNormal;
         else if (vPat > 0.5 && hpM.w > 0.0) normal = hpPerturb(-vViewPosition, normal, hpD, faceDirection);`);
   };
-  m.customProgramCacheKey = () => 'hero-palud-stone-v10';
+  m.customProgramCacheKey = () => 'hero-palud-stone-v12';
 }
 
 function createMaterials(ctx) {
@@ -151,6 +154,7 @@ function createMaterials(ctx) {
       m.customProgramCacheKey = () => 'hero-palud-glow-v1';
     }
     if (name === 'stone') stoneShader(m);
+    if (name === 'glass') glassShader(m);
     if (name === 'roof') { // the ambient light of the generic roofs (buildings/facade.js FRAG_AO)
       m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= 2.3;'); };
       m.customProgramCacheKey = () => 'hero-palud-roof-v1';
@@ -184,6 +188,7 @@ function toMeshes(THREE, B, mats, name) {
     g.setAttribute('uv', uv);
     g.setAttribute('uv1', uv);
     if (m === 'stone') g.setAttribute('pat', new THREE.BufferAttribute(new Float32Array(p.pat), 1));
+    if (m === 'glass') { const w = panes(p); g.setAttribute('pane', new THREE.BufferAttribute(w.pane, 4)); g.setAttribute('room', new THREE.BufferAttribute(w.room, 1)); }
     g.computeBoundingSphere();
     const mesh = new THREE.Mesh(g, mats[m]);
     mesh.name = `hero-palud:${name}:${m}`;
@@ -226,14 +231,17 @@ export function farPool(THREE, parts, mats) {
 const frameOf = (d) => makeFrame(d.frame.o, d.frame.t, d.frame.n);
 const nextFrame = () => new Promise((r) => setTimeout(r, 0)); // yield (not rAF: a hidden tab must not stall load)
 
-/** Far LOD: paint and glass go into the stone part (pattern 0) → 2 draw calls per far model. */
-function flattenFar(B) {
+/** Far LOD: paint and glass go into the stone part (pattern 0; upright panes 16, their uv: number + share of the width, 2 x kind + share of the height) → 2 draw calls per far model. */
+export function flattenFar(B) {
   const s = B.parts.stone;
   for (const m of ['paint', 'glass']) {
     const p = B.parts[m];
     if (!p) continue;
     for (const k of ['pos', 'col', 'uv', 'nrm']) for (let i = 0; i < p[k].length; i++) s[k].push(p[k][i]);
-    for (let i = 0; i < p.pat.length; i++) s.pat.push(0);
+    if (m === 'glass') {
+      const { pane, room } = panes(p), o = s.uv.length - p.uv.length;
+      for (let i = 0; i < room.length; i++) { const [x, y, w, h] = pane.subarray(4 * i, 4 * i + 4), kind = Math.floor(room[i] + 1e-4), on = h > 0.25 && kind < 2.5; s.pat.push(on ? 16 : 0); if (on) { s.uv[o + 2 * i] = Math.floor((room[i] - kind) * 1024 + 0.5) + 0.001 + 0.998 * (0.5 + x / (2 * w || 1)); s.uv[o + 2 * i + 1] = 2 * kind + (0.999 * y) / h; } }
+    } else for (let i = 0; i < p.pat.length; i++) s.pat.push(0);
     delete B.parts[m];
   }
   return B;
@@ -244,6 +252,7 @@ const MODELS = {
   hdv: (B, data, lod, o) => { // with the passage under it, and the clock on the house beside it
     const r = buildHdv(B, frameOf(data.hdv), data.hdv, { lod, deep: o.deep });
     if (lod === 'near' && data.hdv.vault) buildVault(B, data.hdv.vault, frameOf(data.hdv));
+    if (data.hdv.vault) buildLouve(B, data.hdv.vault, { lod }); // its front on the Place de la Louve
     if (data.horloge?.block != null) buildHorloge(B, { lod });
     return r;
   },
@@ -271,10 +280,12 @@ const MODELS = {
   rasude: (B, data, lod) => buildRasude(B, { lod }),
   nestle: (B, data, lod) => buildNestle(B, { lod }),
   instituts: (B, data, lod) => buildInstituts(B, { lod }),
-  ...Object.fromEntries(Object.entries(KNOWN).map(([k, h]) => [k, (B, data, lod) => h.build(B, { lod })])),
+  ...Object.fromEntries(Object.entries(KNOWN).map(([k, h]) => [k, (B, data, lod, o) => h.build(B, { lod, ground: o?.hf ? (x, z) => o.hf.getHeight(x, z) : undefined })])),
   ...Object.fromEntries(Object.keys(CH).map((k) => [k, (B, data, lod) => buildChurch(B, k, data[k], { lod })])),
 };
-const buildOne = (key, data, lod, o) => { const B = new Builder(); MODELS[key](B, data, lod, o); B.F = null; return lod === 'far' ? flattenFar(B) : B; };
+/** Hotels and dwellings: curtains behind their windows (glass.js). */
+const HOMES = new Set(['palace', 'savoy', 'paix', 'closelet', 'treyblanc', 'mercier']);
+const buildOne = (key, data, lod, o) => { const B = new Builder(); B.home = HOMES.has(key); MODELS[key](B, data, lod, o); B.F = null; return lod === 'far' ? flattenFar(B) : B; };
 
 /** Build all models (Node-safe; used by tests): → { hdv: {near, far}, rumine: …, stmaire: …, stlaurent: … }. */
 export function buildAll(data, hf, { deep = data.hdv.hide.length > 0 } = {}) {
@@ -302,7 +313,7 @@ export function hiddenParts(data) {
   if (data.paix?.block != null) myParts.push(...phHide().map((ring) => ({ id: data.paix.block, ring })));
   if (data.horloge?.block != null) myParts.push({ id: data.horloge.block, ...hlHide() });
   if (data.eveche?.block != null) myParts.push({ id: data.eveche.block, ring: evHide() });
-  if (data.parlement?.block != null) myParts.push({ id: data.parlement.block, ring: pvHide() }, { id: data.parlement.gate, ring: pvHideGate() });
+  if (data.parlement?.block != null) myParts.push({ id: data.parlement.block, ring: pvHide() }, { id: data.parlement.block, ring: pvHideHall() }, { id: data.parlement.gate, ring: pvHideGate() });
   for (const [d, rings] of [[data.maternite, mtHide], [data.nestle, nsHide], [data.ouchy3, o3Hide]]) if (d?.block != null) myParts.push(...rings().map((ring) => ({ id: d.block, ring })));
   for (const [k, one] of Object.entries(data.instituts ?? {})) for (const id of [one, ...(data.shells?.[k] ?? [])]) if (id != null) myParts.push(...instHide(k).map((ring) => ({ id, ring })), ...instDetails(k).map((ring) => ({ id, ring, details: true })));
   if (data.ouchy3?.block != null) myParts.push(...o3Details().map((ring) => ({ id: data.ouchy3.block, ring, details: true })));

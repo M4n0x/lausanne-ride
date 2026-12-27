@@ -20,6 +20,7 @@ from shapely.ops import nearest_points
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 WIDTH, PLAIN_WIDTH = 1.3, 1.0
+CORNER = 0.5          # m from the frame of a door to an inner corner
 REACH = 6.0          # m from the register's point to its house, and from its place on the wall to a door
 SOFT = (1, 2, 4)     # grass, bed, earth in cover_base.bin
 
@@ -98,6 +99,27 @@ class Taken:
         return False
 
 
+def on_front(T, U, n, us, y, q, reach=9.0):
+    """Where a front stands at us[0] (m along it) and height y: q moved along its normal n to the foremost of its walls there; the other places count where they stand
+    less than 0.45 m further out. A front takes in walls that stand a little behind each other and bent ones (planar_groups), q lies on its first wall: doors stood
+    up to a metre before theirs, balconies half in the house (w20)."""
+    a, b, c, d = U[:, 1] - U[:, 0], T[:, 1, 1] - T[:, 0, 1], U[:, 2] - U[:, 0], T[:, 2, 1] - T[:, 0, 1]
+    det, out = a * d - b * c, None
+    ok = np.abs(det) > 1e-9
+    for u in us:
+        e, f = u - U[ok, 0], y - T[ok, 0, 1]
+        v, w = (e * d[ok] - f * c[ok]) / det[ok], (a[ok] * f - b[ok] * e) / det[ok]
+        k = np.flatnonzero(np.minimum(np.minimum(v, w), 1 - v - w) > -1e-3)
+        P = T[ok][k][:, :, [0, 2]]
+        far = (P[:, 0] + (P[:, 1] - P[:, 0]) * v[k, None] + (P[:, 2] - P[:, 0]) * w[k, None] - q) @ n
+        far = far[np.abs(far) < reach]
+        if out is None and len(far):
+            out = most = float(far.max())
+        elif out is not None and len(far) and far.max() < most + 0.45:
+            out = max(out, float(far.max()))
+    return q if out is None else q + n * out
+
+
 class Cover:
     """What the ground is before a door: cover_base.bin (cover/install.mjs --base), the measured cover without the paths to the doors."""
 
@@ -130,6 +152,7 @@ class Doors:
     def walls(self, T, Um, pid, vertical, nsum, tan, fp, bays):
         """Outer walls that stand on the ground: [{plane, o, t, n, L, bay, nb, ang}], bays {plane: (bay width, count)}."""
         out, rim = [], shapely.union_all([g.boundary for g in shapely.get_parts(fp) if g.geom_type == 'Polygon']).buffer(0.7)
+        self.house = T[vertical]
         for p in np.unique(pid[vertical]):
             m = (pid == p) & vertical
             Tp, Up = T[m], Um[m]
@@ -181,6 +204,15 @@ class Doors:
             if fp.contains(p) or any(int(h) != bi and self.all_b[int(h)]['fp'].contains(p) for h in self.fp_tree.query(p)):
                 return self.no('neighbour')
         return self.no('taken') if self.taken.at(q, t, y, width / 2) else y
+
+    def cornered(self, w, q, width, bi, fp):
+        """Does another wall stand out less than CORNER beside the door (an inner corner)? Then another bay is better, if there is one (w19: 110 of 4,834 doors)."""
+        for side in (-1, 1):
+            for off in (0.05, CORNER / 2, CORNER):
+                P = [Point(*(q + w['t'] * side * (width / 2 + off) + w['n'] * d)) for d in (0.25, 0.5)]
+                if all(fp.contains(p) or any(int(h) != bi and self.all_b[int(h)]['fp'].contains(p) for h in self.fp_tree.query(p)) for p in P):
+                    return True
+        return False
 
     def no(self, why):
         self.why[why] += 1
@@ -243,6 +275,10 @@ class Doors:
                         if found and s >= found[0]:
                             continue
                         width = min(PLAIN_WIDTH if plain_door else WIDTH, max(w['bay'] - 0.1, 0.9) if w['nb'] else 9.0)
+                        if self.cornered(w, q, width, bi, fp):
+                            s += 2.5
+                        if found and s >= found[0]:
+                            continue
                         y = self.fits(w, u, width, bi, fp, top(w), loose)
                         if y is not None:
                             found = (s, w, k, u, y, width, q)
@@ -253,7 +289,7 @@ class Doors:
         def put(f, e):
             _, w, k, _, y, width, q = f
             used.append(q)
-            r = q + w['n'] * 0.01
+            r = on_front(self.house, (self.house[:, :, [0, 2]] - q) @ w['t'], w['n'], (0.0,), y + 1.0, q, 1.2) + w['n'] * 0.01      # (of all walls of the house: another may stand before this one)
             side = 0          # the number plate: right of the door, else left, where there is wall for it (0: over the door); seen from its heading
             for s in (1, -1):
                 v = f[3] + s * (width / 2 + 0.21) * (1 if w['t'] @ (math.cos(w['ang']), math.sin(w['ang'])) > 0 else -1)

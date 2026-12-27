@@ -16,7 +16,7 @@ import { createShopfronts } from './shopfronts.js';
 import { partsById, triangleInRings } from './hide.js';
 import { loadPbrImages } from '../../core/pbr.js';
 import { cutRooms } from '../subways/cut.js';
-import { loadRooms } from '../subways/openings.js';
+import { loadHouseRooms } from '../subways/openings.js';
 import { orderBuildings, cellsWith } from './order.js';
 import { ROOF_FILE, parseRoofs, dressRoofs, createRoofEdges } from './roofs.js';
 
@@ -145,7 +145,7 @@ export default {
     };
 
     // w19: the subways for people on foot stay free of the houses' foundations
-    const rooms = await loadRooms(ctx.assets);
+    const rooms = await loadHouseRooms(ctx.assets);
     // ---- decode every chunk, bucket into groups
     const buckets = new Map();
     for (let i = 0; i < header.chunks.length; i++) {

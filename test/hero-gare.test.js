@@ -7,6 +7,7 @@ import { Builder } from '../src/world/hero-gare/geom.js';
 import { stationTasks } from '../src/world/hero-gare/station.js';
 import { buildCanopies } from '../src/world/hero-gare/canopy.js';
 import { makeFrame, platformAt, canopyColumns } from '../src/world/hero-gare/layout.js';
+import { squareSolids } from '../src/world/hero-gare/square.js';
 import { registerColliders } from '../src/world/hero-gare/colliders.js';
 
 const D = JSON.parse(fs.readFileSync(new URL('../public/data/hero-gare/gare.json', import.meta.url)));
@@ -25,7 +26,7 @@ function build(lod) {
 }
 
 test('data: ids, frame, station parts, platforms, canopies, colliders; size budget', () => {
-  assert.deepEqual(D.ids, [1359, 1347, 2779, 2796, 2800]);
+  assert.deepEqual(D.ids, [1359, 1347, 2779, 2796, 2800, 3139]);   // (3139: a container of the building years, not there on the square of 2020)
   for (const k of ['wing', 'hall', 'eastPav', 'westPav']) {
     const p = D.station[k];
     assert.ok(p.u1 > p.u0 && p.vS > p.vN, k);
@@ -76,10 +77,10 @@ test('colliders: register in Node (walls + columns)', async () => {
     addWall(x0, z0, x1, z1, o) { assert.ok([x0, z0, x1, z1, o.yMin, o.yMax].every(Number.isFinite)); walls++; },
     addCircle(x, z, r, o) { assert.ok(r > 0 && o.yMax > o.yMin); circles++; },
   };
-  const assets = { loadJSON: async () => D };
-  const r = await registerColliders(world, { assets });
-  assert.equal(walls, D.colliders.walls.length);
-  assert.equal(circles, canopyColumns(D).length);
+  const assets = { loadJSON: async () => D }, square = squareSolids();   // (the roofs and walls of the square in front stand on its ground, so a ground is needed)
+  const r = await registerColliders(world, { assets, heightfield: { getHeight: () => 447 } });
+  assert.equal(walls, D.colliders.walls.length + square.walls.length);
+  assert.equal(circles, canopyColumns(D).length + square.circles.length);
   assert.deepEqual(r, { walls, columns: circles });
 });
 

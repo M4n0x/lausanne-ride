@@ -31,4 +31,7 @@ test('places where the ground fell in triangles and a wall stands now', () => {
   for (const [x, z] of [[539.7, -695.6], [-796.4, -719], [-794.5, -742.8], [-776, 100], [24.5, -406.8], [759.8, -24], [-1177.5, -703.5], [-99, -1403.9], [-620.1, -943.8], [549.6, -690.8], [-377.2, -537.2], [329.4, -310.2]]) {
     assert.ok(!steep.some((q) => Math.hypot(q.x - x, q.z - z) < 4), `steep ground at ${x}, ${z}`);
   }
+  // the lawn over the car park of Montbenon had a row of holes, 3 to 6 m deep, behind the parapet along the Flon
+  const edge = steep.filter((q) => q.x > -664 && q.x < -624 && Math.abs(q.z - (-582.8 + (q.x + 646.2) * (q.x < -646.2 ? 0.321 : 0.327))) < 3.2);
+  assert.deepEqual(edge, [], 'holes in the lawn of Montbenon');
 });

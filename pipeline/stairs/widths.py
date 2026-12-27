@@ -63,6 +63,13 @@ def main():
         a, b = narrow(rows, f['w'])
         if a + b < f['w'] - 0.3 and a + b >= LEAST:
             out[str(f['id'])] = [a, b]
+    # the line they were measured from stays with them: their path in roads.json moves to the middle of the treads (roads/build_roads.py, on_flights)
+    survey = json.load(open(os.path.join(ROOT, 'pipeline', 'stairs', 'survey.json'))); ways = {str(w['id']): w['pts'] for w in json.load(open(os.path.join(ROOT, 'public', 'data', 'roads', 'roads.json')))['ways']}
+    for i in out:
+        if i in survey and not survey[i].get('p'):
+            survey[i]['p'] = ways[i]
+    with open(os.path.join(ROOT, 'pipeline', 'stairs', 'survey.json'), 'w') as g:
+        json.dump(survey, g, separators=(',', ':'))
     out.update(old)
     with open(FILE, 'w') as g:
         json.dump(dict(sorted(out.items(), key=lambda q: int(q[0]))), g, separators=(',', ':'))

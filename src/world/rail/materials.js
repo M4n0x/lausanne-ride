@@ -12,8 +12,10 @@ export const RAIL_NEAR = 45;     // rail meshes fully visible below this camera 
 export const RAIL_FAR = 75;      // … gone beyond (painted on the ballast instead)
 export const GAUGE_HALF = 0.7535; // rail-head centre offset (1435 mm gauge + 72 mm head)
 
+// (rh1 after Dave Hoskins' hash12: a stone is cell 25,000 at the edge of the map, and p * 456.21 has no decimals left there:
+// 600 m from the centre it gave 15 different values, and the stones lay in rows like cloth.)
 const NOISE = /* glsl */`
-float rh1(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float rh1(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 vec2 rh2(vec2 p) { float n = rh1(p); return vec2(n, rh1(p + n + 17.17)); }
 float rvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(rh1(i), rh1(i + vec2(1, 0)), f.x), mix(rh1(i + vec2(0, 1)), rh1(i + vec2(1, 1)), f.x), f.y); }
@@ -85,6 +87,9 @@ vec3 gBallastN; float gBallastAO;`)
   float detail = 1.0 - smoothstep(0.01, 0.045, px);   // stone detail fades out with pixel size
   vec3 mean = vec3(0.14, 0.132, 0.12);
   vec3 col = mix(mean, stone * mix(1.0, facet, 0.6) * mix(0.45, 1.0, crev), detail);
+  // … and a coarser grain takes over, or the bed lies there like smooth sand from 25 m on
+  float grain = 0.55 * rvn(wp / 0.13) + 0.45 * rvn(wp / 0.31 + 5.7) - 0.5;
+  col *= 1.0 + 1.1 * grain * (1.0 - detail) * (1.0 - smoothstep(0.06, 0.24, px));
   // large-scale variation (fresh vs old ballast, patches)
   float big = rfbm(wp * 0.07 + kind * 3.0);
   col *= 0.82 + 0.36 * big;
@@ -127,7 +132,7 @@ normal = normalize(normal + (viewMatrix * vec4(gBallastN, 0.0)).xyz);`)
       .replace('#include <aomap_fragment>', `#include <aomap_fragment>
 reflectedLight.indirectDiffuse *= gBallastAO; reflectedLight.directDiffuse *= mix(1.0, gBallastAO, 0.5);`);
   };
-  m.customProgramCacheKey = () => 'rail-ballast-1';
+  m.customProgramCacheKey = () => 'rail-ballast-2';
   return m;
 }
 

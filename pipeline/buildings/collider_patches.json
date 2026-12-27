@@ -725,6 +725,20 @@
    "building": 1634,
    "ring": [[-226.58, -112.28], [-158.11, -97.73], [-157.09, -102.52], [-225.56, -117.07]],
    "why": "Boulevard de Grancy 4 (report 97): the slab over the pavement stood in the way at street level; the fronts are a model (heroes/grancy.js)"
+  },
+  {
+   "op": "cut",
+   "building": 1421,
+   "ring": [[75.15, -283.24], [64.47, -289.34], [66.56, -292.99], [77.24, -286.88]],
+   "over": 470.5,
+   "why": "report 124: the first floor of the Tour Edipresse stands out 2.9 m over the forecourt, the lobby is set back (src/world/hero-palud/edipresse.js)"
+  },
+  {
+   "op": "cut",
+   "building": 1421,
+   "ring": [[72.37, -278.37], [61.69, -284.48], [64.47, -289.34], [75.15, -283.24]],
+   "over": 461.8,
+   "why": "report 124: the drive passes under the lobby of the Tour Edipresse to the yard behind it (street photo 2018, laser 2025: 458.4 on both sides)"
   }
  ]
 }

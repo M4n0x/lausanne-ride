@@ -7,14 +7,17 @@ where a line broke off, a jagged bank. `trace.py` follows the face itself from a
 east_faces.json: (x, z, ground at its foot, ground on top), the low side on the right. A path mapped on such a wall moves aside (roads/street.py off_walls).
 
 The south-east (x > -260, z > -520) and the west (x < -250) have the same: south_seeds.json -> south_faces.json, west_seeds.json -> west_faces.json. Their seeds are
-the places within 7 m of a public way where the game's ground was more than 0.5 m off all the laser shows within 0.75 m, along a step of a metre or more."""
+the places within 7 m of a public way where the game's ground was more than 0.5 m off all the laser shows within 0.75 m, along a step of a metre or more.
+
+low_faces.json: garden walls and kerbs of beds 0.45 to 1.5 m high in the whole town, a level step in the laser points no wall of the game stood at
+(README.md, "Low walls")."""
 import json
 import os
 
 from even import straight
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-FILES = [os.path.join(HERE, n + '_faces.json') for n in ('east', 'south', 'west')]
+FILES = [os.path.join(HERE, n + '_faces.json') for n in ('east', 'south', 'west', 'low')]
 FACES = {n: straight(q) for f in FILES if os.path.exists(f) for n, q in json.load(open(f)).items()}      # (the raster of the points is no bend)
 FACES.update(json.load(open(os.path.join(HERE, 'east_hand.json'))))      # read off the points by hand: steep rock, a raised bed, what no trace could follow
 MOVED = {126631717}        # mapped walls that are not there (Avenue de Riant-Mont: level ground beside a path)

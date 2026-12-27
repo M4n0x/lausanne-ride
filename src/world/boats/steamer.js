@@ -48,9 +48,9 @@ export function buildSteamer(opts = {}, lod = 0) {
   const yD = (t) => f(t) - 1.0;
   for (const side of [1, -1]) {
     b.grid((t, v) => [side * bs(t) * 0.96, f(t) - v * 1.0, z(t, 0)], ts, [0, 1], PART.SWHITE, H, { flip: side > 0 });
-    b.grid((t, v) => [side * bs(t) * (1 - 0.04 * v), f(t) + 0.02 * v, z(t, 0)], ts, [0, 1], PART.VARNISH, H, { flip: side < 0 }); // capping rail
+    b.grid((t, v) => [side * bs(t) * (1 - 0.04 * v), f(t) + 0.02 * v, z(t, 0)], ts, [0, 1], PART.VARNISH, H, { flip: side > 0 }); // capping rail
   }
-  b.grid((t, s) => [s * bs(t) * 0.96, yD(t), z(t, 0)], ts, range(-1, 1, 2), PART.SDECK, H, { flip: true });
+  b.grid((t, s) => [s * bs(t) * 0.96, yD(t), z(t, 0)], ts, range(-1, 1, 2), PART.SDECK, H);
   // stern: close the counter
   {
     const us = range(0, 1, 6);
@@ -84,8 +84,8 @@ export function buildSteamer(opts = {}, lod = 0) {
   {
     const t0 = 0.215, t1 = 0.945, tt = [...new Set([...range(t0, 0.31, lod ? 2 : 6), ...tS, ...range(0.63, t1, lod ? 4 : 10)])].sort((p, q) => p - q);
     const ow = (t) => outer(t) * 0.99, nose = 1.5;
-    b.grid((t, s) => [s * ow(t), yU, at(t)], tt, range(-1, 1, 2), PART.SDECK, H, { flip: true });
-    b.grid((t, s) => [s * ow(t), yU - 0.22, at(t)], tt, range(-1, 1, 1), PART.SWHITE, H);
+    b.grid((t, s) => [s * ow(t), yU, at(t)], tt, range(-1, 1, 2), PART.SDECK, H);
+    b.grid((t, s) => [s * ow(t), yU - 0.22, at(t)], tt, range(-1, 1, 1), PART.SWHITE, H, { flip: true });
     for (const side of [1, -1]) {
       b.grid((t, v) => [side * ow(t), yU - 0.22 + 0.22 * v, at(t)], tt, [0, 1], PART.SWHITE, H, { flip: side > 0 });
       b.grid((t, v) => [side * ow(t) * 0.995, yU + v, at(t)], tt, [0, 1], PART.RAIL, H, { flip: side > 0, aux: (p) => p[1] - yU });
@@ -132,8 +132,8 @@ export function buildSteamer(opts = {}, lod = 0) {
     const t0 = 0.35, t1 = 0.8, tt = range(t0, t1, lod ? 5 : 12), hw = (t) => bs(t) * 0.97, x0 = hw(t0), qs = range(-1, 1, lod ? 4 : 10);
     const F = (q, y) => [x0 * sin((PI / 2) * q), y, at(t0) - 1.9 * cos((PI / 2) * q)];
     const crown = (t, s) => yR + 0.1 + 0.12 * (1 - s * s);
-    b.grid((t, s) => [s * hw(t), crown(t, s), at(t)], tt, range(-1, 1, lod ? 2 : 4), PART.SWHITE, H, { flip: true });
-    b.grid((t, s) => [s * hw(t), yR, at(t)], tt, [-1, 1], PART.SWHITE, H);
+    b.grid((t, s) => [s * hw(t), crown(t, s), at(t)], tt, range(-1, 1, lod ? 2 : 4), PART.SWHITE, H);
+    b.grid((t, s) => [s * hw(t), yR, at(t)], tt, [-1, 1], PART.SWHITE, H, { flip: true });
     b.fan(qs.map((q) => F(q, yR + 0.1)), [0, 1, 0], PART.SWHITE, H);
     b.fan(qs.map((q) => F(q, yR)), [0, -1, 0], PART.SWHITE, H);
     b.grid((q, v) => F(q, yR + 0.1 * v), qs, [0, 1], PART.SWHITE, H);

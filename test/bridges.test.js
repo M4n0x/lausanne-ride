@@ -126,3 +126,24 @@ function segmentsCross([ax, az], [bx, bz], [cx, cz], [dx, dz]) {
   const o = (px, pz, qx, qz, rx, rz) => Math.sign((qx - px) * (rz - pz) - (qz - pz) * (rx - px));
   return o(ax, az, bx, bz, cx, cz) !== o(ax, az, bx, bz, dx, dz) && o(cx, cz, dx, dz, ax, az) !== o(cx, cz, dx, dz, bx, bz);
 }
+
+test('a railing stands beside a drop: no path that lies on the ground has one for being called a bridge on the map (w20)', () => {
+  // small bridges over a brook that the ground does not know, and the ring of planks on the lawn of Montbenon
+  const MEANT = new Set(['chain/46895387', 'chain/46507429', 'chain/933372280']), found = [];
+  for (const s of bridges.structures) {
+    if (s.parapet !== 'rail' || MEANT.has(s.id)) continue;
+    const S = s.stations, at = [0]; let level = 0, all = 0;
+    for (let i = 5; i < S.length; i += 5) at.push(at.at(-1) + Math.hypot(S[i] - S[i - 5], S[i + 1] - S[i - 4]));
+    for (const side of [-1, 1]) for (let i = 0; i + 1 < at.length; i++) {
+      const L = at[i + 1] - at[i], n = Math.max(1, Math.ceil(L)), tx = (S[i * 5 + 5] - S[i * 5]) / L, tz = (S[i * 5 + 6] - S[i * 5 + 1]) / L;
+      for (let k = 0; k < n; k++) {
+        const f = (k + 0.5) / n, a = at[i] + L * f, v = (j) => S[i * 5 + j] + (S[i * 5 + 5 + j] - S[i * 5 + j]) * f;
+        if ((s.gaps ?? []).some(([g, p, q]) => g === side && a > p && a < q)) continue;
+        const e = v(side < 0 ? 3 : 4), beside = (o) => Math.abs(hf.getHeight(v(0) - tz * (e + side * o), v(1) + tx * (e + side * o)) - v(2)) < 0.3;
+        all += L / n; if (beside(0.6) && beside(1.3)) level += L / n;
+      }
+    }
+    if (level > 12 || (level > 8 && level > 0.6 * all)) found.push(`${s.id} ${s.name ?? ''} ${level.toFixed(0)} of ${all.toFixed(0)} m, ${S[0]}, ${S[1]}`);
+  }
+  assert.deepEqual(found, []);
+});

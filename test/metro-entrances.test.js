@@ -126,3 +126,19 @@ test('entrances: nothing of the street furniture stands in a cut of the metro', 
   assert.ok(n > 4000, `${n} props read`);
   assert.deepEqual(bad, []);
 });
+
+test('walls and roofs of the station houses look outwards: a face that looks inwards keeps itself in the shade', () => {
+  const list = data.entrances.filter((e) => e.kind === 'station' || e.kind === 'shelter'); assert.ok(list.length >= 4);
+  for (const e of list) {
+    const B = new MeshBuilder(), G = new MeshBuilder(); meshEntrance(B, G, e, () => e.y, () => [0, 0, 1, 1], []);
+    const m = [0, 1].map((k) => e.ring.reduce((s, p) => s + p[k], 0) / e.ring.length); let out = 0, walls = 0, up = 0, roof = 0;
+    for (let t = 0; t < B.idx.length; t += 3) {
+      const v = [0, 1, 2].map((k) => B.pos.slice(B.idx[t + k] * 3, B.idx[t + k] * 3 + 3)), n = B.nor.slice(B.idx[t] * 3, B.idx[t] * 3 + 3);
+      const a = v[1].map((q, k) => q - v[0][k]), b = v[2].map((q, k) => q - v[0][k]), A = Math.hypot(a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]) / 2;
+      const c = [0, 1, 2].map((k) => (v[0][k] + v[1][k] + v[2][k]) / 3);
+      if (Math.abs(n[1]) < 0.5) { if (e.kind === 'station') { walls += A; if (n[0] * (c[0] - m[0]) + n[2] * (c[2] - m[1]) > 0) out += A; } } else if (c[1] > e.roof[0] - 0.1) { roof += A; if (n[1] > 0) up += A; }
+    }
+    assert.ok(up > 0.9 * roof, `${e.name}: ${up.toFixed(0)} of ${roof.toFixed(0)} m2 of the roof look up`);
+    if (e.kind === 'station') assert.ok(out > 0.85 * walls, `${e.name}: ${out.toFixed(0)} of ${walls.toFixed(0)} m2 of the walls look out`);
+  }
+});

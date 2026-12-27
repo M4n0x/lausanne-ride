@@ -60,7 +60,8 @@ const PLACES = [
   // (569.8, -60.9): the laser of 2025 saw the bottom of a building pit there (459.4), which is left out (ground25.SITES); garden at 479.1 in the survey of 2021 and on the photo of 2023
   [0, 569.8, -60.9, 479.1], [0, 204.7, -1045.0, 535.1], [0, -990.3, -1044.1, 474.6], [0, 140.6, -772.4, 490.4],
   [0, 630.6, -696.3, 534.3], [0, 59.4, 85.8, 439.6], [0, 888.0, -765.0, 557.4], [0, 278.0, -533.5, 503.3],
-  [0, 1092.5, -136.0, 474.7], [0, -127.3, -1288.7, 536.6], [0, -1094.5, -1348.1, 501.8],
+  // (-127.3, -1288.7) stands in the light well along that house, 1.5 m wide and 3 m deep (laser of 2025); both older surveys have only the garden beside it, and so did the game before its wall was there (w20)
+  [0, 1092.5, -136.0, 474.7], [0, -127.3, -1288.7, 533.4], [0, -1094.5, -1348.1, 501.8],
   [0, -767.3, 105.6, 414.6], [0, 299.9, 425.1, 422.4], [0, -168.5, 193.1, 420.0],
   // the terrace and the ground below its wall; (983.1, 803.1), here before with 391.8, lies on the low side of that wall (388.7 in the survey of 2021; the wall is drawn since w19)
   [0, 984.6, 804.6, 391.6], [0, 981.5, 803.1, 388.5],
@@ -84,6 +85,23 @@ test('fronts: ground that the laser saw stays where it is (w19: a spike of lawn 
   assert.deepEqual(SEEN.map(([x, z, y]) => [x, z, hf.getHeight(x, z) - y]).filter((p) => Math.abs(p[2]) > 0.45).map(([x, z, d]) => `(${x}, ${z}): ${d.toFixed(1)} m`), []);
 });
 
+test('fronts: no heaps of earth beside houses, where the ground is a small raised bed or a landing without its wall (w20, mounds.py)', async () => {
+  const hf = await Heightfield.load();
+  for (const [x, z, y] of [[-835.5, 197.5, 408.4], [-681.5, -138.5, 423.5], [-336.5, -379.5, 449.2], [-381.5, -1468.5, 534.1], [244.5, -303.5, 472.5],
+    [-1093.5, -778.5, 465.9], [931.5, -1473.5, 593.7], [1003.5, -1415.5, 585.0], [-484.5, 1026.5, 373.9], [-290.5, -929.5, 496.5], [-858.5, -299.5, 431.9]])
+    assert.ok(hf.getHeight(x, z) < y + 0.5, `(${x}, ${z}): the ground stands at ${hf.getHeight(x, z).toFixed(2)}, round it at ${y}`);
+});
+test('fronts: a bank that rises to a house in reality stays, a court measured and laid by hand too (w20, banks() in mounds.py)', async () => {
+  const hf = await Heightfield.load();
+  for (const [x, z, y] of [[-63, -699, 493.49], [-963, -833, 473.61], [-47, -199, 448.1], [493, 675, 391.9], [95, -679, 498.7]])
+    assert.ok(Math.abs(hf.getHeight(x, z) - y) < 0.4, `(${x}, ${z}): the ground stands at ${hf.getHeight(x, z).toFixed(2)}, measured ${y}`);
+});
+test('fronts: open ground inside the outline of a house is no roof, the ground does not go down under itself there (w20, under_roofs.py)', async () => {
+  const hf = await Heightfield.load();
+  for (const [x, z, y] of [[302.5, -966.5, 520.26], [-761.5, -466.5, 447.13], [626.5, -1106.5, 563.75], [-695.5, -867.5, 479.31], [-1078.5, -1341.5, 500.51], [-992.5, -981.5, 462.18],
+    [-1162.5, 331.5, 379.62], [694.5, -1327.5, 582.55], [725.5, -1326.5, 582.5]])          // the laser of 2025; the last two before the children's hospital
+    assert.ok(Math.abs(hf.getHeight(x, z) - y) < 0.4, `(${x}, ${z}): the ground stands at ${hf.getHeight(x, z).toFixed(2)}, measured ${y}`);
+});
 test('fronts: the file is small and the game has every cell of it', async () => {
   const [json, hf] = await Promise.all([loadJSON(FRONTS_FILE), Heightfield.load()]), list = parseFronts(json), { cols, rows } = hf;
   assert.ok(list.length > 5000 && list.length < 25000, `${list.length} cells`);

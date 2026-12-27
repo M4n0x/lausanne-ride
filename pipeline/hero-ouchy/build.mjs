@@ -13,6 +13,8 @@ import { lod2Triangles, topAt } from '../heroes/lod2.mjs';
 import { wallFacets, triNormal } from '../heroes/facets.mjs';
 import { BUILDINGS } from './config.mjs';
 import { portColliders } from '../../src/world/hero-ouchy/port.js';
+import { panchaudColliders } from '../../src/world/hero-ouchy/panchaud.js';
+import { chateauColliders } from '../../src/world/hero-ouchy/chateau.js';
 
 const OUT = new URL('../../public/data/hero-ouchy/ouchy.json', import.meta.url);
 const hf = await Heightfield.load();
@@ -77,11 +79,12 @@ function idAt([x, z]) {
   if (!r) throw new Error(`no house at ${x}, ${z}`);
   return r.id;
 }
+const MODEL_COLLIDERS = { port: portColliders, panchaud: panchaudColliders };
 /** A building drawn by a file of its own (B.model): only what it hides, where it stands and its extra colliders. */
 function modelOnly(B) {
   return {
-    key: B.key, name: B.name, model: B.model, nearDist: B.nearDist, ids: (B.at ?? []).map(idAt), parts: B.parts.map((p) => ({ id: idAt(p.at), ring: p.ring.map(r2) })),
-    center: B.center, radius: B.radius, origin: [0, 0, 0], pos: '', tri: [], facets: [], planes: [], windows: [], courses: [], dormers: [], colliders: portColliders(),
+    key: B.key, name: B.name, model: B.model, nearDist: B.nearDist, ids: B.ids ?? (B.at ?? []).map(idAt), parts: (B.parts ?? []).map((p) => ({ id: idAt(p.at), ring: p.ring.map(r2) })),
+    center: B.center, radius: B.radius, origin: [0, 0, 0], pos: '', tri: [], facets: [], planes: [], windows: [], courses: [], dormers: [], colliders: MODEL_COLLIDERS[B.model](),
     turrets: [], domes: [], balconies: [], chimneys: [], finials: [], ivy: [], spire: null, axis: 0, pavilions: [],
   };
 }
@@ -124,7 +127,7 @@ async function processBuilding(B) {
       x = t.corner[0] + t.dir[0] * t.r * 0.62; z = t.corner[1] + t.dir[1] * t.r * 0.62;
     }
     turrets.push({ x: r2(x), z: r2(z), r: t.r, yb: t.yb, yt: t.yt, apex: t.apex, roof: t.roof, corbel: !!t.corbel, windows: t.windows ?? 2,
-      g: r2(ground(x, z)) });
+      g: r2(ground(x, z)), ...(t.sides ? { sides: t.sides } : {}), ...(t.plain ? { plain: true } : {}), ...(t.lights ? { lights: t.lights } : {}), ...(t.mid ? { mid: t.mid } : {}) });
     if (t.replace) for (const tri of mine) if (Math.hypot(tri.c[0] - t.x, tri.c[2] - t.z) < t.replace && tri.c[1] > t.yb - 0.3) tri.drop = true;
   }
   let spire = null;
@@ -217,7 +220,18 @@ async function processBuilding(B) {
   if (rewound) console.log(B.key, 'rewound wall tris', rewound);
   const facets = wallFacets(wallTris, { cell: 0.25 }).filter((g) => g.area > 0.5);
   const facetOut = [];
-  const windows = [], courses = [], dormerSlots = [], ivy = [];
+  const windows = [], courses = [], dormerSlots = [], dormerPlan = [], ivy = [];
+  // a front read off photos (config `fronts`): the facet that runs from `from` to `to` → [front, u of `from`, ±1]
+  const frontOf = (g) => {
+    for (const f of B.fronts ?? []) {
+      const dx = f.to[0] - f.from[0], dz = f.to[1] - f.from[1], L = Math.hypot(dx, dz), uf = f.from[0] * g.tx + f.from[1] * g.tz, along = (dx * g.tx + dz * g.tz) / L;
+      const off = (p) => Math.abs(p[0] * g.nx + p[1] * g.nz - g.d);
+      if (Math.abs(along) < 0.99 || off(f.from) > 0.3 || off(f.to) > 0.3 || Math.min(g.u1, Math.max(uf, uf + along * L)) - Math.max(g.u0, Math.min(uf, uf + along * L)) < 0.7 * L) continue;
+      f.found = true;
+      return [f, uf, Math.sign(along)];
+    }
+    return null;
+  };
   facets.forEach((g, fi) => {
     for (const t of g.tris) t.facet = fi;
     // orientation: outward = open air in front, building behind (sampled along the facet)
@@ -256,17 +270,28 @@ async function processBuilding(B) {
     // window columns: runs of u where the reference row fits, evenly spaced bays
     const rowsAt = (u) => styleAt(B, ...g.point(u, 0, -0.5).filter((_, i) => i !== 1)).rows ?? [];
     const S0 = S;
-    if (S0.region === 'keep' && B.keep && g.u1 - g.u0 > 6) {
-      const K = B.keep, um = (g.u0 + g.u1) / 2;
-      if (freeRect(um - 1.6, um + 1.6, K.triplet.sill - 0.2, K.triplet.head + 0.3)) {
-        for (const du of [-0.95, 0, 0.95]) windows.push([fi, r2(um + du), K.triplet.sill, 0.62, r2(K.triplet.head - K.triplet.sill), 'arch', 8]);
+    const front = frontOf(g);
+    if (front) {
+      const [f, uf, dir] = front;
+      if (f.drop) { for (const t of g.tris) t.gone = true; return; }
+      for (const [u, sill, w, h, type, flags] of f.windows) windows.push([fi, r2(uf + dir * u), sill, w, r2(h), type, flags]);
+      for (const [p, q] of f.spans ? f.spans.map((v) => v.map((u) => uf + dir * u).sort((c, d) => c - d)) : [[g.u0, g.u1]]) {
+        for (const y of f.courses) courses.push([fi, r2(p), r2(q), y, 0.28, 'course']);
+        if (f.eave) courses.push([fi, r2(p), r2(q), r2(g.y1), f.eave, 'eave']);
+        if (f.frieze) courses.push([fi, r2(p), r2(q), f.frieze, 0.75, 'frieze'], [fi, r2(p), r2(q), r2(g.y1), 0.2, 'eave']); // corbel table, coping of the parapet
       }
-      K.windows.forEach((y, k) => {
-        const u = um + (k % 2 ? 1.3 : -1.1) * (fi % 2 ? 1 : -1);
-        if (freeRect(u - 0.6, u + 0.6, y - 0.3, y + 1.3)) windows.push([fi, r2(u), y, 0.55, 0.95, 'slit', 0]);
-      });
+      for (const [u, foot, w, h, style, win, set] of f.dormers ?? []) dormerPlan.push({ fi, g, u: uf + dir * u, foot, w, h, style, win, set });
+      return;
+    }
+    if (S0.region === 'keep' && B.keep && g.u1 - g.u0 > 6) {
+      const K = B.keep;
+      const face = Object.entries({ N: [0, -1], S: [0, 1], W: [-1, 0], E: [1, 0] }).find(([, n]) => g.nx * n[0] + g.nz * n[1] > 0.9)?.[0];
+      // (seen from outside, the tangent (-nz, nx) runs to the left)
+      for (const [s, sill, w, h, type] of K.faces[face] ?? []) {
+        const u = g.u1 - (g.u1 - g.u0) * s;
+        if (freeRect(u - w / 2 - 0.1, u + w / 2 + 0.1, sill - 0.2, sill + h + 0.1)) windows.push([fi, r2(u), sill, w, h, type, 0]);
+      }
       courses.push([fi, r2(g.u0), r2(g.u1), r2(g.y1), 0.7, 'machi']);
-      courses.push([fi, r2(g.u0), r2(g.u1), r2(K.triplet.sill - 0.05), 0.22, 'course']);
       for (const iv of B.ivy ?? []) {
         const want = { N: [0, -1], S: [0, 1], W: [-1, 0], E: [1, 0] }[iv.face];
         if (g.nx * want[0] + g.nz * want[1] < 0.9) continue;
@@ -437,6 +462,7 @@ async function processBuilding(B) {
     const pIn = g.point(s.u, yt, -1.2);
     let best = null;
     for (const [pi, P] of planeOut.entries()) {
+      if (frontOf(g)) break;
       if ((P.kind !== 'tile' && P.kind !== 'slate') || P.slope < S.dormer.minSlope) continue;
       if (P.fall[0] * g.nx + P.fall[1] * g.nz < 0.9) continue; // falls toward this facet
       if (Math.abs(P.yE - yt) > 0.9 && ![B.mansard ?? []].flat().some((M) => Math.abs(P.yE - M.base) < 0.3)) continue;
@@ -455,6 +481,16 @@ async function processBuilding(B) {
     const M = [B.mansard ?? []].flat().find((q) => Math.abs(best.P.yE - q.base) < 0.3) ?? (B.mansard && !Array.isArray(B.mansard) ? B.mansard : null);
     dormers.push([s.fi, r2(s.u), r2(M ? M.base : yt), r2(S.dormer.w), r2(h), best.pi, S.dormer.style, r2(S.dormer.win)]);
   }
+
+  // dormers read off the photos: on the roof plane that covers the place 1.2 m behind the wall
+  for (const { fi, g, u, foot, w, h, style, win, set } of dormerPlan) {
+    const q = g.point(u, 0, -1.2);
+    const hit = planeOut.map((P, pi) => [P, pi]).filter(([P, pi]) => P.kind === 'tile' && P.slope > 30 && P.fall[0] * g.nx + P.fall[1] * g.nz > 0.9 && planes[pi].tris.some((t) => topAt([t], q[0], q[2]) !== null));
+    if (!hit.length) throw new Error(`${B.key}: no roof behind the dormer at ${u.toFixed(1)} of wall ${fi}`);
+    dormers.push([fi, r2(u), foot, w, h, hit[0][1], style, win, ...(set ? [set] : [])]);
+  }
+  for (const f of B.fronts ?? []) if (!f.found) throw new Error(`${B.key}: no wall for the front ${f.name}`);
+  shell = shell.filter((t) => !t.gone);
 
   // ---------------------------------------------------------------- finials on roof apexes (local maxima)
   const finials = [];
@@ -490,14 +526,15 @@ async function processBuilding(B) {
   const extra = {};
   if (B.keep) {
     const k = B.keep;
-    extra.keep = { ...k, g: r2(Math.min(ground(k.box[0], k.box[1]), ground(k.box[2], k.box[3]), ground(k.box[0], k.box[3]), ground(k.box[2], k.box[1]))) };
+    extra.keep = { box: k.box, top: k.top, g: r2(Math.min(ground(k.box[0], k.box[1]), ground(k.box[2], k.box[3]), ground(k.box[0], k.box[3]), ground(k.box[2], k.box[1]))) };
   }
   if (B.clock) extra.clock = B.clock;
+  if (B.kicks) extra.kicks = B.kicks;
   const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
   return {
     key: B.key, name: B.name, ...(B.nearDist ? { nearDist: B.nearDist } : {}), ids: [...new Set([...B.ids, ...taken])], parts: (B.parts ?? []).map((p) => ({ id: p.id, ring: p.ring.map(r2) })), center: [r2(cx), r2(cz)], radius: r2(Math.hypot(x1 - x0, z1 - z0) / 2),
     origin: o, pos: encodePos(pos), tri, facets: facetOut, planes: planeOut.map(encodePlane), windows, courses, dormers,
-    colliders: B.colliders ?? [], turrets, domes, balconies, chimneys: (B.chimneys ?? []).map((c) => ({ ...c, g: r2(topAt(shell.filter((t) => !t.wall), c.x, c.z) ?? ground(c.x, c.z)) })),
+    colliders: B.key === 'chateau' ? chateauColliders() : B.colliders ?? [], turrets, domes, balconies, chimneys: (B.chimneys ?? []).map((c) => ({ ...c, g: r2(topAt(shell.filter((t) => !t.wall), c.x, c.z) ?? ground(c.x, c.z)) })),
     finials: finials.filter((f) => !(spire && B.spire && inBox(B.spire.box, f[0], f[2]))), ivy, spire, axis: B.axis ?? 0, pavilions: B.pavilions ?? [], ...extra,
   };
 }

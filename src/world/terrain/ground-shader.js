@@ -23,7 +23,7 @@
 // Cost: zero extra draw calls; 3 extra map taps + noise, ≤ ~14 array taps near the camera only.
 // 'low' quality drops the near-field detail and bump.
 
-import { PAINT_GLSL } from './cover.js';
+import { PAINT_GLSL, WARM_ASPHALT } from './cover.js';
 import { at as archAt, HOLES as ARCH_HOLES } from '../underpass/plan.js';
 import { HOLES as PARKING_HOLES } from '../riponne/parking.js';
 import { uploadTexture } from '../../core/upload.js';
@@ -213,7 +213,8 @@ uniform sampler2D uCls;          // 2 m texels: G pitch index + 1 (/255), B pitc
 uniform vec4 uClsRect;           // x0, z0, width, height (m)
 uniform float uClsOn;
 #define RING_HALF 12.0
-uniform highp sampler2D uPitch;  // 2 texels per pitch: (cx, cz, cos a, sin a), (half length, half width, type, marks)
+uniform highp sampler2D uPitch;  // 6 texels per pitch (pitchTexels): (cx, cz, cos a, sin a), (half length, half width, type, marks), colour and 1 for a disc,
+                                 // colour outside the lines of a tennis court, the lines' box (du, dv, half length, half width), colour of the lines
 // anti-aliased line of width w (m) at signed distance d, coverage-preserving when w < pixel footprint
 float gLn(float d, float w, float pw) {
   float e = max(w, pw);
@@ -222,62 +223,73 @@ float gLn(float d, float w, float pw) {
 // Pitch k at p: rgb = linear surface colour, a = coverage (0 outside). Markings drawn in white.
 vec4 gPitch(float k, vec2 p, float pw) {
   int ik = int(k + 0.5) - 1;
-  vec4 f0 = texelFetch(uPitch, ivec2(ik * 2, 0), 0), f1 = texelFetch(uPitch, ivec2(ik * 2 + 1, 0), 0);
+  vec4 f0 = texelFetch(uPitch, ivec2(ik * 6, 0), 0), f1 = texelFetch(uPitch, ivec2(ik * 6 + 1, 0), 0), f2 = texelFetch(uPitch, ivec2(ik * 6 + 2, 0), 0);
   vec2 d = p - f0.xy;
   float u = dot(d, f0.zw), v = dot(d, vec2(-f0.w, f0.z));
   float hl = f1.x, hw = f1.y, au = abs(u), av = abs(v);
   int typ = int(f1.z + 0.5), mk = int(f1.w + 0.5);
   bool ring = mk == 4 && hw >= RING_HALF;    // (narrower: a straight for sprints, all of it lanes)
   float edge = ring ? hw - (au <= hl - hw ? av : length(vec2(au - (hl - hw), v)))
-                       : min(hl - au, hw - av);
+                       : f2.w > 0.5 ? hl - length(vec2(u, v)) : min(hl - au, hw - av);
   float cov = smoothstep(-pw, pw, edge);
   if (cov <= 0.0) return vec4(0.0);
-  vec3 col;
-  float n = gN(p * 0.7);
-  if (typ == 0) col = vec3(0.060, 0.150, 0.030) * (0.92 + 0.16 * step(0.5, fract(u / 10.0)) * gAA(0.1, pw) + 0.1 * n);
-  else if (typ == 1) col = vec3(0.040, 0.130, 0.035) * (0.95 + 0.08 * step(0.5, fract(u / 10.0)) + 0.05 * n);
-  else if (typ == 2) col = vec3(0.290, 0.065, 0.040) * (0.94 + 0.12 * n);
-  else if (typ == 3) col = vec3(0.420, 0.150, 0.060) * (0.90 + 0.20 * n);
-  else if (typ == 4) col = vec3(0.060, 0.140, 0.100) * (0.95 + 0.10 * n);
-  else if (typ == 5) col = vec3(0.090, 0.090, 0.088) * (0.92 + 0.16 * n);
-  else if (typ == 6) col = vec3(0.480, 0.400, 0.280) * (0.90 + 0.20 * n);
-  else col = vec3(0.300, 0.260, 0.200) * (0.85 + 0.30 * n);
+  // (w19) its own colour, measured in the sun (pipeline/ground/pitch_colours.py); the kind gives only the pattern, which is 1 in the middle
+  float n = gN(p * 0.7) - 0.5, mow = typ < 2 ? (step(0.5, fract(u / 10.0)) - 0.5) * gAA(0.1, pw) : 0.0, grain = 1.0;
+  if (typ == 0) grain += 0.16 * mow + 0.10 * n;
+  else if (typ == 1) grain += 0.08 * mow + 0.05 * n;
+  else if (typ == 2 || typ == 4) grain += 0.11 * n;
+  else if (typ == 5) grain += 0.14 * n;
+  else if (typ == 7) grain += 0.26 * n;
+  else grain += 0.18 * n;
+  vec3 col = f2.rgb * grain;
   float ln = 0.0, w = 0.08;
+  if (mk > 0 && !ring) { // from here on in the box of the lines
+    vec4 bx = texelFetch(uPitch, ivec2(ik * 6 + 4, 0), 0);
+    u -= bx.x; v -= bx.y; au = abs(u); av = abs(v); hl = bx.z; hw = bx.w;
+  }
   if (mk == 4 && !ring) {
     float lanes = max(1.0, floor(2.0 * hw / 1.22 + 0.2)), lw = 2.0 * hw / lanes;
-    ln = gLn((fract((v + hw) / lw + 0.5) - 0.5) * lw, 0.05, pw);
+    ln = gLn((fract((v + hw) / lw + 0.5) - 0.5) * lw, 0.05, pw) * step(av, hw + 0.05);
   } else if (mk == 4) {
     // running track: tartan ring (8 lanes of 1.22 m), natural-grass infield
     float r = hw - edge, tw = min(9.76, hw * 0.45);
     if (edge > tw) col = vec3(0.060, 0.150, 0.030) * (0.95 + 0.1 * n);
     else ln = gLn((fract(edge / 1.22 + 0.5) - 0.5) * 1.22, 0.05, pw);
   } else if (mk > 0) {
-    ln = max(gLn(au - (hl - 0.06), w, pw) * step(av, hw), gLn(av - (hw - 0.06), w, pw) * step(au, hl));
+    if (mk != 7) ln = max(gLn(au - (hl - 0.06), w, pw) * step(av, hw), gLn(av - (hw - 0.06), w, pw) * step(au, hl));
     if (mk == 1) { // soccer
       float sc = clamp(hw / 34.0, 0.3, 1.0);
       ln = max(ln, gLn(u, 0.12, pw));
       ln = max(ln, gLn(length(vec2(u, v)) - 9.15 * sc, 0.12, pw));
       float pa = hl - 16.5 * sc, pb = 20.16 * sc, ga = hl - 5.5 * sc, gb = 9.16 * sc;
       ln = max(ln, max(gLn(au - pa, 0.12, pw) * step(av, pb), gLn(av - pb, 0.12, pw) * step(pa, au)));
-      ln = max(ln, max(gLn(au - ga, 0.12, pw) * step(av, gb), gLn(av - gb, 0.12, pw) * step(ga, au)));
+      if (hw > 20.0) ln = max(ln, max(gLn(au - ga, 0.12, pw) * step(av, gb), gLn(av - gb, 0.12, pw) * step(ga, au)));   // (no goal area on a small one)
+      ln *= step(au, hl) * step(av, hw);
     } else if (mk == 2) { // tennis: doubles court centred in the polygon
-      float HL = min(hl - 0.1, 11.885), HW = min(hw - 0.1, 5.485), SW = HW * 0.75;
+      float HL = min(hl, 11.885), HW = min(hw, 5.485), SW = HW * 0.75;
+      col = mix(col, texelFetch(uPitch, ivec2(ik * 6 + 3, 0), 0).rgb * grain, smoothstep(-pw, pw, max(au - HL, av - HW) - 0.03));   // the ground outside its lines
       ln = gLn(au - HL, 0.06, pw) * step(av, HW) + gLn(av - HW, 0.05, pw) * step(au, HL);
       ln = max(ln, gLn(av - SW, 0.05, pw) * step(au, HL));
       ln = max(ln, gLn(au - 6.40, 0.05, pw) * step(av, SW));
       ln = max(ln, gLn(v, 0.05, pw) * step(au, 6.40));
-      col = mix(col, vec3(0.03), gLn(u, 0.12, pw) * step(av, HW + 0.9)); // net shadow line
-    } else { // basketball / multi
-      float HL = hl - 0.06;
-      ln = max(ln, max(gLn(u, 0.05, pw), gLn(length(vec2(u, v)) - 1.8, 0.05, pw)));
-      if (mk == 3) {
-        ln = max(ln, max(gLn(au - (HL - 5.8), 0.05, pw) * step(av, 2.45), gLn(av - 2.45, 0.05, pw) * step(HL - 5.8, au)));
-        float b = length(vec2(au - (HL - 1.575), v));
-        ln = max(ln, gLn(b - 6.75, 0.05, pw) * step(au, HL - 1.575 + 0.01) + gLn(av - 6.6, 0.05, pw) * step(HL - 1.575, au) * 0.0);
-      }
+    } else if (mk == 5) { // handball: the line 6 m round a goal 3 m wide, the halfway line
+      float gd = length(vec2(hl - au, max(av - 1.5, 0.0)));
+      ln = max(ln, max(gLn(gd - 6.0, 0.06, pw) * step(au, hl), gLn(u, 0.06, pw) * step(av, hw)));
+    } else if (mk == 6) { // padel: service lines 6.95 m from the net and the line between them; the walls are the edge
+      ln = max(gLn(au - 6.95, 0.05, pw), gLn(v, 0.05, pw) * step(au, 7.15));
+    } else if (mk == 7) {
+      ln = gLn(u, 0.10, pw) * step(av, hw);
+    } else if (mk == 8) {
+      ln = max(ln, max(gLn(u, 0.08, pw) * step(av, hw), gLn(v, 0.08, pw) * step(au, hl)));
+    } else { // basketball
+      float HL = hl - 0.06, kd = min(5.8, hl * 0.45);
+      ln = max(ln, max(gLn(u, 0.05, pw) * step(av, hw), gLn(length(vec2(u, v)) - 1.8, 0.05, pw)));
+      ln = max(ln, max(gLn(au - (HL - kd), 0.05, pw) * step(av, 2.45), gLn(av - 2.45, 0.05, pw) * step(HL - kd, au)) * step(au, hl));
+      float b = length(vec2(au - (HL - 1.575), v));
+      if (hl > 9.0) ln = max(ln, gLn(b - 6.75, 0.05, pw) * step(au, HL - 1.575 + 0.01) * step(av, hw));
     }
   }
-  col = mix(col, vec3(0.72, 0.72, 0.70), clamp(ln, 0.0, 1.0));
+  if (ln > 0.0) col = mix(col, texelFetch(uPitch, ivec2(ik * 6 + 5, 0), 0).rgb, clamp(ln, 0.0, 1.0));
   return vec4(col, cov);
 }
 #endif
@@ -367,7 +379,7 @@ float gRough = 1.0, gRoughK = 0.0;                   // PBR roughness + its weig
     // Away from the outlines (far off, or not loaded yet) the photo's class stays; ways, squares and areas are never lawn.
     // Sports pitches (slopes-25): nearest-texel pitch ids, painted below.
     vec2 pid = vec2(0.0); float pvK = 1.0, pvM = 0.0, pvB = 0.0, clsK = 0.0, vegS = veg;
-    float covPaint = 0.0; float covK = 0.0, covAsph = 0.0, covGrav = 0.0; vec3 covC = vec3(0.0);
+    float covPaint = 0.0, covWarm = 0.0; float covK = 0.0, covAsph = 0.0, covGrav = 0.0; vec3 covC = vec3(0.0);
     if (uClsOn > 0.5 && near > 0.0) {
       // round 3 (gare-w10-15, stfrancois-w10-10): ways, squares and areas (A) are never lawn or earth, even
       // where the photo has tree canopy over the street and the terrain shows through
@@ -411,8 +423,13 @@ float gRough = 1.0, gRoughK = 0.0;                   // PBR roughness + its weig
         vec4 paint = coverPaint(cs, pw);
         covPaint = covK * (1.0 - nat) * paint.a;
         covC = pow(mix(cs, paint.rgb, step(0.5, paint.a)), vec3(2.2));
-        float patchy = clamp(gLum(cb1) / max(gLum(cb2), 1e-3), 0.82, 1.18) * clamp(gLum(c) / max(gLum(cb1), 1e-3), 0.88, 1.12);
-        c = mix(c, covC * mix(patchy, 1.0, covPaint), mix(0.82, 1.0, covPaint) * covK);
+        // (w20) its own colour was measured in the sun: where the photo is far below it, it shows a shadow of its own hour, and that one goes.
+        // On asphalt and paving only the soft light and dark of a few metres counts: closer to, the photo shows the cars that stood there
+        float own = max(gLum(covC), 1e-3), sun6 = gLum(cb1) / own, sun1 = gLum(c) / own;
+        float lit6 = smoothstep(0.5, 0.78, sun6), lit1 = lit6 * smoothstep(0.5, 0.78, sun1) * nat;
+        float patchy = mix(1.0, clamp(sun6, mix(0.88, 0.82, nat), mix(1.12, 1.18, nat)), lit6) * mix(1.0, clamp(sun1 / max(sun6, 1e-3), 0.88, 1.12), lit1);
+        covWarm = covK * covAsph * coverWarm(cs); covC = mix(covC, warmGround(cs, pw), covWarm); patchy = mix(patchy, 1.0, 0.75 * covWarm);
+        c = mix(c, covC * mix(patchy, 1.0, covPaint), mix(0.82, 1.0, max(max(covPaint, covWarm), 1.0 - lit1)) * covK);
       }
     }
     // orthophoto artefacts on paved ground (parked cars, people, smears): pixels that stand out from
@@ -421,10 +438,10 @@ float gRough = 1.0, gRoughK = 0.0;                   // PBR roughness + its weig
       vec3 ref = mix(cb1, cRef, 0.5);
       float dev = length(sqrt(max(c, 0.0)) - sqrt(max(ref, 0.0)));
       float blob = smoothstep(0.06, 0.18, dev) * pave * near;
-      c = mix(c, ref * clamp(gLum(c) / max(gLum(ref), 1e-3), 0.85, 1.1), blob * 0.75 * (1.0 - covPaint));
+      c = mix(c, ref * clamp(gLum(c) / max(gLum(ref), 1e-3), 0.85, 1.1), blob * 0.75 * (1.0 - covK));
       // w12 (gare-w11-18): on ways, squares and areas the photo's tree canopy and lawn tints are not the
       // paving's colour: desaturate there
-      c = mix(c, vec3(gLum(c)) * vec3(1.02, 1.0, 0.96), 0.85 * pvM * near * (1.0 - covPaint)); // (stfrancois-w12-14: 0.6 -> 0.85)
+      c = mix(c, vec3(gLum(c)) * vec3(1.02, 1.0, 0.96), 0.85 * pvM * near * (1.0 - covPaint) * (1.0 - covWarm)); // (stfrancois-w12-14: 0.6 -> 0.85)
       // w12 (slopes-w11-13, oldtown-w11-21): bright unpaved ground off the ways (rail verges, campus banks)
       // read as pale sand: pull it down to a grey-brown earth tone
       float pale = smoothstep(0.42, 0.58, lq) * (1.0 - pvM) * clsK * near * (1.0 - veg) * (1.0 - covK);
@@ -482,7 +499,7 @@ float gRough = 1.0, gRoughK = 0.0;                   // PBR roughness + its weig
           vec3 ratio = clamp(alb / max(mean, vec3(1e-3)), 0.2, 3.5);
           // natural layers also pull luminance halfway to the material's real albedo (the photo of a
           // lawn under/near trees is often canopy or shade, far darker than grass albedo 0.12–0.2)
-          float hue = L == 3 ? mix(uPbrHue[3], 0.22, covK) : uPbrHue[L];     // litter: the measured colour of the place counts
+          float hue = (L == 3 ? mix(uPbrHue[3], 0.22, covK) : uPbrHue[L]) * (1.0 - covWarm);     // litter: the measured colour of the place counts
           float Lb = mix(gLum(base), gLum(mean), 0.6 * hue);
           vec3 lc = mix(base * ratio * (Lb / max(gLum(base), 1e-3)), alb * (Lb / max(gLum(mean), 1e-3)), hue);
           nt.xy *= L == 0 ? 0.55 : 1.0;          // lawn: soften (no glitter at grazing angles)
@@ -641,6 +658,16 @@ float gRough = 1.0, gRoughK = 0.0;                   // PBR roughness + its weig
   float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
   c = mix(vec3(l), c, uSat);
   c = max(uPivot + (c - uPivot) * uContrast, 0.0);
+#ifdef TERR_NEAR
+  // (report 113) a drive of warm asphalt has the colour of its ways (roads/index.js), near and far: only its grain is the ground's
+  if (uCovWin.w > 0.5 && P.x > ${WARM_ASPHALT.box[0].toFixed(1)} && P.z > ${WARM_ASPHALT.box[1].toFixed(1)} && P.x < ${WARM_ASPHALT.box[2].toFixed(1)} && P.z < ${WARM_ASPHALT.box[3].toFixed(1)}) {
+    vec2 cq = (P.xz - uCovWin.xy) * uCovWin.z;
+    if (min(cq.x, cq.y) > 0.0 && max(cq.x, cq.y) < 1.0) {
+      vec3 cs = textureLod(uCovCol, cq, 0.0).rgb, w = warmGround(cs, length(dpx));
+      c = mix(c, w * mix(1.0, clamp(gLum(c) / gLum(w), 0.7, 1.15), 0.7 * near), coverWarm(cs));
+    }
+  }
+#endif
   float fade = 1.0 - smoothstep(25.0, 140.0, dist);
   if (fade > 0.0) {
     vec2 p = vTerrWorld.xz;
@@ -676,7 +703,8 @@ if (gNk > 0.0) normal = normalize(mix(normal, normalize(mat3(viewMatrix) * gNW) 
 // (w17) The ground may stand up to 3 cm over the paving laid on it (roads/drape.js). Further off the paving's own depth bias
 // hides that, in the 5 m before the camera dark or green triangles showed in paths. So the ground lies 7 cm further from the
 // eye than it is: in the depth buffer only, nothing moves on the screen. (Clip space z = A·z + B, w = −z; B = [3][2].)
-const BACK = 'gl_Position.z -= projectionMatrix[3][2] * 0.07 / (max(gl_Position.w, 0.5) + 0.07);';
+export const back = (m) => `gl_Position.z -= projectionMatrix[3][2] * ${m.toFixed(2)} / (max(gl_Position.w, 0.5) + ${m.toFixed(2)});`;
+const BACK = back(0.07);
 
 /**
  * Patch a MeshStandardMaterial for terrain. `uniforms` = shared uniform objects (grading + ground);
@@ -697,7 +725,7 @@ export function patchGroundMaterial(material, uniforms, { near = true } = {}) {
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n#ifdef TERR_NEAR\nroughnessFactor = mix(roughnessFactor, gRough, gRoughK);\n#endif`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${NORMAL}`);
   };
-  material.customProgramCacheKey = () => (near ? 'terrain-ground-v27-near' : 'terrain-ground-v27-far') + (material.userData?.holes ? '-holes' : '');
+  material.customProgramCacheKey = () => (near ? 'terrain-ground-v28-near' : 'terrain-ground-v28-far') + (material.userData?.holes ? '-holes' : '');
   return material;
 }
 
@@ -893,6 +921,16 @@ async function loadCover(ctx, uniforms) {
   return new GroundCover(ctx, uniforms, parseCover(buf), earcut);
 }
 
+const PITCH_TEXELS = 6;
+/** What gPitch() reads of every pitch, six texels each (see uPitch): its frame, size and kind, its measured colour, the one outside a tennis court's lines, where
+ *  its lines are and their colour. Colours are the photo's own values, as those of the ground cover. */
+export function pitchTexels(pitches) {
+  const out = new Float32Array(Math.max(pitches.length, 1) * PITCH_TEXELS * 4), lin = (c) => c.map((v) => (v / 255) ** 2.2), WHITE = [0.72, 0.72, 0.70];
+  pitches.forEach((p, k) => out.set([p.c[0], p.c[1], Math.cos(p.a), Math.sin(p.a), p.l, p.w, p.t, p.m, ...lin(p.k), p.r ? 1 : 0, ...lin(p.o ?? p.k), 0,
+    ...(p.q ?? [0, 0, p.l, p.w]), ...(p.i ? lin(p.i) : WHITE), 0], k * PITCH_TEXELS * 4));
+  return out;
+}
+
 /**
  * After `ready`: the outlines of what covers the ground (terrain/cover.bin.gz, cover.js) and, as one RGBA8 texture 1250 x 1500, the
  * paved mask (A) and the OSM pitches (terrain/pitches.json, ~5 KB; G pitch id + 1, B the pitch under it) with a float texture of
@@ -953,10 +991,9 @@ export async function loadGroundClasses(ctx, uniforms) {
     }
   } catch (err) { console.warn('[ground] no paved mask', err); }
   const pitches = (pj?.pitches ?? []).slice(0, 254);
-  const frames = new Float32Array(Math.max(pitches.length, 1) * 8);
+  const frames = pitchTexels(pitches);
   pitches.forEach((p, k) => {
     const ca = Math.cos(p.a), sa = Math.sin(p.a);
-    frames.set([p.c[0], p.c[1], ca, sa, p.l, p.w, p.t, p.m], k * 8);
     const r = Math.hypot(p.l, p.w) + 2;
     const i0 = Math.max(0, Math.floor((p.c[0] - r - x0) / res)), i1 = Math.min(cols - 1, Math.ceil((p.c[0] + r - x0) / res));
     const j0 = Math.max(0, Math.floor((p.c[1] - r - z0) / res)), j1 = Math.min(rows - 1, Math.ceil((p.c[1] + r - z0) / res));
@@ -973,7 +1010,7 @@ export async function loadGroundClasses(ctx, uniforms) {
   tex.magFilter = THREE.LinearFilter; tex.minFilter = THREE.LinearFilter; tex.generateMipmaps = false;
   tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
   tex.needsUpdate = true;
-  const ptex = new THREE.DataTexture(frames, Math.max(pitches.length, 1) * 2, 1, THREE.RGBAFormat, THREE.FloatType);
+  const ptex = new THREE.DataTexture(frames, PITCH_TEXELS * Math.max(pitches.length, 1), 1, THREE.RGBAFormat, THREE.FloatType);
   ptex.magFilter = ptex.minFilter = THREE.NearestFilter; ptex.generateMipmaps = false;
   ptex.needsUpdate = true;
   await uploadTexture(ctx.renderer, tex);

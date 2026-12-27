@@ -370,6 +370,7 @@ function setCamera(x, y, z, tx, ty, tz) {
     ctx.setState('debug');
   }
   camera.position.set(x, y, z);
+  if (camera.fov !== 60) { camera.fov = 60; camera.updateProjectionMatrix(); } // (the rider's eyes see wider: pictures would depend on the view one rides in)
   camera.lookAt(tx, ty, tz);
   ctx.focus.set(tx, ty, tz);
   camera.updateMatrixWorld();

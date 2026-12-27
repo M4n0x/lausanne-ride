@@ -6,7 +6,7 @@ funnel of ground four to six metres across in the paving (the way down to the ca
 `find()` looks for them in the half-metre survey: DEEP or more below the ground, up to MOST m2, no wider than SPAN one way, and all round them the
 ground lies on one plane. Left open are those under something the game builds (stairs, underpasses, metro), on a way that ends there or a drive, beside a
 wall placed by hand, and right at a house (fronts have rules of their own), unless a way leads over it. Written to shafts.json; surface.bare() answers with the plane, lay()
-puts it on the raw 2 m grid.
+puts it on the raw 2 m grid. `hand` in shafts.json: those the rule cannot tell (w20: between a street and the wall of the terrace beside it, under gratings; the laser sees through the bars).
 
   .venv/bin/python -W ignore pipeline/terrain/shafts.py        # finds them again (needs the surveys; about half a minute)"""
 import json
@@ -29,7 +29,8 @@ def known():
     """(boxes [n, 4], planes [n, 5]: x, z, level, slope along x, along z; the shafts of every 10 m cell)"""
     global _known
     if _known is None:
-        s = json.load(open(FILE))['shafts'] if os.path.exists(FILE) else []
+        s = json.load(open(FILE)) if os.path.exists(FILE) else {}
+        s = s.get('shafts', []) + s.get('hand', [])
         at = {}
         for n, q in enumerate(s):
             for i in range(int(q[0] // CELL), int(q[2] // CELL) + 1):
@@ -152,5 +153,6 @@ def find():
 if __name__ == '__main__':
     sys.path[:0] = [HERE]
     out, why = find()
-    json.dump(dict(source='swissALTI3D 2021, swissSURFACE3D 2025 (c) swisstopo: [x0, z0, x1, z1, x, z, level there, slope along x, along z]', shafts=out), open(FILE, 'w'), separators=(',', ':'))
+    hand = json.load(open(FILE)).get('hand', []) if os.path.exists(FILE) else []
+    json.dump(dict(source='swissALTI3D 2021, swissSURFACE3D 2025 (c) swisstopo: [x0, z0, x1, z1, x, z, level there, slope along x, along z]', shafts=out, hand=hand), open(FILE, 'w'), separators=(',', ':'))
     print(len(out), 'shafts closed;', why)

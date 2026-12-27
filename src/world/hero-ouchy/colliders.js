@@ -1,9 +1,9 @@
 // hero-ouchy colliders (Node-safe: no three.js, no DOM). Owner: hero-ouchy agent.
 // The generic footprint colliders of the replaced buildings stay (ARCHITECTURE §5.6). This layer adds only what
-// stands outside a footprint at rider height: the raised glass veranda (terrace wall + hedge + glazing) along the
-// west façade of the Château d'Ouchy. Turrets, cornices, balconies and hood moulds are ≥ 3 m up.
+// stands outside a footprint at rider height: glass verandas (`pavilions`) and the rings in `colliders`, such as the entrance of the
+// Château d'Ouchy (chateau.js). Turrets, cornices, balconies and hood moulds are ≥ 3 m up.
 // Buildings without a footprint collider (Beau-Rivage, id 2610: the buildings pipeline dropped it) get their
-// outline from the data (`colliders`), so the bike cannot ride into the hotel.
+// outline from the data too (`colliders`), so the bike cannot ride into the hotel.
 export const DATA_FILE = 'hero-ouchy/ouchy.json';
 
 /** Veranda collider ring [x0, z0, x1, z1, …]: the pavilion corners pushed 0.9 m out (terrace wall + hedge). */

@@ -44,6 +44,23 @@ def cheeks():
         return [LineString(np.reshape(q['p'], (-1, 2))).buffer(q['w'] / 2 + CHEEK, cap_style='flat', join_style='mitre') for q in json.load(f)['flights'] if q.get('fixed')]
 
 
+STUB = 0.4         # m
+
+
+def without_stubs(p, pits, tree):
+    """p ([x, z, foot, top] in a row) without a last leg of a hand's length that turns round a corner at the opening of a stair: what is left where a wall was cut or
+    moved off the steps (the line turned back on itself by 0.3 m beside the stairs of Chauderon)."""
+    P = np.array(p, float).reshape(-1, 4)
+    for _ in (0, 1):
+        while len(P) > 2:
+            u, v = P[1, :2] - P[0, :2], P[2, :2] - P[1, :2]
+            if np.hypot(*u) >= STUB or u @ v >= 0.5 * np.hypot(*u) * np.hypot(*v) or not any(pits[i].distance(Point(P[0, :2])) < 0.6 for i in tree.query(Point(P[0, :2]).buffer(0.6))):
+                break
+            P = P[1:]
+        P = P[::-1]
+    return p if len(P) * 4 == len(p) else [round(float(v), 2) for v in P.ravel()]
+
+
 def found(w):
     """a wall of a rule, none mapped, measured or placed by hand"""
     return w.get('id') is None or str(w['id']).startswith(('street-', 'cliff'))
@@ -84,4 +101,4 @@ def clear(d):
                 v['b'] = max(w['b'])
             (walls if k == 0 else more).append(v)
     print(f'{cut} walls cut or taken out where stairs lie, {len(more)} parted')
-    return {**d, 'gone': sorted(at + gone), 'walls': walls + more}
+    return {**d, 'gone': sorted(at + gone), 'walls': [w if w['k'] in ('portal', 'barrel') else {**w, 'p': without_stubs(w['p'], pits, tree)} for w in walls + more]}

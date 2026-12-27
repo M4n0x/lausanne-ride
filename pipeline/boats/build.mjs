@@ -40,7 +40,7 @@ function makeBoat({ x, z, heading, len, beam, motor, blueCover, area, sailing = 
   const r5 = rnd(x, z, 5), r6 = rnd(x, z, 6);
   const mast = 0.86 + 0.28 * r5;
   let finish = hull === 9 ? FINISH.WOOD_HULL | FINISH.TEAK_DECK : 0;
-  if (r6 < (motor ? 0.35 : 0.22)) finish |= FINISH.TEAK_DECK;
+  if (r6 < 0.07) finish |= FINISH.TEAK_DECK;      // (aerial photo of 2023: about one deck in fifteen is wood, all others are white)
   let bits = BITS.HULL | BITS.FENDERS | BITS.LINES;
   if (motor) {
     bits |= BITS.MOTOR;

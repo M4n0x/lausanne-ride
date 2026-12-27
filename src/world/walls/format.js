@@ -53,18 +53,19 @@ export function railPieces(w) {
   return out;
 }
 
+/** The number that picks a wall's stone, stains and ivy: from its name (one without: from its place, to 6 m). It was its place in the list before, and with every
+ *  wall more or less all later ones in the city changed between bare and green (w19). */
+export function numberOf(w) {
+  let h = 2166136261;
+  for (const c of w.id != null ? String(w.id) : `${Math.round(w.p[0] / 6)},${Math.round(w.p[1] / 6)}`) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  return (h >>> 0) % 9973;
+}
+
 /** → [{ kind, side, pts: [{x, z, yb, yt, nx, nz}], open }] — n = unit normal towards the low side. */
 export function parseWalls(json) {
   json = unpackWalls(json);
-  const out = [], gone = json?.gone ?? [];
-  // no: the number that picks a wall's stone, stains and ivy: its place among the walls drawn with its material. `gone` =
-  // [place in the list, material] of walls taken out after the build (build.py --wells): they keep their number, or
-  // every later wall in the city would change its look.
-  const no = [0, 0];
-  let raw = -1;
+  const out = [];
   for (const w of json?.walls ?? []) {
-    raw++;
-    for (let g; (g = gone.find((q) => q[0] === raw)); raw++) no[g[1] === 1 ? 1 : 0]++;
     const p = w.p, n = p.length / 4;
     const pts = [];
     for (let k = 0; k < n; k++) {
@@ -80,7 +81,7 @@ export function parseWalls(json) {
       pts[k].nx = (-dz / L) * w.s; pts[k].nz = (dx / L) * w.s; // right of the direction × side
     }
     const mat = w.g ? 1 : w.m ?? (w.k === 'portal' ? 1 : 0);
-    out.push({ no: w.g ? -1 : no[mat === 1 ? 1 : 0]++, id: w.id ?? null, kind: w.k, side: w.s, pts, open: w.open || null, mat, depth: w.d || 0, y0: w.y0 ?? null, thru: !!w.thru, hero: !!w.h, railed: !!w.par, rail: w.r ?? 0, into: w.into ?? null, guard: !!w.nt, hidden: !!w.g, flush: !!w.u, spans: !!w.o, room: w.o === 2, ease: w.x ?? null });
+    out.push({ no: w.g ? -1 : numberOf(w), id: w.id ?? null, kind: w.k, side: w.s, pts, open: w.open || null, mat, depth: w.d || 0, y0: w.y0 ?? null, thru: !!w.thru, hero: !!w.h, railed: !!w.par, rail: w.r ?? 0, into: w.into ?? null, guard: !!w.nt, hidden: !!w.g, flush: !!w.u, spans: !!w.o, room: w.o === 2, ease: w.x ?? null });
   }
   return out;
 }

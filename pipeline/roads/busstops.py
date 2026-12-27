@@ -16,6 +16,7 @@ import urllib.parse
 import urllib.request
 
 sys.path.insert(0, os.path.dirname(__file__))
+import older  # noqa: E402
 from common import BOUNDS, OUT, ROOT, to_local  # noqa: E402
 
 RAW = os.path.join(ROOT, 'data-raw', 'roads-real', 'busstops.osm.json')
@@ -53,7 +54,7 @@ def fetch():
 
 def main():
     data = fetch()
-    nodes = {e['id']: e for e in data['elements'] if e['type'] == 'node'}
+    nodes = {e['id']: e for e in older.nodes(data['elements']) if e['type'] == 'node'}
     lons = [e['lon'] for e in nodes.values()]
     lats = [e['lat'] for e in nodes.values()]
     xs, zs = to_local(lons, lats)

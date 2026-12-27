@@ -23,7 +23,7 @@ import { heightFile } from './heightfield.js';
 /** Files loaded through `assets` (deduped by its cache), per layer/collider name. */
 const ASSET_FILES_1 = {
   roads: ['roads/render.json', 'roads/bridges.json'],
-  trees: ['trees/trees.bin.gz'],
+  trees: ['trees/trees.bin.gz', 'trees/pits.bin.gz'],
   buildings: ['buildings/roofways.json'], // colliders, after footprints (tiny: saves a round trip at the end)
   docks: ['docks/docks.json'],
   props: ['props/props.json'],

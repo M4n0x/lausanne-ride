@@ -2,6 +2,8 @@
 
 What covers the ground, as clean outlines. `cover.bin.gz` (measured, committed) is the result; the game paints it round the camera
 (`src/world/terrain/cover.js`), the ground shader and the blades of grass read that picture.
+The colours were measured in the sun (`relight.py`). Of the photo itself the shader keeps only what is lighter or darker over a few metres in the sun (on lawns also small
+worn spots): where the photo lies in the shade of its own hour, or shows a parked car, the piece has its plain colour. Bare places of the picture are grey-brown, not black.
 
 ```sh
 node pipeline/cover/install.mjs      # every rebuild: cover.bin.gz -> public/data/terrain/, data-raw/grass/cover.bin (before the grass step)
@@ -45,12 +47,21 @@ as the street right across the gap at one only (Chemin de la Source, 8 m; checke
 
 `rhodanie.json`: the two clipped hedges along the Chemin des Pêcheurs, beside the park and ride of Ouchy and the gravel works (report 110); hedges only.
 
+`savoy.json`: the drive of the Hôtel Royal Savoy in its own warm grey, from the kerb of the street to the house, its flush stone lines, the paving before the lift, two clipped hedges and a few shrubs (report 113); same fields as `cite.json`.
+
+`olympic.json`: the park of the Olympic Museum (report 122): forecourt, landings of the steps, the places of the statues beside the long stairs, the terrace of the canal, the lawns
+between them; same fields as `cite.json`. Slabs, pools and columns on it: `src/world/hero-lakeside/olympic-court.js`.
+
+`roundabouts.json`: lawns, beds and gravel on the islands of the roundabouts, with their flowers (`shrubs`, kinds 4 to 6 of `garden.py`). The outlines of the islands themselves: `pipeline/roads/roundabouts.json`.
+
 `cite.json`: the garden of the Vieux-Lausanne below the cathedral (bar Les Jardins, report 83): gravel, four beds with box edging, shrubs; same fields as
 `theatre.json` (a fifth value of a shrub: its kind, 1 = in flower). Its pool, hut and tables are in `pipeline/signs/venues.json`.
 
 `painted.json`: ground painted in a colour of its own (the terrace with the round seats beside the stairs to the Place de l'Europe).
 
 `riponne.json`: the Place de la Riponne since summer 2025: the painting "Affleurer" (bands and circles), gravel, the garden behind the paling. Traced on street photos of 30 January 2026 laid flat; `guess: 1` marks what no photo shows. The first piece paves over the lawns and hedges of 2023; `pipeline/roads/build_roads.py` lays the slabs there and `src/world/roads/index.js` paints them from the cover picture.
+
+`railBeds` in `install.mjs` lays gravel in the tone of the ballast under the tracks of the railway (2.7 m to both sides of an axis), below all that is drawn by hand.
 
 `theatre.json` holds the gardens along the Avenue du Théâtre, drawn by hand on the photo: outlines (`drawn.mjs` cuts them at the 125 m squares and puts
 them on top of the measured ones, the last piece on a spot wins), bushes (x, z, height, width) and clipped hedges (`garden.py`). The heights of the

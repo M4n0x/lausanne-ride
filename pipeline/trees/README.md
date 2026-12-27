@@ -6,10 +6,10 @@ sh pipeline/trees/fetch_cc0.sh               # CC0 leaf scans (ambientCG) and ba
 .venv/bin/python pipeline/trees/textures.py  # leaf atlas -> public/data/materials/trees-foliage
 .venv/bin/python pipeline/trees/barks.py     # six barks -> public/data/materials/trees-bark
 .venv/bin/python pipeline/trees/extract.py   # OSM species hints -> data-raw/trees/local.json
-.venv/bin/python pipeline/trees/green.py     # lawn seen in the orthophoto -> green.bin
 node pipeline/trees/build.mjs                # measured.json.gz -> public/data/trees/trees.bin.gz
 node pipeline/trees/bushes.mjs               # bushes.json.gz -> public/data/grass/bushes.bin.gz (after trees and grass)
-node --test test/trees.test.js
+node pipeline/trees/pits.mjs                 # the openings in the paving round the trunks -> public/data/trees/pits.bin.gz (last: after props, docks and guards.mjs)
+node --test test/trees.test.js test/pits.test.js
 ```
 
 ## Measured in the laser points (w19)
@@ -47,6 +47,8 @@ Also removed: trunks within 3 m of open metro/tram track, 3.3 m of rail axes, on
 stop poles and traffic lights (`exclusions.mjs`). Re-run `build.mjs` when metro, rail or props data change.
 
 Mapped trees too small for the canopy model, and the replanted Esplanade du Flon, use the YOUNG form (small, open crown).
+`planted.json` lists young trees that no source has yet, found on a photo and placed by hand (`why`, `x`, `z`): `build.mjs` plants them in the same form.
+Chance (the kind of a broadleaved tree nobody mapped, the shape of every tree) hangs on the place of the tree: one put in or taken out by hand leaves all the others as they are.
 All Overture building polygons are masked out of the canopy model (green and copper roofs read as trees).
 
 Trunks also keep 0.6 m of air to roof edges, awnings and street lamps, stay out of fountain basins and off the forecourt of
@@ -61,3 +63,13 @@ strip between two roads stays there. A trunk moved up over a wall keeps its top 
 w19, plants on the street: `bushes.mjs` weighs every bush against what the roads layer really draws (`data-raw/grass/paved.bin`: streets, pavements, paths, squares), its middle line never on it
 and at most a fifth of its outline. `bare.bin.gz` (`bare.py`, from the laser) says where beds and hedges of the map run on over bare ground (walls, ballast, slabs, lawn): no shrub and no hedge
 there (`bushes.mjs`, `../grass/build_mask.py`). Trees keep their measured places, also on a pavement. Order: `../grass/paved.mjs`, `../grass/build_mask.py`, `build.mjs`, `bushes.mjs`.
+A bush's foot stands on soft ground: at most a tenth of its outline on hard ground, never its middle, and its outermost leaves (0.3 m past the outline) not in a house front. It moves or gets narrower first.
+
+w19, tree pits (`pits.mjs`, drawn by `src/world/trees/pits.js`): 5,093 of the 5,340 trunks on drawn asphalt, slabs or setts stand in a pit of 0.6 to 2 m, turned with the kerb (else the way or
+the house front), clear of kerb, carriageway, paint, houses, walls, stairs, doors, docks, posts and covers; without room it gets smaller, under 0.6 m there is none. One street has one size, filling
+and edging: earth or fine gravel between granite setts or flat steel; on slabs and setts an iron grate. Guessed: which street has which (drawn by lot from its name), and the sizes. Free photos of
+Lausanne show no pit close enough to measure. The file belongs to one `trees.bin.gz` (it carries a mark of their places): after `build.mjs` run `pits.mjs`, or no pit is drawn.
+Before that, 3,500 trees had round grates or pits, also in soft ground; the streets are pulled towards the eye and covered many of them, wholly or in part.
+
+w19, stems (`stems.mjs`): no stem goes through the slab of a bridge, a wall, a fence or a railing. `build.mjs` puts it beside (43 moved, at most 1.6 m), else it goes; `../props/guards.mjs` keeps its railings
+off the trunks. 26 trunks stand on the asphalt of a rounded street corner (`pits.mjs --lanes` lists them): the photo shows only their crowns and the laser no stem, so they were not moved and have no pit.

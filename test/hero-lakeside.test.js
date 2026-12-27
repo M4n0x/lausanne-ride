@@ -33,7 +33,7 @@ const byKey = Object.fromEntries(built.sites.map((s) => [s.site.key, s]));
 test('data: six sites, small file, hidden ids exist in the footprints', () => {
   assert.deepEqual(data.sites.map((s) => s.key).sort(), ['anglaise', 'haldimand', 'mcba', 'mudac', 'museum', 'thai']);
   assert.ok(fs.statSync(pub(DATA_FILE)).size < 100_000);
-  assert.deepEqual(built.ids.sort((a, b) => a - b), [1216, 1760, 2540, 2723, 2752, 2778]);
+  assert.deepEqual(built.ids.sort((a, b) => a - b), [1216, 1760, 2540, 2640, 2723, 2752, 2778]);
   for (const id of built.ids) assert.ok(footprints.some((f) => f.id === id), `footprint ${id} missing`);
   for (const s of data.sites) assert.ok(Number.isFinite(s.center[0]) && s.radius > 0 && s.nearDist > 50, s.key);
 });
@@ -98,7 +98,7 @@ test('PBR sets exist with source.json and CC0 / own-work licence', () => {
 
 test('colliders: columns, cauldron, stele, church plan and buttresses; registered through the world API', async () => {
   const shapes = colliderShapes(data, ground);
-  assert.equal(shapes.filter((s) => s.circle).length, 10); // 8 columns + the cauldron, the plate at the Thai pavilion
+  assert.equal(shapes.filter((s) => s.circle).length, 14); // 8 columns + the cauldron, the plate at the Thai pavilion, 4 columns of the kiosk in the park
   assert.ok(shapes.some((s) => s.id.endsWith(':stele')));
   assert.ok(shapes.some((s) => s.id.endsWith(':plan')));
   for (const s of shapes) {

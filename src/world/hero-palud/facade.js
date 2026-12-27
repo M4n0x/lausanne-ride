@@ -5,7 +5,7 @@ import { subFrame, box, makeFrame, hash } from './geom.js';
 
 /** World frame: u = x, c = z. */
 export const world = () => makeFrame([0, 0], [1, 0], [0, 1]);
-export const AGG = 6, PANEL = 7, WIN = 8, CURTAIN = 9, STRIP = 10, SLAB = 11, LOUVRE = 12, BEDS = 13;
+export const AGG = 6, PANEL = 7, WIN = 8, CURTAIN = 9, STRIP = 10, SLAB = 11, LOUVRE = 12, BEDS = 13, TOWER = 18, SMOOTH = -1; // SMOOTH: plaster, without the grain of the stone
 export const JOINT = 7.38;
 
 /** One quad of a front with its own pattern coordinates: uv(u, y) -> [x, y]; without it metres. */

@@ -258,14 +258,15 @@ function ears(R) {
   T.push(I);
   return T;
 }
-/** y0, y1: heights, or (x, z) => height for a roof that slopes */
+/** y0, y1: heights, or (x, z) => height for a roof that slopes. Its faces look outwards: a face that looks into the slab looks up its shadow behind
+ *  itself and stays dark in the sun (w23: all four station houses did) */
 function slab(B, R, y0, y1, col, rm, topCol = col, topRm = rm) {
   const lo = typeof y0 === 'function' ? y0 : () => y0, hi = typeof y1 === 'function' ? y1 : () => y1;
   const L = R.map((p) => [p[0], lo(p[0], p[1]), p[1]]), U = R.map((p) => [p[0], hi(p[0], p[1]), p[1]]);
-  for (let i = 0; i < R.length; i++) { const k = (i + 1) % R.length; B.quad(L[i], L[k], U[k], U[i], col, rm); }
+  for (let i = 0; i < R.length; i++) { const k = (i + 1) % R.length; B.quad(L[k], L[i], U[i], U[k], col, rm); }
   for (const [a, b, c] of ears(R)) {
-    B.quad(U[a], U[b], U[c], U[c], topCol, topRm);
-    B.quad(L[a], L[c], L[b], L[b], col, rm);
+    B.quad(U[a], U[c], U[b], U[b], topCol, topRm);
+    B.quad(L[a], L[b], L[c], L[c], col, rm);
   }
 }
 
@@ -288,9 +289,9 @@ function station(B, G, e, H, holes) {
       for (const h of holes ?? []) if (h.glass && Math.hypot((a[0] + b[0]) / 2 - h.a[0], (a[1] + b[1]) / 2 - h.a[1]) < h.w / 2 + 1) { ga = Math.max(ga, h.glass); gb = Math.max(gb, h.glass); }
       const ta = under(...a), tb = under(...b);
       if (Math.min(ga, gb) > Math.min(ta, tb)) continue;
-      if (e.side === 'white') { B.quad([a[0], ga, a[1]], [b[0], gb, b[1]], [b[0], tb, b[1]], [a[0], ta, a[1]], WHITE, PAINT); continue; }
-      B.quad([a[0], ga, a[1]], [b[0], gb, b[1]], [b[0], tb, b[1]], [a[0], ta, a[1]], [0.018, 0.034, 0.034], [0.06, 0, 0, 0.05]);
-      B.quad([a[0], ga, a[1]], [b[0], gb, b[1]], [b[0], gb + 0.95, b[1]], [a[0], ga + 0.95, a[1]], CONC, CONCM);
+      if (e.side === 'white') { B.quad([b[0], gb, b[1]], [a[0], ga, a[1]], [a[0], ta, a[1]], [b[0], tb, b[1]], WHITE, PAINT); continue; }
+      B.quad([b[0], gb, b[1]], [a[0], ga, a[1]], [a[0], ta, a[1]], [b[0], tb, b[1]], [0.018, 0.034, 0.034], [0.06, 0, 0, 0.05]);
+      B.quad([b[0], gb, b[1]], [a[0], ga, a[1]], [a[0], ga + 0.95, a[1]], [b[0], gb + 0.95, b[1]], CONC, CONCM);
       B.bar([a[0], ga, a[1]], [a[0], ta, a[1]], 0.05, STEEL, STEELM);
     }
   }

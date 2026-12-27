@@ -72,6 +72,7 @@ export function hedgeGeometry(THREE, cards = CARDS, rings = RINGS, size = CARD_S
   return g;
 }
 
+const n = (v) => v.toFixed(2);
 const NOISE = /* glsl */ `
 uint hPcg(uint v) { uint s = v * 747796405u + 2891336453u; uint w = ((s >> ((s >> 28u) + 4u)) ^ s) * 277803737u; return (w >> 22u) ^ w; }
 float hH(vec3 c) { ivec3 i = ivec3(floor(c)); return float(hPcg(uint(i.x) + hPcg(uint(i.y) + hPcg(uint(i.z) ^ 0x9e3779b9u)))) * (1.0 / 4294967295.0); }
@@ -97,42 +98,60 @@ vec3 hTint(float sp) {
 }
 `;
 
+/** The core's leaves against those of the cards: out of focus behind, the back and the front layer; and its share of the light that comes through leaves. */
+export const CORE = { base: 0.46, back: 0.7, front: 0.95, through: 0.62 };
+
 /** m between the body and the leaf cards over it */
 export const LEAF_GAP = 0.14;
 
+/** (w23) A low clipped hedge, box or yew under `full` m, wholly from `low` m on: its leaves lie close on it. As large, as steep and as far out as on a tall
+ *  one, single sprigs stood in the air over its top. Shares taken off the gap, the way out, the tilt and the size of a card. */
+export const LOW = { low: 0.6, full: 1.2, gap: 0.8, out: 0.9, tilt: 0.72, size: 0.45 };
+/** How far (m) the tip of the steepest, largest leaf card stands over the body on top of a hedge `h` m high: the sums of VERT below. */
+export function standOff(h, { size = CARD_SIZE[1], tilt = 0.9, out = 0.12 } = {}) {
+  const t = Math.min(1, Math.max(0, (h - LOW.low) / (LOW.full - LOW.low))), k = 1 - t * t * (3 - 2 * t), T = tilt * (1 - LOW.tilt * k);
+  return Math.min(0.24 * h, LEAF_GAP * (1 - LOW.gap * k)) + out * Math.min(1, Math.max(0.3, h / 0.7)) * (1 - LOW.out * k) + 0.5 * size * (1 - LOW.size * k) * T / Math.hypot(1, T);
+}
+
 const VERT = /* glsl */ `
-// (w19) aDim.y below 0: a plant of a bed, its kind in the tens: -10 clipped box, -20 rose, -30 shrub. Knee-high ones have small leaves and lumps
+// (w19) aDim.y below 0: a plant of a bed, its kind in the tens: -10 clipped box, -20 rose, -30 shrub, -40 a yew cut to a dome, (w20) -50 yellow and red flowers, -60 yellow perennials, -70 pale grasses. Knee-high ones have small leaves and lumps
 float hWide = aDim.y < 0.0 ? -aDim.y - 10.0 * floor(-aDim.y * 0.1) : aDim.y;
 vHedgeKind = aDim.y < 0.0 ? floor(-aDim.y * 0.1) : 0.0;
 float hSmall = clamp(aDim.x / 0.7, 0.3, 1.0);
+float hLow = vHedgeKind < 1.5 ? 1.0 - smoothstep(${n(LOW.low)}, ${n(LOW.full)}, aDim.x) : 0.0;     // see LOW
 vec2 hA = aSeg.xy, hB = aSeg.zw;
 vec2 hDir = hB - hA; float hLen = max(length(hDir), 1e-3); hDir /= hLen;
 vec2 hSide = vec2(-hDir.y, hDir.x);
 vec2 hMid0 = (hA + hB) * 0.5;
 vHedgeSp = clamp((hN(vec3(hMid0.x, 7.0, hMid0.y) * 0.04) - 0.25) * 2.0, 0.0, 1.0);
+bool hDome = vHedgeKind > 3.5 && vHedgeKind < 4.5; if (hDome) vHedgeSp = 0.12;           // yew
 float isCard = step(0.001, aCard.z);
 // height varies along the hedge (uneven trimming, different plants), continuous across segments
 vec2 hMid = hA + hDir * (position.x * hLen);
-float hVar = 1.0 + (hN(vec3(hMid.x, 0.0, hMid.y) * 0.35) - 0.5) * 0.3;
+float hVar = 1.0 + (hN(vec3(hMid.x, 0.0, hMid.y) * 0.35) - 0.5) * (hDome ? 0.04 : 0.3);
 float hH0 = aDim.x * hVar;
 // the body is the dark interior: a bit smaller than the hedge, the cards make up the outer leaves. (w19) By a hand and a half at most: a quarter less all
 // round left half a metre of air under the outer leaves of a tall hedge, and near the camera they were loose bits floating over it.
 float core = 1.0;
-vec2 hIn = mix(1.0 - min(vec2(0.24), ${LEAF_GAP.toFixed(2)} / vec2(0.5 * hWide, hH0)), vec2(1.0), isCard);   // across, up
+vec2 hIn = mix(1.0 - min(vec2(0.24), ${LEAF_GAP.toFixed(2)} * (1.0 - ${n(LOW.gap)} * hLow) / vec2(0.5 * hWide, hH0)), vec2(1.0), isCard);   // across, up
 // rounded ends (≈ 35 cm): free ends look clipped, joints between segments overlap and hide it
 float endD = min(position.x, 1.0 - position.x) * hLen;
 bool hRound = aDim.y < -30.0 && hWide > 1.05;                       // (w19) a free bush of the city: round, its ends as deep as it is half wide
 float hOver = hRound ? 0.6 * hWide : 0.5 * hSmall;
-if (hRound) { float e = 1.0 - clamp(min(position.x, 1.0 - position.x) * (hLen + hOver) / (0.5 * hWide), 0.0, 1.0); core *= max(0.3, sqrt(1.0 - e * e)); }
+if (hDome) {     // round from above, upright at its foot, closing in to a round top
+  float e = 1.0 - clamp(min(position.x, 1.0 - position.x) * (hLen + hOver) / (0.5 * hWide), 0.0, 1.0), y4 = position.y * position.y;
+  core *= max(0.3, sqrt(1.0 - e * e)) * (1.0 - 0.34 * y4 * position.y); hH0 *= mix(0.8, 1.0, sqrt(1.0 - e * e));
+} else if (hRound) { float e = 1.0 - clamp(min(position.x, 1.0 - position.x) * (hLen + hOver) / (0.5 * hWide), 0.0, 1.0); core *= max(0.3, sqrt(1.0 - e * e)); }
 else core *= mix(0.6, 1.0, smoothstep(0.0, 0.45 * hSmall, endD));
-float ySurf = position.y * mix(core * hIn.y, 1.0, 1.0 - position.y);       // feet keep their footprint
-vec2 hP = hA + hDir * (position.x * (hLen + hOver) - 0.5 * hOver) + hSide * position.z * hWide * core * hIn.x;
+float ySurf = position.y * mix((hDome ? 1.0 : core) * hIn.y, 1.0, 1.0 - position.y);       // feet keep their footprint
+float hAlong = position.x * (hLen + hOver) - 0.5 * hOver; if (hDome) hAlong = 0.5 * hLen + (hAlong - 0.5 * hLen) * (1.0 - 0.34 * position.y * position.y * position.y);
+vec2 hP = hA + hDir * hAlong + hSide * position.z * hWide * core * hIn.x;
 float hY = mix(aDim.z, aDim.w, position.x) + ySurf * hH0 - 0.05;
 vec3 hW = vec3(hP.x, hY, hP.y);
 vec3 hn = normalize(vec3(hSide.x * normal.z + hDir.x * normal.x, normal.y, hSide.y * normal.z + hDir.y * normal.x));
 // lumps: 1–2 m bulges and 40 cm knobs; the top is trimmed but never flat
 float lump = (hN(hW * 0.9) - 0.5) * 0.42 + (hN(hW * 2.5 + 3.0) - 0.5) * 0.22;
-lump *= vHedgeKind > 0.5 && vHedgeKind < 1.5 ? 0.12 : hSmall;
+lump *= hDome ? 0.3 : vHedgeKind > 0.5 && vHedgeKind < 1.5 ? 0.12 : hSmall;
 float feet = smoothstep(0.0, 0.25, position.y);
 hW += hn * lump * feet;
 vHedgeLump = lump;
@@ -143,11 +162,11 @@ if (isCard > 0.5) {
   vec3 t1 = normalize(cross(up0, hn)), t2 = cross(hn, t1);
   float c = cos(aCardX.x), s = sin(aCardX.x);
   vec3 r1 = t1 * c + t2 * s, r2 = -t1 * s + t2 * c;
-  cardN = normalize(hn + r1 * aCardX.y);
+  cardN = normalize(hn + r1 * aCardX.y * (1.0 - ${n(LOW.tilt)} * hLow));
   r2 = normalize(cross(cardN, r1));
   r1 = cross(r2, cardN);
-  hW += hn * aCardX.z * hSmall;
-  hW += (r1 * aCard.x + r2 * aCard.y) * aCard.z * 0.5 * (vHedgeKind > 0.5 ? 0.55 : 1.0);
+  hW += hn * aCardX.z * hSmall * (1.0 - ${n(LOW.out)} * hLow);
+  hW += (r1 * aCard.x + r2 * aCard.y) * aCard.z * 0.5 * (hDome ? 0.9 : vHedgeKind > 0.5 ? 0.55 : 1.0 - ${n(LOW.size)} * hLow);
   // leaves flutter
   hW += cardN * sin(uTime * 2.3 + dot(hW, vec3(3.1, 1.7, 2.3))) * 0.01;
   vHedgeUv = vec2((aCard.x + 1.0) * 0.5, (aCard.y + 1.0) * 0.5);
@@ -187,29 +206,46 @@ if (vHedgeCard > 0.5) {
     float n = hN(vec3(vHedgeUv * 9.0, vHedgeTile * 7.0));
     leaf = vec4(vec3(0.1, 0.15, 0.055) * (0.6 + 0.8 * n), step(length(q) + (n - 0.5) * 0.7, 0.85));
   }
-  if (vHedgeKind > 1.5 && vHedgeKind < 2.5) {
-    leafTint = vec3(0.62, 0.66, 0.5);                              // rose leaves: lighter than a hedge
-    if (fract(vHedgeTile * 7.7) < 0.3 && vHedgeH > 0.35) {         // blooms: round, full, one colour per bush
+  bool hBed = vHedgeKind > 4.5;                                    // flowers of a bed: many, small, each of its own colour
+  if ((vHedgeKind > 1.5 && vHedgeKind < 2.5) || hBed) {
+    leafTint = !hBed ? vec3(0.62, 0.66, 0.5) : vHedgeKind > 6.5 ? vec3(1.9, 1.25, 1.7) : vec3(0.95, 0.95, 0.6);                  // rose leaves: lighter than a hedge
+    if (fract(vHedgeTile * 7.7) < (!hBed ? 0.3 : vHedgeKind > 5.5 && vHedgeKind < 6.5 ? 0.7 * smoothstep(0.45, 0.62, hN(vHedgeW * 0.9)) : 0.55) && vHedgeH > (hBed ? 0.5 : 0.35)) {         // blooms: round, full, one colour per bush
       vec2 q = fract(vHedgeUv * 2.0) * 2.0 - 1.0;
-      float d = length(q), h = hH(vec3(floor(vHedgeW.xz * 0.5), 3.0));
-      leaf = vec4(h < 0.5 ? vec3(0.74, 0.72, 0.64) : h < 0.72 ? vec3(0.66, 0.26, 0.31) : h < 0.88 ? vec3(0.42, 0.02, 0.03) : vec3(0.72, 0.48, 0.14), step(d, 0.62));
+      float d = length(q), h = hH(vec3(floor(vHedgeW.xz * (hBed ? 4.0 : 0.5)), 3.0));
+      vec3 bloom = hBed ? (vHedgeKind > 6.5 ? vec3(0.6, 0.5, 0.3) * (0.75 + 0.5 * h) : vHedgeKind < 5.5 && h > 0.58 ? vec3(0.5, 0.03, 0.02) : vec3(0.75, 0.45, 0.02))
+        : h < 0.5 ? vec3(0.74, 0.72, 0.64) : h < 0.72 ? vec3(0.66, 0.26, 0.31) : h < 0.88 ? vec3(0.42, 0.02, 0.03) : vec3(0.72, 0.48, 0.14);
+      leaf = vec4(bloom, step(d, 0.62));
       leaf.rgb *= 0.65 + 0.35 * smoothstep(0.1, 0.55, d); leafTint = vec3(1.0);
     }
   }
   if (leaf.a < 0.5) discard;
   diffuseColor.rgb *= leaf.rgb * leafTint * depthAO;
 } else {
-  // the core, seen through the gaps: crisp inner leaves in two depths over deep shade, never a smooth shell
-  vec3 hc = vec3(0.02, 0.033, 0.012) * (0.5 + hN(vHedgeW * 23.0));
+  // the core, seen through the gaps: leaves in shade, in two depths over more of them out of focus. (w19) Never black: a bush of three metres has too few cards
+  // to cover it, and the deep shade between them read as a black lump with bright leaves stuck on
+  float fine = hN(vHedgeW * 23.0), knob = hN(vHedgeW * 6.0);
+  vec3 hc = vec3(0.1, 0.15, 0.055) * leafTint * (${CORE.base.toFixed(2)} * (0.55 + 0.9 * fine) * (0.7 + 0.6 * knob));
   if (uHasLeaf > 0.5) {
-    vec3 w3 = abs(vHedgeN) + (hN(vHedgeW * 6.0) - 0.5) * 0.25;   // side or top, with a ragged border between them
+    // side or top, with a ragged border between them; by the face itself, not by its smoothed normal (w20: on shoulders and wild bushes the leaves
+    // were laid from above on steep sides and ran down them in streaks)
+    // (from the place seen from the camera: right in front of it, map coordinates are too coarse for the difference of two pixels)
+    vec3 face = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition)) + vec3(0.0, 1e-20, 0.0));
+    vec3 w3 = abs((vec4(face, 0.0) * viewMatrix).xyz) + (knob - 0.5) * 0.25;
     vec2 q0 = w3.y > max(w3.x, w3.z) ? vHedgeW.xz : (w3.x > w3.z ? vHedgeW.zy : vHedgeW.xy);
-    vec2 qx = dFdx(vHedgeW.xz + vHedgeW.y) * 0.5, qy = dFdy(vHedgeW.xz + vHedgeW.y) * 0.5;
-    float cover = 0.0;
+    // (w20) one cluster to a cell, but no lattice: the cells are bent, each layer lies turned another way and its rows are shifted. Upright and straight as
+    // they were they showed as rows and columns of bright tufts on every bush
+    q0 += (vec2(hN(vHedgeW * 1.4 + 5.0), hN(vHedgeW * 1.4 + 23.0)) - 0.5) * 0.35;
+    vec2 qx = dFdx(vHedgeW.xz + vHedgeW.y) * 0.7, qy = dFdy(vHedgeW.xz + vHedgeW.y) * 0.7;
+    vec2 tx = qx * vec2(textureSize(uLeaf, 0)), ty = qy * vec2(textureSize(uLeaf, 0));
+    float mip = max(0.0, 0.5 * log2(max(dot(tx, tx), dot(ty, ty)))), cover = 0.0;
     for (int k = 1; k >= 0; k--) {
-      vec2 q = q0 * (k == 0 ? 2.1 : 2.9) + float(k) * 0.5;       // clusters of ~48 and ~34 cm
-      vec4 l = textureGrad(uLeaf, hLeafUv(hTile(vHedgeSp, hH(vec3(floor(q), float(k)))), fract(q)), qx, qy);
-      hc = mix(hc, l.rgb * leafTint * (k == 0 ? 1.0 : 0.6), smoothstep(0.35, 0.6, l.a));
+      vec2 q = (k == 0 ? mat2(0.88, 0.47, -0.47, 0.88) * 2.7 : mat2(0.75, -0.66, 0.66, 0.75) * 3.6) * q0;       // clusters of ~37 and ~28 cm, as large as the cards'
+      q.x += 7.0 * hH(vec3(floor(q.y), float(k), 41.0));
+      vec2 cell = floor(q); float r = hH(vec3(cell, float(k)));
+      q = fract(q); if (fract(r * 7.0) > 0.5) q = q.yx; if (fract(r * 13.0) > 0.5) q.x = 1.0 - q.x;   // the same cluster never twice alike
+      vec4 l = textureGrad(uLeaf, hLeafUv(hTile(vHedgeSp, r), q), qx, qy);
+      l.a *= 1.0 + mip * 0.25;                                   // (as the cards) thin leaves do not dissolve with distance
+      hc = mix(hc, l.rgb * leafTint * (k == 0 ? ${CORE.front.toFixed(2)} : ${CORE.back.toFixed(2)}) * (0.75 + 0.5 * knob), smoothstep(0.3, 0.55, l.a));
       cover = max(cover, l.a);
     }
     // seen edge-on the core would draw a smooth outline: it breaks up into leaves there
@@ -250,11 +286,11 @@ reflectedLight.indirectSpecular *= 0.5;
 {
   // light through the outer leaves when looking towards the sun
   float toSun = saturate(dot(-geometryViewDir, directionalLights[0].direction));
-  reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.0, 1.15, 0.5) * directionalLights[0].color * (0.04 + 0.18 * pow(toSun, 4.0)) * vHedgeCard;
+  reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.0, 1.15, 0.5) * directionalLights[0].color * (0.04 + 0.18 * pow(toSun, 4.0)) * mix(${CORE.through.toFixed(2)}, 1.0, vHedgeCard);
 }
 #endif`);
   };
-  mat.customProgramCacheKey = () => 'ca-monte-hedge-v9';
+  mat.customProgramCacheKey = () => 'ca-monte-hedge-v15';
   return mat;
 }
 
@@ -275,6 +311,6 @@ export function makeHedgeDepthMaterial(THREE, u) {
     if (a < 0.5) discard;
   }`);
   };
-  mat.customProgramCacheKey = () => 'ca-monte-hedge-depth-v4';
+  mat.customProgramCacheKey = () => 'ca-monte-hedge-depth-v7';
   return mat;
 }

@@ -9,6 +9,10 @@ const LOOK = {
   concrete: { wall: CONCRETE, tint: [0.44, 0.43, 0.41], ceil: [0.4, 0.4, 0.38], floor: [0.23, 0.23, 0.23] },
 };
 const BASE = 0.13, DAY = 0.95, FALL = 3.4, GLOW = 0.42;       // light: everywhere, at a mouth, m over which that fades, right under a lamp
+// … next to the daylight of the street: a passage is far darker (seen from outside its mouth was a pure white panel). Inside, the exposure
+// meter gets used to it (src/render/settings.js)
+const SHARE = 0.12;
+const SEAM = 0.015, SILL = 0.35;                                // m: a mouth's sleeve: how far below the floor and out of the wall, how far its floor reaches out
 const LAMP_W = 0.14, LAMP_L = 1.15, SLAB = 0.22, RAIL = 0.9;  // m
 
 class Kit {
@@ -23,13 +27,13 @@ class Kit {
   }
 }
 
-/** Light at a point of the subway: 0..about 1 */
+/** Light at a point of the subway: 0..about 1.5 times SHARE */
 function lightOf(s, lamps) {
   return (x, y, z) => {
     let day = 0, glow = 0;
     for (const m of s.mouths) if (m.k !== 'side' || m.top) day += Math.exp(-Math.hypot(x - m.x, z - m.z, 0.5 * (y - m.y)) / FALL);
     for (const l of lamps) { const d2 = (x - l.x) ** 2 + (z - l.z) ** 2 + (y - l.y + 0.1) ** 2; glow += 1 / (1 + 0.55 * d2); }
-    return BASE + DAY * Math.min(1, day) + GLOW * Math.min(1.1, glow);
+    return SHARE * (BASE + DAY * Math.min(1, day) + GLOW * Math.min(1.1, glow));
   };
 }
 
@@ -128,8 +132,17 @@ export function buildSubway(s, hf) {
       plate(out, -h - 0.25, h + 0.25, top, m.top, 0.02, outw); plate(out, -h - 0.25, h + 0.25, top, m.top, SLAB + 0.02, inw);
       face(out, [P(-h, 0.02, top), P(h, 0.02, top), P(h, SLAB + 0.02, top), P(-h, SLAB + 0.02, top)], [0, -1, 0], stone, CONCRETE, [[-h, 0], [h, 0], [h, 1], [-h, 1]]);
     }
-    if (m.k === 'wall' || m.k === 'side') {     // a frame of concrete on the wall it opens in
-      const F = 0.18, o = m.top ? 0.05 : 0.06; plate(out, -h - F, h + F, top, top + F, o, outw); for (const e of [-1, 1]) plate(out, Math.min(e * h, e * (h + F)), Math.max(e * h, e * (h + F)), m.y - 0.3, top, o, outw);
+    if (m.k === 'wall' || m.k === 'side') {     // a frame of concrete on the wall it opens in (`frame`: wider where the wall ends beside it)
+      const F = 0.18, [fl, fr] = m.frame ?? [F, F], o = m.top ? 0.05 : 0.06;
+      plate(out, -h - fl, h + fr, top, top + F, o, outw); plate(out, -h - fl, -h, m.y - 0.3, top, o, outw); plate(out, h, h + fr, m.y - 0.3, top, o, outw);
+    }
+    // a sleeve just behind the edges where the inside ends and what stands outside begins: the sky shone through the joint as a white line
+    {
+      const g = h + 0.005, U = (p, q) => [[p, 0], [q, 0], [q, 1], [p, 1]], side = [-m.uz, 0, m.ux], yb = m.y - SEAM, yt = top + 0.005;
+      face(kit, [P(-g, -SILL, yb), P(g, -SILL, yb), P(g, SILL, yb), P(-g, SILL, yb)], [0, 1, 0], L.floor, CONCRETE, U(-g, g));
+      face(kit, [P(-g, -SILL, yt), P(g, -SILL, yt), P(g, SEAM, yt), P(-g, SEAM, yt)], [0, -1, 0], L.ceil, CONCRETE, U(-g, g), 0.8);
+      const o = (m.k === 'well' || m.k === 'flight') && !(m.fit?.[0] > h + 0.05) ? 0.12 : SEAM;      // (in a stair as wide as the mouth its wall hides it)
+      for (const e of [-1, 1]) face(kit, [P(e * g, -SILL, yb), P(e * g, o, yb), P(e * g, o, yt), P(e * g, -SILL, yt)], side.map((v) => -e * v), L.tint, CONCRETE, U(0, SILL));
     }
     if (m.k === 'wall') {                      // through a wall 0.4 m thick: its edges
       const T = 0.4, U = [[0, 0], [T, 0], [T, s.h], [0, s.h]], r = [-m.uz, 0, m.ux];

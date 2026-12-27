@@ -103,7 +103,11 @@ export const WING = { from: [42.7, 0.55], to: [45, 0.75], deep: 3.2, y: 446.5 };
 /** [a, i, a, i of its axis, half its width, height it is cut up to; how far before it (a, i) what stands higher than the next number
  *  goes too, and how far past its end]. The second runs through to the north: from far off the coarse grid slopes
  *  down from the deck over 4 m and more, not in one step at the edge. */
-export const HOLES = [[29.4, 0.9, 29.4, 12, 12.6, 446.45, 1.2, 440.1], [27.7, 9, 22.9, 39, 13, 446.45], [44, 0.6, 44, 3.1, 1.6, 446.45, 2.4, 440.02], [19, 36.7, 19, 43.8, 9.75, 448.02], [38.3, 31.6, 38.3, 35, 2.4, 446.45], [38.7, 35, 38.7, 40.4, 10.05, 447.9, 0, 442, 3.2]];
+export const HOLES = [[29.4, 0.9, 29.4, 12, 12.6, 446.45, 1.2, 440.1], [27.7, 9, 22.9, 39, 13, 446.45], [44, 0.6, 44, 3.1, 1.6, 446.45, 2.4, 440.02], [19, 36.7, 19, 43.8, 9.75, 448.02], [38.3, 31.6, 38.3, 35, 2.4, 446.45], [38.7, 35, 38.7, 40.4, 10.05, 447.9, 0, 442, 3.2],
+  [29.1, 32.6, 29.1, 36.3, 19.7, 448.4, 0, 446.84]];      // the bank that stood up against the walkway, over BED
+/** The bed of the tracks as far as the wall of the walkway (laser 2025: 446.7, level): the ground's own grid sloped down into the opening there or up to the walkway,
+ *  a pit with a ragged edge beside a pale strip. From a to a, i of its edge under the ground of the railway, i from which it is level, height there. */
+export const BED = { from: 5, to: 48.8, i: 30.3, level: 31, y: (a) => 446.86 - 0.05 * Math.max(0, a - 40) };
 
 /** The yard at the corner of the house north of the lane, where the hill of the deck stood up beside the wall: from a, i to a, i, height */
 export const YARD = [27.6, 40.2, 36, 43.6, 441.72];

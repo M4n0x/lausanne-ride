@@ -1,7 +1,7 @@
 // What the bike stands on along the shore: piers, landing stages, the bathing deck, the flush coping of the promenades and the
 // steps of the long basin (a slope, as on every stair). The quay's parapet, rims of raised fountains, the pedal boats and the light masts block. Node-safe.
 import { OF, olympicColliders } from './olympic-plan.js';
-import { SHORE_FILE, deckFrame, copingPoints, parapets, basinCurve, rimGround, pairs, deckSteps, pedaloRing } from './layout.js';
+import { SHORE_FILE, deckFrame, copingPoints, parapets, cheeks, basinCurve, rimGround, pairs, deckSteps, pedaloRing } from './layout.js';
 
 export async function registerColliders(world, { assets, heightfield }) {
   let data;
@@ -33,6 +33,10 @@ export async function registerColliders(world, { assets, heightfield }) {
     const wall = (a, d, b, e) => world.addWall(a.x + a.nx * d, a.z + a.nz * d, b.x + b.nx * e, b.z + b.nz * e, { yMin: Math.min(a.top, b.top) - high - 0.6, yMax: Math.max(a.top, b.top), kind: 'wall', id: 'shore:parapet' });
     for (let i = 0; i + 1 < P.length; i++) for (const d of [0, -w]) wall(P[i], d, P[i + 1], d);
     for (const p of [P[0], P.at(-1)]) wall(p, 0, p, -w);
+  }
+  for (const { a, b, w } of cheeks(data)) {                  // beside the steps there
+    const L = Math.hypot(b.x - a.x, b.z - a.z), nx = -(b.z - a.z) / L * w / 2, nz = (b.x - a.x) / L * w / 2;
+    for (const s of [1, -1]) world.addWall(a.x + nx * s, a.z + nz * s, b.x + nx * s, b.z + nz * s, { yMin: b.top - 1.6, yMax: a.top, kind: 'wall', id: 'shore:parapet' });
   }
   const B = data.basin, C = basinCurve(B, lake), W = B.tread * B.treads;
   for (let i = 0; i + 1 < C.length; i++) {

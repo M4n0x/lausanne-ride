@@ -3,6 +3,9 @@
 //   6 exposed aggregate concrete: uv metres, a joint every 7.38 m      7 metal panels: uv metres, a joint every 1.16 m
 //   8 windows with roller blinds: uv.x counts windows, uv.y 0 sill … 1 head      9 curtain wall: uv.x counts panes, uv.y 0 … 1
 //   10 dark strip of windows: as 8, without blinds      11 white slabs: uv metres      12 louvres: uv metres      13 beds of a roof garden: uv metres
+//   16 windows of the far models: uv.x number of the pane + share of its width, uv.y 2 x kind (glass.js) + share of its height
+//   17 rough limestone, blocks of all sizes with thin joints of their own tone: uv metres
+//   18 white steel grid with blue mirror glass (Tour Edipresse, far): uv.x counts fields, uv.y storeys, the lower 0.295 of each is the white band
 //   14 dressed ashlar with thin joints: uv metres      15 banded rustication, deep level grooves: uv metres
 export const FACADE_PARS = /* glsl */`
 float hpGlass = 0.0;
@@ -52,6 +55,24 @@ vec3 hpFacade(vec2 q, float pat, vec3 col) {
     c *= mix(1.02, 0.88, smoothstep(0.45, 0.95, hpNoise(vec2(q.x * 1.1, q.y * 0.1))));
   } else if (pat < 12.5) {
     c *= 1.0 - 0.6 * hpLine(q.y / 0.22, 0.2); c *= 1.0 - 0.35 * hpLine(q.x / 1.5, 0.02);
+  } else if (pat > 17.5) {
+    float t = fract(q.y), b = mix(clamp((0.295 - t) / w.y + 0.5, 0.0, 1.0) + clamp((t - 1.0) / w.y + 0.5, 0.0, 1.0), 0.295, smoothstep(0.3, 0.9, w.y));
+    float ln = max(b, mix(hpLine(q.x, 0.05), 0.1, smoothstep(0.3, 0.9, w.x))), r = hpH21(floor(q) + 0.21), near = 1.0 - smoothstep(0.25, 0.8, max(w.x, w.y));
+    c = mix(vec3(0.028, 0.07, 0.155) * (1.0 + near * (0.5 * r - 0.25)), col, ln); hpGlass = 1.0 - ln;
+  } else if (pat > 16.5) {
+    vec2 p = q + (vec2(hpNoise(q * 2.7), hpNoise(q * 2.7 + 31.0)) - 0.5) * 0.07; float px = max(w.x, w.y), f = 1.0 - smoothstep(0.03, 0.14, px);
+    float row = floor(p.y / 0.58), u = p.x / 1.2 + hpH21(vec2(row, 7.7)), id = floor(u), x = fract(u) * 1.2, y = fract(p.y / 0.58) * 0.58, s = 0.42 + 0.36 * hpH21(vec2(id, row));
+    float side = step(s, x), x0 = side * s, x1 = mix(s, 1.2, side), k = hpH21(vec2(id * 2.0 + side, row + 0.5)), h = 0.2 + 0.18 * fract(k * 9.0), up = step(0.45, k) * step(h, y), y0 = up * h, y1 = k < 0.45 ? 0.58 : mix(h, 0.58, up);
+    float d = min(min(x - x0, x1 - x), min(y - y0, y1 - y)), b = hpH21(vec2(id * 2.0 + side + 0.3, row * 2.0 + up)), g = hpNoise(q * 8.0) * 0.55 + hpNoise(q * 23.0) * 0.45;
+    c *= mix(0.97, 0.8 + 0.34 * b, mix(0.35, 1.0, f)) * mix(vec3(0.96, 1.0, 1.05), vec3(1.07, 1.0, 0.88), hpH21(vec2(b * 91.0, 3.0)));
+    c *= 1.0 + f * (0.42 * (g - 0.5) + 0.16 * (smoothstep(0.0, 0.07, y - y0) - smoothstep(0.07, 0.0, y1 - y) * -0.6 - 1.0));
+    c *= 1.0 - 0.3 * f * (1.0 - smoothstep(0.007, 0.012 + px, d));
+  } else if (pat > 15.5) {
+    float r = hpH21(vec2(floor(q.x), 1.3)), x = abs(fract(q.x) - 0.5) * 2.0, t = fract(q.y), kind = floor(q.y * 0.5);
+    vec3 room = mix(vec3(0.035, 0.037, 0.04), vec3(0.075, 0.07, 0.062), fract(r * 7.0)), cloth = vec3(0.24, 0.225, 0.195);
+    if (kind > 1.5) room = cloth; else if (kind > 0.5) room = mix(room, cloth, r < 0.18 ? step(0.5, t) : (r < 0.72 ? 0.55 : 0.0) + (r > 0.4 ? 0.45 * step(0.62, x) : 0.0));
+    c = room * mix(1.0, 0.5, smoothstep(0.86, 1.0, t)) + mix(vec3(0.005), vec3(0.028, 0.038, 0.055), t) + col * 0.35; hpGlass = 1.0;
+    float pale = smoothstep(0.08, 0.16, dot(col, vec3(0.333))); c = mix(c, col, pale); hpGlass = 1.0 - pale;
   } else if (pat > 13.5) {
     bool band = pat > 14.5; float h = band ? 0.5 : 0.36, row = floor(q.y / h), u = q.x / (band ? 1.5 : 0.95) + 0.5 * mod(row, 2.0) + 0.12 * hpH21(vec2(row, 5.3)), t = fract(q.y / h);
     float f = 1.0 - smoothstep(0.02, 0.1, max(w.x, w.y)), k = hpH21(vec2(floor(u), row));

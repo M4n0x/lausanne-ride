@@ -88,7 +88,7 @@ export default {
       const groups = [];
       await run((function* () { for (const g of buildAll(data, ground)) { if (g) groups.push(g); yield; } })());
       if (!alive) return;
-      for (const { name, kit, at, from = 0, reach } of groups) {
+      for (const { name, kit, at, from, reach } of groups) {
         for (const mat of MATS) {
           const p = kit.parts[mat];
           if (!p.pos.length) continue;

@@ -80,8 +80,9 @@ test('walls: no wall point on a rideable way surface', () => {
 test('walls: geometry builds, colliders register', async () => {
   const a = buildWallArrays(walls);
   // (w19: 1,400 walls more than in w18, measured one by one: gardens on garages, the west and south-east on the laser; 18,000 points 3 m apart, about ten
-  // triangles each, in two meshes; frame time against w18 at eleven places: -6.5 to +4.7 %)
-  assert.ok(a.index.length / 3 < 195_000 && !a.position.some(Number.isNaN), `${a.index.length / 3} triangles`);
+  // triangles each, in two meshes; frame time against w18 at eleven places: -6.5 to +4.7 %. The 328 low garden walls on top: 20,000 triangles; since then
+  // only the squares in view are drawn, core/cells.js; with all of them, 26 December against the version online that day at seven places: -19 to +1 %)
+  assert.ok(a.index.length / 3 < 216_000 && !a.position.some(Number.isNaN), `${a.index.length / 3} triangles`);
   const segs = [];
   const world = { addWall: (...args) => segs.push(args) };
   const r = await registerColliders(world, { assets: { loadJSON: async () => json } });
@@ -256,21 +257,15 @@ test('walls: behind a wall the ground is at the top up to the face, a step apart
   assert.ok(n > 60, `${n} samples`);
 });
 
-test('walls taken out later keep their number: the look of every other wall stays (w15)', () => {
-  const W = (x) => ({ k: 'low', s: 1, p: [x, 0, 1, 2, x + 3, 0, 1, 2] });
-  // stone (0) and concrete (1) are numbered apart, as they are drawn
-  const L = [W(0), { ...W(10), m: 1 }, W(20), { ...W(30), m: 1 }, W(40), { ...W(50), m: 1 }];
-  const all = parseWalls({ walls: L }), cut = parseWalls({ gone: [[1, 1], [2, 0]], walls: [L[0], L[3], L[4], L[5]] });
-  assert.deepEqual(all.map((w) => w.no), [0, 0, 1, 1, 2, 2]);
-  assert.deepEqual(cut.map((w) => w.no), [0, 1, 2, 2]);
-  // the shipped file: same numbers as the lists the layer draws
-  const shipped = JSON.parse(zlib.gunzipSync(fs.readFileSync(new URL('../public/data/walls/walls.json.gz', import.meta.url))));
-  const walls = parseWalls(shipped).filter((w) => !w.hidden);
-  for (const m of [0, 1]) {
-    const no = walls.filter((w) => (w.mat === 1) === (m === 1)).map((w) => w.no), out = (shipped.gone ?? []).filter((g) => (g[1] === 1) === (m === 1)).length;
-    assert.equal(no.at(-1), no.length - 1 + out);
-    for (let i = 1; i < no.length; i++) assert.ok(no[i] > no[i - 1]);
-  }
+test('the look of a wall hangs on its own name: one more or one less changes no other (w19: ivy came and went with every build)', () => {
+  const W = (x, id) => ({ k: 'low', s: 1, p: [x, 0, 1, 2, x + 3, 0, 1, 2], ...(id && { id }) });
+  const L = [W(0, 'street-1l'), { ...W(10, 'yard-a'), m: 1 }, W(20), W(30, 86072783), W(40, 'street-1l')], no = (l) => parseWalls({ walls: l }).map((w) => w.no);
+  const all = no(L);
+  assert.deepEqual(no([L[0], L[3], L[4]]), [all[0], all[3], all[4]]);
+  assert.equal(all[0], all[4], 'two pieces of one wall look the same');
+  assert.equal(no([W(20.4)])[0], all[2], 'without a name: the place, and a hand to and fro is the same place');
+  const shipped = parseWalls(JSON.parse(zlib.gunzipSync(fs.readFileSync(new URL('../public/data/walls/walls.json.gz', import.meta.url))))).filter((w) => !w.hidden && w.no >= 0);
+  assert.ok(new Set(shipped.map((w) => w.no)).size > 1500, 'and they do differ from one another');
 });
 
 // w15: the paths above and below run a metre from this wall. The ground joined the two levels into a bank 15 m wide, and
@@ -663,6 +658,22 @@ test('walls: the ground beside them keeps its level from one rebuild to the next
   assert.ok(raw.filter((w) => Array.isArray(w.r)).length > 20, 'railings on a part of a wall are noted by metres along it');
 });
 
+test('walls: garden walls lower than a metre hold their ground too (w19: a crumpled bank or a heap beside the street before)', async () => {
+  const hf = await Heightfield.load(), faces = Object.values(JSON.parse(fs.readFileSync(new URL('../pipeline/walls/low_faces.json', import.meta.url))));
+  assert.ok(faces.length > 300);
+  let looks = 0, upright = 0;
+  for (const q of faces) for (let i = 1; i < q.length; i++) {
+    const [a, b] = [q[i - 1], q[i]], long = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(long / 3));
+    if (long < 1.5) continue;
+    for (let j = 0; j < n; j++) {
+      const t = (j + 0.5) / n, [x, z, foot, top] = a.map((v, d) => v + (b[d] - v) * t), nx = -(b[1] - a[1]) / long * 0.6, nz = (b[0] - a[0]) / long * 0.6;
+      looks++;
+      if (Math.abs(hf.getHeight(x + nx, z + nz) - foot) < 0.4 && Math.abs(hf.getHeight(x - nx, z - nz) - top) < 0.4) upright++;
+    }
+  }
+  assert.ok(upright > 0.7 * looks, `${upright} of ${looks} looks: foot and top where the laser has them`);
+});
+
 test('walls: the packed file the game loads holds the walls of the pipeline, to the last digit', () => {
   const packed = JSON.parse(zlib.gunzipSync(fs.readFileSync(data(WALLS_FILE)))), back = unpackWalls(packed);
   assert.ok(packed.cols && !packed.walls[0].p, 'packed');
@@ -670,4 +681,14 @@ test('walls: the packed file the game loads holds the walls of the pipeline, to 
   json.walls.forEach((w, i) => { assert.equal(back.walls[i].id, w.id); assert.deepEqual(back.walls[i].p, w.p, `wall ${w.id}`); });
   assert.deepEqual(parseWalls(packed), parseWalls(json));
   assert.equal(unpackWalls(json), json, 'an unpacked list stays as it is');
+});
+
+test('the drive west of the Chemin de Pierraz-Portay runs smooth between its two walls (w19: the wall stood 3 m back, the ground lay before it in heaps)', async () => {
+  const hf = await Heightfield.load();
+  assert.ok(walls.some((w) => w.id === 'yard-pierraz-nord'));
+  // its middle, x, z, height by the laser of 2025
+  for (const [x, z, y] of [[757, 470, 428.0], [755, 470, 428.05], [753, 470, 428.2], [751, 470, 428.35], [749, 470.5, 428.75], [747, 471, 429.1], [745, 472.5, 429.4]]) assert.ok(Math.abs(hf.getHeight(x, z) - y) < 0.25, `${x}, ${z}: ${hf.getHeight(x, z).toFixed(2)}, measured ${y}`);
+  // no other wall within 4 m behind the north one: that was the misplaced one
+  const near = walls.filter((w) => w.id === 'cliff' && w.pts.some((p) => p.x > 743 && p.x < 757 && p.z > 460 && p.z < 471));
+  assert.equal(near.length, 0);
 });

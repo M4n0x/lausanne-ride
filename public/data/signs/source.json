@@ -8,7 +8,7 @@
   {
    "name": "Overture Maps places 2026-12-16 (gap filling)",
    "licence": "CDLA-Permissive-2.0",
-   "count": 1541
+   "count": 1538
   },
   {
    "name": "swisstopo swissBUILDINGS3D footprints (via public/data/buildings)",
@@ -137,6 +137,10 @@
     5,
     0
    ],
+   "ateapic": [
+    0,
+    4
+   ],
    "caritas": [
     4,
     0
@@ -145,15 +149,15 @@
     4,
     0
    ],
-   "ateapic": [
-    0,
-    3
-   ],
    "bcv": [
     3,
     0
    ],
    "christ": [
+    3,
+    0
+   ],
+   "denner": [
     3,
     0
    ],
@@ -218,10 +222,6 @@
     0
    ],
    "coop-pronto": [
-    2,
-    0
-   ],
-   "denner": [
     2,
     0
    ],
@@ -755,13 +755,13 @@
   "k kiosk": 6,
   "paillasse": 6,
   "mcdonald's": 5,
+  "denner": 4,
   "la-poste": 4,
   "swisscom": 4,
   "caritas": 4,
   "ateapic": 4,
   "bcv": 3,
   "mccafé": 3,
-  "denner": 3,
   "interdiscount": 3,
   "sunrise": 3,
   "starbucks": 3,
@@ -906,5 +906,5 @@
   "sandro": 1,
   "maje": 1
  },
- "pois": 2349
+ "pois": 2345
 }

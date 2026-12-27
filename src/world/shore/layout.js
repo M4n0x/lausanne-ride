@@ -46,6 +46,9 @@ export const parapets = (data) => data.shores.filter((s) => s.wall).map((s) => (
   w: s.wall, high: s.high, pts: edgePoints({ line: s.face }, data.lake).map(({ y, ...p }) => ({ ...p, top: y })),
 }));
 
+/** The slim walls going down beside the steps at the openings: [{ a: {x, z, top}, b: {x, z, top}, w }], along their middle, head first. */
+export const cheeks = (data) => (data.cheeks ?? []).map(([x0, z0, t0, x1, z1, t1, w]) => ({ a: { x: x0, z: z0, top: data.lake + t0 }, b: { x: x1, z: z1, top: data.lake + t1 }, w }));
+
 /** Where (x, z) lies to the parapet: { d: metres to its lake face, v: metres to the lake's side of it (− = inland), x, z: the nearest point
  *  of the face, nx, nz: towards the lake, run, past: beyond the run's end } or null when it is further than `reach`. */
 export function atParapet(runs, x, z, reach = 4) {
@@ -58,7 +61,7 @@ export function atParapet(runs, x, z, reach = 4) {
   return best;
 }
 
-const BANK = 0.45;               // m: the stones in front of the parapet begin this far under the paving
+const BANK = 0.45, DEEP = 0.4;   // m: the stones in front of the parapet begin this far under the paving; without stones (kind `wall`) the lake's bed lies there, this far under the water
 /** The parapet and its openings as one line the ground is cut along (src/world/walls/cut.js: a `drop` wall's top is 1 m over the ground
  *  behind it, its base 0.4 m under the foot): level paving up to the wall, the bank and the steps in front of it. */
 export function quayCuts(data) {
@@ -68,12 +71,12 @@ export function quayCuts(data) {
     if (!s.wall) continue;
     const P = edgePoints(s, data.lake), l = run?.at(-1);
     if (!l || Math.hypot(P[0].x - l.x, P[0].z - l.z) > 4) out.push((run = []));
-    for (const p of P) run.push({ x: p.x, z: p.z, y: p.y });
+    for (const p of P) run.push({ x: p.x, z: p.z, y: p.y, foot: s.kind === 'wall' ? data.lake - DEEP : p.y - BANK });
   }
   return out.map((R) => ({
-    id: 'shore:parapet', kind: 'drop', side: 1, open: null, pts: R.map(({ x, z, y }, i) => {
+    id: 'shore:parapet', kind: 'drop', side: 1, open: null, pts: R.map(({ x, z, y, foot }, i) => {
       const a = R[Math.max(0, i - 1)], b = R[Math.min(R.length - 1, i + 1)], l = Math.hypot(b.x - a.x, b.z - a.z) || 1;
-      return { x, z, yb: y - BANK - 0.4, yt: y + 1, nx: -(b.z - a.z) / l, nz: (b.x - a.x) / l, back: 3.3 };
+      return { x, z, yb: foot - 0.4, yt: y + 1, nx: -(b.z - a.z) / l, nz: (b.x - a.x) / l, back: 3.3 };
     }),
   }));
 }
@@ -103,7 +106,7 @@ const onWalk = (ways, x, z) => ways.some(([a, b, c, d, half]) => {
 
 /** Blocks of stone on the banks: [{ x, y, z, r, seed }], y = where the middle of the block lies. */
 export function stones(data, ground) {
-  const out = [], frames = data.decks.map((d) => deckFrame(d, data.lake));
+  const out = [], frames = data.decks.map((d) => deckFrame(d, data.lake)), runs = parapets(data);
   data.shores.forEach((s, k) => {
     if (s.kind !== 'riprap') return;
     const P = edgePoints(s, data.lake);
@@ -117,6 +120,8 @@ export function stones(data, ground) {
           const e = hash(x0, z0, j + k), f = hash(z0, x0, j + 9), x = x0 + nx * (d + (e - 0.5) * 0.5) - nz * (f - 0.5) * 0.7, z = z0 + nz * (d + (e - 0.5) * 0.5) + nx * (f - 0.5) * 0.7;
           const g = ground(x, z);
           if (!(g > data.lake - 0.95) || frames.some((q) => q.has(x, z, 0.3)) || onWalk(data.ways ?? [], x, z)) continue;
+          const wall = atParapet(runs, x, z, 3);
+          if (wall && wall.v < 0.2) continue;      // behind a parapet: on the paving of a lookout
           const r = 0.42 + 0.34 * hash(x, z, 3) * hash(z, x, 5) + (d > to * 0.6 ? 0.12 : 0);
           // the first row stays under the coping, the others lie on the bank a third deep
           let y = g + r * 0.22;

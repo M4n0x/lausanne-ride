@@ -11,6 +11,7 @@ import { registerColliders as buildings } from '../../src/world/buildings/collid
 import { inRing, parseCover, classAt, KIND } from '../../src/world/terrain/cover.js';
 import { parseTrees } from '../../src/world/trees/format.js';
 import { BUSHES, bushOutline, encodeBushes, parseHedges, parsePlants, shrubKey, shrubsOf } from '../../src/world/grass/format.js';
+import { domeRecords } from '../../src/world/hero-lakeside/olympic-green.js';
 import { loadExclusions } from './exclusions.mjs';
 import { streets } from './streets.mjs';
 import { bareGround, BARE } from './bare.mjs';
@@ -38,7 +39,7 @@ const toSeg = (x, z, a, b, c, d) => { const ex = c - a, ez = d - b, u = Math.max
 
 const street = streets(json('roads/roads.json').ways, json('roads/render.json').corners), walls = squares(), green = squares(), small = squares();
 for (const w of JSON.parse(gz('walls/walls.json.gz')).walls) for (let i = 0; i + 7 < w.p.length; i += 4) { const g = [w.p[i], w.p[i + 1], w.p[i + 4], w.p[i + 5]]; walls.add(...g, 3, g); }
-for (const h of [...parseHedges(gz('grass/hedges.bin.gz')), ...parsePlants(gz('grass/gardens.bin.gz'))]) green.add(h.x0, h.z0, h.x1, h.z1, 2, h);
+for (const h of [...parseHedges(gz('grass/hedges.bin.gz')), ...parsePlants(gz('grass/gardens.bin.gz')), ...domeRecords()]) green.add(h.x0, h.z0, h.x1, h.z1, 2, h);
 const tb = gz('trees/trees.bin.gz');
 for (const t of parseTrees(tb.buffer.slice(tb.byteOffset, tb.byteOffset + tb.length))) if (t.height < 5) small.add(t.x, t.z, t.x, t.z, 3, t);
 const docks = json('docks/docks.json').docks;
@@ -46,7 +47,7 @@ const byHand = [...json('pipeline/cover/gardens.json', root).gardens.map((g) => 
 
 // what the roads layer draws there: streets, pavements, paths and squares (pipeline/grass/paved.mjs)
 const paved = fs.readFileSync(new URL('data-raw/grass/paved.bin', root)), on = (x, z) => paved[Math.floor((z + 1500) * 2) * 5000 + Math.floor((x + 1250) * 2)];
-const why = { way: 0, drawn: 0, corner: 0, pavement: 0, wall: 0, house: 0, layer: 0, hard: 0, tree: 0, hedge: 0, hand: 0, water: 0, narrower: 0, moved: 0 };
+const why = { way: 0, drawn: 0, corner: 0, pavement: 0, wall: 0, house: 0, front: 0, layer: 0, hard: 0, tree: 0, hedge: 0, hand: 0, water: 0, narrower: 0, moved: 0 };
 /** the bush as the game reads it (parseBushes) */
 const drawn = (b, w) => {
   const h = Math.max(0.2, b.length + (b.clipped ? 0 : w * 0.35)) / 2, ex = Math.cos(b.angle) * h, ez = Math.sin(b.angle) * h;
@@ -54,13 +55,14 @@ const drawn = (b, w) => {
 };
 const points = (b, w) => bushOutline(drawn(b, w));
 const OVER = 0.15;             // m a bush may reach over the line of a wall
-const HARD = 0.2, LOST = 0.5;  // share of its outline on asphalt or paving: from the first it moves or gets narrower, over the second it goes if that does not help
-const EDGE = 0.2;              // share of its outline over a drawn surface: from there on it moves, gets narrower or goes (the cells are 0.5 m wide)
-const overDrawn = (b, w) => { const P = points(b, w), d = drawn(b, w), n = Math.max(1, Math.ceil(b.length / 0.3)); let line = 0; for (let i = 0; i <= n; i++) line += on(d.x0 + (d.x1 - d.x0) * i / n, d.z0 + (d.z1 - d.z0) * i / n) ? 1 : 0; return line > 0 || P.filter(([x, z]) => on(x, z)).length / P.length > EDGE; };
+// (w19) Its foot stands on soft ground: the outermost leaves reach LEAVES past the outline (hedge.js), so an outline on soft ground hangs a hand and a half over a
+// pavement at most. A tenth of the outline may lie on hard ground (the ground's map and the cells of 0.5 m are no finer), its middle line never.
+const HARD = 0.1, LEAVES = 0.3;
+const overDrawn = (b, w) => { const P = points(b, w), d = drawn(b, w), n = Math.max(1, Math.ceil(b.length / 0.3)); let line = 0; for (let i = 0; i <= n; i++) line += on(d.x0 + (d.x1 - d.x0) * i / n, d.z0 + (d.z1 - d.z0) * i / n) ? 1 : 0; return line > 0 || P.filter(([x, z]) => on(x, z)).length / P.length > HARD; };
 const isHard = (k) => k === KIND.asphalt || k === KIND.paving;
 const onHard = (b, w) => { const P = points(b, w); return P.filter(([x, z]) => isHard(classAt(cover, x, z))).length / P.length; };
 function bad(b, w) {
-  // not over a drawn surface: its middle line never, its outline by a fifth at most (w19: 109 of 21,789 stood on one with a third of their width or more)
+  // not over a drawn surface: its middle line never, its outline by a tenth at most (w19: 109 of 21,789 stood on one with a third of their width or more)
   if (overDrawn(b, w)) return 'drawn';
   for (const [x, z] of points(b, w)) {
     if (Math.abs(x) > 1246 || Math.abs(z) > 1496 || hf.isLake(x, z)) return 'water';
@@ -69,11 +71,13 @@ function bad(b, w) {
     if (world.insideSolid(x, z) !== null) return 'house';
     if (occupied(x, z)) return 'layer';
   }
+  // its leaves not in a house front either
+  for (const [x, z] of points(b, w + 2 * LEAVES)) if (world.insideSolid(x, z) !== null) return 'front';
   // not through a retaining wall: it may hang over its edge by a hand
   const d = drawn(b, w), n = Math.max(1, Math.ceil(b.length / 0.2));
   for (let i = 0; i <= n; i++) { const x = d.x0 + (d.x1 - d.x0) * i / n, z = d.z0 + (d.z1 - d.z0) * i / n; if (walls.at(x, z).some((g) => toSeg(x, z, ...g) < w / 2 - OVER)) return 'wall'; }
   // nor out over asphalt and paving
-  if (onHard(b, w) > HARD) return 'hard';
+  if (isHard(classAt(cover, b.x, b.z)) || onHard(b, w) > HARD) return 'hard';
   return null;
 }
 // The places round it, nearest first; at each the widest one that stands clear. 0.2 m of its width counts as much as 0.25 m of its place (what the file can hold).
@@ -108,8 +112,6 @@ for (const [x, z, angle, length, width, height, clipped] of list) {
   const no = bad(b, b.width);
   if (!no) { out.push(b); continue; }
   const c = clear(b);
-  // the laser saw it and the ground's map is coarse: half on a lawn it stays where it was measured
-  if (!c && no === 'hard' && onHard(b, b.width) <= LOST) { out.push(b); continue; }
   if (!c) { why[no]++; continue; }
   if (c.width < b.width) why.narrower++;
   if (c.x !== b.x || c.z !== b.z) why.moved++;

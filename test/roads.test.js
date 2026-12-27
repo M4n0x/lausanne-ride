@@ -6,8 +6,9 @@ import assets from '../src/core/assets.js';
 import { Heightfield } from '../src/core/heightfield.js';
 import { CollisionWorld } from '../src/physics/collision.js';
 import { registerColliders } from '../src/world/roads/colliders.js';
-import { buildRoads, decodeAreas, fitFootways, mouthField, offStreets, GROUPS, CURB_H, stationChain, stairs } from '../src/world/roads/build.js';
+import { buildRoads, decodeAreas, fitFootways, mouthField, offStreets, GROUPS, CURB_H, LV, PAINT_UP, stationChain, stairs } from '../src/world/roads/build.js';
 import { paintField } from '../src/world/roads/surface.js';
+import { paintLine, ON_GROUND } from '../src/world/roads/markings.js';
 import { bridgeLayout } from '../src/world/roads/bridges.js';
 import { WALLS_FILE, parseWalls, unpackWalls } from '../src/world/walls/format.js';
 
@@ -190,14 +191,31 @@ test('Pont Bessières: deck at street level, arch springing over the m2 portals,
   assert.ok(Math.abs(top.y - m.y) < 0.3, `deck collider ${top.y} vs ${m.y}`);
 });
 
+test('Pont Bessières: the wall under its end stops where the pavement reaches its top (w20: a beam 20 cm high lay across the street by the metro)', async () => {
+  const [render, bridges, ab] = await Promise.all([assets.loadJSON('roads/render.json'), assets.loadJSON('roads/bridges.json'), assets.loadBinary('roads/areas.bin.gz')]);
+  const s = bridges.structures.find((q) => q.name === 'Pont Charles-Bessières');
+  const { geos } = await buildRoads({ roads: { ways: roads.ways.filter((w) => s.ways.includes(w.id)) }, render: { ...render, corners: [], islands: [] }, bridges: { ...bridges, structures: [s] }, areaData: decodeAreas(ab), hf });
+  let n = 0;
+  for (const g of ['structure', 'ashlar', 'concrete']) {
+    const P = geos[g].arrays().position;
+    for (let i = 0; i < P.length; i += 3) {
+      n++;
+      const up = P[i + 1] - hf.getHeight(P[i], P[i + 2]);
+      assert.ok(Math.hypot(P[i] - 246, P[i + 2] + 731) > 4 || up < 0.05 || up > 1, `${g} ${up.toFixed(2)} m over the street at (${P[i].toFixed(1)}, ${P[i + 2].toFixed(1)})`);
+    }
+  }
+  assert.ok(n > 1000);
+});
+
 test('render geometry fits the budget', async () => {   // (its time: street-worker.test.js)
   const [render, bridges, ab, mb] = await Promise.all([assets.loadJSON('roads/render.json'), assets.loadJSON('roads/bridges.json'), assets.loadBinary('roads/areas.bin.gz'), assets.loadBinary('roads/markings.json.gz')]);
   const markings = JSON.parse(new TextDecoder().decode(mb));
   const { stats, geos, curbs, decals } = await buildRoads({ roads, render, bridges, areaData: decodeAreas(ab), hf, markings });
   // (w18: 665,000 before the streets had their real width, kerbs on both sides and pavements that vary: 103 km of streets;
-  // kerbs, steps and markings, a third of it, are the detail tier: drawn up to 350 m)
-  const { curb, steps, markings: paint, total } = stats.triangles;
-  assert.ok(total <= 1_100_000 && total - curb - steps - paint <= 680_000, `triangles ${JSON.stringify(stats.triangles)}`);
+  // kerbs, steps and markings, a third of it, are the detail tier: drawn up to 350 m. w19: so are the railings of the stairs,
+  // a mesh of their own that is not drawn from afar (index.js, RAIL_DIST): they no longer count as drawn always, but have a limit too)
+  const { curb, steps, markings: paint, rails, total } = stats.triangles;
+  assert.ok(total <= 1_100_000 && total - curb - steps - paint - rails <= 620_000 && rails <= 75_000, `triangles ${JSON.stringify(stats.triangles)}`);
   assert.ok(stats.ribbons > 3000 && stats.structures > 10, JSON.stringify(stats));
   // (w19) every surveyed flight of stairs.json is drawn, and with the ways that still get plain steps no stairs of the town are lost: 449 + 100
   const { flights } = await assets.loadJSON('stairs/stairs.json');
@@ -465,6 +483,17 @@ test('a footbridge that starts in the middle of a street is drawn from its edge 
   const path = { id: 3, kind: 'footway', width: 2, surface: 'asphalt', nodes: [5, 2], pts: [-20, 0, 0, 0] };
   const end = fitFootways({ ways: [road, foot, path] }, hints).get(3).at(-2);           // (found in steps of 2 m)
   assert.ok(end <= -3 && end > -5.1, `ends at x = ${end}`);
+});
+
+test('paint on bare ground lies flat on it and says so, paint on a street lies on the street (w20)', () => {
+  // asphalt 5 cm over the ground for x < 0, only the ground beyond
+  const grid = { top(x, z, q) { q.y = x < 0 ? 0.05 : -Infinity; q.group = x < 0 ? 'asphalt' : null; return q; } };
+  const flat = { getHeight: () => 0, getNormal: (x, z, o) => Object.assign(o, { x: 0, y: 1, z: 0 }) }, off = 6 * LV + PAINT_UP;
+  const pf = paintField(flat, grid, off), v = [], geo = { v: (x, y, z, nx, ny, nz, u, w, lvl) => v.push({ x, y, lvl }) - 1, up() {} };
+  paintLine(geo, pf, [-9, 0, -1, 0], 0.12, 0, 0, null); const street = v.splice(0);
+  paintLine(geo, pf, [1, 0, 9, 0], 0.12, 0, 0, null);
+  assert.ok(street.length && street.every((p) => p.lvl === 6 && Math.abs(p.y - 0.056) < 1e-6), JSON.stringify(street[0]));
+  assert.ok(v.length > street.length && v.every((p) => p.lvl === ON_GROUND && p.y > 0.004 && p.y < 0.008), JSON.stringify(v[0]));
 });
 
 test('zebra bars stop at kerbs and islands (w15: Place du Tunnel)', () => {

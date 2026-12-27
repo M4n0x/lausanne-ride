@@ -15,13 +15,24 @@ from scipy import ndimage
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 LEAST = 2.6                          # m over the foot of its house: lower is no roof but an open court inside the footprint (the forecourt of Plateforme 10)
 ROOM, HALF, IN = 0.8, 0.5, 0.7       # m: between ground and roof; grid of the look at the roofs; so far inside a footprint a point counts
+OPEN = 0.35                          # m: so close together both surveys saw the ground itself
+
+
+def roof(x, z):
+    """The roof (m) the laser of 2025 saw at these points, inf where it saw the open ground: many outlines reach past the wall of the house. The paving
+    before the children's hospital, 3 m of it inside the outline, counted as a roof, and the ground went down 0.8 to 3 m under itself."""
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'buildings'))
+    import seen_roofs
+    from surface import bare, surface
+    s = surface(x, z)
+    with np.errstate(invalid='ignore'):
+        return np.where((np.abs(s - bare(x, z)) < OPEN) & ~seen_roofs.seen(x, z), np.inf, s)
 
 
 def roofs(meta, fps):
     """The roof (m) over every 0.5 m cell inside the footprints [(polygon, foot)], inf elsewhere: [rows*4, cols*4], cell (0, 0) begins at the
     first vertex. A roof under the foot of its house is a building pit of 2025: it says nothing."""
     import shapely
-    from surface import surface
     n = int(meta['res'] / HALF)
     top = np.full((meta['rows'] * n, meta['cols'] * n), np.inf, np.float32)
     for g, foot in fps:
@@ -34,7 +45,7 @@ def roofs(meta, fps):
         X, Z = np.meshgrid(meta['x0'] + HALF * (np.arange(i0, i1 + 1) + .5), meta['z0'] + HALF * (np.arange(j0, j1 + 1) + .5))
         m = shapely.contains_xy(g, X, Z)
         if m.any():
-            s = np.full(X.shape, np.inf); s[m] = surface(X[m], Z[m])
+            s = np.full(X.shape, np.inf); s[m] = roof(X[m], Z[m])
             s = np.where(np.isfinite(s) & (s > foot + LEAST), s, np.inf)
             top[j0:j1 + 1, i0:i1 + 1] = np.minimum(top[j0:j1 + 1, i0:i1 + 1], s)
     return top

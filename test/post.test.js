@@ -9,6 +9,7 @@ import { createPost } from '../src/render/post.js';
 import { SCALE, biased, createSmall, forSmall, jitter } from '../src/render/temporal.js';
 import { setFast } from '../src/ui/menu.js';
 import { UNPACK } from '../src/render/moves.js';
+import { OVER } from '../src/world/roads/drape.js';
 import { GTAO_FRAG, AO_BLUR_FRAG, BLOOM_PREFILTER_FRAG, BLOOM_UP_FRAG, FINAL_FRAG, FS_VERT, METER_FRAG } from '../src/render/shaders.js';
 
 const near = (a, b, eps) => Math.abs(a - b) <= eps;
@@ -159,6 +160,9 @@ test('ambient occlusion leaves open ground alone: samples sit on their own pixel
   assert.match(roads, /GROUND_OFFSET = -4;/, 'changed: the 4.5 px in GTAO_FRAG belong to it');
   assert.match(roads, /const BIAS = 0\.0011;/, 'changed: the 1.5 cm in GTAO_FRAG belong to it');
   assert.match(GTAO_FRAG, /paint = 0\.015 \+ AO_PAINT \* px/);
+  // … and from how far a street may lie over a hollow in the ground (w19: a dark line along the edges of the pavement strips); a kerb of 10 cm still counts
+  const [, all, more] = GTAO_FRAG.match(/paint = ([\d.]+) \+ AO_PAINT \* px \* level \+ ([\d.]+) \* level/) || [];
+  assert.ok(+all + +more >= OVER - 1e-9 && +all + +more < 0.06, `${+all + +more} m on level ground, the streets' ${OVER} m`);
 });
 
 // w15: contrast and toe were fitted to 20 photos of Lausanne (percentiles of the non-sky pixels, display space)

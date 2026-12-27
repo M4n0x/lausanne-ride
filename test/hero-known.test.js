@@ -40,12 +40,15 @@ function meets(T, p, d, far) {
 const cut = (T, y) => T.flatMap((P) => { const s = []; for (let i = 0; i < 3; i++) { const a = 3 * i, b = 3 * ((i + 1) % 3); if ((P[a + 1] > y) !== (P[b + 1] > y)) { const t = (y - P[a + 1]) / (P[b + 1] - P[a + 1]); s.push([P[a] + (P[b] - P[a]) * t, P[a + 2] + (P[b + 2] - P[a + 2]) * t]); } } return s.length === 2 ? [s] : []; });
 const off = ([a, b], [x, z]) => { const d = [b[0] - a[0], b[1] - a[1]], t = Math.max(0, Math.min(1, ((x - a[0]) * d[0] + (z - a[1]) * d[1]) / (d[0] ** 2 + d[1] ** 2 || 1))); return Math.hypot(a[0] + d[0] * t - x, a[1] + d[1] * t - z); };
 
-const BUDGET = { academie: [15_000, 1500], palace: [32_000, 2800], savoy: [45_000, 4400], mercier: [16_000, 2800], opera: [9000, 1500], arlaud: [9000, 1500], monrepos: [16_000, 2800], etraz: [14_000, 700], caroline: [24_000, 900], parkingMontbenon: [6500, 120], closelet: [5000, 400], galerieSud: [4500, 340], galerieNord: [4500, 250] };
+const BUDGET = { academie: [15_000, 1500], palace: [32_000, 2800], savoy: [75_000, 4400], mercier: [16_000, 2800], opera: [9000, 1500], arlaud: [9000, 1500], monrepos: [16_000, 2800], etraz: [14_000, 700], caroline: [24_000, 900], parkingMontbenon: [6500, 120], closelet: [5000, 400], edipresse: [45_000, 4000], galerieSud: [4500, 340], galerieNord: [4500, 250] };
 // m between an old wall and the new one behind it: the ground floor of Rue Caroline 11 is open under the house, its shops stand 3.4 m back
 // (Royal Savoy: the recesses beside the wings are 2.8 m deeper than the survey drew them)
 // Houses with their own roof (known.js ownRoof): old walls that stand inside the new house on all four sides do not count.
-const REACH = { caroline: 3.8, savoy: 3.2 };
+// (Tour Edipresse: the surveyed walls went straight down, the lobby stands back 3 m under the first floor)
+const REACH = { caroline: 3.8, savoy: 3.2, edipresse: 3.2 };
 const LASER = {
+  // Tour Edipresse: roof, lift house; roofs of the pavilions, the plant on the western one
+  edipresse: [[2, -2, 507.1], [10, -4, 507.1], [10, -21, 507.1], [4, -12, 509.6], [6, -10, 509.6], [15, -12, 466.8], [32, -12, 466.9], [22, -20, 466.7], [-4, -12, 466.6], [-9, -18, 466.6], [24, -26, 468.1], [24, -30.4, 469.0], [24, -32.9, 469.0]],
   // Le Closelet: attic beside the round gable, the gable, roof edge along the Avenue d'Ouchy
   closelet: [[1, -0.2, 448.87], [2, -0.2, 448.87], [11, -0.2, 448.92], [12, -0.2, 448.9], [4.3, -0.2, 449.85], [5, -0.2, 450.28], [6, -0.2, 450.39], [7, -0.2, 450.31], [8, -0.2, 450.0]],
   // the ledge under the roof edge, beside the letters
@@ -74,7 +77,7 @@ const LASER = {
 
 // share of the old wall that may end in the open: where the walls stand back under the eaves, the outermost strip of the old corners does
 const AIR = { savoy: 0.025 };
-const TIP = { academie: 571.7, mercier: 529.2, savoy: 461.0, opera: 506.35, arlaud: 517.0, monrepos: 531.1, etraz: 528.42, caroline: 540.05, parkingMontbenon: 484.81, closelet: 450.4, galerieSud: 519.5, galerieNord: 519.92 }, UNDER = { palace: 526.4 };   // highest point of the model or, where the surveyed roof is higher, its limit
+const TIP = { academie: 571.7, mercier: 529.2, savoy: 461.0, opera: 506.35, arlaud: 517.0, monrepos: 531.1, etraz: 528.42, caroline: 540.05, parkingMontbenon: 484.81, closelet: 450.4, edipresse: 512.3, galerieSud: 519.5, galerieNord: 519.92 }, UNDER = { palace: 526.4 };   // highest point of the model or, where the surveyed roof is higher, its limit
 
 for (const [key, h] of Object.entries(KNOWN)) {
   const near = make(h, 'near'), far = make(h, 'far'), T = tris(near), F = h.frame(), parts = knownParts(key, data[key]?.blocks ?? []);
@@ -85,7 +88,7 @@ for (const [key, h] of Object.entries(KNOWN)) {
   });
   test(`${key}: what is added stands as in the laser survey`, () => {
     for (const [lod, t] of [['near', T], ['far', tris(far)]]) {
-      const y = Math.max(...t.flatMap((P) => [P[1], P[4], P[7]])); assert.ok(TIP[key] ? Math.abs(y - TIP[key]) < 0.2 : y < UNDER[key], `${lod}: highest point ${y.toFixed(2)}`);
+      const y = t.reduce((m, P) => Math.max(m, P[1], P[4], P[7]), -Infinity); assert.ok(TIP[key] ? Math.abs(y - TIP[key]) < 0.2 : y < UNDER[key], `${lod}: highest point ${y.toFixed(2)}`);
       const e = LASER[key].map(([u, c, y]) => { const p = F(u, 0, c); return [Math.abs(top(t, p[0], p[2]) - y), u, c]; }).sort((a, b) => a[0] - b[0]);
       assert.ok(e[e.length >> 1][0] < 0.2, `${lod}: median ${e[e.length >> 1][0]}`); assert.ok(e.at(-1)[0] < 0.55, `${lod}: ${JSON.stringify(e.at(-1))}`);
     }
@@ -116,6 +119,11 @@ for (const [key, h] of Object.entries(KNOWN)) {
     assert.ok(n >= 0);
   });
 }
+
+test('every model finds the surveyed house it stands for (Avenue d\'Ouchy 3 lost it: the old walls stood in the windows of the gym)', () => {
+  assert.deepEqual(Object.keys(data).filter((k) => data[k]?.block === null || data[k]?.blocks?.includes(null)), []);
+  assert.equal(data.ouchy3.block, 1472);
+});
 
 test('the real shops and signs of a ground floor stay where a house keeps them', () => {
   const all = knownParts('palace', [7]), shops = partsById(all, true)?.get(7) ?? [], every = partsById(all).get(7);
@@ -150,4 +158,25 @@ test('Royal Savoy (report 113): own roofs with chimneys and turrets, the stone g
   for (const [u, c] of [[13, -30], [16, -33], [20, -31], [20, -35]]) { const [x, z] = at(u, c); assert.ok(Math.abs(world.groundAt(x, z, 412).y - 411.9) < 0.15, `terrace at ${u}, ${c}: ${world.groundAt(x, z, 412).y}`); }
   assert.ok(world.collide(...at(11.7, -33.5), 0.35, 411.97).hit, 'side of the terrace');
   for (const [u, c] of SV.planters) assert.ok(world.collide(...at(u, c), 0.3, hf.getHeight(...at(u, c))).hit, `tub at ${u}, ${c}`);
+});
+
+test('Royal Savoy as on the photos (report 113): dormers in every roof, sun blinds on the avenue side, yellow walls up to the deck of the tower, pale rough stone below, and the light version keeps the outline', async () => {
+  const { K, SV } = await import('../src/world/hero-palud/savoy.js'), { DORMERS } = await import('../src/world/hero-palud/savoy-roof.js'), { panes } = await import('../src/world/hero-palud/glass.js');
+  const near = make(KNOWN.savoy, 'near'), far = make(KNOWN.savoy, 'far'), F = KNOWN.savoy.frame(), same = (P, v, c) => [0, 1, 2].every((k) => Math.abs(P.col[3 * v + k] - c[k]) < 1e-6);
+  // one upright pane in the steep part of a roof = one dormer: [u0, u1, c0, c1] of the glass, how many
+  const at = (B, y0, y1) => { const g = B.parts.glass, w = panes(g), m = new Map(); for (let v = 0; v < w.room.length; v++) { const p = F.inv([g.pos[3 * v], g.pos[3 * v + 1], g.pos[3 * v + 2]]), k = [w.room[v], w.pane[4 * v + 2].toFixed(3), w.pane[4 * v + 3].toFixed(3), F.inv([g.pos[3 * v] + g.nrm[3 * v], 0, g.pos[3 * v + 2] + g.nrm[3 * v + 2]]).map((x, i) => (i === 1 ? 0 : Math.round(x - p[i])))].join(), foot = p[1] - w.pane[4 * v + 1], q = m.get(k) ?? { u: [Infinity, -Infinity], c: [Infinity, -Infinity], foot, h: w.pane[4 * v + 3], w: 2 * w.pane[4 * v + 2] }; q.u = [Math.min(q.u[0], p[0]), Math.max(q.u[1], p[0])]; q.c = [Math.min(q.c[0], p[2]), Math.max(q.c[1], p[2])]; m.set(k, q); } return [...m.values()].filter((q) => q.foot > y0 && q.foot < y1 && q.h > 0.9 && q.w > 0.8 && q.w < 1.9); };
+  for (const [lod, B] of [['near', near], ['far', far]]) {
+    const D = at(B, 430.35, 431.2), T = at(B, 443, 444.5), n = (u0, u1, c0, c1) => D.filter((q) => q.u[0] > u0 && q.u[1] < u1 && q.c[0] > c0 && q.c[1] < c1).length;
+    assert.equal(n(-2, 13.5, -3.2, 0), DORMERS.street, `${lod}: north-east wing, street`); assert.equal(n(53, 68, -3, 0), DORMERS.street, `${lod}: south-west wing, street`);
+    assert.equal(n(-2, 1.2, -25, -1), DORMERS.end, `${lod}: end on the avenue`); assert.equal(n(65.3, 68, -25, -1), DORMERS.end, `${lod}: south-west end`);
+    assert.equal(n(13.2, 25, -5, -3), DORMERS.middle, `${lod}: middle part, north-east`); assert.equal(n(42, 53, -5, -3), DORMERS.middle, `${lod}: middle part, south-west`); assert.equal(T.length, DORMERS.tower, `${lod}: tower`);
+  }
+  const cloth = (B, u0, u1) => { const P = B.parts.paint; let n = 0; for (let v = 0; v < P.col.length / 3; v += 3) if (same(P, v, K.cloth)) { const p = F.inv(P.pos.slice(3 * v, 3 * v + 3)); if (p[0] > u0 && p[0] < u1) n++; } return n; };
+  assert.ok(cloth(near, -1, 0.95) >= 60 && cloth(far, -1, 0.95) >= 30, 'sun blinds of the avenue side'); assert.equal(cloth(near, 66.3, 68), 0, 'the other end has them rolled up');
+  // tones: yellow walls, the tower too; rough stone much paler than the grey of old, and its own pattern
+  assert.ok(K.wall[0] > 2 * K.wall[2] && K.trim[0] < 2 * K.trim[2]); assert.ok(Math.min(...K.stone) > 0.35);
+  for (const B of [near, far]) { const P = B.parts.stone; let high = 0, rough = 0; for (let v = 0; v < P.pat.length; v += 3) { const p = F.inv(P.pos.slice(3 * v, 3 * v + 3)); if (same(P, v, K.wall) && p[0] > 25 && p[0] < 42 && p[1] > 432.7) high++; if (P.pat[v] === 17) { rough++; assert.ok(same(P, v, K.stone)); assert.ok(p[1] < 420.1); } } assert.ok(high > 10, 'the tower is yellow up to its deck'); assert.ok(rough > 10, 'rough stone'); }
+  // outline of the light version: seen from the street and from the avenue, walls, roofs and turrets of both are as high (metal spikes are too thin to count)
+  const top_ = (B, dir) => { const m = new Map(); for (const P of [B.parts.stone, B.parts.roof]) for (let v = 0; v < P.pos.length / 9; v++) for (let s = 0; s <= 1; s += 0.25) for (const [i, j] of [[0, 1], [1, 2], [2, 0]]) { const q = F.inv([0, 1, 2].map((k) => P.pos[9 * v + 3 * i + k] * (1 - s) + P.pos[9 * v + 3 * j + k] * s)); if (q[2] > 2 || q[2] < -26) continue; const b = Math.floor(q[dir] / 1.5); m.set(b, Math.max(m.get(b) ?? -Infinity, q[1])); } return m; };
+  for (const dir of [0, 2]) { const a = top_(near, dir), b = top_(far, dir), d = [...a.keys()].filter((k) => k * 1.5 > (dir ? -24 : 0) && k * 1.5 < (dir ? -2 : 65)).map((k) => Math.abs(a.get(k) - (b.get(k) ?? 0))).sort((x, y) => x - y); assert.ok(d[Math.floor(d.length * 0.9)] < 1.2, `outline ${dir}: ${d.slice(-5).map((x) => x.toFixed(2))}`); }
 });

@@ -16,7 +16,7 @@ from scipy.ndimage import median_filter, gaussian_filter1d
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 sys.path[:0] = [os.path.dirname(os.path.abspath(__file__)), os.path.join(ROOT, 'pipeline', 'terrain')]
-from shore import TRACED, quay_steps, resample  # noqa: E402
+from shore import TRACED, cheeks, quay_steps, resample  # noqa: E402
 from surface import bare, surface  # noqa: E402
 
 LAKE = 372.13
@@ -135,7 +135,7 @@ def main():
         raise SystemExit(f'fountains gone from the map: {sorted(missing)}')
     banks = shores()
     out = {'version': 1, 'source': TRACED['source'], 'lake': LAKE,
-           'decks': TRACED['decks'], 'shores': banks, 'ways': ways(banks), 'swim': TRACED['swim'], 'pedalos': TRACED['pedalos'],
+           'decks': TRACED['decks'], 'shores': banks, 'cheeks': cheeks(), 'ways': ways(banks), 'swim': TRACED['swim'], 'pedalos': TRACED['pedalos'],
            'basin': basin(ring[TRACED['basin']['osm']]), 'labyrinth': TRACED['labyrinth'], 'masts': TRACED['masts'],
            'fountains': [{**f, 'ring': [r2(v) for p in ring[f['osm']][:-1] for v in p]} for f in TRACED['fountains']]}
     os.makedirs(os.path.join(ROOT, 'public/data/shore'), exist_ok=True)

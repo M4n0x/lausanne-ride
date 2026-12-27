@@ -13,9 +13,10 @@
 {"at":[-649,-1008],"r":9,"why":"roof of a pavilion on the square, filed as ground"},
 {"at":[241,-523],"r":8,"why":"pavement on brackets: the laser saw the slope under it (HANGING in ground25.py)"},
 {"at":[635,-1108],"r":5,"why":"grating over a shaft: the laser saw its floor"},
+{"poly":[[4.3,-409.8],[7.8,-409.8],[7.8,-389.5],[4.3,-389.5]],"why":"Rue de la Grotte: gratings over a light shaft along the garden wall: the laser saw its floor"},
 {"at":[-362,830],"r":13,"why":"stones of the bank, in the water on the terrain; the shore layer draws them"},
 {"at":[756,-1339],"r":5,"why":"pit of a building site, a lorry's ramp on the photo"},
-{"at":[686,-1292],"r":6,"why":"trench of a building site beside the hall"},
+{"poly":[[616,-1302],[660,-1299],[727,-1294],[727,-1287],[660,-1289],[616,-1292]],"why":"building pit of 2025 before the long front of the children's hospital, filled since: the yard's level"},
 {"at":[-540,1025],"r":19,"why":"landing stage 3: the steamer's scene draws it (src/world/boats/landing.js)"},
 {"at":[-566,-289],"r":12,"why":"terraces of the house beside the lower mouth, 3 m a step: the house draws them"},
 {"at":[278,-235],"r":9,"why":"terrace of the synagogue: its model draws it"}

@@ -1,7 +1,7 @@
 {
  "gardens": "gardens.bin.gz",
- "gardenPlants": 724,
- "gardenFormat": "11 B: a hedge record, then u8 kind (1 box, 2 rose)",
+ "gardenPlants": 1165,
+ "gardenFormat": "11 B: a hedge record, then u8 kind (1 box, 2 rose, 3 shrub, 4 dome, 5 flowers, 6 perennials, 7 pale grasses)",
  "tiles": {
   "mask": "tiles.bin.gz",
   "cols": 626,
@@ -10,7 +10,7 @@
   "x0": -1250,
   "z0": -1500,
   "lengthMax": 0.6,
-  "bytes": 62343
+  "bytes": 62322
  },
  "version": 1,
  "mask": "mask.bin.gz",
@@ -22,12 +22,12 @@
  "format": "u8 density 0..3 (x/3), cols x rows at 1 m; then u8 length 0..7 (x lengthMax/7 m), cols/2 x rows/2 at 2 m",
  "lengthMax": 0.6,
  "hedges": "hedges.bin.gz",
- "hedgeCount": 3607,
+ "hedgeCount": 3626,
  "hedgeFormat": "10 B: i16 x0,z0,x1,z1 (dm); u8 height (x0.02 m), width (x0.01 m)",
  "bytes": {
-  "mask": 455548,
-  "hedges": 31675
+  "mask": 454821,
+  "hedges": 31843
  },
- "grassAreaM2": 1297340,
+ "grassAreaM2": 1292514,
  "source": "SWISSIMAGE, swissSURFACE3D, swissALTI3D (c) swisstopo; OpenStreetMap contributors (ODbL)"
 }

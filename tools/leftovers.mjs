@@ -191,6 +191,10 @@ const SPOTS = [
   ['front', 527.2, -640.1, 3, 'swimming hall: the flat box with a lawn on it'],
   ['front', 99.2, -1118.9, 12, 'parliament: the box on the roof terrace'],
   ['hole', -95.9, -538.3, 1.5, 'post office: the hall in the yard is pulled down, a deck lies there at the level of the street (494.7 m in the laser of 2025)'],
+  ['hole', 82.05, -1121.9, 1.7, 'Parlement: the passage between the old house and the glazed hall is open'],
+  ['hole', 73.2, -281, 2.6, 'Tour Edipresse: the drive passes under the lobby to the yard behind it (street photo of 2018, the laser sees 458.4 m on both sides)'],
+  ['hole', 63.4, -284.7, 0.8, 'Tour Edipresse: the jamb of the same drive, at its west mouth'],
+  ['hole', 80.9, -1102.9, 1.4, 'Parlement: over the low house on the garden side one looks into the yard'],
   ['hole', -18.5, -234, 1, 'the kiosk at Montriond: this bit of the outline lies in the shaft of the ramp, between its own walls and under the lawn'],
 ];
 // the Tribunal cantonal has a hand of its own (its yard)

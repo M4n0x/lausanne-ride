@@ -3,19 +3,22 @@
 import * as THREE from 'three';
 import { QUAY_MODELS, QUAY_MATERIALS } from './quay-models.js';
 import { STREET_MODELS, STREET_MATERIALS } from './street-models.js';
+import { RING_MODELS, RING_MATERIALS } from './ring-models.js';
+import { SPORT_MODELS, SPORT_MATERIALS } from './sport-models.js';
 import { BLOCKS, CLOCK } from './countdown.js';
 import { gratefulWoman, guillaumeTell, generalOnHorse as guisan, limb as bend } from './monuments.js';
 import { STATUES, STATUE_MATERIALS } from './statues.js';
 
 /** Materials added to geometry.js M: [hex, roughness, metalness, layer, emissive] */
 export const PARK_MATERIALS = {
-  ...QUAY_MATERIALS, ...STREET_MATERIALS, ...STATUE_MATERIALS,
+  ...QUAY_MATERIALS, ...STREET_MATERIALS, ...RING_MATERIALS, ...SPORT_MATERIALS, ...STATUE_MATERIALS,
   patina: ['#5f7d70', 0.6, 0.35], bronzeD: ['#3f3a30', 0.42, 0.6], ironD: ['#26282a', 0.5, 0.5], croco: ['#2b5a47', 0.38, 0.1],
   steelB: ['#b9bfc2', 0.28, 0.9], marble: ['#cfc8b8', 0.7, 0, 2], sandstone: ['#a89c84', 0.85, 0, 2], jura: ['#dcc698', 0.82, 0], juraD: ['#d3b480', 0.82, 0], larch: ['#fff0d2', 0.7, 0, 1], paleWood: ['#d6c8b0', 0.78, 0],
   pRed: ['#b5302a', 0.45, 0], pYellow: ['#e3b326', 0.45, 0], pBlue: ['#2f6da8', 0.45, 0], pGreen: ['#4c8a4a', 0.45, 0], pPink: ['#c9698f', 0.45, 0],
+  basinFloor: ['#6f706f', 0.93, 0], basinRim: ['#c9c6bd', 0.85, 0], basinJoint: ['#55554f', 0.95, 0], seatWhite: ['#dcdad3', 0.8, 0],
   chessL: ['#bdbab2', 0.85, 0], chessD: ['#4b4c4d', 0.85, 0], pieceW: ['#e9e6dc', 0.4, 0], pieceB: ['#1f2022', 0.4, 0],
   tableG: ['#4d6f66', 0.6, 0], sand: ['#c9b48a', 0.95, 0], chips: ['#4d3829', 0.98, 0], rope: ['#8c2f2a', 0.8, 0], lawnF: ['#5d7a35', 0.95, 0],
-  petalR: ['#b23a3f', 0.85, 0], petalY: ['#d9b43c', 0.85, 0], petalW: ['#e8e4da', 0.85, 0],
+  rust: ['#5b3524', 0.9, 0.1], petalR: ['#b23a3f', 0.85, 0], petalY: ['#d9b43c', 0.85, 0], petalW: ['#e8e4da', 0.85, 0],
 };
 const V = (a) => new THREE.Vector3(...a);
 const TAU = Math.PI * 2;
@@ -98,8 +101,10 @@ function pingPong(k) { // the concrete table of the town's playgrounds
   k.box('galv', 0.012, 0.15, 1.75, 0, 0.835, 0);
 }
 function picnicTable(k) {
-  for (let i = 0; i < 5; i++) k.box('larch', 1.9, 0.04, 0.135, 0, 0.74, -0.29 + i * 0.145, { r: 0.01 });
-  for (const s of [-1, 1]) for (const o of [0, 0.145]) k.box('larch', 1.9, 0.04, 0.135, 0, 0.45, s * (0.6 + o), { r: 0.01 });
+  if (k.hi) { // board by board; from afar one top and one plank to a side
+    for (let i = 0; i < 5; i++) k.box('larch', 1.9, 0.04, 0.135, 0, 0.74, -0.29 + i * 0.145);
+    for (const s of [-1, 1]) for (const o of [0, 0.145]) k.box('larch', 1.9, 0.04, 0.135, 0, 0.45, s * (0.6 + o));
+  } else { k.box('larch', 1.9, 0.04, 0.715, 0, 0.74, 0); for (const s of [-1, 1]) k.box('larch', 1.9, 0.04, 0.28, 0, 0.45, s * 0.6725); }
   for (const x of [-0.68, 0.68]) {
     k.box('larch', 0.05, 0.09, 1.5, x, 0.385, 0); k.box('larch', 0.05, 0.08, 0.7, x, 0.68, 0);
     for (const s of [-1, 1]) k.bar('larch', [x, -0.15, s * 0.62], [x, 0.7, s * 0.22], 0.045, 4);
@@ -129,7 +134,7 @@ function corolla(k) {
     if (k.hi) k.tube('petalW', Array.from({ length: S + 1 }, (_, j) => at(j / S)), 0.015, 5, 3); else for (let j = 1; j < S; j++) k.bar('petalW', at(j / S), at((j + 1) / S), 0.03, 4);
   }
   // leaves on both faces of it, thick over the tub, thinner towards the rim
-  const n = k.hi ? 900 : 300, size = k.hi ? 0.136 : 0.22, pos = [], other = [];
+  const n = k.hi ? 830 : 300, size = k.hi ? 0.141 : 0.22, pos = [], other = [];
   let q = 7; const rnd = () => (q = (q * 16807) % 2147483647) / 2147483647;
   for (let i = 0; i < n; i++) {
     const t = 0.16 + 0.84 * Math.pow(rnd(), 0.58), [r, y] = onFunnel(t), a = rnd() * TAU, w = 0.6 + rnd() * 0.7;
@@ -153,6 +158,56 @@ function yardGate(k) {
 }
 function yardWall(k) { k.box('sandstone', 1, 0.95, 0.3, 0, 0.32, 0); if (k.hi) k.box('sandstone', 1.01, 0.07, 0.36, 0, 0.815, 0); }
 function seatWall(k) { if (k.hi) k.box('concrete', 2.405, 0.4, 0.5, 0, 0.06, 0); k.box('concrete', 2.41, k.hi ? 0.2 : 0.6, 0.6, 0, k.hi ? 0.36 : 0.16, 0); }
+
+function dryBasin(k) { // an empty basin: grey floor, walls a foot high, a flush rim of pale stone
+  const R = 2.8, y = 0.335;
+  k.box('basinFloor', 2 * R + 0.02, 0.1, 2 * R + 0.02, 0, -0.04, 0);
+  for (const [x, z, w, d] of [[0, -1, 1, 0], [0, 1, 1, 0], [-1, 0, 0, 1], [1, 0, 0, 1]]) {
+    const o = R + 0.13;
+    k.box('basinRim', w ? 2 * R + 0.52 : 0.26, 0.5, d ? 2 * R : 0.26, x * o, y - 0.25, z * o);
+    if (k.hi) for (let i = -2; i <= 2; i++) k.box('basinJoint', w ? 0.012 : 0.262, 0.004, d ? 0.012 : 0.262, x * o + w * i * 1.12, y, z * o + d * i * 1.12);
+  }
+  if (k.hi) for (let i = -1; i <= 1; i++) { k.box('basinJoint', 0.012, 0.004, 2 * R, i * 1.4, 0.011, 0); k.box('basinJoint', 2 * R, 0.004, 0.012, 0, 0.011, i * 1.4); }
+}
+/** One of the low seats of white stone round a corner: a step and a higher back row, straight, a quarter circle, straight. The corner is at +x, -z. */
+function cornerSeat(k) {
+  const n = k.hi ? 14 : 5, line = (d) => { // the bend at distance d inside the outer edge
+    const o = 1.48 - d, r = 1.4 - d, c = 0.08, p = [[-1.5, -o]];
+    for (let i = 0; i <= n; i++) { const a = (i / n) * Math.PI / 2; p.push([c + Math.sin(a) * r, -c - Math.cos(a) * r]); }
+    p.push([o, 1.5]); return p;
+  };
+  const band = (d0, d1, h) => {
+    const A = line(d0), B = line(d1), P = [], q = (a, b, c, d) => P.push(...a, ...b, ...c, ...a, ...c, ...d), v = ([x, z], y) => [x, y, z];
+    for (let i = 0; i + 1 < A.length; i++) {
+      q(v(A[i], h), v(B[i], h), v(B[i + 1], h), v(A[i + 1], h)); q(v(B[i], h), v(B[i], -0.2), v(B[i + 1], -0.2), v(B[i + 1], h)); q(v(A[i + 1], h), v(A[i + 1], -0.2), v(A[i], -0.2), v(A[i], h));
+    }
+    const e = A.length - 1; q(v(A[0], h), v(A[0], -0.2), v(B[0], -0.2), v(B[0], h)); q(v(B[e], h), v(B[e], -0.2), v(A[e], -0.2), v(A[e], h));
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((P.length / 3) * 2), 2)); g.computeVertexNormals(); k.add(g, 'seatWhite');
+  };
+  band(0, 0.4, 0.24); band(0.4, 0.74, 0.12);
+}
+function woodSeat(k) { // one seat of planks with a low back
+  for (const x of [-0.34, 0.34]) { k.box('anthracite', 0.05, 0.6, 0.5, x, 0.1, 0.02); k.box('anthracite', 0.05, 0.42, 0.05, x, 0.58, 0.29); }
+  if (!k.hi) { k.box('larch', 0.8, 0.05, 0.56, 0, 0.425, -0.02); k.box('larch', 0.8, 0.3, 0.04, 0, 0.65, 0.3); return; }
+  for (let i = 0; i < 5; i++) k.box('larch', 0.8, 0.04, 0.1, 0, 0.43, -0.25 + i * 0.115);
+  for (let i = 0; i < 3; i++) k.box('larch', 0.8, 0.09, 0.03, 0, 0.55 + i * 0.105, 0.3);
+}
+function meetingZone(k) { // the board of a 20 zone between two posts: a house, a grown-up and a child on blue
+  for (const x of [-0.47, 0.47]) k.cyl('galv', 0.03, 0.03, 2.7, x, 1.15, 0, k.hi ? 10 : 5);
+  k.box('evWhite', 0.88, 1.2, 0.02, 0, 1.85, 0); k.box('signBlue', 0.82, 0.86, 0.004, 0, 1.99, -0.012);
+  if (!k.hi) return;
+  const flat = (mat, w, h, x, y, z, rz = 0) => k.add(new THREE.PlaneGeometry(w, h).rotateY(Math.PI).rotateZ(rz).translate(x, y, z), mat);
+  flat('evWhite', 0.24, 0.28, -0.2, 2.13, -0.0165); flat('signBlue', 0.1, 0.12, -0.2, 2.13, -0.0195);
+  for (const [x, y, m] of [[0.17, 1.98, 1], [-0.03, 1.86, 0.62]]) { // body, legs, arms, head
+    flat('evWhite', 0.075 * m, 0.24 * m, x, y + 0.08 * m, -0.0165);
+    for (const q of [-1, 1]) { flat('evWhite', 0.04 * m, 0.26 * m, x + q * 0.055 * m, y - 0.14 * m, -0.0165, q * 0.4); flat('evWhite', 0.03 * m, 0.2 * m, x + q * 0.075 * m, y + 0.09 * m, -0.0165, q * 0.7); }
+    k.add(new THREE.CircleGeometry(0.05 * m, 12).rotateY(Math.PI).translate(x, y + 0.26 * m, -0.015), 'evWhite');
+  }
+  // ZONE and 20 in strokes
+  for (const [x, y, w, h] of [[-0.21, 1.51, 0.1, 0.015], [-0.21, 1.42, 0.1, 0.015], [-0.21, 1.465, 0.015, 0.09], [-0.1, 1.465, 0.015, 0.1], [-0.03, 1.465, 0.015, 0.1], [-0.065, 1.51, 0.07, 0.015], [-0.065, 1.42, 0.07, 0.015],
+    [0.04, 1.465, 0.015, 0.1], [0.1, 1.465, 0.015, 0.1], [0.07, 1.465, 0.05, 0.015], [0.17, 1.465, 0.015, 0.1], [0.2, 1.51, 0.06, 0.015], [0.2, 1.465, 0.05, 0.015], [0.2, 1.42, 0.06, 0.015],
+    [0.07, 1.36, 0.06, 0.015], [0.1, 1.335, 0.015, 0.05], [0.07, 1.31, 0.06, 0.015], [0.04, 1.29, 0.015, 0.04], [0.07, 1.27, 0.06, 0.015], [-0.02, 1.315, 0.015, 0.1], [-0.08, 1.315, 0.015, 0.1], [-0.05, 1.36, 0.06, 0.015], [-0.05, 1.27, 0.06, 0.015]]) flat('black', w, h, -x, y, -0.0135);
+}
 
 // ------------------------------------------------------------------ playgrounds
 function frame(k, w, h, d, mat) {
@@ -207,7 +262,7 @@ function slide(k) {
   for (let i = 1; i < 6; i++) k.bar('galv', [-1.75, i * 0.27, -0.33], [-1.75, i * 0.27, 0.33], 0.02, 6);
 }
 function springRider(k) {
-  if (k.hi) { const P = []; for (let i = 0; i <= 40; i++) P.push([Math.cos(i * 0.75) * 0.09, i * 0.0085, Math.sin(i * 0.75) * 0.09]); k.tube('ironD', P, 0.014, 80, 5); } else k.cyl('ironD', 0.1, 0.1, 0.34, 0, 0.17, 0);
+  if (k.hi) { const P = []; for (let i = 0; i <= 40; i++) P.push([Math.cos(i * 0.75) * 0.09, i * 0.0085, Math.sin(i * 0.75) * 0.09]); k.tube('ironD', P, 0.014, 50, 4); } else k.cyl('ironD', 0.1, 0.1, 0.34, 0, 0.17, 0);
   k.box('pYellow', 0.62, 0.24, 0.05, 0, 0.5, 0, { r: 0.02 });
   blob(k, 'pYellow', [0.36, 0.7, 0], [0.16, 0.13, 0.03]); k.box('pRed', 0.34, 0.03, 0.24, -0.08, 0.63, 0, { r: 0.01 });
   k.bar('galv', [0.18, 0.72, -0.2], [0.18, 0.72, 0.2], 0.014, 6); k.bar('galv', [0.02, 0.4, -0.2], [0.02, 0.4, 0.2], 0.014, 6);
@@ -218,7 +273,7 @@ function seesaw(k) {
 }
 function roundabout(k) {
   k.cyl('pRed', 0.88, 0.88, 0.06, 0, 0.16, 0, 28); k.cyl('galv', 0.05, 0.05, 0.9, 0, 0.35, 0, 10); k.cyl('steelB', 0.22, 0.22, 0.03, 0, 0.8, 0, 20);
-  for (let i = 0; i < 4; i++) { const a = (i / 4) * TAU, c = Math.cos(a), s = Math.sin(a); k.tube('galv', [[c * 0.2, 0.2, s * 0.2], [c * 0.25, 0.75, s * 0.25], [c * 0.72, 0.75, s * 0.72], [c * 0.8, 0.2, s * 0.8]], 0.018, 14, 6); }
+  for (let i = 0; i < 4; i++) { const a = (i / 4) * TAU, c = Math.cos(a), s = Math.sin(a); k.tube('galv', [[c * 0.2, 0.2, s * 0.2], [c * 0.25, 0.75, s * 0.25], [c * 0.72, 0.75, s * 0.72], [c * 0.8, 0.2, s * 0.8]], 0.018, 11, 5); }
 }
 function playHouse(k) {
   for (const x of [-0.85, 0.85]) for (const z of [-0.65, 0.65]) k.bar('larch', [x, -0.2, z], [x, 1.45, z], 0.05, 6);
@@ -284,14 +339,20 @@ function totemPole(k) { // carved cedar with a pair of wings
   const C = ['ironD', 'pRed', 'patina']; for (let i = 0; i < 5; i++) { const y = 0.5 + i * 1.08; blob(k, C[i % 3], [0, y + 0.55, -0.24], [0.33, 0.3, 0.22]); blob(k, C[(i + 1) % 3], [0, y + 0.15, -0.36], [0.24, 0.09, 0.14]); for (const s of [-1, 1]) { blob(k, 'white', [s * 0.15, y + 0.66, -0.41], [0.07, 0.06, 0.05], { n: 8 }); blob(k, 'ironD', [s * 0.15, y + 0.66, -0.45], [0.035, 0.035, 0.03], { n: 6 }); } }
   limb(k, 'pYellow', [0, 5.15, -0.3], [0, 4.95, -0.85], 0.14, 0.04); for (const s of [-1, 1]) { k.box('larch', 0.8, 0.75, 0.07, s * 0.7, 5.05, -0.05, { rz: s * 0.12 }); k.box('ironD', 0.7, 0.13, 0.085, s * 0.68, 5.22, -0.05, { rz: s * 0.12 }); k.box('pRed', 0.7, 0.11, 0.085, s * 0.72, 4.95, -0.05, { rz: s * 0.12 }); }
 }
-function heavyTorso(k) {
-  foot(k, 'stoneD', 4.2, 2.9, 0.55); const m = 'bronzeD';
-  blob(k, m, [-0.85, 1.7, 0], [0.75, 1.25, 0.7], { rz: 0.18, n: 18 }); blob(k, m, [0.85, 1.75, 0.1], [0.78, 1.3, 0.72], { rz: -0.2, n: 18 }); blob(k, m, [0, 2.3, 0], [0.7, 0.8, 0.75]);
-  k.box(m, 3.3, 0.55, 1.9, 0, 3.85, 0, { r: 0.18 }); blob(k, m, [-1.1, 3.3, 0], [0.65, 0.6, 0.8]); blob(k, m, [1.1, 3.3, 0], [0.65, 0.6, 0.8]);
+function parkLamp(k) { // a pale post with its light under a wider cap (photos of 2011 to 2022)
+  k.lathe('galv', [[0.085, 0], [0.08, 0.84]], 7); k.lathe('white', [[0.12, 0.84], [0.11, 0.9], [0.001, 0.95]], 7);
+}
+function heavyTorso(k) { // Citius, Altius, Fortius (Miguel Ortiz Berrocal): five pale torsos close together on a block of rusted steel (photo 2020)
+  foot(k, 'rust', 4.1, 2.8, 1.25); const m = 'white';
+  for (const [x, z, h, a] of [[-1.35, -0.45, 2.6, 0.3], [0, -0.6, 2.75, 0], [1.35, -0.45, 2.6, -0.3], [-0.72, 0.6, 2.5, 0.5], [0.72, 0.6, 2.55, -0.5]]) {
+    const T = turned(k, a, x, 1.25, z), n = 8;
+    blob(T, m, [0, h * 0.2, 0], [0.46, h * 0.24, 0.36], { n }); T.cyl(m, 0.34, 0.4, h * 0.36, 0, h * 0.47, 0, n); blob(T, m, [0, h * 0.72, -0.02], [0.56, h * 0.26, 0.36], { n });
+    if (k.hi) for (const q of [-1, 1]) blob(T, m, [q * 0.21, h * 0.75, -0.24], [0.24, h * 0.08, 0.16], { n: 5 });
+  }
 }
 function mosaicSnake(k) { // a coil on the ground, the body rising to a bow overhead; a mosaic of small bright tiles
   const P = [[1.9, 0.3, 0.55], [1.3, 0.32, 1.1], [0.3, 0.33, 1.1], [-0.55, 0.34, 0.5], [-0.35, 0.35, -0.5], [0.5, 0.35, -1.05], [1.4, 0.35, -0.8], [1.55, 0.36, 0.05], [0.7, 0.42, 0.35], [-0.6, 0.55, 0.1], [-1.55, 1.0, 0], [-1.85, 1.6, -0.05], [-1.35, 2.12, -0.1], [-0.4, 2.2, -0.15], [0.35, 1.95, -0.2]];
-  const curve = new THREE.CatmullRomCurve3(P.map(V)), n = k.hi ? 72 : 26, m = k.hi ? 12 : 6, C = ['pRed', 'pBlue', 'pGreen', 'pYellow', 'pPink', 'white'], at = [];
+  const curve = new THREE.CatmullRomCurve3(P.map(V)), n = k.hi ? 62 : 26, m = k.hi ? 12 : 6, C = ['pRed', 'pBlue', 'pGreen', 'pYellow', 'pPink', 'white'], at = [];
   for (let i = 0; i <= n; i++) { const t = i / n, c = curve.getPoint(t), T = curve.getTangent(t), S = new THREE.Vector3(0, 1, 0).cross(T).normalize(), U = T.clone().cross(S), r = 0.31 * Math.min(1, 0.25 + t * 5) * (t > 0.93 ? 1.15 : 1); at.push(Array.from({ length: m }, (_, j) => { const a = (j / m) * TAU; return c.clone().addScaledVector(S, Math.cos(a) * r).addScaledVector(U, Math.sin(a) * r).toArray(); })); }
   const pos = C.map(() => []); for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { const j2 = (j + 1) % m, [a, b, c, d] = [at[i][j], at[i][j2], at[i + 1][j], at[i + 1][j2]]; pos[(((i * 7 + j * 13) ^ (i * j)) % 6 + 6) % 6].push(...a, ...b, ...c, ...c, ...b, ...d); }
   pos.forEach((p, i) => { if (!p.length) return; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((p.length / 3) * 2), 2)); g.computeVertexNormals(); k.add(g, C[i]); });
@@ -347,10 +408,10 @@ function flameBowl(k) {
 }
 function flagMast(k) {
   k.cyl('white', 0.04, 0.08, 8.9, 0, 4.05, 0, 12); for (let i = 0; i < 3; i++) k.box('white', 0.57, 1.05, 0.012, 0.33 + i * 0.52, 7.8, Math.sin(i * 1.6) * 0.06, { ry: Math.cos(i * 1.6) * -0.12 });
-  ['pBlue', 'ironD', 'pRed', 'pYellow', 'pGreen'].forEach((c, i) => k.add(new THREE.TorusGeometry(0.15, 0.022, 4, k.hi ? 20 : 8).scale(1, 1, 3).translate(0.5 + (i < 3 ? i * 0.34 : (i - 2.5) * 0.34), i < 3 ? 7.88 : 7.72, 0.02), c));
+  ['pBlue', 'ironD', 'pRed', 'pYellow', 'pGreen'].forEach((c, i) => k.add(new THREE.TorusGeometry(0.15, 0.022, 3, k.hi ? 16 : 8).scale(1, 1, 3).translate(0.5 + (i < 3 ? i * 0.34 : (i - 2.5) * 0.34), i < 3 ? 7.88 : 7.72, 0.02), c));
 }
 function stele(k) { foot(k, 'stoneD', 1.05, 0.5, 0.1); block(k, 'marble', 0.85, 1.55, 0.26, 0.08, 0, 0, 0.04); k.box('bronzeD', 0.5, 0.55, 0.012, 0, 1.0, -0.135); }
 function stoneBall(k) { k.ball('stoneD', 0.425, 0, 0.4, 0, 20); }
 
-export const PARK_MODELS = { ...STATUES, ...QUAY_MODELS, ...STREET_MODELS, chessBoard, chessSet, pingPong, picnicTable, boulesFrame, seatWall, yardGate, yardWall, roundSeat, corolla, swing, nestSwing, playTower, climbNet, slide, springRider, seesaw, roundabout, playHouse, beams, sandpit,
-  hillSlide, maypole, parallelBars, highBar, wallBars, infoBoard, binoculars, bookBooth, flowerClock, generalOnHorse, archerAndSon: guillaumeTell,   gratefulWoman, voluptuousWoman, totemPole, heavyTorso,   mosaicSnake, greenEngine, wireRock, steelStar, windArc, countdownClock, discMast, bronzeWing, bronzeColumn, flameBowl, flagMast, stele, stoneBall };
+export const PARK_MODELS = { ...STATUES, ...QUAY_MODELS, ...STREET_MODELS, ...RING_MODELS, ...SPORT_MODELS, chessBoard, chessSet, pingPong, picnicTable, boulesFrame, seatWall, woodSeat, meetingZone, dryBasin, cornerSeat, yardGate, yardWall, roundSeat, corolla, swing, nestSwing, playTower, climbNet, slide, springRider, seesaw, roundabout, playHouse, beams, sandpit,
+  hillSlide, maypole, parallelBars, highBar, wallBars, infoBoard, binoculars, bookBooth, flowerClock, generalOnHorse, archerAndSon: guillaumeTell,   gratefulWoman, voluptuousWoman, totemPole, heavyTorso, parkLamp,   mosaicSnake, greenEngine, wireRock, steelStar, windArc, countdownClock, discMast, bronzeWing, bronzeColumn, flameBowl, flagMast, stele, stoneBall };

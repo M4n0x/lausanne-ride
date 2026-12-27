@@ -750,7 +750,7 @@ SPOTS = [
     ('georgette-escalier', [(362.9, -287.3), (364.0, -286.8), (365.35, -286.15), (366.65, -285.35), (367.95, -284.65), (369.2, -283.8), (370.6, -283.2), (371.7, -282.25)]),
 ]
 BEHIND_FRONT = {'europe-parking', 'flon-metro-aile', 'valentin-rampe', 'chuv-halle'}   # only the ground's step, hidden by a front
-MOVED = {744464511, 1493604432, 126611376, 86071003, 86071009, 86072785, 126611374,   # mapped walls that a hand-placed one replaces
+MOVED = {46824918, 744464511, 1493604432, 126611376, 86071003, 86071009, 86072785, 126611374,   # mapped walls that a hand-placed one replaces
          342268150}               # ... or a model: the north landing of the Palais de Rumine (perron.js)
 # w19: Sentier des Colombes, 6.5 m over the Rue Pierre-Viret: the wall under it from the north, the one round the covered stairs, the platform and the
 # open stair, which src/world/heroes/colombes.js draws (HERO), and the one under the hedge along the path to the cathedral
@@ -824,9 +824,9 @@ SPOT_DROPS = [('m2-delices', [(-406.3, -15.0), (-395.8, -60.7)]),
               ('bessieres-ne', [(177.34, -806.34), (175.34, -808.51), (176.6, -810.3)]),
               ('bessieres-so', [(221.68, -733.89), (223.68, -731.72), (225.15, -730.25)]),
               # w17: Plateforme 10: the street over the forecourt, the stairs west and east of the museum, the neighbour's garden
-              ('p10-rue', [(-744.65, -512.2), (-740.75, -509.7), (-737.0, -505.9), (-733.3, -502.5), (-729.5, -499.4), (-726.1, -495.9), (-721.8, -493.0),
+              ('p10-rue', [(-744.2, -512.0), (-742.55, -511.05), (-741.75, -510.5), (-740.75, -509.55), (-737.0, -505.9), (-733.3, -502.5), (-729.5, -499.4), (-726.1, -495.9), (-721.8, -493.0),
                            (-718.3, -489.6), (-714.4, -486.5), (-710.3, -483.6), (-705.6, -481.8), (-700.9, -480.3), (-696.3, -478.5), (-691.5, -476.6)]),
-              ('p10-escalier-n', [(-760.2, -523.9), (-757.0, -522.5), (-754.7, -520.2), (-752.5, -518.2), (-749.0, -516.0), (-746.7, -514.0), (-744.8, -512.0)]),
+              ('p10-escalier-n', [(-760.2, -523.9), (-757.0, -522.5), (-754.7, -520.2), (-752.5, -518.2), (-749.0, -516.0), (-746.5, -514.0), (-745.7, -513.4), (-744.35, -512.15)]),
               ('p10-escalier-s', [(-763.4, -511.5), (-763.4, -517.6), (-745.9, -508.7)]),
               ('p10-voisin', [(-846.5, -502.1), (-845.0, -503.6), (-842.7, -505.3), (-841.2, -509.6), (-840.0, -511.5), (-839.4, -516.0),
                               (-839.0, -520.0), (-838.6, -524.0), (-838.2, -528.0), (-838.0, -530.5)]),
@@ -897,6 +897,7 @@ NOT_WALLS = [('musee-olympique', [(-18.0, 761.6), (-15.6, 763.6)], 1.3),   # w19
              ('montmeillan', [(376.0, -1486.0), (376.0, -1470.0), (375.3, -1455.0), (371.0, -1438.0)], 3.5),    # w19: a grass bank down to the pavement
              ('menthon', [(217.9, -992.6), (218.0, -983.0)], 1.0),    # w19: the street runs level to the houses
              ('boveresses', [(1035.5, -647.5), (1040.5, -638.0)], 1.5),    # w19: an even slope
+             ('enfants', [(629.0, -1296.5), (640.0, -1297.5), (659.2, -1296.0), (687.0, -1294.0), (704.0, -1291.0), (723.0, -1289.5)], 4.0),   # the building pit of 2025 before the children's hospital, filled since
              ('chemin-de-villard', [(-800.6, -595.0), (-802.7, -591.8)], 2.5)]   # the last flight of its stairs: the wall's end pulled it down
 # ...and their levels with them. In the 2 m ground the two sides of a narrow lane run into each other: the wall along the lane
 # round the terrace's corner (Riponne) got a foot 0.8 m too low, and the path beside it a hollow
@@ -964,8 +965,8 @@ LEVELS = {
     'tunnel-escaliers': ((519.8, 518.0, 517.1, 516.4, 516.2), (521.6, 523.1, 524.0, 525.6, 526.8)),
     'parking-1012': (504.4, (508.7, 508.6, 507.6)),
     'gonin-escalier': ((467.3, 466.1, 465.0, 463.9, 463.3, 461.2), (468.3, 468.2, 468.2, 468.2, 468.2, 468.2)),
-    'p10-rue': ((447.1,) * 11 + (448.7, 450.6, 452.9), (454.4,) * 11 + (454.5, 454.55, 454.6)),
-    'p10-escalier-n': ((455.0, 453.7, 452.4, 451.3, 449.7, 448.5, 447.4), (455.0, 454.75, 454.8, 454.7, 454.6, 454.5, 454.4)),
+    'p10-rue': ((447.1,) * 13 + (448.7, 450.6, 452.9), (454.4,) * 13 + (454.5, 454.55, 454.6)),
+    'p10-escalier-n': ((455.0, 453.7, 452.4, 451.3, 449.7, 448.5, 448.1, 447.4), (455.0, 454.75, 454.8, 454.7, 454.6, 454.5, 454.5, 454.4)),
     'p10-escalier-s': ((447.6, 447.5, 447.1), (455.2, 455.0, 447.6)),
     'p10-voisin': ((447.0, 447.0, 446.9, 447.1, 447.9, 449.4, 450.9, 452.3, 453.8, 454.8), (453.1, 453.2, 453.3, 453.6, 453.7, 454.1, 454.4, 454.7, 455.1, 455.3)),
 }
@@ -2970,11 +2971,7 @@ def main():
         kept = outside_wells(d['walls'], lambda w: [(w['p'][k], w['p'][k + 1]) for k in range(0, len(w['p']), 4)])
         print(f"{len(d['walls']) - len(kept)} walls round underpass stairs dropped")
         if len(kept) < len(d['walls']):
-            # `gone`: [place in the list, material]; the look of a wall hangs on its number (src/world/walls/format.js)
-            at, stay = d.get('gone', []), {id(w) for w in kept}
-            nums = [i for i in range(len(d['walls']) + len(at)) if i not in [g[0] for g in at]]
-            gone = sorted(at + [[i, w['m']] for i, w in zip(nums, d['walls']) if id(w) not in stay and not w.get('g')])
-            wall_pack.write({**d, 'gone': gone, 'walls': kept}, OUT)
+            wall_pack.write({**d, 'walls': kept}, OUT)
         return
     heights_only = '--heights' in sys.argv
     if heights_only and OUT.exists():

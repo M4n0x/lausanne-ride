@@ -260,8 +260,15 @@ def shop_subtype(p):
     return 'office' if t.get('office') or t.get('craft') else 'other'
 
 
-BAD_NAME = re.compile(r'(^lausanne\b)|(\b(rue|avenue|av\.|chemin|place|route|boulevard|quai)\b.*\d)|https?:|@|\d{4}',
+BAD_NAME = re.compile(r'(^lausanne\b)|(\b(rue|avenue|av\.|chemin|place|route|boulevard|quai)\b.*\d)|https?:|@|\d{4}|'
+                      r'd[ée]finitivement|permanently closed|dauerhaft geschlossen',      # ("Seven Bar fermé définitivement" hung over a door)
                       re.I)
+
+
+def street_only(p):
+    """An entry of the company list with a street but no number: its pin is the middle of the street (the makers of the ice cream at the
+    old port hung on the villa of the Olympic Museum). Places people wrote down themselves (galleries, parks, the station) are kept."""
+    return {s.get('dataset') for s in p.get('sources') or []} <= {'Microsoft', 'Overture'} and not any(re.search(r'\d', a.get('freeform') or '') for a in p['addresses'])
 
 
 # the best-known bars, cafés and restaurants, looked up one by one (venues.json; README.md, "Venues"): {osm id: record}
@@ -315,7 +322,7 @@ def load_pois():
         if not cat or (p.get('confidence') or 0) < 0.75 or not p.get('addresses'):
             continue
         name = (p.get('names') or {}).get('primary')
-        if not name or BAD_NAME.search(name) or len(name) > 40:
+        if not name or BAD_NAME.search(name) or len(name) > 40 or street_only(p):
             continue
         x, z = local(*f['geometry']['coordinates'])
         if abs(x) > XMAX or abs(z) > ZMAX:
@@ -331,6 +338,7 @@ def load_pois():
 def norm(s):
     s = unicodedata.normalize('NFKD', s.lower())
     s = ''.join(c for c in s if not unicodedata.combining(c))
+    s = re.sub(r'\.(ch|com)$', '', s.strip())                # ("thegreekproject.ch" and "The Greek Project")
     s = re.sub(r'\b(sa|sarl|ag|gmbh|lausanne|pharmacie|pharmacies|hotel|restaurant|cafe|boulangerie)\b', ' ', s)
     return re.sub(r'[^a-z0-9]+', '', s)
 
@@ -1406,7 +1414,7 @@ NO_SIGN_IDS = {1011, 750, 472}
 # lettering the heroes draw themselves (hero-flon paint.js and fnac.js, hero-gare textures.js, hero-palud Rumine inscription);
 # Devialet is a counter inside the Fnac (Overture has it as a shop of its own: it took the front under the Terrasse Jean-Monnet)
 HERO_TEXT = re.compile(r'^(fnac|devialet|mad|port franc|quartier du flon|entrep[oô]t|stop sida|sbb|cff|gare de lausanne|'
-                       r'palais de rumine|rumine)\b', re.I)
+                       r'palais de rumine|rumine|royal savoy)\b', re.I)
 
 
 def landmark_ids(rings):
@@ -1653,6 +1661,33 @@ def main():
                     f.awn.append((s, a))
                 break
 
+    # fronts under a terrace (pipeline/buildings/podiums.json, w19): their shops have a bay each, found by the name
+    podiums = json.load(open(os.path.join(ROOT, 'public/data/buildings/meta.json'))).get('podiums', [])
+    pod_ids = {q['b'] for q in podiums}
+    pod_bays = defaultdict(list)
+    for q in podiums:
+        for e in q['shops']:
+            pod_bays[norm(e['name'])].append((q['b'], np.array(e['seg'][:2]), np.array(e['seg'][2:])))
+
+    def bay_of(p):
+        """(facade, metres along it, from, to) of the shop's bay in such a front, or None."""
+        for bid, a, b in pod_bays.get(norm(p['name']), ()):
+            m = (a + b) / 2
+            if math.hypot(*(m - (p['x'], p['z']))) > 40:
+                continue
+            for j in ftree.query(Point(*m).buffer(0.6)):
+                f = facades[int(j)]
+                if f.bid == bid and abs(float(f.t @ (b - a))) > 0.95 * math.hypot(*(b - a)):
+                    lo, hi = sorted((float((a - f.a) @ f.t), float((b - f.a) @ f.t)))
+                    return int(j), (lo + hi) / 2, max(lo, 0.05), min(hi, f.L - 0.05)
+        return None
+
+    def in_a_bay(p):
+        """Overture's second entry of such a shop ("Supermarché Migros - Lausanne - La Borde"): not once more on the house above."""
+        n = norm(p['name'])
+        return p['ext'] != 'osm' and any((n.startswith(k) or len(k) > 4 and k in n) and math.hypot(*((a + b) / 2 - (p['x'], p['z']))) < 40
+                                         for k, l in pod_bays.items() for _, a, b in l)
+
     # ---- assign POIs to facades
     PRIO = {'hotel': 0, 'supermarket': 1, 'pharmacy': 2, 'bank': 3, 'post': 3, 'cinema': 4, 'cafe': 5, 'restaurant': 5,
             'bar': 6, 'bakery': 5, 'kiosk': 6, 'shop': 7, 'fitness': 7}
@@ -1663,6 +1698,14 @@ def main():
     for p in pois:
         if p.get('venue') and not p['venue'].get('sign') and (p['venue'].get('signs') or p['venue'].get('nosign')):
             continue             # placed by hand below, or no sign known
+        bay = bay_of(p)
+        if bay is None and in_a_bay(p):
+            skipped['twice: its other name has a bay under the terrace'] += 1
+            continue
+        if bay:
+            by_f[bay[0]].append((bay[1], p))
+            p['bay'] = bay[2:]
+            continue
         pt = Point(p['x'], p['z'])
         best = None
         chain = p['ext'] == 'osm' and logo_of(p['brand'], p['name'])[0]
@@ -1671,7 +1714,7 @@ def main():
         for j in ftree.query(pt.buffer(maxd)):
             j = int(j)
             d = fl[j].distance(pt)
-            if d > maxd or j in inner:
+            if d > maxd or j in inner or facades[j].bid in pod_ids:      # (a front under a terrace: only the shops named there)
                 continue
             f = facades[j]
             sc = d + (3.0 if (f.road['kind'] in ('service', 'footway', 'path', 'steps') and not f.road.get('name')) else 0.0)
@@ -1816,6 +1859,7 @@ def main():
                 continue
             lo = 0.25 if k == 0 else (kept[k - 1][0] + s) / 2
             hi = f.L - 0.25 if k == n - 1 else (s + kept[k + 1][0]) / 2
+            lo, hi = p.get('bay', (lo, hi))
             hsh = h32(p['name'] + p['src'])
             Sign.current = p['name']
             Sign.current_bid = f.bid
@@ -1855,7 +1899,8 @@ def main():
                 ART.cands.append((bkey or p['brand'].lower(), lkey, p['name'], *(float(v) for v in f.at(s))))
             big = st and st.get('big')
             maxw = 34.0 if big else (14.0 if p['cat'] in ('hotel', 'supermarket', 'cinema') else 9.0)
-            lo, hi = max(lo, s - maxw / 2), min(hi, s + maxw / 2)
+            if not p.get('bay'):
+                lo, hi = max(lo, s - maxw / 2), min(hi, s + maxw / 2)
             if fl_ and fl_.get('cov') and fl_['cov'][1] - fl_['cov'][0] > 1.5:
                 # not past the corner of the rendered wall (QA w13 oldtown-15: Le Comptoir des 3 Places in mid-air)
                 c0, c1 = fl_['cov']
@@ -2101,7 +2146,7 @@ def main():
                     e.update(sill=fl_['sill'], pitch=fl_['pitch'], off=fl_['off'])
                     if 'street_top' in fl_:
                         e['_top'] = fl_['street_top']
-                if not glazing_fits(e, float(max(terr.height(*a), terr.height(*b)))):
+                if not glazing_fits(e, gmax if p.get('bay') else float(max(terr.height(*a), terr.height(*b)))):      # (under a terrace the 2 m grid still climbs at the wall itself)
                     skipped['shopfront: no room for the glazing'] += 1
                     continue
                 flip_ = float(np.dot(np.array([f.t[1], -f.t[0]]), f.n)) < 0   # outward normal on the left of a->b
@@ -2494,33 +2539,37 @@ def bake_logos():
     """Colour atlas of the logo tiles: each logo on its fascia colour (opaque: clean minification, no alpha fringes),
     with a gutter of that colour for the mip levels. -> dict(file, w, h, uv, ids)"""
     GUT = 10
-    cells = []
-    for (lid, bg, tint), (i, h) in ART.tiles.items():
-        ph = max(36, min(150, round(h * LOGO_PPM)))
-        asp = ART.aspect(lid)
-        if ph * asp > 760:
-            ph = round(760 / asp)
-        pw = max(8, round(ph * asp))
-        m = round(ph * LOGO_PAD)
-        cells.append((i, lid, bg, tint, pw, ph, m))
-    AW = 2048
-    order = sorted(cells, key=lambda c: (-(c[5] + 2 * c[6]), -c[4]))
-    shelves, pos, yy = [], {}, 0        # shelf packing, first shelf with room
-    for c in order:
-        w, h = c[4] + 2 * (c[6] + GUT), c[5] + 2 * (c[6] + GUT)
-        for sh in shelves:
-            if sh[2] + w <= AW and h <= sh[1]:
-                break
-        else:
-            sh = [yy, h, 0]
-            shelves.append(sh)
-            yy += h
-        pos[c[0]] = (sh[2], sh[0])
-        sh[2] += w
+    for shrink in (1.0, 0.97, 0.94, 0.91, 0.88):        # too many tiles for one sheet: all of them a little smaller
+        cells = []
+        for (lid, bg, tint), (i, h) in ART.tiles.items():
+            ph = max(36, min(150, round(h * LOGO_PPM * shrink)))
+            asp = ART.aspect(lid)
+            if ph * asp > 760:
+                ph = round(760 / asp)
+            pw = max(8, round(ph * asp))
+            m = round(ph * LOGO_PAD)
+            cells.append((i, lid, bg, tint, pw, ph, m))
+        AW = 2048
+        order = sorted(cells, key=lambda c: (-(c[5] + 2 * c[6]), -c[4]))
+        shelves, pos, yy = [], {}, 0        # shelf packing, first shelf with room
+        for c in order:
+            w, h = c[4] + 2 * (c[6] + GUT), c[5] + 2 * (c[6] + GUT)
+            for sh in shelves:
+                if sh[2] + w <= AW and h <= sh[1]:
+                    break
+            else:
+                sh = [yy, h, 0]
+                shelves.append(sh)
+                yy += h
+            pos[c[0]] = (sh[2], sh[0])
+            sh[2] += w
+        if yy <= 2048:
+            break
     AH = 256
     while AH < yy:
         AH *= 2
     assert AH <= 2048, f'logo atlas {yy} px high'
+    print(f'logo atlas {yy} px high at {shrink:.0%}')
     atlas = Image.new('RGB', (AW, AH), (128, 128, 128))
     uv, ids = [None] * len(cells), [None] * len(cells)
     for i, lid, bg, tint, pw, ph, m in cells:

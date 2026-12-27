@@ -148,7 +148,10 @@ void main() {
   vec2 fall = vec2(-1.0 / falloffRange, (radius - falloffRange) / falloffRange + 1.0);
   // the layers of a street are drawn nearer than they are, so that they win against the ground below (roads/index.js): the paint by a
   // share of the distance (BIAS, 1.5 cm seen from a bike), all of them by 4 to 5 pixels of their own slope (GROUND_OFFSET)
-  float paint = 0.015 + AO_PAINT * px * smoothstep(0.8, 0.95, dot(N, uUp));
+  // On level ground 3 cm more: where the ground is hollow a street or pavement may lie that much over it (OVER in roads/drape.js), and its
+  // edge had a dark line along it, plainest at the cut end of a strip (w19)
+  float level = smoothstep(0.8, 0.95, dot(N, uUp));
+  float paint = 0.015 + AO_PAINT * px * level + 0.03 * level;
   float minS = 1.3 / pxR; // first sample at least ~1 px away (no self-occlusion)
 
   ivec2 q = hp & 3;

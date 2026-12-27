@@ -37,6 +37,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..', 'roads'))
 sys.path.insert(0, HERE)
 import lanes as way_lanes  # noqa: E402
+import older  # noqa: E402  (places as they were before their building works)
 import street as cross  # noqa: E402  (the real cross-sections)
 from common import ROOT, RAW_OSM, Heightfield, r1, to_local, write_json  # noqa: E402
 from routes import load_routes, node_sequence, display_lines  # noqa: E402
@@ -276,7 +277,7 @@ def build_lines(route_seqs, route_nodes, links, link_nodes, report):
 
 
 def main():
-    osm = json.load(open(RAW_OSM))['elements']
+    osm = older.elements(json.load(open(RAW_OSM))['elements'])
     roads = json.load(open(os.path.join(ROOT, 'public', 'data', 'roads', 'roads.json')))
     docks = json.load(open(os.path.join(ROOT, 'public', 'data', 'docks', 'docks.json')))['docks']
     hf = Heightfield()
@@ -591,6 +592,7 @@ def main():
         return True
 
     def add(x, z, h, src, weights, occupancy, widest=9., longest=9.):
+        rng.seed(f'{x:.0f} {z:.0f}')       # every place draws for itself: a change in one street leaves the cars of all others as they were
         if rng.random() > occupancy:
             report['parked']['empty_slot'] += 1
             return
@@ -608,6 +610,13 @@ def main():
         placed.append(fp)
         cars.extend([int(round(x * 10)), int(round(z * 10)), int(round(math.degrees(h))) % 360, t * 16 + pick(COLOUR_W)])
         report['parked'][src] += 1
+
+    def one_at_least(slots, before):
+        """No car park is empty by chance: the draw changes for all of them with every change in the streets."""
+        for q in slots:
+            if len(placed) > before:
+                return
+            add(*q, 1.)
 
     rec_of = {w['id']: w for w in roads['ways']}
     # nearest car way direction (for parallel parking facing the traffic on that side)
@@ -726,6 +735,7 @@ def main():
         if space_tree is not None and any(spaces[i][0].intersects(poly) for i in space_tree.query(poly)):
             report['parked']['lot_has_spaces'] += 1
             continue
+        slots, before = [], len(placed)
         cx, cz, u, L, D = obb(poly)
         axis_h = heading_of(*u)
         nrm = (-u[1], u[0])
@@ -761,7 +771,9 @@ def main():
                     h = heading_of(nrm[0] * facing, nrm[1] * facing)
                     if not inner.contains(footprint(x, z, h, 4.6, 2.2)):
                         continue
-                    add(x, z, h, 'lot', TYPE_W_LOT, occ)
+                    slots.append((x, z, h, 'lot', TYPE_W_LOT))
+                    add(*slots[-1], occ)
+            one_at_least(slots, before)
             continue
         # street-side strips
         if orient == 'parallel':
@@ -782,7 +794,10 @@ def main():
                 h = traffic_heading(x, z, axis_h) + math.radians(45) * (1 if rng.random() < 0.5 else 1)
             else:
                 h = axis_h + math.pi / 2 * (1 if rng.random() < 0.5 else -1)
-            add(x, z, h, 'street_side' if street else 'small_lot', TYPE_W_STREET, 0.82)
+            slots.append((x, z, h, 'street_side' if street else 'small_lot', TYPE_W_STREET))
+            add(*slots[-1], 0.82)
+        if not street:
+            one_at_least(slots, before)
 
     # ------------------------------------------------------------------ parking lanes tagged on the street
     # parallel rows in the strips reserved above (network links carry them: the lanes keep clear of them)
@@ -806,6 +821,13 @@ def main():
                 add(x, z, heading_of(dx * sgn, dz * sgn), 'street_lane', TYPE_W_STREET, 0.8)
                 s += 5.8
 
+    # cars that stand where a photo shows them, off every street and bay: drive of the Hôtel Royal Savoy (report 113; photo of 2023 and one from the air): dark van, white van, grey saloon
+    for x, z, deg, t, colour in [(-390.3, 308.4, 292, 4, 5), (-402.5, 308.0, 205, 4, 0), (-406.2, 295.6, 283, 1, 3)]:
+        fp = footprint(x, z, math.radians(deg), LENGTH[t] + 0.1, WIDTH[t] + 0.1)
+        if all(q.distance(fp) >= 0.42 for q in placed):
+            placed.append(fp)
+            cars.extend([int(round(x * 10)), int(round(z * 10)), deg, t * 16 + colour])
+            report['parked']['by_hand'] = report['parked'].get('by_hand', 0) + 1
     size = write_json(os.path.join(OUT, 'parked.json'), {'version': 1, 'types': TYPES, 'inBays': in_bays, 'cars': cars})
     report['parked']['total'] = len(cars) // 4
     report['parked']['bytes'] = size

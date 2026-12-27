@@ -33,6 +33,7 @@ export function wallsOf(b) {
 }
 /** Styles per region, over the building's own (see STYLES in build.js). */
 export const REGIONS = {
+  riviera: { wall: rgb('#c4b080'), trim: rgb('#cbc5b4'), frame: rgb('#dcd9d0'), shutter: rgb('#b0904a'), depth: 0.18, surround: 0.12 },
   whitehorse: { wall: rgb('#c6bfa8'), trim: rgb('#c6c5c1'), frame: rgb('#d9d7d0'), shutter: rgb('#8e949c'), depth: 0.2, surround: 0.15 },
   aulac: { wall: rgb('#b6a48a'), trim: rgb('#c2b59d'), frame: rgb('#d5cbb8'), depth: 0.24, surround: 0.12 },
   corner: { wall: rgb('#9c9b95'), trim: rgb('#a8a69f'), frame: rgb('#c9c8c2'), awning: rgb('#c98a2c'), depth: 0.18, surround: 0.08 },

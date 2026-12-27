@@ -144,7 +144,8 @@ test('corridor: named streets have no step > 0.3 m along the centreline', () => 
   assert.ok(n >= 40, `only ${n} named way pieces checked`);
 });
 
-test('corridor: all ways — steps ≤ 0.3 m on ≥ 97 %, ≤ 0.6 m (STEP_UP) on ≥ 99 %', () => {
+test('corridor: all ways — steps ≤ 0.3 m on ≥ 97.3 %, ≤ 0.6 m (STEP_UP) on ≥ 99.6 %', () => {
+  // (97 % and 99 % until w19, ledges: 180 ways over 0.3 m and 56 over 0.6 m; now about 159 and 22, most of those slopes as steep on the laser of 2025, or under a model that carries the rider)
   // every way, not a sample of them: with one in seven the share moves by 2 % when a single way comes or goes
   const sample = roads.ways.filter(rideable);
   let ok3 = 0, ok6 = 0;
@@ -157,8 +158,24 @@ test('corridor: all ways — steps ≤ 0.3 m on ≥ 97 %, ≤ 0.6 m (STEP_UP) on
   }
   const f3 = ok3 / sample.length, f6 = ok6 / sample.length;
   assert.ok(sample.length > 5000, `only ${sample.length} ways`);
-  assert.ok(f3 >= 0.97, `only ${(f3 * 100).toFixed(1)} % of ${sample.length} ways ≤ 0.3 m`);
-  assert.ok(f6 >= 0.99, `only ${(f6 * 100).toFixed(1)} % ≤ 0.6 m: ${bad.slice(0, 10).join('; ')}`);
+  assert.ok(f3 >= 0.973, `only ${(f3 * 100).toFixed(1)} % of ${sample.length} ways ≤ 0.3 m`);
+  assert.ok(f6 >= 0.996, `only ${(f6 * 100).toFixed(1)} % ≤ 0.6 m: ${bad.slice(0, 10).join('; ')}`);
+});
+
+test('corridor: ways with a ledge of 0.7 to 8 m until w19 (ledges) are even, or end before the wall', () => {
+  // measured on the laser of 2025: way -> what was there. Most: a corner of the grid on the wrong level; the others ran up or down a sheer wall
+  const was = { 44387757: 7.99, 862069089: 7.76, 53644679: 7.55, 1034154455: 6.4, 1119472506: 5.85, 304120824: 3.71, 333880803: 3.39, 435635576: 3.24, 342973172: 2.93, 46824929: 2.65,
+    916821918: 1.74, 653899523: 1.64, 347619285: 1.46, 925586078: 1.28, 342145006: 1.27, 24813746: 1.14, 1161451512: 1.13,
+    1374864810: 0.99, 36846935: 0.9, 1161451511: 0.88, 706341382: 0.87, 542972938: 0.84, 240822321: 0.84, 304688830: 0.83, 643719039: 0.68, 672536643: 0.68, 329827199: 0.66, 1355620590: 0.62 };
+  const bad = [];
+  for (const [id, before] of Object.entries(was)) {
+    const w = roads.ways.find((q) => q.id === +id);
+    assert.ok(w, `way ${id} in roads.json`);
+    const { worst, at } = maxStep(w);
+    if (worst > 0.6) bad.push(`${id} ${w.kind} ${worst.toFixed(2)} m (was ${before}) @ ${at.map((v) => v.toFixed(0))}`);
+  }
+  assert.deepEqual(bad, []);
+  assert.ok(!roads.ways.some((q) => q.id === 977422047), 'the path from the square down a wall 2.1 m high (Place Arlaud) is no way: its first metres alone lead to the edge');
 });
 
 test('corridor: lake and shoreline cells are untouched', () => {

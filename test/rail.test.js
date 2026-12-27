@@ -12,6 +12,7 @@ import { buildCar, TYPES, TYPE_KEYS, CW_HEIGHT } from '../src/world/rail/cars.js
 import { TYPE_DECALS } from '../src/world/rail/livery.js';
 import { registerColliders, COLLIDERS_FILE } from '../src/world/rail/colliders.js';
 import { streets } from '../pipeline/trees/streets.mjs';
+import { Heightfield } from '../src/core/heightfield.js';
 
 const RAIL = decodeRail(JSON.parse(zlib.gunzipSync(fs.readFileSync('public/data/rail/rail.json.gz'))));
 const finite = (a) => { for (let i = 0; i < a.length; i++) if (!Number.isFinite(a[i])) return false; return true; };
@@ -96,6 +97,33 @@ test('track builders: finite arrays, valid indices; draping lifts ballast over t
   assert.ok(s.count > 1000 && s.cells.size > 0);
   const g = sleeperGeometry();
   assert.ok(indexOk(g.index, g.position.length / 3));
+});
+
+test('beds side by side: the shoulder that the ground lifts stays off the bed of the next track, and is lit as it lies (w20)', async () => {
+  // two level tracks 4.2 m apart, the ground 2 cm under the middle of their beds, 8 cm above them beside it: the shoulders come up with it
+  const line = (z) => ({ id: z, kind: 0, P: new Float32Array([0, z, 100, 40, z, 100]) });
+  const ground = (x, z) => (Math.min(Math.abs(z), Math.abs(z - 4.2)) < 1.5 ? 99.93 : 100.08);
+  const b = buildBallast([line(0), line(4.2)], ground), W = b.position.length / 3 / 2;
+  let lifted = 0;
+  for (let v = 0; v < 2 * W; v++) {
+    const z = b.position[3 * v + 2], y = b.position[3 * v + 1], own = v < W ? 0 : 4.2, other = 4.2 - own, d = Math.abs(z - other);
+    if (d < Math.abs(z - own) - 0.3 && d < 1.5) assert.ok(y < 99.96, `at ${z.toFixed(2)} the shoulder of ${own} lies on the other bed (${y.toFixed(2)})`);
+    if (Math.abs(z - own) > 2 && Math.abs(z - own) < 4 && d > 4.4) { lifted++; assert.ok(y > 100.05 && b.normal[3 * v + 1] > 0.97, `level ground, but the normal stands at ${b.normal[3 * v + 1].toFixed(2)}`); }
+  }
+  assert.ok(lifted > 20, `${lifted}`);
+  // the real line: 5,574 corners lay on the bed of a nearer neighbour, up to 0.4 m high: dark dents between all the tracks
+  const hf = await Heightfield.load(), at = (x, z) => hf.getHeight(x, z), real = buildBallast(RAIL.tracks, at), polys = RAIL.tracks.map((t) => densify(t.P, 2.5));
+  const cells = new Map(), key = (x, z) => `${Math.floor(x / 3)},${Math.floor(z / 3)}`;
+  polys.forEach((P, t) => { for (let i = 0; i < P.length; i += 3) { const k = key(P[i], P[i + 1]); if (!cells.has(k)) cells.set(k, []); cells.get(k).push([t, P[i], P[i + 1], P[i + 2]]); } });
+  let v = 0, on = 0;
+  polys.forEach((P, t) => { for (let i = 0; i < P.length; i += 3) for (let j = 0; j < 12; j++, v++) {
+    const x = real.position[3 * v], y = real.position[3 * v + 1], z = real.position[3 * v + 2], o = Math.abs(real.track[3 * v + 1]);
+    if (o < 2 || o > 4) continue;
+    let best = 1.4, bed = 0; // the middle of another bed: its sleepers lie here
+    for (let a = -1; a < 2; a++) for (let c = -1; c < 2; c++) for (const [u, px, pz, py] of cells.get(key(x + 3 * a, z + 3 * c)) ?? []) { const d = Math.hypot(px - x, pz - z); if (u !== t && d < best && Math.abs(py - P[i + 2]) < 0.05) { best = d; bed = py; } }
+    if (best < 1.4 && y > bed + 0.03) on++;
+  } });
+  assert.ok(on <= 20, `${on} corners of a shoulder lie on the sleepers of the next track`);
 });
 
 test('on a bridge the ballast stays between the parapets', () => {

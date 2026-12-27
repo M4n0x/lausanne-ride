@@ -4,7 +4,7 @@
 //     lines: [{ p: [x, z, ...], w: from wall to wall, y: [s, floor, ...], n: [steps of each piece of y], ends: [open at the start, at the end] }],
 //       escalator: [m right of the middle, width] beside the steps, drawn only; lift: 1 = doors of a lift in its closed end
 //     mouths: [{ k: flight | well | portal | wall | side, x, z, y, ux, uz: out of the subway, w, fit: [half width, height] of the opening there,
-//       apron: m of floor in front of it, own: nothing else stands in the way on it, top: level over it }],
+//       apron: m of floor in front of it, own: nothing else stands in the way on it, top: level over it, frame: [m left, right] of its concrete frame }],
 //     holes: ground cut away (terrain/ground-shader.js) }] }. Walls and houses that stand there are cut open: openings.js, cut.js.
 // A line is a Flight of the stairs (stairs/pits.js): the same way to say where a point lies and how high the floor is.
 import { Flight } from '../stairs/pits.js';

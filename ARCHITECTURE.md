@@ -306,6 +306,12 @@ a tilting horizon makes people sick, a tilting bar brings the outer sleeve up in
   their block (with the shutters, doors, awnings and balconies on them), the new wall stands in the same plane, and the surveyed roof and collider stay. A new house is one entry in
   `KNOWN`; `pipeline/hero-palud/build.mjs` finds the block numbers. A part with `keepShops` leaves the real shops and their signs. `galerieSud` and `galerieNord`
   (`galerie-fronts.js`) are the two fronts over the entrances of `src/world/galerie`; the faces they share with its arches are in its `plan.js`. Test for all of them: `test/hero-known.test.js`.
+  Tour Edipresse (w19, report 124, `edipresse.js`, entry in `KNOWN`): the tower with both black pavilions and its forecourt replace their part of block 1421; the L-shaped house behind stays surveyed. The first floor
+  stands out over the forecourt and a drive passes under the lobby: both are cut out of the collider in `pipeline/buildings/collider_patches.json` (`over`), the walls beside the drive are in `pipeline/walls/southeast.py`.
+  From far its grid is pattern 18 of `facade-shader.js` (one quad for ten storeys), so that it does not flicker. Test: `test/edipresse.test.js`.
+  Window glass (w19, `glass.js`): models draw flat panes with `B.use('glass')`; `panes()` finds where each begins and ends and the shader puts a dim room behind it and the sky in it. `HOMES` in `index.js`
+  names the hotels and dwellings with curtains, `drape` of an opening (0 none, 2 long curtains) overrides it. In the far models upright panes are pattern 16 of `facade-shader.js`. Test: `test/hero-glass.test.js`.
+  The drive of the Royal Savoy is warm asphalt: pieces of exactly the colour `WARM_ASPHALT` (`terrain/cover.js`) in `pipeline/cover/savoy.json`; ground and street shader both read it from the cover picture, and so are the flush stone lines in it (`WARM_ASPHALT.line`). In its box the ways are hardly pulled towards the camera: one asphalt, no seams. Porch, steps, pillars, island and garage railing: `savoy-porch.js`; `test/savoy-entrance.test.js` rides from the street to both arches.
   University hospital (w19): `chuv.js` (the slab with its balconies, plant floors, wings, main entrance) and `bugnon44.js` (the long building on the Rue du Bugnon with the
   helicopter decks) stand for one block of the survey, so both name it in `hide`; `maternite.js` replaces parts of its block, `nestle.js` and `instituts.js` only fronts (Hôpital Nestlé; laboratories, pathology, microbiology: one record per front); `enfants.js` is the children's hospital over the metro hall (terrace and porch are decks, collider cut). Large modern fronts are not modelled window by window: `facade.js` draws each band, row of windows or
   curtain wall as one quad with a `pat` code above 5.5, and `facade-shader.js` (in the stone material) draws joints, frames, blinds and glass from its uv. Tests: `test/hero-chuv.test.js`.
@@ -330,6 +336,9 @@ a tilting horizon makes people sick, a tilting bar brings the outer sleeve up in
   Order and rules: `pipeline/walls/README.md`. Walls never stand on a way: a way crossing a wall line gets a
   gap. Colliders: `src/world/walls/colliders.js` (drop walls block both ways; bank walls let a rider on
   the high side roll off).
+- Roundabouts (w20): `pipeline/roads/roundabouts.json` holds the ten islands off the aerial photo (circle or outline, painted, paved or with a model, their own lamp); `street.py`
+  makes the street end at them, `render.json` `rings` gives their kerb in one piece, `pipeline/cover/roundabouts.json` their lawns, flowers and grasses, `src/world/props/ring-models.js`
+  what stands in the middle, `pipeline/terrain/roundabout_ground.py` keeps the ground at the kerb level with the street.
 - The station's south side along the Rue du Simplon (w19): `src/world/simplon/`, no data file. `plan.js` holds the entrance under the viaduct (canopy, signs), the arches beside it,
   fences, containers and the kiosk of the square, placed on the laser of 2025; shaders of the stone arch (`archMaterials`). Its walls are `pipeline/walls/simplon.json`, its ground the
   `hand` corners of `path_levels.json` and `pipeline/cover/simplon.json`; what was pulled down is `down` in `pipeline/buildings/laser_hand.json`. When a part of the site is finished: change it there.
@@ -351,8 +360,11 @@ a tilting horizon makes people sick, a tilting bar brings the outer sleeve up in
 - Ground surfaces (Wave 9): the ground shader draws steep cells (> ~45°) as ivy and scrub with rock showing through
   (w15; walls are meshes, never a texture on the ground),
   takes lawns, beds, gravel, soil, asphalt and paving as measured outlines (`terrain/cover.bin.gz`, w19: `pipeline/cover/README.md`;
-  `src/world/terrain/cover.js` paints them round the camera into two pictures, which the grass blades read too), and draws OSM pitches/tracks from
-  `terrain/pitches.json` (clay, tartan, turf, hard court, with line markings).
+  `src/world/terrain/cover.js` paints them round the camera into two pictures, which the grass blades read too; the height a blade stands at comes
+  from `src/world/grass/ground.js`, a small window of the ground with the cells cut by walls, never from the plain 2 m grid), and draws OSM pitches/tracks from
+  `terrain/pitches.json` (clay, tartan, turf, hard court, with line markings). Since w20 each pitch has the colours measured on the aerial photo
+  (`pipeline/ground/pitch_colours.py`, by hand) and the shader reads them from a small texture (`pitchTexels`). What stands on them, tennis nets, hoops,
+  goals, ball fences, a skate ramp, is listed in `pipeline/props/sport.json` (`src/world/props/sport.js`, `sport-models.js`, `test/sport.test.js`).
 
 - Language: one for the whole game, `src/lang/index.js`. `t(key)` gives a text at this moment, `tr(key)` (`ui/dom.js`) a text node that follows every switch
   (only for what is built once), `setLang` / `onLang`. Texts: `src/lang/{en,fr,de}.js`, same keys; a new text goes into all three (`test/lang.test.js` finds what is
@@ -454,7 +466,9 @@ a bridge the ground rises to the deck). Whoever stands something on the road tak
 src/world/roads/build.js, as the roads and the traffic do.
 
 `render.json` `pavements` (w19): what pavements, corners, islands and paths are made of and how pale, `{ ways: { id: [left, right] }, foot: { id: … }, corners, islands }`; a side is
-`<P slabs, S setts, G gravel, none asphalt><tone a-p><up to m>…`. Read it with `src/world/roads/pavement.js`; in the mesh it is a vertex tag below 0.
+`<P slabs, S setts, G gravel, none asphalt><tone a-u><up to m>…`. Read it with `src/world/roads/pavement.js`; in the mesh it is a vertex tag below 0.
+`tones.bin.gz`: how pale the asphalt of every street, drive and car park is, one byte for each 2 m cell (100 = the median of the carriageways); `src/world/roads/tones.js`
+gives it to the street shader as a picture of the map. `render.json` `yards`: { way: [[from, to] m] } where a path crosses a yard of one surface and is not drawn.
 
 ### `public/data/docks/docks.json` (docks agent)
 ```json

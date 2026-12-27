@@ -48,3 +48,12 @@ test('the ground beside them is level with their foot and their top', () => {
   assert.ok(n > 80, `${n} corners`);
   assert.ok(off.length <= LIMIT * n, `${off.length} of ${n}: ${off.slice(0, 40).join('; ')}`);
 });
+
+test("yard west of the children's hospital: a platform over the street, one ramp up to the yard and one down to a gate under it (laser of 2025), no pit", () => {
+  const at = (x, z, y, d = 0.35) => { const h = hf.getHeight(x, z); if (Math.abs(h - y) > d) off.push(`(${x}, ${z}) ${h.toFixed(2)} for ${y}`); }, off = [];
+  for (const [x, y] of [[568, 574.6], [571, 574.7], [574, 575.05], [577, 575.5], [580, 575.95], [583, 576.3], [587, 576.45]]) for (const z of [-1262, -1260.5]) at(x, z, y);       // up
+  for (const [x, y] of [[568, 574.6], [570, 574.3], [573, 573.7], [576, 573.1], [579, 572.65], [582, 572.35], [585, 572.2]]) for (const z of [-1271.5, -1270]) at(x, z, y);     // down
+  for (const [x, z] of [[590, -1270], [596, -1268], [604, -1266], [592, -1262]]) at(x, z, 576.55); for (const [x, y] of [[562, 570.2], [563, 570.2]]) at(x, -1271, y);              // yard, street
+  assert.deepEqual(off, []);
+  const { p } = JSON.parse(read('pipeline/props/edges.json')).lines.find((l) => l.name.includes("children's hospital")); for (const [x, z] of p.slice(1, 4)) at(x + 0.5, z - 0.5, 574.65, 0.3); assert.deepEqual(off, [], 'its railing stands on the platform');
+});

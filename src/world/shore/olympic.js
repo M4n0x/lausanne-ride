@@ -5,10 +5,11 @@
 import { OF, off, path } from './olympic-plan.js';
 import earcut from 'earcut';
 import { hex, mul } from '../hero-lakeside/kit.js';
+import { COURT, canalRing } from '../hero-lakeside/olympic-court.js';
 import { GLYPHS, inscription } from '../hero-palud/geom.js';
 
 const C = {
-  stone: hex('#ece7da'), wet: hex('#ebe5d3'), cap: hex('#e4dfd2'), red: hex('#8c3b33'), grey: hex('#8f8c84'), pool: [0.44, 0.68, 0.63], slab: [0.05, 0.10, 0.11], spout: hex('#3a3632'), fall: [0.93, 0.97, 0.98], glass: hex('#c9cfc2'),
+  stone: hex('#ece7da'), wet: hex('#ebe5d3'), cap: hex('#e4dfd2'), red: hex('#8c3b33'), grey: hex('#8f8c84'), pool: [0.44, 0.68, 0.63], canal: [0.35, 0.31, 0.23], slab: [0.05, 0.10, 0.11], spout: hex('#3a3632'), fall: [0.93, 0.97, 0.98], glass: hex('#c9cfc2'),
   mast: hex('#e6e8e8'), ink: hex('#4a4b4d'), blue: hex('#0a7fc2'), black: hex('#1d1d1b'), crimson: hex('#d9263a'), yellow: hex('#f0b01e'), green: hex('#12964a'), white: hex('#f4f4f1'), flagRed: hex('#c8102e'), flagGreen: hex('#0b8a43'),
 };
 
@@ -89,6 +90,8 @@ export function buildOlympic(k, near = true) {
       k.quad('water', p(t0, -0.3), p(t1, -0.3), p(t1, -1), p(t0, -1), bars && j && s > 0 ? C.slab : C.pool, [0, 1, 0]);
     }
   }
+  // the canal in the park above: shallow, its pale floor shows green through the water (aerial photo 2023); its stone is the museum's (hero-lakeside)
+  pool(canalRing(0), COURT.canal.water, C.canal);
   // walls beside it
   wall(name, OF.nameTop); wall(garden, OF.nameTop);
   const E1 = east.at(-1).s; wall(east, (p) => OF.eastTop[0] + (OF.eastTop[1] - OF.eastTop[0]) * Math.min(1, p.s / E1 * 1.6));

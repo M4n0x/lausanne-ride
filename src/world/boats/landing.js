@@ -114,10 +114,10 @@ export function buildLanding(steamer) {
     const dx = p1[0] - p0[0], dz = p1[2] - p0[2], L = Math.hypot(dx, dz);
     const sx = -dz / L * 0.6, sz = dx / L * 0.6;             // half width
     const Q = (u, side, dy = 0) => [p0[0] + dx * u + sx * side, p0[1] + (p1[1] - p0[1]) * u + dy, p0[2] + dz * u + sz * side];
-    b.grid((u, v) => Q(u, v), [0, 1], [-1, 1], PART.SDECK, H, { flip: false });
-    b.grid((u, v) => Q(u, v, -0.14), [0, 1], [-1, 1], PART.SWHITE, H, { flip: true });
+    b.grid((u, v) => Q(u, v), [0, 1], [-1, 1], PART.SDECK, H, { flip: true });
+    b.grid((u, v) => Q(u, v, -0.14), [0, 1], [-1, 1], PART.SWHITE, H, { flip: false });
     for (const side of [-1, 1]) {
-      b.grid((u, v) => Q(u, side, -0.14 + 0.14 * v), [0, 1], [0, 1], PART.SWHITE, H, { flip: side > 0 });
+      b.grid((u, v) => Q(u, side, -0.14 + 0.14 * v), [0, 1], [0, 1], PART.SWHITE, H, { flip: side < 0 });
       b.grid((u, v) => Q(u, side, 1.0 * v), range(0, 1, 2), [0, 1], PART.RAIL, H, { flip: side > 0, aux: (p) => {
         const u = Math.min(1, Math.max(0, ((p[0] - p0[0]) * dx + (p[2] - p0[2]) * dz) / (L * L)));
         return (p[1] - (p0[1] + (p1[1] - p0[1]) * u)) / 1.0;

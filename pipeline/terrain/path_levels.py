@@ -65,6 +65,20 @@ def lay(H, meta, log=print):
     return H
 
 
+def under(H, meta, log=print):
+    """The very last step: inside the houses of the list `under` no corner stands higher than `max` (p: outline [x, z], clear of the wall behind them)."""
+    import shapely
+    q = json.load(open(FILE)).get('under', []) if os.path.exists(FILE) else []
+    x, z = np.meshgrid(meta['x0'] + meta['res'] * np.arange(H.shape[1]), meta['z0'] + meta['res'] * np.arange(H.shape[0]))
+    new = H.copy()
+    for u in q:
+        g = shapely.Polygon(u['p']); assert g.is_valid, u['why']
+        m = shapely.contains_xy(g, x, z)
+        new[m] = np.minimum(new[m], u['max'])
+    log(f'under houses built into a slope: {int((H - new > .05).sum())} corners lowered, up to {(H - new).max(initial=0):.1f} m')
+    return new
+
+
 def ride(H, meta):
     """All ways as the game rides them on this ground (public/data is as before afterwards)."""
     raw, about = (os.path.join(OUT, 'terrain', f) for f in ('height.bin', 'meta.json'))

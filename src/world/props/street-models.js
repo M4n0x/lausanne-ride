@@ -3,7 +3,24 @@
 export const STREET_MATERIALS = {
   signBlue: ['#1b4fb4', 0.4, 0], taxiY: ['#f3c21a', 0.4, 0], shareRed: ['#c4161c', 0.4, 0], hikeY: ['#f6c400', 0.45, 0], boxGreen: ['#2f7a3d', 0.5, 0.1], paperB: ['#1d5fa8', 0.45, 0.1], heartG: ['#1c8a4a', 0.45, 0],
   blockGrey: ['#96948d', 0.9, 0], camGrey: ['#b9bcba', 0.5, 0.2], gateIron: ['#2c3230', 0.5, 0.5], screen: ['#8fb6d8', 0.2, 0, 0, 0.35], evWhite: ['#eceeee', 0.35, 0],
+  columnStone: ['#b9b09d', 0.9, 0], poster: ['#d9a441', 0.7, 0], globe: ['#f4f3ee', 0.3, 0, 0, 0.45],
 };
+const POSTERS = ['paperB', 'evWhite', 'poster', 'anthracite', 'signBlue', 'evWhite', 'shareRed', 'evWhite'];
+function posterColumn(k) { // old column for posters: a stepped foot, the pasted drum, a moulded roof of stone with a ball
+  k.lathe('columnStone', [[0.86, -0.2], [0.86, 0.12], [0.61, 0.32]], 8, true);
+  const r = 0.605, y0 = 0.32, y1 = 2.66;
+  for (let i = 0; i < 8; i++) { // sheets side by side round it, in two rows of their own height
+    const m = y0 + (y1 - y0) * [0.46, 0.4, 0.55, 0.5][i % 4];
+    for (const [a, b, c] of [[y0, m, POSTERS[i]], [m, y1, POSTERS[(i * 3 + 2) % 8]]]) k.sheet(c, r, a, b, (i / 8) * Math.PI * 2, Math.PI / 4, 2);
+  }
+  k.lathe('columnStone', [[0.61, 2.66], [0.67, 2.7], [0.64, 3.0], [0.85, 3.13], [0.85, 3.22], [0.46, 3.55], [0.1, 3.72]], 10);
+  k.ball('columnStone', 0.14, 0, 3.86, 0, 6);
+}
+function globeLamp(k) { // two white globes on a slim mast
+  k.lathe('gateIron', [[0.12, 1.0], [0.1, 1.14], [0.042, 1.3], [0.036, 3.32]], 6);
+  k.tube('gateIron', [[-0.3, 3.44, 0], [-0.28, 3.3, 0], [0.28, 3.3, 0], [0.3, 3.44, 0]], 0.02, 5, 3);
+  for (const s of [-1, 1]) k.ball('globe', 0.21, s * 0.3, 3.64, 0, 8);
+}
 const post = (k, h, r = 0.03, mat = 'galv') => k.cyl(mat, r, r, h + 0.3, 0, h / 2 - 0.15, 0, 10);
 
 function boomGate(k) { // the arm is up, over the way at +x
@@ -69,4 +86,4 @@ function speedCamera(k) { k.cyl('camGrey', 0.19, 0.19, 2.8, 0, 1.1, 0, 12); for 
 function beachShower(k) { k.cyl('galv', 0.6, 0.6, 0.12, 0, 0, 0, 12); k.cyl('steelB', 0.05, 0.05, 2.25, 0, 1.12, 0.1, 12); k.tube('steelB', [[0, 2.2, 0.1], [0, 2.3, 0.05], [0, 2.3, -0.18]], 0.02, 6, 5); k.cyl('steelB', 0.09, 0.05, 0.05, 0, 2.26, -0.2, 12); k.cyl('steelB', 0.02, 0.02, 0.05, 0, 1.1, 0.03, 8); }
 
 export const STREET_MODELS = { boomGate, gateLeaf, cycleFrame, concreteBlock, carParkSign, taxiSign, carShareSign, wcSign, chargePost, repairPost, airPost, cashMachine, defibBox, parcelLocker, newsBox, dogBags, hikePost,
-  hospitalPost, speedCamera, beachShower };
+  hospitalPost, speedCamera, beachShower, posterColumn, globeLamp };

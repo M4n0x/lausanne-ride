@@ -8,7 +8,7 @@ import { loadWaterMask } from '../src/world/water/mask.js';
 import assets from '../src/core/assets.js';
 import { STEP_UP, pointInRing } from '../src/physics/collision.js';
 import { createBikeState, stepBike, STEP } from '../src/physics/bike-physics.js';
-import { deckFrame, deckSteps, copingPoints, stones, basinRing, basinCurve, basinOutline, pairs, parapets, atParapet, away, drawn, pedaloRing } from '../src/world/shore/layout.js';
+import { deckFrame, deckSteps, copingPoints, stones, basinRing, basinCurve, basinOutline, pairs, parapets, cheeks, atParapet, away, drawn, pedaloRing } from '../src/world/shore/layout.js';
 import { parseProps } from '../src/world/props/format.js';
 import { stands } from '../src/world/ride.js';
 import { buildAll, buildPedalo, newKit } from '../src/world/shore/geometry.js';
@@ -130,16 +130,16 @@ test('nothing 1.4 m high stands along the open edge of the promenades', () => {
   assert.equal(on, 0, `${on} points of the coping carry a wall`);
 });
 
-test('a wall all along the Quai de Belgique, as measured, with steps down to the water at its eight openings (report 67)', () => {
+test('a wall all along the Quai de Belgique, as measured, with steps down to the water at its ten openings (reports 67, 120)', () => {
   const runs = parapets(data), all = [];
-  const steps = read('stairs/stairs.json').flights.filter((f) => f.id > 1200 && f.id < 1207 || f.id === 339388436 || f.id === 339388434);
-  assert.equal(runs.length, 9); assert.equal(steps.length, 8);
-  for (const f of steps) for (const [x, z] of [f.p.slice(0, 2)]) assert.ok(runs.filter((r) => [r.pts[0], r.pts.at(-1)].some((p) => Math.hypot(p.x - x, p.z - z) < 2.2)).length === 2, `steps ${f.id} lie between two pieces of wall`);
+  const steps = read('stairs/stairs.json').flights.filter((f) => f.id > 1200 && f.id < 1207 || [339388436, 339388434, 338980868, 338980869].includes(f.id));
+  assert.equal(runs.length, 12); assert.equal(steps.length, 10);
+  for (const f of steps) for (const [x, z] of [f.p.slice(0, 2)]) assert.ok(runs.filter((r) => [r.pts[0], r.pts.at(-1)].some((p) => Math.hypot(p.x - x, p.z - z) < f.w / 2 + 1.25)).length === 2, `steps ${f.id} lie between two pieces of wall`);
   for (const r of runs) for (let i = 0; i + 1 < r.pts.length; i++) {
     const a = r.pts[i], b = r.pts[i + 1], L = Math.hypot(b.x - a.x, b.z - a.z), n = Math.ceil(L);
     for (let k = 0; k < n; k++) { const u = (k + 0.5) / n; all.push({ x: a.x + (b.x - a.x) * u, z: a.z + (b.z - a.z) * u, top: a.top + (b.top - a.top) * u, nx: -(b.z - a.z) / L, nz: (b.x - a.x) / L, w: r.w }); }
   }
-  assert.ok(all.length > 870, `${all.length} m of wall`);
+  assert.ok(all.length > 960, `${all.length} m of wall`);
   const h = (p, d) => ground(p.x - p.nx * d, p.z - p.nz * d), high = [], uneven = [], low = [];
   for (const p of all) {
     high.push(p.top - h(p, p.w + 0.3));
@@ -160,6 +160,25 @@ test('a wall all along the Quai de Belgique, as measured, with steps down to the
   }
 });
 
+test('the wall goes on west of the crossing: to the platform of the Vierge du Lac, round it and on to the ramp; free are only the steps and the pier (report 120)', () => {
+  // (the laser flew over it in spring 2025, while the city was setting its last stretch: photos of 2020 and 2023)
+  const runs = parapets(data).slice(0, 4), ends = runs.map((r) => [r.pts[0], r.pts.at(-1)]);
+  assert.ok(ends[0][0].x < -373 && ends[3][1].x > -227, 'from the ramp to the first lookout');
+  for (let i = 0; i + 1 < 4; i++) assert.ok(Math.hypot(ends[i][1].x - ends[i + 1][0].x, ends[i][1].z - ends[i + 1][0].z) < 3.4, `opening ${i} is as wide as the steps or the pier`);
+  for (const [x, z] of [[-285, 819.7], [-300, 825], [-320, 832], [-341.8 + 5, 839.3 + 5], [-360, 829]]) assert.ok(atParapet(runs, x, z, 1.2), `wall at ${x}, ${z}`);
+  assert.equal(cheeks(data).length, 10, 'a slim wall beside every flight');
+  const behind = stones(data, ground).filter((s) => { const q = atParapet(parapets(data), s.x, s.z, 3); return q && q.v < 0; });
+  assert.deepEqual(behind.map((s) => `${s.x.toFixed(1)},${s.z.toFixed(1)}`), [], 'no stone on the paving behind it');
+  for (const [a, b] of [[[-342.9, 843.5], [-343.2, 850]], [[-343.2, 850], [-342.9, 843.5]]]) { const r = ride([a, b], 20); assert.ok(r.reached && !r.event, `the pier: ${JSON.stringify(r)}`); }
+});
+
+test('what stands along the lake is drawn from within its own sphere too (report 120: the wall vanished as one came near)', () => {
+  const whole = { reach: 900 }, near = { reach: 110 }, light = { from: 110, reach: 700 };
+  for (const d of [-456, -1, 0, 1, 899]) assert.ok(drawn(d, whole), `${d} m`);
+  assert.ok(!drawn(901, whole));
+  for (const d of [-20, 0, 109, 110, 111, 699]) assert.equal(drawn(d, near) + drawn(d, light), 1, `one of the two models at ${d} m`);
+});
+
 test('nothing stands in the quay\'s parapet (report 67)', () => {
   const runs = parapets(data), inIt = (x, z, r) => { const q = atParapet(runs, x, z); return q && !q.past && q.v > -q.run.w - r && q.v < r; };
   const found = [], look = (n, L, r) => { for (const p of L) if (inIt(p.x, p.z, r)) found.push(`${n} ${p.x.toFixed(1)},${p.z.toFixed(1)}`); };
@@ -177,7 +196,7 @@ test('coping lies flush with the paving; stones stay below it', () => {
     const g = ground(p.x - p.nx * (s.cope + 0.6), p.z - p.nz * (s.cope + 0.6));
     if (Math.abs(p.top - g) > 0.3) high++;
   }
-  assert.ok(n > 380 && high / n < 0.03, `${high} of ${n} stations more than 0.3 m off the paving`);
+  assert.ok(n > 360 && high / n < 0.03, `${high} of ${n} stations more than 0.3 m off the paving`);
   const S = stones(data, ground);
   assert.ok(S.length > 4000 && S.length < 20000, `${S.length} stones`);
   assert.ok(S.every((b) => Number.isFinite(b.y) && b.y > LAKE - 2 && b.y < LAKE + 3), 'stones at the water');

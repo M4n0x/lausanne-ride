@@ -57,6 +57,18 @@ vec3 gareBump(vec3 p, vec3 n, float h) {
 }
 `;
 
+/** (w20) The glass roofs on the square (square.js: vertex attribute jt = 1) are pale and milky: their own colour, four fifths opaque, lit from above on both
+ *  sides (the light comes through). The panes of the platform hall keep the dark wired glass of the picture. */
+function milkyGlass(m) {
+  m.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float jt; varying float vMilk;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvMilk = jt;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vMilk;')
+      .replace('#include <color_fragment>', '#include <color_fragment>\nif (vMilk > 0.5) diffuseColor = vec4(vColor.rgb * (gl_FrontFacing ? 1.0 : 0.72), 0.8);')
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (vMilk > 0.5) normal = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);');
+  };
+  m.customProgramCacheKey = () => 'hero-gare-glazing-v2';
+}
+
 function stoneShader(m, uniforms) {
   m.onBeforeCompile = (s) => {
     s.uniforms.uGround = uniforms.uGround;
@@ -94,6 +106,7 @@ export function createMaterials(ctx) {
     sign: new THREE.MeshStandardMaterial({ roughness: 0.45, metalness: 0.1, alphaTest: 0.5, side: THREE.DoubleSide }),
   };
   stoneShader(mats.stone, uniforms);
+  milkyGlass(mats.glazing);
   for (const [k, m] of Object.entries(mats)) m.name = `hero-gare:${k}`;
   const textures = [];
   // canvas textures

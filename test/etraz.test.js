@@ -45,12 +45,15 @@ test('the pavement under the bays is free, the fronts stop the rider, the bays a
   for (let u = 0.5; u < 25.7; u += 0.7) { assert.equal(world.collide(...at(u, 1.75), 0.3, y(u, 1.75)).hit, false, `pavement at ${u}`); assert.ok(world.collide(...at(u, 1.25), 0.3, y(u, 1.25)).hit, `grid at ${u}`); }
   assert.ok(world.collide(...at(36, 2.4), 0.3, 516).hit, 'bay'); assert.ok(!N.some(({ v }) => v.some((p) => p[0] > 26 && p[2] > 1.6 && p[1] < 512.5)), 'something of number 2 stands on the pavement');
 });
-test('the word mark on the first floor over the entrance and on the lintel beside the gold letters, one colour, nothing before it', () => {
-  const same = (a, b) => a.every((x, k) => Math.abs(x - b[k]) < 1e-6), span = (T, k) => [Math.min(...T.flatMap(({ v }) => v.map((p) => p[k]))), Math.max(...T.flatMap(({ v }) => v.map((p) => p[k])))], P = local(near, 'paint'), bay = [20.8, 24.15];
-  const white = P.filter(({ v, col }) => same(col, rgb('#f3f3ef')) && v.every((p) => p[0] > bay[0] && p[0] < bay[1])), big = white.filter(({ v }) => v[0][1] > 507), small = white.filter(({ v }) => v[0][1] < 507), gold = P.filter(({ col }) => same(col, rgb('#d9b45a')));
-  for (const [T, w, y0, y1] of [[big, 2.4, 507.8, 509.05], [small, 0.9, 505.7, 506.35]]) { const [a, b] = span(T, 0), [p, q] = span(T, 1); assert.ok(b - a > w, `${b - a} m wide`); assert.ok(Math.abs((b - a) / (q - p) - 198.6 / 70.35) < 0.03, 'proportions'); assert.ok(p > y0 && q < y1, `${p}..${q}`); }
-  const g = span(gold, 0); assert.ok(g[0] > span(small, 0)[1] + 0.1 && g[1] < bay[1], 'letters beside the mark');
-  for (const T of [big, small, gold]) { let seen = 0, all = 0; for (const { v } of T) { const m = [0, 1, 2].map((k) => (v[0][k] + v[1][k] + v[2][k]) / 3); all++; if (face(N, m[0], m[1]) < m[2] + 0.002) seen++; } assert.ok(seen / all > 0.97, `${seen} of ${all} parts seen from the street`); }
+test('the word mark on the glass of the door and nowhere else, the gold letters in the middle of the lintel, nothing before them', () => {
+  const same = (a, b) => a.every((x, k) => Math.abs(x - b[k]) < 1e-6), span = (T, k) => [Math.min(...T.flatMap(({ v }) => v.map((p) => p[k]))), Math.max(...T.flatMap(({ v }) => v.map((p) => p[k])))], P = local(near, 'paint'), bay = [20.8, 24.15], middle = (bay[0] + bay[1]) / 2;
+  const white = P.filter(({ v, col }) => same(col, rgb('#f3f3ef')) && v.every((p) => p[0] > bay[0] && p[0] < bay[1])), gold = P.filter(({ col }) => same(col, rgb('#d9b45a')));
+  const [a, b] = span(white, 0), [p, q] = span(white, 1); assert.ok(b - a > 0.7 && a > middle - 0.55 && b < middle + 0.45, `on the leaf: ${a}..${b}, middle ${middle}`); assert.ok(Math.abs((b - a) / (q - p) - 198.6 / 70.35) < 0.03, 'proportions'); assert.ok(p > 504.6 && q < 505.5, `at eye height: ${p}..${q}`);
+  const g = span(gold, 0), h = span(gold, 1); assert.ok(Math.abs((g[0] + g[1]) / 2 - middle) < 0.02 && h[0] > 505.7 && h[1] < 506.5, `letters ${g}, ${h}`);
+  for (const T of [white, gold]) { let seen = 0, all = 0; for (const { v } of T) { const m = [0, 1, 2].map((k) => (v[0][k] + v[1][k] + v[2][k]) / 3); all++; if (face(N, m[0], m[1]) < m[2] + 0.002) seen++; } assert.ok(seen / all > 0.97, `${seen} of ${all} parts seen from the street`); }
+});
+test('the ground stays under the step of the entrance of number 4', () => {      // (a lump of the pavement stood in it until w19x)
+  for (let u = 20.85; u < 24.1; u += 0.2) for (const c of [-0.35, 0, 0.45]) { const y = hf.getHeight(...at(u, c)); assert.ok(y < 503.57, `u ${u.toFixed(2)}, c ${c}: ground ${y.toFixed(2)}`); }
 });
 test('far model: the same outline', () => { const f = local(far); for (const [u, y, c] of [[10, 511.5, 1.1], [29, 516.5, 1.2], [34, 518, 2.2], [36.4, 512.75, 2.6]]) assert.ok(Math.abs(face(f, u, y) - c) < 0.15, `${u}, ${y}: ${face(f, u, y)}`); });
 test('"Go to" finds the agency before its door', () => { const [p] = findPlaces(placeList({}), 'liip'); assert.equal(p?.name, 'Liip, Rue Etraz 4'); const [u, , c] = F.inv([p.x, 0, p.z]); assert.ok(u > 20 && u < 25 && c > 1.5 && c < 5); });

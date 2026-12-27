@@ -218,6 +218,9 @@ def main():
     paint = street_paint.Paint(roads, wtags, ntags, line, glyph, block, st)
     bare = paint.sv.get('bare', {})             # mapped, but the photo shows bare asphalt: cycle lanes of these streets, outlines through these points
     paint.run()
+    n = len(lines)
+    lines[:] = street_paint.once(lines, paint.strokes)
+    st['strokesTwice'] = n - len(lines)
     sec = {w['id']: street.of(w) for w in roads}
 
     cw = []

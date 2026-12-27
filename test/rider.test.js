@@ -10,6 +10,8 @@ import { parseRider } from '../src/player/rider/data.js';
 
 const FILE = new URL('../public/data/rider/rider.bin.gz', import.meta.url);
 const load = () => parseRider(gunzipSync(readFileSync(FILE)));
+/** How much of one of the rider's meshes `camera` is shown: as the renderer asks, and then draws. */
+const shown = (mesh, camera) => { mesh.onBeforeRender(null, null, camera); return Math.min(mesh.geometry.index.count, mesh.geometry.drawRange.count); };
 const R = load(), B = R.rest.bones, I = Object.fromEntries(B.map((n, i) => [n, i]));
 
 const RIDE = { speed: 5, pedalPhase: Math.PI / 2 };
@@ -185,19 +187,25 @@ test('rider: first person looks out of the person\'s own eyes', () => {
   const rig = createCameraRig({ THREE, camera, scene: new THREE.Scene(), player: { model: o.m }, heightfield: { getHeight: () => 0 }, events: { emit() {}, on() {} }, state: 'ride' });
   const helmet = o.m.object3D.getObjectByName('rider-helmet');
   for (let i = 0; i < 60; i++) rig.update(1 / 60, st);
-  const shown = () => helmet.geometry.drawRange.count > 0;
-  assert.ok(shown() && !rig.inHead);
+  assert.ok(shown(helmet, camera) > 0 && !rig.inHead);
   for (const to of ['first', 'chase']) {
     rig.setMode(to);
     for (let i = 0; i < 70; i++) {
       rig.update(1 / 60, st);
       const d = camera.position.distanceTo(o.m.getEye(e));
-      assert.equal(shown(), d >= 0.55, `${to}, frame ${i}: camera ${d.toFixed(2)} m from the eye`);
+      assert.equal(shown(helmet, camera) > 0, d >= 0.55, `${to}, frame ${i}: camera ${d.toFixed(2)} m from the eye`);
     }
     if (to === 'first') {
       const d = () => camera.position.distanceTo(o.m.getEye(e)), go = () => { for (let i = 0; i < 90; i++) rig.update(1 / 60, st); };
       assert.ok(d() < 0.4, `${d().toFixed(2)} m from the eyes, looking ahead`);
-      for (const [x, y] of [[300, 0], [0, 200], [0, -300]]) { rig.look.hold(); rig.look.drag(x, y); go(); assert.ok(d() < 0.02, `at the eyes with the head turned, ${d().toFixed(3)} m`); rig.look.reset(); go(); }
+      const body = o.m.object3D.getObjectByName('rider-body'), own = o.m.object3D.getObjectByName('rider-own');
+      assert.ok(own.visible && shown(own, camera) > 3000 && !shown(body, camera), 'from within the chest: forearms, hands and legs');
+      for (const [x, y] of [[300, 0], [0, 200], [0, -300]]) { // a head turns round its neck: the eyes move 0.19 m for each radian
+        rig.look.hold(); rig.look.drag(x, y); go();
+        const { yaw, pitch } = rig.look; assert.ok(Math.hypot(yaw, pitch) > 0.4 && d() < 0.19 * Math.hypot(yaw, pitch) + 0.02, `where the eyes are with the head turned by ${yaw.toFixed(2)}, ${pitch.toFixed(2)}: ${d().toFixed(3)} m`);
+        assert.ok(!own.visible && shown(body, camera) === R.body.headless, `${x}, ${y}: with the head turned one sees one's own body`);
+        rig.look.reset(); go();
+      }
     }
   }
   o.m.dispose();
@@ -351,7 +359,7 @@ test('first person: the eyes are on the town, the hands on the bar at the lower 
   }
 });
 
-test('rider: the stand-in is the picture until the file is there, then gives way in one step; first person shows arms and legs only', () => {
+test('rider: the stand-in is the picture until the file is there, then gives way in one step', () => {
   const m = createBikeModel(THREE), get = (n) => m.object3D.getObjectByName(n);
   assert.equal(m.rider.on, false);
   assert.ok(get('bike-skin').visible && get('bike-cloth').visible);
@@ -363,20 +371,57 @@ test('rider: the stand-in is the picture until the file is there, then gives way
   m.rider.show();
   assert.ok(!get('bike-skin').visible && !get('bike-cloth').visible);
   assert.ok(Number.isFinite(get('bike-paint').geometry.drawRange.count), 'old helmet cut out of the paint');
-  const whole = ['rider-body', 'rider-pack', 'rider-helmet'].map(get), drawn = (o) => o.visible && o.geometry.drawRange.count > 0, own = get('rider-own');
-  assert.ok(own.visible && !own.castShadow && !whole.some(drawn));
-  for (const o of whole) { // but the shadow on the road is a whole person's
-    assert.ok(o.visible && o.castShadow); o.onBeforeShadow(null, o, null, { userData: {} }, o.geometry); assert.ok(drawn(o), `${o.name} casts a shadow`); o.onAfterShadow(null, o, null, { userData: {} }, o.geometry); assert.ok(!drawn(o));
-  }
   m.setFirstPerson(false);
-  assert.ok(whole.every(drawn) && !own.visible);
-  whole[0].onBeforeShadow(null, whole[0], null, { userData: {} }, whole[0].geometry); whole[0].onAfterShadow(null, whole[0], null, { userData: {} }, whole[0].geometry); assert.ok(drawn(whole[0]));
+  for (const n of ['body', 'pack', 'helmet']) shown(get(`rider-${n}`), null);
   let calls = 0, tris = 0;
   m.object3D.traverse((o) => { if (o.isMesh && o.visible) { calls++; tris += Math.min(o.geometry.index.count, o.geometry.drawRange.count) / 3; } });
   console.log(`bike with rider: ${tris} triangles, ${calls} draw calls`);
   assert.ok(calls <= 8 && tris <= 90000);
   m.dispose();
   assert.equal(get('rider-body'), undefined);
+});
+
+test('rider: their own eyes see the whole person but the head; the sun and the mirror of the lake see that too (w20: the shadow had arms and legs, and light between them)', () => {
+  const m = createBikeModel(THREE), get = (n) => m.object3D.getObjectByName(`rider-${n}`), eye = new THREE.PerspectiveCamera(), mirror = new THREE.PerspectiveCamera();
+  m.rider.setModel(load()); m.rider.show(); m.update(RIDE, 1 / 60);
+  const all = (n) => R[n].index.length, parts = ['body', 'pack', 'helmet'];
+  m.setFirstPerson(true, eye);
+  assert.deepEqual(parts.map((n) => shown(get(n), eye)), [R.body.headless, all('pack'), 0]);
+  assert.deepEqual(parts.map((n) => shown(get(n), mirror)), parts.map(all), 'the mirror');
+  for (const n of parts) {
+    const mesh = get(n); shown(mesh, eye);
+    assert.ok(mesh.visible && mesh.castShadow, n);
+    mesh.onBeforeShadow(null, mesh, eye, null, mesh.geometry);
+    assert.ok(mesh.geometry.drawRange.count >= all(n), `the shadow of the ${n}`);
+  }
+  // looking ahead the camera stands behind the eyes, in the chest: only forearms, hands and legs, for this camera only
+  const own = get('own'); assert.ok(!own.visible && !own.castShadow);
+  m.setFirstPerson(true, eye, true);
+  assert.deepEqual(parts.map((n) => shown(get(n), eye)), [0, 0, 0]);
+  assert.ok(own.visible && shown(own, eye) === R.body.own.index.length);
+  assert.deepEqual([shown(own, mirror), ...parts.map((n) => shown(get(n), mirror))], [0, ...parts.map(all)], 'the mirror');
+  for (const n of parts) { const mesh = get(n); shown(mesh, eye); mesh.onBeforeShadow(null, mesh, eye, null, mesh.geometry); assert.ok(mesh.visible && mesh.castShadow && mesh.geometry.drawRange.count >= all(n), `the shadow of the ${n}`); }
+  m.setFirstPerson(false, eye);
+  assert.deepEqual(parts.map((n) => shown(get(n), eye)), parts.map(all), 'from outside');
+  assert.ok(!own.visible);
+  m.dispose();
+});
+
+test('rider: what their own eyes see of the body has no head or neck, has a chest, and is closed at the collar (w20)', () => {
+  const { index, headless, attributes: A } = R.body, P = A.position[0], W = (v, re) => { let w = 0; for (let k = 4 * v; k < 4 * v + 4; k++) if (re.test(B[A.skinIndex[0][k]])) w += A.skinWeight[0][k]; return w / 255; };
+  const at = (v) => [0, 1, 2].map((k) => Math.round(P[3 * v + k] * 2e3)).join(), E = new Map(); let chest = 0;
+  assert.ok(headless % 3 === 0 && index.length - headless > 9000, `${(index.length - headless) / 3} triangles of head and neck`);
+  for (let t = 0; t < headless; t += 3) {
+    if (W(index[t], /^Spine/) > 0.5) chest++;
+    for (let k = 0; k < 3; k++) {
+      const a = index[t + k], b = index[t + (k + 1) % 3];
+      assert.ok(W(a, /^(Head|Neck|[LR] Lid)$/) <= 0.5, `corner ${a} is head`);
+      const [p, q] = [at(a), at(b)]; if (P[3 * a + 1] > 1.5 && Math.abs(P[3 * a]) < 0.1 && p !== q) { E.set(`${p}|${q}`, (E.get(`${p}|${q}`) ?? 0) + 1); }
+    }
+  }
+  assert.ok(chest > 1000, `${chest} triangles of chest and back`);
+  const open = [...E.keys()].filter((e) => { const [p, q] = e.split('|'); return !E.has(`${q}|${p}`) && +q.split(',')[1] > 3000 && Math.abs(+q.split(',')[0]) < 200; });
+  assert.deepEqual(open, [], 'edges with nothing beyond them round the collar');
 });
 
 test('rider: garbage states never produce NaN', () => {

@@ -32,6 +32,8 @@ recess of 1.6 m behind it unless the flight has `tube` (then the passage behind 
 Where ways meet a flight (`build.py`, from `roads.json`): `open` a path joins from the side, no wall and no railing there (where both share a node of the map,
 the ground on that side takes the level of the treads, whatever the survey says); `nowing` a path passes an
 end, no wall across it; `gap` a bridge spans the flight or a path runs on its very edge, no railing; `shut` the pit ends at a wall.
+A path that shares the last node of a flight with it and comes to that end aslant opens only the last two steps (0.36 m); further along the ground beside the steps stays as
+surveyed if it lies between that end and the treads, or as set by hand (`sides`). It was lifted to the treads: a heap of asphalt before the wall of the stairs (Rue de la Grotte, w19).
 
 Streets and paths are cut along the openings when they are drawn (`emitPatch` in `src/world/roads/build.js`); squares keep whole triangles in the cells
 beside one (`fit_areas.mjs`), and the step between two pieces of ground is closed by upright faces (`src/world/terrain/geometry.js`).
@@ -39,11 +41,35 @@ beside one (`fit_areas.mjs`), and the step between two pieces of ground is close
 Two flights and the landing between them on one line are one flight here (`with`: the other ways; by_hand.json, Escaliers des Grandes-Roches, w19): the survey had read
 the terrace beside the upper one for its treads. Terraces and ledges beside it that the 2 m grid cannot hold are `solids`.
 
+`ends` in `by_hand.json` (w19) mends the ends of surveyed flights, each entry with its reason: `edge` = [left, right], m from the line to either edge of the
+treads (a flight measured too wide swallows the wall beside it); `start` / `end` = points put on before the first or after the last, [m further out, m higher or
+lower than that end]: the level place before the steps, or steps the map leaves out; `cut` = m taken off; `shut` as above; `tone` = [r, g, b], the colour of the treads against the common stone (also in a flight of `flights`). After that the ground before an end is
+right by itself; where the 2 m grid still puts a corner on the wrong level it is set in `pipeline/terrain/path_levels.json` (`hand`).
+Check: `node tools/stair-ends.mjs`, `test/stair_ends.test.js` (the ends that are right as they are stand there with the reason).
+
+Level ends and streets (`off_streets` in `build.py`, w20): a mapped flight goes on to the middle line of the street it leads to; its level end stops where the
+street with its pavements begins, half a metre after the last step at the earliest. Flights whose ends are set by hand, and ends with a wall or a drop beside
+them, stay as mapped. A level end has no stone edge where the ground beside it lies within 0.2 m of the treads (`openAt` in `src/world/stairs/mesh.js`).
+
+Handrails by rule (`by_rule` in `build.py`, w19): more than five steps, a side open, 6 m wide at most, and OSM says nothing about a handrail: one on that side, on
+the lower one of two. `handrail=no` stays without. `rail: 1` (by_hand.json) = the handrail was seen there though people step in from that side.
+
 Handrails end 0.4 m past the last step (`stepped` in `src/world/stairs/mesh.js`): a flight's line often runs on level into the street, and the rail ran on with it.
 
 Check: `node tools/stairs-audit.mjs` (treads, gaps and missing walls against the laser), `node --test test/stairs.test.js`.
 
-The eight flights of the Quai de Belgique (ids 339388434, 339388436 and 1201 to 1206) come measured from `pipeline/shore/traced.json` (`quaysteps`), not from the survey here.
+Four stairs that ran along a wall and were mapped beside it, on level ground (`by_hand.json`, w19, ledges): 342973172 (825, -1428), 706341384 (239, -1043), 329827200 (800, -1319) and
+1374864811 (-1179, 185). The laser of 2025 shows their treads; the way is put on the flight in `RESHAPE` and `STAYS` of `pipeline/roads/build_roads.py`.
+
+The ten flights of the Quai de Belgique (ids 338980868, 338980869, 339388434, 339388436 and 1201 to 1206) come measured from `pipeline/shore/traced.json` (`quaysteps`), not from the survey here.
 
 Two flights OSM has with a level or layer below the ground, so that they are no ways of the game (`by_hand.json`, w19): 316390413, 26 steps at the Flon beside the street over the
-passage (at the foot one turns left into the yard, the passage itself is not built), and 1338000728, 17 steps at Les Jordils from the way out of the subway. `test/flights.test.js`.
+passage (at the foot one turns left into the yard; the passage is `flon-weg` in `pipeline/subways/subways.json`), and 1338000728, 17 steps at Les Jordils from the way out of the subway. `test/flights.test.js`.
+
+Rows of seats are flights, too (w19, sports ground at Vidy, ids 141 to 144 in `by_hand.json`): as wide as the bank, a row 0.8 m deep and 0.8 m high as one step.
+
+`calm` in `build.py` (w19): one station of the ground beside a flight that stands out more than 0.8 m from both its neighbours takes the level of the nearer one; the
+survey had hit the edge of a wall there, and cheek and railing folded down into the slot. Flights by hand are left as they are written.
+
+Forecourt of the Olympic Museum (`by_hand.json`, w19, report 122): four flights in their true width (1494542518, 151, 1494542504, 1202852499); the survey had drawn three of them as one strip and
+two 2.2 m wide. 151 is no way of the map. The mapped steps 339247312 in the lawn beside them are a meadow today (`LEFT_OUT` in `build_roads.py`). `test/olympic-court.test.js`.

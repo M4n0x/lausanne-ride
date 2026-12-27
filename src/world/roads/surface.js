@@ -129,15 +129,20 @@ export function paintField(hf, grid, paintOff, curbs = []) {
     return out;
   };
   const over = (base) => ({
+    /** Was there nothing drawn under the last height asked for, only the ground itself (a yard, a car park)? */
+    bare: false,
     getHeight(x, z) {
       const h = base.getHeight(x, z);
       grid.top(x, z, q, h + 0.5);
-      return q.y - drop > h ? q.y - drop : h;
+      this.bare = base === hf && q.group === null;
+      return this.bare ? h - drop : q.y - drop > h ? q.y - drop : h;
     },
     getNormal(x, z, out) { return base.getNormal(x, z, out); },
   });
   return {
     ...over(hf),
+    /** Does a pavement lie there, on top? */
+    walk: (x, z) => grid.top(x, z, q, hf.getHeight(x, z) + 0.5).group === 'sidewalk',
     /** The same over another ground: a bridge deck. */
     over,
     bar: (x, z, tx, tz, hw) => parts(x, z, tx, tz, hw, ['asphalt']),

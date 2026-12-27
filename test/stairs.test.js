@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { Heightfield } from '../src/core/heightfield.js';
 import { parseWalls } from '../src/world/walls/format.js';
 import { Pits, without } from '../src/world/stairs/pits.js';
-import { treads, sides, across, sill } from '../src/world/stairs/mesh.js';
+import { treads, sides, runs, across, sill, openAt, stepped } from '../src/world/stairs/mesh.js';
 import { registerColliders } from '../src/world/stairs/colliders.js';
 import { CollisionWorld } from '../src/physics/collision.js';
 
@@ -53,6 +53,7 @@ test('stairs: the file holds the open flights, steps as high as steps are', () =
   assert.ok(fs.statSync(data('stairs/stairs.json')).size < 150_000);
   const odd = [];
   for (const f of json.flights) for (let k = 0; 2 * k + 3 < f.y.length; k++) {
+    if (f.seats) continue;      // rows of seats, 0.8 m high: no steps (checked by themselves below)
     const n = f.n[k], d = Math.abs(f.y[2 * k + 3] - f.y[2 * k + 1]);
     if (n ? d / n < 0.07 || d / n > 0.24 : d > 0.45) odd.push(`${f.id}: ${d.toFixed(2)} m in ${n} steps`);
   }
@@ -97,11 +98,35 @@ test('stairs: the places players reported', () => {
   for (const id of [435635576, 333350263]) { const f = by.get(id), d = across(f, hf).find((o) => o.door); assert.ok(d && d.door - d.y0 > 2 && d.open >= 0.7, `way out at the foot of ${id}`); }
 });
 
-test('stairs: a yard below the wall is not taken for the ground beside a flight (by_hand.json, sides) (w19)', () => {
-  // at its bend the flight's right side was read 6 m down, behind the wall: a hole of 2.3 m in the path along it
-  const f = by.get(1375862251), { set } = JSON.parse(fs.readFileSync(new URL('../pipeline/stairs/by_hand.json', import.meta.url))).sides['1375862251'];
-  for (const [side, i, j, level] of set) for (let k = i; k <= j; k++) assert.equal(f[side][k], level, `${side}[${k}]`);
+test("stairs: the outside stair at the south-east corner of the children's hospital is as wide as the laser has it, its way on at the top without a hole (by_hand.json) (w19)", () => {
+  // surveyed 2.2 m wide, 3.3 to 4.4 m in the laser of 2025; at its bend the side was once read 6 m down, behind the wall: a hole of 2.3 m in the path along it
+  const f = by.get(1375862251); assert.ok(f.half > 1.55 && f.half < 2.05, `half as wide: ${f.half}`); assert.equal(f.n.reduce((a, b) => a + b), 40);
+  const q = {}; for (const [x, y] of [[721.5, 576.0], [726.3, 577.6], [731.3, 579.22], [736.6, 580.86], [741.9, 582.53]]) for (const c of [-1.5, 0, 1.5]) { f.at(x - 721.3, c, q); assert.ok(Math.abs(hf.getHeight(q.x, q.z) - y) < 0.25, `(${q.x.toFixed(1)}, ${q.z.toFixed(1)}): ${hf.getHeight(q.x, q.z).toFixed(2)}, laser ${y}`); }
   for (const [x, z] of [[745.3, -1288], [746, -1288]]) assert.ok(Math.abs(hf.getHeight(x, z) - 582.4) < 0.4, `(${x}, ${z}): ${hf.getHeight(x, z).toFixed(2)}`);
+});
+
+test('stairs: a level end has no stone edge beside ground on its own level (w20: 935 m of it, 11 cm high, ran over streets, yards and lawns)', () => {
+  let edge = 0;
+  for (const f of F) {
+    const [a, b] = stepped(f);
+    for (const side of [-1, 1]) {
+      const P = sides(f, side, hf);
+      for (let k = 1; k < P.length; k++) {
+        const [p, q] = [P[k - 1], P[k]], s = (p.s + q.s) / 2;
+        if ((s < a - 0.5 || s > b + 0.5) && Math.abs(p.g + q.g - p.y - q.y) < 0.36 && !openAt(f, side, s, P)) edge += q.s - p.s;
+      }
+    }
+  }
+  assert.ok(edge < 40, `${edge.toFixed(0)} m`);
+});
+
+test('stairs: a flight ends where the street begins, not at its middle line (w20: strips of slabs across the lanes at 53 ends)', () => {
+  const q = {};
+  for (const [id, x, z] of [[44962560, 1020.5, 50.5], [44860526, -1118.2, -989.6], [329712958, 433.8, -946.9], [1223205786, 996.1, -282.9], [614200357, 1213.5, -803.8], [61716966, 189.4, -1291.6], [45269833, 141, -1141.4]]) {
+    const f = by.get(id); let d = Infinity;
+    for (let s = 0; s <= f.L; s += 0.25) { f.at(s, 0, q); d = Math.min(d, Math.hypot(q.x - x, q.z - z)); }
+    assert.ok(d > 1 && d < 12, `${id} ends ${d.toFixed(1)} m from the middle of the street`);
+  }
 });
 
 test('stairs: where the ground beside a flight ends at a wall its cheek ends upright, not in a ramp twisted up the steps (w19, report 21)', () => {
@@ -175,6 +200,24 @@ test('stairs: where a path comes in from the side the flight is open on that sid
   assert.deepEqual(shut, []);
 });
 
+test('stairs: a side is open only where the ground lies at the level of the treads: nobody looks or falls under them (w19)', () => {
+  // (the map ends the flight 44388842 where it goes on down to the yard: 3.2 m of its side stood open over the yard, the sky under its steps)
+  let open = 0, shut = 0; const bad = [];
+  for (const f of F) if (!f.own) for (const side of [-1, 1]) {
+    const P = sides(f, side, hf);
+    for (const [d, a, b] of f.open ?? []) if (d === side) for (let s = a + 0.05; s < Math.min(b, f.L); s += 0.1) {
+      const c = Math.min(f.L - 0.05, Math.max(0.05, s)), o = openAt(f, side, s, P);
+      const g = Math.max(at(f, c, side * (f.half + 0.27)), at(f, c, side * (f.half + 0.46)));      // (behind the edge stone; a slot of a hand's width counts for nothing)
+      if (o) open++; else shut++;
+      if (o && f.height(s) - g > 0.9) bad.push(`${f.id} at ${s.toFixed(1)} m, ${(f.height(s) - g).toFixed(1)} m over the ground`);
+    }
+  }
+  const f = by.get(44388842), P = sides(f, 1, hf);
+  assert.ok(!openAt(f, 1, 3.5, P) && !openAt(f, 1, 4.4, P), 'the landing over the yard is closed');
+  assert.ok(open > 8 * shut, `${open} places open, ${shut} closed`);
+  assert.ok(bad.length < 4, `${bad.length}: ${bad.slice(0, 6).join('; ')}`);
+});
+
 test('stairs: no heap or hollow in a street beside a short flight (w19)', () => {
   // Avenue Marc-Dufour, two metres of steps down from the pavement: the even slope of the paths round them had thrown up the street by 2 m and dug it as deep
   const bad = [];
@@ -241,4 +284,71 @@ test('stairs: no gap under the edge of a street that lies over the first or the 
   }
   assert.ok(closed > 300, `${closed} ends closed`);
   assert.ok(new Set(bad.map((b) => b.split(':')[0])).size <= 6, `${bad.length}: ${bad.slice(0, 6).join('; ')}`);
+});
+
+test('stairs: more than five steps and an open side: a handrail, unless OSM says there is none (w19, stairs2)', () => {
+  const F = new Map(JSON.parse(fs.readFileSync(data('stairs/stairs.json'))).flights.map((f) => [f.id, f]));
+  for (const id of [164587269, 344986262, 647224130, 1202852490, 46834953]) assert.ok(F.get(id).h, `${id}: OSM says nothing, its side is open`);
+  for (const id of [329712958, 45193555, 240822325]) assert.ok(!F.get(id).h, `${id}: handrail=no`);
+});
+
+test('stairs: no cheek folded into a slot: no single station of the ground beside a flight stands out from both its neighbours (w19)', () => {
+  const byHand = new Set(Object.keys(JSON.parse(fs.readFileSync(new URL('../pipeline/stairs/by_hand.json', import.meta.url))).flights).map(Number)), folds = [];
+  for (const f of json.flights) if (!byHand.has(f.id) && !f.own && !(f.id > 1200 && f.id < 1300)) for (const k of ['l', 'r']) for (let i = 1; i < (f[k]?.length ?? 0) - 1; i++) {
+    // (where a path comes in from that side the ground lies on the treads: build.py ways_in)
+    const step = f.y[f.y.length - 2] / (f[k].length - 1), side = k === 'r' ? 1 : -1;
+    if (f.open?.some(([o, from, to]) => o === side && (i + 1) * step > from - 0.1 && (i - 1) * step < to + 0.1)) continue;
+    const a = f[k][i - 1] - f[k][i], b = f[k][i + 1] - f[k][i];
+    if (Math.min(Math.abs(a), Math.abs(b)) > 0.8 && a * b > 0) folds.push(`${f.id} ${k}${i}`);
+  }
+  assert.deepEqual(folds, []);
+});
+
+test('stairs: the rows of concrete seats round the red court at Vidy (w19: a bank of sand)', () => {
+  // along the middle of the long bank, from the running track down to the court: 395.86, then every 0.8 m a row 0.8 m lower (laser of 2025)
+  const f = F.find((q) => q.id === 141);
+  assert.ok(f && f.w > 60 && Math.abs(f.height(0) - 395.86) < 0.05 && Math.abs(f.height(f.L) - 393.07) < 0.05);
+  assert.deepEqual(json.flights.filter((q) => q.seats).map((q) => q.id), [141, 142, 143], 'no stair passes for seats');
+  assert.deepEqual(treads(f).map((t) => +t[2].toFixed(1)), [395.9, 395.1, 394.3, 393.5, 393.1]);
+});
+
+test('a shut end has a wall on both sides: without its height the ground behind it would be NaN, a hole (w19)', () => {
+  assert.deepEqual(json.flights.filter((f) => f.shut && !(f.l && f.r)).map((f) => f.id), []);
+});
+
+test('stairs: the railing of a side begins where the drop does, also where it grows evenly (the long steps to the station: 4 m without one over 3.6 m)', () => {
+  const bare = [];
+  for (const f of F) for (const side of [-1, 1]) {
+    if (f.isFree(side) || f[side > 0 ? 'pr' : 'pl']) continue;
+    const P = sides(f, side, hf), R = runs(f, side, P).filter((r) => r.kind === 'guard');
+    for (let k = 1; k < P.length; k++) {      // of two stations beside each other the drop between them is even: from which height on is it more than 1.3 m ...
+      const a = P[k - 1], b = P[k], da = a.y - a.lo, db = b.y - b.lo; if (Math.max(da, db) < 1.3 || openAt(f, side, (a.s + b.s) / 2, P) || [a, b].some((o) => (f.gap || []).some(([d, u, v]) => d === side && o.s > u - 0.6 && o.s < v + 0.6))) continue;
+      const cut = da < 1.3 ? a.s + (b.s - a.s) * (1.3 - da) / (db - da) : db < 1.3 ? a.s + (b.s - a.s) * (da - 1.3) / (da - db) : null, [s0, s1] = cut === null ? [a.s, b.s] : da < 1.3 ? [cut, b.s] : [a.s, cut];
+      const seen = R.reduce((m, r) => m + Math.max(0, Math.min(s1, P[r.b].s) - Math.max(s0, P[r.a].s)), 0); if (s1 - s0 - seen > 0.9) bare.push([f.id, side, +(s1 - s0 - seen).toFixed(1)]);      // ... and no railing
+    }
+  }
+  assert.deepEqual(bare.slice(0, 12), [], `${bare.length} places`);
+});
+
+test('stairs: a path that comes aslant to the foot does not lift the ground beside the steps (w19, Rue de la Grotte: shards of asphalt up to 1.7 m high)', () => {
+  const f = by.get(338117867);
+  assert.ok(Math.abs(f.y.at(-1) - 469.92) < 0.05, `the last steps down to the pavement are there: foot at ${f.y.at(-1)}`);
+  const far = [[5, -411, 469.55], [6.5, -410.6, 469.5], [8, -410.6, 469.5], [9, -410.2, 469.5], [10, -409.8, 469.4], [12, -409, 469.4], [14, -408.6, 469.35]]      // [x, z, the laser of 2025]
+    .map(([x, z, y]) => [x, z, +(hf.getHeight(x, z) - y).toFixed(2)]).filter((q) => Math.abs(q[2]) > 0.25);
+  assert.deepEqual(far, []);
+  // one steps in from the side over the last two steps at most: a path that shares its last node with the flight, as in the map
+  const long = F.filter((q) => q.id !== f.id).filter((q) => (q.open || []).some(([side, a, b]) => side && b < 1.2 && Math.abs(q.at(b, 0, {}).y - q.at(0, 0, {}).y) > 0.45)).map((q) => q.id);
+  assert.deepEqual(long, []);
+});
+
+test('ground: a light shaft under gratings is no trench (w20, Rue de la Grotte: the laser looked through the bars, the street had a parapet and a pit 2 m wide)', () => {
+  for (const [x, z, y] of [[5.4, -406, 468.85], [5.8, -400, 468.1], [6.4, -394, 467.35]]) assert.ok(Math.abs(hf.getHeight(x, z) - y) < 0.3, `${x}, ${z}: ${hf.getHeight(x, z).toFixed(2)}, not ${y}`);
+  for (const [x, z] of [[8, -404], [8.6, -394]]) assert.ok(hf.getHeight(x, z) > 469, `the garden over it, ${x}, ${z}`);
+});
+
+test('stairs: edges set by hand refer to a line that stays (else the flight and its path moved on with every build, w19)', () => {
+  const src = (f) => JSON.parse(fs.readFileSync(new URL(`../pipeline/stairs/${f}`, import.meta.url))), survey = src('survey.json'), hand = src('by_hand.json');
+  const ids = [...Object.keys(src('widths.json')), ...Object.entries(hand.ends).filter(([, e]) => e.edge).map(([id]) => id)];
+  assert.ok(ids.length > 40, `${ids.length} flights`);
+  assert.deepEqual(ids.filter((id) => !(hand.flights[id]?.p ?? survey[id]?.p)), []);
 });

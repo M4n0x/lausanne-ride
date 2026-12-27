@@ -116,6 +116,81 @@ function curveLimits(el, vLink) {
 }
 
 // ------------------------------------------------------------------ network build
+/**
+ * (w19) Where a street goes on in the next link its lanes lie a little further left or right: the kerbs change, a row of bays begins. The two lanes met
+ * at a right angle there, 0.3 to 4 m aside within nothing (590 places), and cars stood across the street for a moment. Both lead over to each other now, over
+ * 8 m of way and EASE m more per m aside, up to 40 % of the lane. At a real junction only what is too steep for the way across it.
+ */
+const EASE = 7, STEEP = 0.18;
+export function easeJoins(lanes, junctions) {
+  const p = {}, taken = new Set();
+  const way = (el, s) => { elPoint(el, s, p); return [p.x, p.z, p.dx, p.dz]; };
+  const moves = [], pairs = [];
+  for (const A of lanes) {
+    let best = null, bd = Infinity;
+    const [, , ux, uz] = way(A, Math.max(0, A.len - 6)), [x, z] = way(A, A.len);
+    for (const id of junctions[A.to].outLanes) {
+      const B = lanes[id];
+      if (B.link === A.link || taken.has(id) || (A.nl === B.nl ? A.k !== B.k : Math.min(A.k, B.nl - 1) !== Math.min(B.k, A.nl - 1))) continue;
+      const [, , vx, vz] = way(B, Math.min(B.len, 6)), dot = ux * vx + uz * vz;
+      if (dot < 0.955) continue;                      // (straight on: up to 17 degrees)
+      const [bx, bz] = way(B, 0), tx = ux + vx, tz = uz + vz, l = Math.hypot(tx, tz), side = ((bz - z) * tx - (bx - x) * tz) / l, along = Math.max(0, ((bx - x) * tx + (bz - z) * tz) / l);
+      if (Math.abs(side) < bd) { bd = Math.abs(side); best = { A, B, side, along, nx: -tz / l, nz: tx / l }; }
+    }
+    if (!best) continue;
+    taken.add(best.B.id); pairs.push(best);
+    const over = Math.abs(best.side) - STEEP * best.along;
+    if (over > 0.1 && Math.abs(best.side) < 8) moves.push({ ...best, by: Math.sign(best.side) * over });
+  }
+  for (const { A, B, by, nx, nz } of moves) {
+    // (the longer one takes the greater part)
+    const a = Math.min(0.4 * A.len, 40), b = Math.min(0.4 * B.len, 40), f = a / (a + b);
+    shiftEnd(A, true, nx * by * f, nz * by * f, Math.min(a, 8 + EASE * Math.abs(by)));
+    shiftEnd(B, false, -nx * by * (1 - f), -nz * by * (1 - f), Math.min(b, 8 + EASE * Math.abs(by)));
+  }
+  // a street that gets a lane more or loses one: that lane begins further on, or ends sooner, so that a car changes to it in a slant and not on the spot
+  const room = (free, others, last) => {
+    if (free.nl < 2 || junctions[last ? free.to : free.from].deg !== 2) return;
+    const [x, z, ux, uz] = way(free, last ? free.len : 0);
+    let far = 0;
+    for (const id of others) {
+      const O = lanes[id], [ox, oz, vx, vz] = way(O, last ? 0 : O.len);
+      if (O.link !== free.link && ux * vx + uz * vz > 0.9) far = Math.max(far, Math.abs((oz - z) * ux - (ox - x) * uz) - STEEP * Math.abs((ox - x) * ux + (oz - z) * uz));
+    }
+    if (far > 0.3) trimEnd(free, last, Math.min(0.45 * free.len, 5 * far));
+  };
+  const led = new Set();
+  for (const { A, B } of pairs) { led.add(A.id); led.add(B.id + 0.5); }
+  for (const el of lanes) {
+    if (!led.has(el.id)) room(el, junctions[el.to].outLanes, true);
+    if (!led.has(el.id + 0.5)) room(el, junctions[el.from].inLanes, false);
+  }
+  return moves.length;
+}
+/** Takes `by` m off one end of a lane. */
+function trimEnd(el, last, by) {
+  const xy = [[], []];
+  for (let i = 0; i < el.pts.length; i += 2) { xy[0].push(el.pts[i]); xy[1].push(el.pts[i + 1]); }
+  const [xs, zs, ys] = trimPolyline(...xy, el.ys, last ? 0 : by, last ? by : 0), { pts, cum, len, vmax } = makeEl(xs, zs, ys, {});
+  Object.assign(el, { pts, cum, len, vmax, ys: ys ? Float64Array.from(ys) : null });
+  if (!last) el.t0 += by;
+  curveLimits(el, el.speed);
+}
+/** Moves one end of a lane by (dx, dz), fading out over `run` m. */
+function shiftEnd(el, last, dx, dz, run) {
+  const L = el.len, at = new Set([0, L, ...el.cum]), n = Math.max(2, Math.ceil(run / 2.5)), p = {};
+  for (let k = 0; k <= n; k++) at.add(last ? L - (run * k) / n : (run * k) / n);
+  const S = [...at].sort((a, b) => a - b).filter((s, i, a) => i === 0 || s - a[i - 1] > 0.05 || s === L), xs = [], zs = [], ys = el.ys ? [] : null;
+  for (const s of S) {
+    elPoint(el, s, p);
+    const t = Math.max(0, 1 - (last ? L - s : s) / run), w = t * t * (3 - 2 * t);
+    xs.push(p.x + dx * w); zs.push(p.z + dz * w); ys?.push(p.y);
+  }
+  const { pts, cum, len, vmax } = makeEl(xs, zs, ys, {});
+  Object.assign(el, { pts, cum, len, vmax, ys });
+  curveLimits(el, el.speed);
+}
+
 export function buildLanes(net) {
   const lanes = [];
   const J = net.junctions.map((j) => ({ ...j, links: [], inLanes: [], outLanes: [], active: new Map(), prio: null, eta: Infinity, etaNext: Infinity, maxRank: 0, deg: 0 }));
@@ -144,8 +219,9 @@ export function buildLanes(net) {
       const pts = dir > 0 ? l.pts : reversePts(l.pts);
       const ys = l.ys ? (dir > 0 ? l.ys : [...l.ys].reverse()) : null;
       const from = dir > 0 ? l.a : l.b, to = dir > 0 ? l.b : l.a;
-      const t0 = degree(from) >= 3 ? Math.min(0.35 * len, halfW(from, li) + 1.2) : 0;
-      const t1 = degree(to) >= 3 ? Math.min(0.35 * len, halfW(to, li) + 1.2) : 0;
+      // (w19: a car does not drive up to the last metre of a dead end: it stood before the door of the station at the end of the Passage des Saugettes)
+      const back = (ji) => (degree(ji) >= 3 ? halfW(ji, li) + 1.2 : degree(ji) === 1 && Math.abs(J[ji].x) < 1230 && Math.abs(J[ji].z) < 1480 ? 12 : 0);
+      const t0 = Math.min(0.35 * len, back(from)), t1 = Math.min(0.35 * len, back(to));
       const busLane = nl > 1 && !!(l.flags & (dir > 0 ? LINK_FLAGS.busLane : LINK_FLAGS.busLaneBack));
       for (let k = 0; k < nl; k++) {
         // k = 0: rightmost lane
@@ -178,6 +254,7 @@ export function buildLanes(net) {
       }
     }
   });
+  easeJoins(lanes, J);
   // streets where only one car fits: each lane knows those the other way and who has a claim on it
   const both = new Map();
   for (const el of lanes) { if (!both.has(el.link)) both.set(el.link, [[], []]); both.get(el.link)[el.dir > 0 ? 0 : 1].push(el); }
@@ -229,7 +306,7 @@ export function connector(net, A, B) {
     }
   }
   const chord = Math.hypot(ex - sx, ez - sz);
-  const d = tang || Math.max(0.5, chord * 0.42);
+  const d = tang || Math.max(Math.min(0.5, chord * 0.6), chord * 0.42);
   const steps = Math.max(2, Math.min(8, Math.ceil(chord / 2.5)));
   for (let i = 0; i <= steps; i++) {
     const t = i / steps, u = 1 - t;

@@ -54,7 +54,7 @@ const out = {
   source: '© swisstopo swissBUILDINGS3D (footprints, LOD2 heights), © OpenStreetMap contributors (ODbL); models: hero-lakeside agent',
   sites: [
     {
-      key: 'museum', name: 'Musée Olympique', ids: [2540], nearDist: 230,
+      key: 'museum', name: 'Musée Olympique', ids: [2540, 2640], nearDist: 230,      // (2640: the kiosk in the park, kiosk.js)
       frame: { ox: -11.7, oz: 578.3, deg: 22.18 },
       flame: node(11990179213), stele: node(11990179237),
       ...circle(mus.pts, 14), yMax: r1(mus.yMax),
