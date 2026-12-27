@@ -19,7 +19,8 @@
 //   glow   (lamp lenses only)
 // The person is in rider/ (a photographed avatar with helmet and backpack: 3 more meshes on their own 56 bones, loaded after
 // `ready`). It takes the state worked out here (setRider, RT). The body in this file is the stand-in until then, or if
-// that file fails: afterwards its parts are cut out of the meshes, leaving 7 draw calls (paint, metal, rubber, glow + 3).
+// that file fails: afterwards its parts are cut out of the meshes, leaving 7 draw calls (paint, metal, rubber, glow + 3),
+// and one for the screen of the display (display.js).
 // The stand-in's body is continuous skinned geometry (rings swept along the limbs, blended weights across hips,
 // knees, shoulders, elbows, wrists, neck) bound in the riding rest pose. Bike parts are rigid (weight 1),
 // cables blend from the steering to the frame. Per-vertex colour × neutral texture, per-vertex roughness
@@ -27,6 +28,7 @@
 // rider-cloth, bike-leather; CC0 ambientCG) load after `ready`; flat shading until then.
 
 import { pbrMaps } from '../core/pbr.js';
+import { DISPLAY, caseShape, createDisplay } from './display.js';
 import { createRider } from './rider/index.js';
 import { createRiderPose, footPitch, WALK_STEP } from './rider/pose.js';
 
@@ -225,11 +227,13 @@ export function createBikeModel(THREE) {
   }
 
   // the real rider (rider/): replaces the parametric body once its file is there
+  let screen = null; // the display on the stem
   let riderPose = null, rider = { on: false, frame() {}, step() {} };
   const RT = { pushHip, ground: gnd, hands: handMs };
 
   function pose(state = {}, dt = 0) {
     dt = clamp(fin(dt), 0, 0.25);
+    screen?.update(state, dt);
     const speed = fin(state.speed), slope = clamp(fin(state.slope), -2, 2);
     const grounded = state.grounded !== false;
     const ph = fin(state.pedalPhase), wa = fin(state.wheelAngle);
@@ -868,10 +872,16 @@ export function createBikeModel(THREE) {
   }
   // Clamps join the bell and display to the swept centre of the bar.
   tube(RB, 'steer', V(-0.164, 1.0, -0.327), V(-0.17, 1.016, -0.355), 0.008, COL.graphite, 10);
-  tube(RB, 'steer', V(-0.06, 0.992, -0.386), V(-0.06, 1.019, -0.39), 0.009, COL.graphite, 10);
   ball(MT, 'steer', V(-0.17, 1.018, -0.355), 0.024, 0.014, 0.024, COL.chrome, 16, 8, { rough: 0.25 }); // bell
-  rbox(RB, 'steer', V(-0.06, 1.02, -0.39), 0.05, 0.018, 0.035, COL.plastic, new THREE.Euler(-0.4, 0, 0), { rough: 0.5 }); // display
-  box('glow', 'steer', V(-0.06, 1.0295, -0.385), 0.036, 0.0015, 0.022, 0x3b5f6b, new THREE.Euler(-0.4, 0, 0));
+  { // display (display.js): a black case on an arm from the clamp, its glass to the rider, a button on each side
+    const { w, h, tilt, glass } = DISPLAY, c = STEM.clone().add(V(0, 0.06, 0.03)), n = V(0, Math.cos(tilt), Math.sin(tilt)), face = new THREE.Euler(tilt - Math.PI / 2, 0, 0), e = 0.0015;
+    const on = (k) => new THREE.Matrix4().makeRotationFromEuler(face).setPosition(c.clone().addScaledVector(n, k));
+    tube(RB, 'steer', V(0, 1.0, -0.385), c.clone().addScaledVector(n, -h), 0.009, COL.graphite, 10);
+    add(RB, new THREE.ExtrudeGeometry(caseShape(THREE), { depth: h - 2 * e, bevelEnabled: true, bevelThickness: e, bevelSize: e, bevelOffset: -e, bevelSegments: 2 }), 'steer', COL.plastic, on(e - h), { rough: 0.55 });
+    box(RB, 'steer', c.clone().addScaledVector(n, -h + 0.001), w - 0.004, 0.002, 0.05, COL.black, new THREE.Euler(tilt, 0, 0)); // its back
+    for (const s of [-1, 1]) add(RB, new THREE.CylinderGeometry(0.0028, 0.0028, 0.005, 12).rotateZ(Math.PI / 2), 'steer', COL.graphite, on(-h / 2).multiply(new THREE.Matrix4().makeTranslation(s * (w / 2 + 0.001), 0.008, 0)), { rough: 0.5 });
+    screen = createDisplay(THREE); screen.mesh.position.copy(c).addScaledVector(n, -glass.deep); screen.mesh.rotation.copy(face); bones[B.steer].add(screen.mesh);
+  }
   {
     const c = V(0, 0.79, -0.475);
     tube(P, 'steer', HT_B.clone().lerp(HT_T, 0.4), c.clone().add(V(0, 0, 0.03)), 0.006, COL.black, 8);
@@ -1733,7 +1743,7 @@ export function createBikeModel(THREE) {
   return {
     object3D: root,
     update: pose,
-    stats: { triangles, drawCalls: meshes.length + rider.meshes.length, bones: bones.length },
+    stats: { triangles, drawCalls: meshes.length + 1 + rider.meshes.length, bones: bones.length },
     rider, setRider,
     getEye(out = new THREE.Vector3()) {
       // head bone rotation + translation only: the first-person scale (1e-3) on the head must never move the eye
@@ -1747,7 +1757,7 @@ export function createBikeModel(THREE) {
     setFirstPerson(v, camera, inChest) { rider.setFirstPerson(!!v, camera, inChest); anim.fp = !!v; for (const b of FP_HIDE) bones[b].scale.setScalar(anim.fp ? 1e-3 : 1); },
     dispose() {
       disposed = true;
-      rider.dispose();
+      rider.dispose(); screen.dispose();
       for (const m of meshes) { m.geometry.dispose(); m.removeFromParent(); }
       mats.skin.normalMap?.dispose();
       for (const m of Object.values(mats)) m.dispose();

@@ -244,6 +244,7 @@ Looking around (`src/player/look.js`, pure, `test/look.test.js`): hold the mouse
 drifts back. `look.focus = { x, y, z }` is somebody worth a closer look: turned towards them, the view settles on them and comes closer (`look.gaze` 0..1).
 Wave 15: the rider's body is a Rocketbox avatar (`src/player/rider/`, data `public/data/rider/`, made by
 `pipeline/rider/`). It loads after `ready`; until then, and if it fails, the simple body of `bike-model.js` rides.
+On the stem sits a small display in the style of an old digital watch (`src/player/display.js`, its case in `bike-model.js`): the speed of the HUD's panel, at most five new numbers a second, and E+ while the e-assist helps. It is there for the look of a real e-bike; the panel is the one to read, and Noélie's words may cover it.
 First person looks ahead (9° down, 80°; 5° when walking the bike), from 28 cm behind and 22 cm below the eyes so that the bar and hands stay at the lower edge; turning
 the head brings the camera to the real eyes. One then sees the mesh `rider-own` (forearms, hands, legs, sleeves closed at the elbow);
 body, backpack and helmet only cast their shadow. In a turn the horizon takes 12 % of the lean and the bike under the rider a third of it:

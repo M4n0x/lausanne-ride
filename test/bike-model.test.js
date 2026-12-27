@@ -21,7 +21,7 @@ test('bike model: builds within budget (≤ 60 k triangles, ≤ 6 draw calls), s
   const m = createBikeModel(THREE);
   let tris = 0, calls = 0;
   m.object3D.traverse((o) => {
-    if (o.isMesh && !o.name.startsWith('rider-')) { // the three rider meshes are empty until their file is there (rider.test.js)
+    if (o.isMesh && !o.name.startsWith('rider-') && o.name !== 'bike-display') { // the three rider meshes are empty until their file is there (rider.test.js); the screen: display.test.js
       calls++;
       tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3;
       if (o.material.type !== 'MeshBasicMaterial') assert.ok(o.castShadow, `${o.name} casts shadows`);
