@@ -106,6 +106,8 @@ void main() {
     float w = smoothstep(0.0, uBgRamp, d.y); // a broad gradient: hazy-white low, deep only high up
     float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
     col = max(mix(vec3(l), col, mix(uHzSat, uBgSat, w)), 0.0) * mix(uBgLow, uBgGain, w);
+    // steeply down lies earth, no haze: what a hairline gap in the ground lets through is as dark as ground in the shade (w20: white dots at the Riponne)
+    col = mix(col, uGround * 0.25, smoothstep(0.04, 0.16, -normalize(vDir).y));
   }
   // environment: the ground around the viewer (sunlit town and fields, not the far hazy plain) below the horizon
   if (uFlatGround < 0.5) {

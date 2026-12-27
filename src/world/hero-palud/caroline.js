@@ -15,6 +15,7 @@ export const CR = {
   west: [[273.2, -815.3], [271.5, -807.8], [270.8, -803.1], [270.3, -798.1], [270.3, -794.7], [270.5, -791.7], [270.9, -788.5], [272.1, -783.8], [278, -768]],
   north: [[316.9, -817.5], [277.4, -824.2]],
   podium: [[271.4, -763.8], [278, -768]], low: [[246.7, -738.6], [264.7, -758.2], [271.4, -763.8]],
+  gable: [[244.39, -741.11], [246.7, -738.6]], // the end wall by the lifts of the metro: number 11 bis has its door under the canopy, not here
   module: 1.69, end: 0.92, soffit: 521.3, floor: 3, sill: 1.25, head: 3, storeys: 5, top: 536.3, roof: 540.05, wall: 3.4,
   columns: { first: 2.3, step: 6.77, n: 7, r: 0.31, c: 1.4 }, // measured from the east end
   canopy: { y0: 519.85, y1: 520.45, c: 0.6, end: 28.6 }, lowCanopy: { y0: 518.95, y1: 519.6 },
@@ -175,7 +176,7 @@ export function buildCaroline(B, { lod = 'near' } = {}) {
 const world = () => W0(), runs = (P) => P.slice(1).map((b, i) => [P[i], b]);
 /** Rings: the walls that get a new front. The roofs stay. */
 const fronts = () => [CR.street, CR.west, CR.north, CR.low, CR.podium].flatMap(runs);
-export const crHide = () => strips(world(), fronts(), 0.75, 0.45), crDetails = () => strips(world(), fronts(), DETAIL, 0.6);
+export const crHide = () => strips(world(), fronts(), 0.75, 0.45), crDetails = () => strips(world(), [...fronts(), CR.gable], DETAIL, 0.6);
 /** The open ground under the house and under the low canopies: outlines, cut from the collider of the block (pipeline/buildings/collider_patches.json; the storeys over the first stay solid). */
 export function crOpen() {
   const s = walk(CR.street), l = walk(CR.low), line = (w, c, n) => Array.from({ length: n + 1 }, (_, i) => w.off((w.L * i) / n, c)), r2 = (P) => P.map((p) => p.map((v) => Math.round(v * 100) / 100));

@@ -63,6 +63,11 @@ test('no path is drawn as a band across a yard of one surface', async () => {
   };
   const before = await drawn({ ...render, yards: {} }), now = await drawn(render);
   assert.ok(before > 20 && now === 0, `bands at ${now} yards, ${before} without the table`);
+  // nor a stub of its first metre where the yard begins with the way (report 127: a dark patch before the stair of the Place de la Madeleine)
+  const { geos } = await buildRoads({ roads: { ...roads, ways: [by.get('614748454')] }, render, bridges: null, areaData: null, hf, markings: null });
+  const [x0, z0, x1, z1] = by.get('614748454').pts, stub = [geos.asphalt, geos.sidewalk].flatMap((g) => { const { position: P, index: I } = g.arrays(), c = []; for (let i = 0; i < I.length; i += 3) c.push([0, 2].map((o) => (P[3 * I[i] + o] + P[3 * I[i + 1] + o] + P[3 * I[i + 2] + o]) / 3)); return c; })
+    .filter(([x, z]) => Math.hypot(x - x0 - (x1 - x0) * 0.1, z - z0 - (z1 - z0) * 0.1) < 1.6);
+  assert.equal(stub.length, 0, `${stub.length} triangles at its start`);
 });
 
 test('nor is a sidewalk mapped as a line a band in the middle of a pavement or a square of one surface (w20: 4 km of them, dark on pale)', () => {

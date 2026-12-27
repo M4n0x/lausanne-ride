@@ -137,7 +137,7 @@ int roadKind = int(vRoadMat + 0.5), roadGut = roadKind >> 4;
 roadKind &= 15;
 if (roadKind == 13 && vRoadInfo.x > 5.0) roadKind = 14;   // slabs' square laid in pavers between bands (build.js GRID_PAVING), or in plain rows (+ 20: ROW_PAVING)
 float roadLay = vRoadInfo.x > 15.0 ? vRoadInfo.x - 20.0 : vRoadInfo.x - 10.0;
-int roadLayer = roadKind == 15 ? 0 : roadKind == 14 ? 1 : roadKind == 6 || roadKind == 8 || roadKind == 13 ? 4 : roadKind == 7 ? 0 : roadKind == 9 ? 6 : roadKind >= 10 ? 7 : roadKind;
+int roadLayer = roadKind == 15 ? 0 : roadKind == 14 ? 1 : roadKind == 6 || roadKind == 8 || roadKind == 13 ? 4 : roadKind == 7 ? 0 : roadKind == 9 ? (vRoadInfo.w > 0.5 ? 4 : 6) : roadKind >= 10 ? 7 : roadKind;
 float roadL = float(roadLayer);
 vec3 roadNg = normalize(vRoadN) * (gl_FrontFacing ? 1.0 : -1.0);
 // projection: planar from above, dominant axis on walls / risers / curb faces
@@ -359,7 +359,28 @@ if (roadKind == 15) {
   // rain-water streaks: long vertical bands, darker under the slab edge
   float streak = smoothstep(0.55, 0.85, rdN(vec2(roadP.x * 2.2, roadP.y * 0.12) + 11.0)) * vert;
   roadAlb *= 1.0 - (roadKind == 10 ? 0.35 : 0.22) * streak;
-  if (roadKind == 9) {
+  if (roadKind == 9 && vRoadInfo.w > 0.5) {
+    // coursed rubble (grandpont.js): lat, hw = m along and across the courses; seed = share of pale stones among the dark ones.
+    // off = 2 (arched.js): larger squared stones in pale mortar
+    float large = step(1.5, vRoadInfo.w);
+    vec2 q = vRoadInfo.yz; float qpx = 0.5 * (length(dFdx(q)) + length(dFdy(q)));                 // m of wall in a pixel
+    float ch = mix(0.17, 0.225, large), cy = q.y / ch + mix(1.0, 0.25, large) * (1.1 * rdN(vec2(q.y * 1.2, 7.0)) + 0.55 * rdN(q * vec2(0.6, 0.4))), ci = floor(cy), cw = mix(0.24, 0.46, rdH(vec2(ci, 71.0))) * mix(1.0, 1.45, large);   // (courses of 13 to 24 cm)
+    float cx = q.x / cw + 31.0 * rdH(vec2(ci, 5.0)), sx = floor(cx); sx -= step(cx - sx, 0.55 * rdH(vec2(sx, ci)));
+    float jx = min(cx - sx - 0.55 * rdH(vec2(sx, ci)), sx + 1.0 + 0.55 * rdH(vec2(sx + 1.0, ci)) - cx) * cw, jy = fract(cy), sp = step(rdH(vec2(sx + 9.0, ci * 3.0)), 0.28 - 0.2 * large);       // some stones lie two and two in one course
+    if (sp > 0.5) { jy *= 2.0; sx += 0.37 * floor(jy); jy = 0.5 * min(fract(jy), 1.0 - fract(jy)); } else jy = min(jy, 1.0 - jy);
+    jy *= ch;
+    float s1 = rdH(vec2(sx * 11.0 + 1.0, ci + 211.0)), s2 = rdH(vec2(sx * 7.0 + 57.0, ci * 5.0 + 3.0)), away = smoothstep(0.045, 0.15, qpx);
+    float s3 = rdH(vec2(sx * 5.0 + 23.0, ci * 7.0 + 91.0));
+    vec3 dark = mix(vec3(0.078, 0.084, 0.094), vec3(0.178, 0.180, 0.182), s2) * mix(vec3(1.0), vec3(1.16, 0.98, 0.79), step(0.68, s3)), pale = mix(vec3(0.23, 0.225, 0.21), vec3(0.37, 0.36, 0.33), s2);   // (blue-grey, one in three brownish)
+    float joint = 1.0 - smoothstep(0.003 + 0.005 * large, 0.012 + 0.006 * large + qpx, min(jx, jy));
+    vec3 stone = s1 < vRoadInfo.x ? pale : dark;
+    stone = mix(stone * (1.0 - 0.4 * joint), mix(stone, vec3(0.40, 0.395, 0.375), joint * 0.85), large);
+    stone = mix(stone, 0.92 * mix(vec3(0.130, 0.130, 0.128), vec3(0.300, 0.292, 0.270), vRoadInfo.x), away);
+    vec3 grain = uRoadPbr > 0.5 ? roadA.rgb / uRoadTarget[4] : vec3(1.0);
+    roadAlb = stone * vColor.rgb * mix(vec3(1.0), grain, 0.45) * mix(0.86, 1.1, w1) * (1.0 - 0.2 * streak);
+    roadNt = roadNt * 0.6 + (vec2(s2, s1) - 0.5) * 0.3 * (1.0 - away);
+    roadRough = 0.88;
+  } else if (roadKind == 9) {
     // lime bloom: some stones of the grey Meillerie limestone weather almost white
     float lime = smoothstep(0.7, 0.8, rdN(roadP * vec2(2.4, 3.6) + 41.0)) * smoothstep(0.35, 0.6, rdN(roadP * 0.25 + 9.0));
     roadAlb = mix(roadAlb, vec3(0.40, 0.39, 0.36) * min(vColor.rgb, vec3(1.3)), lime * 0.6);
@@ -470,7 +491,7 @@ vec3 roadNW = normalize(roadT * roadNt.x + roadB * roadNt.y + roadNg * sqrt(max(
       .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(roadNW, 0.0)).xyz);')
       .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= roadAO; reflectedLight.indirectSpecular *= roadAO;');
   };
-  mat.customProgramCacheKey = () => (iron ? 'roads-pbr-v13-iron' : 'roads-pbr-v13');
+  mat.customProgramCacheKey = () => (iron ? 'roads-pbr-v14-iron' : 'roads-pbr-v14');
   return mat;
 }
 

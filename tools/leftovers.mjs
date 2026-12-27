@@ -8,6 +8,7 @@
 //            pilasters and cornices set on a surveyed wall that stays are no openings)
 //   roof     a surveyed roof lies over the new roof, up to 1.5 m (over a new ceiling it is the roof of that room: it stays)
 //   small    a balcony, awning, door or shop front of the surveyed house on a new wall (kept shops do not count)
+//   free     one of these with no wall behind it at all: its wall was hidden for a new one that stands further back (report 141)
 //   air      a new wall ends above the ground: nothing 0.3 m over it, a wall higher up
 //   hole     the outline of a replaced house has no wall at all: one looks (or the wall ends) more than 7 m into it (`misses`)
 //
@@ -172,7 +173,7 @@ export async function surveyed(box, H) {
 
 /** Places that are meant so: [kind, model or house at a point, reason]; they are left out of the numbers. */
 const MEANT = [
-  ...['valentin', 'terreaux', 'saintpaul', 'chamblandes', 'villamont', 'croixouchy'].map((m) => ['front', m, 'the church keeps its surveyed walls, only windows and stones are set on them']),
+  ...['valentin', 'terreaux', 'saintpaul', 'chamblandes', 'villamont'].map((m) => ['front', m, 'the church keeps its surveyed walls, only windows and stones are set on them']),
   ['opening', 'terreaux', 'the tower of the same church: its louvres and stones are set on the surveyed wall'],
   ['roof', 'savoy', 'the surveyed pyramid on the new tower'],
   ['front', 'cathedral', 'the wooden cabin at the foot of the tower is a house of its own'],
@@ -250,6 +251,8 @@ export async function leftovers({ step = 0.4 } = {}) {
     if (!R.near(x, z) || isHiddenAt(id, x - N[0] * 0.5, z - N[2] * 0.5, H.hidden, shops ? partsById(H.parts, true) : details)) return;
     const p = [x + N[0] * 0.3, y, z + N[2] * 0.3], b = R.hit(p, [-N[0], 0, -N[2]], 1.2);
     if (b && Math.abs(b.n[0] * N[0] + b.n[2] * N[2]) > 0.8 && !(shops && H.parts.some((q) => q.keepShops && q.id === id))) note('small', H.models[b.own].key, `${id} ${what}`, w * 0.6, [x, y, z]);
+    const seen = () => !R.hit(p, N, 2.5) && !rest.hit(p, N, 2.5);                                                                // (nobody sees one behind a wall)
+    if (!b && !rest.hit(p, [-N[0], 0, -N[2]], 0.9) && !M.hit(p, [-N[0], 0, -N[2]], 0.9) && seen()) note('free', 'outline', `${id} ${what}`, w * 0.6, [x, y, z]);
   };
   for (let i = 0; i < D.n; i++) small(D.building[i], D.x[i], D.y[i] + (D.kind[i] === 3 ? 1 : 0), D.z[i], [Math.sin(D.h[i]), 0, -Math.cos(D.h[i])], D.w[i], kinds[D.kind[i]], false);
   const F = parseShopfronts(await loadMaybeGz(assets, 'buildings/shopfronts.bin.gz'));
@@ -286,7 +289,7 @@ export async function leftovers({ step = 0.4 } = {}) {
   const skip = (q) => MEANT.some(([kind, m]) => kind === q.kind && (Array.isArray(m) ? nearest(m)?.[0] < 25 && nearest(m)[1] === q.house : m === q.model)) || (q.model === 'outline' && ELSEWHERE.some((p) => at(p).includes(q.house) || (nearest(p)?.[0] < 6 && nearest(p)[1] === q.house)));
   for (const [k, q] of found) if (skip(q)) found.delete(k);
   const list = [...found.values()].map((q) => ({ kind: q.kind, model: q.model, house: q.house, area: +q.area.toFixed(2), x: +(q.m[0] / q.area).toFixed(1), y: +(q.m[1] / q.area).toFixed(1), z: +(q.m[2] / q.area).toFixed(1), at: q.at })).sort((a, b) => b.area - a.area);
-  const sum = Object.fromEntries(['front', 'opening', 'roof', 'small', 'hole', 'air'].map((k) => [k, +list.filter((q) => q.kind === k).reduce((s, q) => s + q.area, 0).toFixed(1)]));
+  const sum = Object.fromEntries(['front', 'opening', 'roof', 'small', 'free', 'hole', 'air'].map((k) => [k, +list.filter((q) => q.kind === k).reduce((s, q) => s + q.area, 0).toFixed(1)]));
   return { list, sum };
 }
 

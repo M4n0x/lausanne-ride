@@ -2,6 +2,7 @@
 // PARK[kind] = { s: [width x, height, depth z] of the model at scale 1, far: m, big: casts into every shadow cascade,
 //   flat: lies on the slope of the ground, c: colliders in model metres: [x, z, r, h] a round thing, [x0, z0, x1, z1, h] a block }
 import { SPORT } from './sport.js';
+import { GATES } from './gates.js';
 const box = (w, d, h) => [-w / 2, -d / 2, w / 2, d / 2, h];
 /** Courtyards behind a locked gate (OSM ways): no route and no walk leads in (pipeline/people/build.py, src/robot/graph.js).
  *  342162505: the yard of the Gymnase de la Cité (Mercerie) beside the Escaliers des Grandes-Roches; 342162508: the 3 m of path that lead to its gate only.
@@ -9,6 +10,7 @@ const box = (w, d, h) => [-w / 2, -d / 2, w / 2, d / 2, h];
 export const CLOSED_WAYS = new Set([342162505, 342162508, 1191917768, 1191917769, 1191917770, 1191917771]);
 export const PARK = {
   ...SPORT,
+  ...GATES,
   chessBoard: { s: [3.15, 0.02, 3.15], far: 160, flat: true, c: [] },
   chessSet: { s: [3.15, 0.7, 3.15], far: 130, c: [box(3, 3, 0.5)] },
   pingPong: { s: [2.74, 0.9, 1.53], far: 220, c: [box(2.74, 1.53, 0.9)] },
@@ -66,6 +68,7 @@ export const PARK = {
   gymnast: { s: [2.3, 2.5, 0.9], far: 260, c: [box(2.3, 0.3, 1.1), box(0.6, 0.4, 2.3)] },
   jumpingHorse: { s: [0.62, 2.2, 2.6], far: 300, c: [box(0.6, 2.2, 1.6)] },                                                           // Jappeloup
   totemPole: { s: [2.1, 5.8, 0.9], far: 450, big: true, c: [[0, 0, 0.45, 5]] },
+  sandwichBoard: { s: [0.66, 1.05, 0.6], far: 120, c: [box(0.6, 0.5, 1)] },     // (w19) before a shop: two boards leaning together
   parkLamp: { s: [0.24, 0.95, 0.24], far: 110, c: [[0, 0, 0.12, 0.95]] },      // (w19) low lamps along the ways of the Olympic park
   heavyTorso: { s: [4.2, 4.2, 2.9], far: 450, big: true, c: [box(4, 2.7, 4)] },
   runnerOnBlock: { s: [0.8, 2.6, 2], far: 300, c: [box(0.8, 1.6, 2.4)] },                                                          // Paavo Nurmi

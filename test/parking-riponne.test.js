@@ -9,7 +9,7 @@ import { registerColliders } from '../src/world/walls/colliders.js';
 import { buildWallArrays } from '../src/world/walls/index.js';
 import { parseWalls, unpackWalls, WALLS_FILE } from '../src/world/walls/format.js';
 import { loadGroundHoles, HOLE_SLOTS } from '../src/world/terrain/ground-shader.js';
-import { at, frame, edge, top, withFront, POSTS, END, HALL, HOLES, BAND } from '../src/world/riponne/parking.js';
+import { at, frame, edge, top, withFront, POSTS, START, END, HALL, HOLES, BAND } from '../src/world/riponne/parking.js';
 
 const [hf, roads, render, raw, areas] = await Promise.all([Heightfield.load(), assets.loadJSON('roads/roads.json'), assets.loadJSON('roads/render.json'), assets.loadJSON(WALLS_FILE), assets.loadBinary('roads/areas.bin.gz')]);
 const walls = parseWalls(raw), ground = (x, z) => hf.getHeight(x, z);
@@ -102,4 +102,30 @@ test('Parking Riponne: the ground is cut out of the bays, not out of the terrace
   const world = new CollisionWorld(hf);
   await registerColliders(world, { assets });
   for (const s of [3, 25, 33, 44, 60, 97]) { const [x, z] = at(s, edge(s) + 3), [x1, z1] = at(s, edge(s) - 1), h = world.raycast(x, z, x1 - x, z1 - z, 4, 501); assert.ok(h && Math.abs(h.dist - 3) < 0.2, `open at ${s}`); }
+});
+
+test('Parking Riponne: the concrete wall along the bus platform is one piece to its real end, no loose stone beside it (report 129)', async () => {
+  const front = withFront(walls).find((w) => w.kind === 'front'), a = buildWallArrays([front], ground), props = await assets.loadJSON('props/props.json');
+  const end = frame(-124.8, -1012.2)[0];                      // where the wall ends on the map and on the laser of 2025
+  assert.ok(Math.abs(START - end) < 0.5, `the wall ends ${(START - end).toFixed(1)} m off`);
+  // a face from the ground of the ramp to the top, every half metre
+  const F = [];
+  for (let i = 0; i < a.index.length; i += 3) F.push([0, 1, 2].map((j) => { const v = a.index[i + j] * 3; return [frame(a.position[v], a.position[v + 2])[0], a.position[v + 1], frame(a.position[v], a.position[v + 2])[1]]; }));
+  const face = (s, y) => F.some((T) => {
+    if (T.some((v) => Math.abs(v[2] - edge(s)) > 0.25)) return false;
+    const S = T.map((p, k) => { const q = T[(k + 1) % 3]; return (q[0] - p[0]) * (y - p[1]) - (q[1] - p[1]) * (s - p[0]); });
+    return S.every((v) => v >= -1e-6) || S.every((v) => v <= 1e-6);
+  });
+  for (let s = START + 0.25; s < 15; s += 0.5) {
+    const low = ground(...at(s, edge(s) + 0.5)), up = ground(...at(s, -0.6));
+    assert.ok(top(s) > up + 0.6 && top(s) < up + 1.35, `top ${(top(s) - up).toFixed(2)} m over the platform at ${s}`);
+    for (const y of [low + 0.05, (low + top(s)) / 2, top(s) - 0.05]) assert.ok(face(s, y), `a hole at ${s.toFixed(1)}, ${y.toFixed(1)}`);
+  }
+  // the mapped line of the same wall is not drawn a second time
+  const loose = props.walls.flatMap((w) => { const out = []; for (let i = 1; i + 1 < w.length; i += 2) { const [s, o] = frame(w[i] * props.unit, w[i + 1] * props.unit); if (s > START - 1.5 && s < 20 && Math.abs(o) < 2) out.push(`${s.toFixed(1)}, ${o.toFixed(1)}`); } return out; });
+  assert.deepEqual(loose, [], 'pieces of a stone wall in its line');
+  // ... and one cannot ride through it
+  const world = new CollisionWorld(hf);
+  await registerColliders(world, { assets });
+  for (const s of [START + 0.4, -6, -3, -0.5]) { const [x, z] = at(s, edge(s) + 2), [x1, z1] = at(s, edge(s) - 1), h = world.raycast(x, z, x1 - x, z1 - z, 3, 502); assert.ok(h && Math.abs(h.dist - 2) < 0.2, `open at ${s}`); }
 });

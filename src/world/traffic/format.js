@@ -153,7 +153,7 @@ export function parseLines(json) {
   return { names, lines };
 }
 
-/** network.json → { kinds, junctions: [{x, z}], links: [{ a, b, kind, width, lf, lb, speed (m/s), flags, pts, ys, pkR, pkL, at }] } */
+/** network.json → { kinds, junctions: [{x, z}], links: [{ a, b, kind, width, lf, lb, speed (m/s), flags, pts, ys, pkR, pkL, at, bend }] } */
 export function parseNetwork(json) {
   const J = json?.junctions || [];
   const junctions = [];
@@ -166,6 +166,8 @@ export function parseNetwork(json) {
     pkR: l[10]?.[0] ?? 0, pkL: l[10]?.[1] ?? 0,
     // the lanes (w18): m to the right of the line in the direction of travel, the rightmost first: [along pts, against them]
     at: Array.isArray(l[11]) ? l[11] : null,
+    // and where they lead aside, off a kerb, an island or a wall (w20, clear_lanes.mjs): per lane [s dm, cm further to the right, s, cm, ...] in the direction of travel, or 0
+    bend: Array.isArray(l[12]) ? l[12] : null,
   }));
   return { kinds, junctions, links };
 }

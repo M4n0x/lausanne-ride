@@ -20,7 +20,7 @@ const RADIUS = CHUNK * 0.75;
 const BIG = new Set(['lampTall', 'mast', 'shelter', 'fountain', 'bigBasin', 'lowPool', 'trough', 'recycling', 'flagWhite', 'flagRed', 'table1', 'table2', 'table3']);
 for (const [k, m] of Object.entries(PARK)) if (m.big) BIG.add(k);
 const NEAR = 38; // m, detailed geometry inside this distance
-const FAR = { mast: 700, lampTall: 420, lampStreet: 340, lampHeritage: 300, lanternWall: 140, bench: 170, bin: 90, bollard: 90, planter: 150, trough: 200, fountain: 320, bigBasin: 600, shelter: 420, signal: 220, signCrossing: 180, signGiveWay: 180, stopPole: 220, pedHead: 180, postbox: 110, recycling: 180, ticketMachine: 140, meter: 90, hydrant: 90, signOnly: 180, graniteBlock: 120, flagWhite: 600, flagRed: 600, table: 220, rack: 130, poolTrough: 200, pool8: 320, pool48: 600, lowPool: 600, poolLow: 600 };
+const FAR = { mast: 700, lampTall: 420, lampStreet: 340, lampHeritage: 300, lampBowl: 340, lanternWall: 140, bench: 170, bin: 90, bollard: 90, planter: 150, trough: 200, fountain: 320, bigBasin: 600, shelter: 420, signal: 220, signCrossing: 180, signGiveWay: 180, stopPole: 220, pedHead: 180, postbox: 110, recycling: 180, ticketMachine: 140, meter: 90, hydrant: 90, signOnly: 180, graniteBlock: 120, flagWhite: 600, flagRed: 600, table: 220, rack: 130, poolTrough: 200, pool8: 320, pool48: 600, lowPool: 600, poolLow: 600 };
 
 /** [model, x, y, z, heading, scaleXZ or [x, y, z], normal of the ground for flat things] for every instance. */
 const square = (r) => [[-r, -r], [r, -r], [-r, r], [r, r]];
@@ -40,7 +40,7 @@ export function placements(data, ground) {
     for (const [u, v] of feet) y = Math.min(y, ground(it.x + u * c - v * s, it.z + u * s + v * c) + 0.02);
     return y;
   };
-  data.lamps.forEach((l, i) => put(['lampTall', 'lampStreet', 'lampHeritage', 'mast'][data.lampStyle[i]], l));
+  data.lamps.forEach((l, i) => put(['lampTall', 'lampStreet', 'lampHeritage', 'mast', 'lampBowl'][data.lampStyle[i]], l));
   for (const k of ['bench', 'planter', 'shelter', 'signal']) for (const it of data[{ bench: 'benches' }[k] ?? `${k}s`]) put(k, it);
   for (const it of data.bins) put(it.x > -770 && it.x < -250 && it.z > 640 && it.z < 1000 ? 'steelBin' : 'bin', it); // Ouchy has its own
   for (const it of data.bollards) put(it.x < -250 && it.z > 650 ? 'graniteBlock' : 'bollard', it);

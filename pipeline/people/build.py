@@ -129,7 +129,7 @@ ZONES = [
 ]
 STREETS = {  # busy shopping streets (name -> b)
     'Rue Centrale': 0.6, 'Rue du Pont': 0.65, 'Rue de Bourg': 0.65, 'Rue Saint-François': 0.6, 'Place Saint-François': 0.65,
-    'Rue de la Madeleine': 0.5, 'Rue Saint-Laurent': 0.55, 'Rue de la Louve': 0.5, 'Rue du Petit-Chêne': 0.65,
+    'Rue de la Madeleine': 0.5, 'Rue Saint-Laurent': 0.55, 'Rue de la Louve': 0.5, 'Rue du Petit-Chêne': 0.95,
     'Escaliers du Marché': 0.6, 'Rue Pépinet': 0.5, 'Rue du Grand-Chêne': 0.45, 'Rue de la Mercerie': 0.45,
     'Rue Haldimand': 0.45, 'Rue des Deux-Marchés': 0.4, 'Place de la Palud': 0.65, 'Place de la Riponne': 0.6,
     "Place de l'Europe": 0.65, 'Esplanade du Flon': 0.6, 'Rue de Genève': 0.4, 'Quai de Belgique': 1.0, "Quai d'Ouchy": 1.0,

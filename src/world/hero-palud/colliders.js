@@ -14,6 +14,7 @@
 //   - Parlement: columns, walls and steps of the front to the Esplanade du Château, which stands behind the surveyed outline (parlement.js).
 //   - CHUV: posts and round door of the main entrance, low glass roof in the yard (chuv.js); Rue du Bugnon 44: steps and columns of its entrance under the hanging storey (bugnon44.js); children's hospital: terrace and porch, the walls behind them, lift towers (enfants.js); piers of the porch of the Hôpital Nestlé (nestle.js).
 //   - Avenue d'Ouchy 6: the pavement under the deck as strips of floor under the terrain, the front, columns and parapet of the deck (rasude.js); 3: terrace on the low house, its walls, the restaurant's front (ouchy3.js).
+//   - Temple de la Croix-d'Ouchy: piers of the porch, the two side porches, the round end of its hall (croix.js).
 //   - Église Saint-Laurent: the stair across the west front (up to 0.9 m above the square) → a deck (ramp).
 import { makeFrame } from './geom.js';
 import { stLaurentSteps, SL_PLAN } from './landmarks.js';
@@ -35,6 +36,7 @@ import { dmColliders } from './montriond.js';
 import { o3Colliders } from './ouchy3.js';
 import { nsColliders } from './nestle.js';
 import { chColliders } from './churches.js';
+import { coColliders } from './croix.js';
 import { KNOWN } from './known.js';
 import { PLAN, SPHINX_U, SPHINX_C, BALLS } from './rumine.js';
 import { perronColliders, COLONNADE, colonnadeFrame, columnsOf } from './perron.js';
@@ -84,7 +86,7 @@ export async function registerColliders(world, { assets }) {
     for (const ring of [rect(W.u0, W.u1, W.back, W.c), rect(C[0], C[1], W.back, SL_PLAN.fc)]) world.addPolygon(ring, { yMin: S.ground[0] - 1, yMax: SL_PLAN.eave, kind: 'building', id: 'stlaurent:front' });
     counts.stlaurentSteps = st.n;
   }
-  for (const [id, C] of [['notredame', data.notredame && ndColliders()], ['rasude', data.rasude && rsColliders()], ['ouchy3', data.ouchy3 && o3Colliders()], ['treyblanc', data.treyblanc && tbColliders()], ['montriond', data.montriond && dmColliders()], ['synagogue', data.synagogue && syColliders()], ['justice', data.justice && pjColliders()], ['tribunal', data.tribunal && tfColliders()], ['piscine', data.piscine && pmColliders()], ['valentin', data.valentin && chColliders()], ['casino', data.casino && cmColliders()], ['capitole', data.capitole && cpColliders()], ['eveche', data.eveche && evColliders()], ['parlement', data.parlement && pvColliders()], ['chuv', data.chuv && chuvColliders()], ['bugnon44', data.bugnon44 && buColliders()], ['enfants', data.enfants && heColliders()], ['nestle', data.nestle && nsColliders()], ...Object.entries(KNOWN).map(([k, h]) => [k, data[k] && h.colliders?.()])]) {
+  for (const [id, C] of [['notredame', data.notredame && ndColliders()], ['rasude', data.rasude && rsColliders()], ['ouchy3', data.ouchy3 && o3Colliders()], ['treyblanc', data.treyblanc && tbColliders()], ['montriond', data.montriond && dmColliders()], ['synagogue', data.synagogue && syColliders()], ['justice', data.justice && pjColliders()], ['tribunal', data.tribunal && tfColliders()], ['piscine', data.piscine && pmColliders()], ['valentin', data.valentin && chColliders()], ['croixouchy', data.croixouchy && coColliders()], ['casino', data.casino && cmColliders()], ['capitole', data.capitole && cpColliders()], ['eveche', data.eveche && evColliders()], ['parlement', data.parlement && pvColliders()], ['chuv', data.chuv && chuvColliders()], ['bugnon44', data.bugnon44 && buColliders()], ['enfants', data.enfants && heColliders()], ['nestle', data.nestle && nsColliders()], ...Object.entries(KNOWN).map(([k, h]) => [k, data[k] && h.colliders?.()])]) {
     if (!C) continue;
     for (const s of C.strips ?? []) world.addTunnel(s.pts, s.width, { id: `${id}:floor`, walls: false });
     for (const d of C.decks) world.addDeck(d.pts, d.width, { kind: 'deck', id: `${id}:deck` });

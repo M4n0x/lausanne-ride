@@ -1,12 +1,13 @@
 // Towers and fronts of the churches that keep their surveyed volume (w19): what stands on it and in it, measured in the 2019 laser scan and
 // compared with free photos. The windows of the naves come from the facade shader (pipeline/buildings/churches.py).
-//   croixouchy   Croix-d'Ouchy: the bell tower, slimmer than the volume of the survey (3.3 m, not 5.2 m), with its double arches and wide flat roof
+//   croixouchy   Croix-d'Ouchy: modelled whole, croix.js
 //   valentin     Methodist chapel on the Rue du Valentin: gable front with its three lancets, tower with portal, windows and slate roof
 //   villamont    the bell gable on the front, 5.5 m that the survey lacks
 //   saintpaul, terreaux, chamblandes   louvred openings in the bell storey, just under the eaves (`belfries` in palud.json: the ring there)
 //   apostolique, redempteur            the cross on the gable
 // Each: buildChurch(B, key, data, { lod }).
 import { rgb, makeFrame, box, wallWithHoles, archOutline, rectOutline, planeFan, frustum } from './geom.js';
+import { CO, buildCroix } from './croix.js';
 
 const norm = ([x, z]) => { const l = Math.hypot(x, z); return [x / l, z / l]; };
 const frame = (o, n) => { n = norm(n); return makeFrame(o, [n[1], -n[0]], n); };   // u to the right when you look at the front
@@ -14,13 +15,7 @@ const frame = (o, n) => { n = norm(n); return makeFrame(o, [n[1], -n[0]], n); };
 const sides = (F) => [0, 1, 2, 3].map((k) => { let n = F.n; for (let i = 0; i < k; i++) n = [-n[1], n[0]]; return makeFrame(F.o, [n[1], -n[0]], n); });
 
 export const CH = {
-  croixouchy: {
-    o: [-347.25, 320.65], n: [-0.9026, -0.4305],
-    stages: [[423.0, 425.7, 2.05], [425.7, 429.5, 1.9], [429.5, 430.95, 1.75], [430.95, 434.95, 1.65]],      // y0, y1, half width
-    ledges: [[425.55, 425.8, 2.2], [429.45, 429.8, 2.2], [430.8, 431.0, 1.9], [434.5, 434.72, 1.8]],
-    arches: { y0: 431.1, ys: 433.1, w: 0.62, u: 0.42 }, roof: { y: 435.0, half: 2.75, top: 436.35 }, cross: 438.6,
-    attic: { u0: -5.42, u1: 4.95, c0: -2.6, c1: 2.65, y0: 421.7, y1: 424.8 },     // the block over the entrance front it rises from
-  },
+  croixouchy: { o: CO.frame.o },     // the whole church: croix.js
   valentin: {
     o: [-129.5, -1079.5], n: [0.8669, 0.4985], ground: 503.6,
     gable: { u0: -17.35, u1: -4.3, c: 3.95, eave: 518.4, apex: [-10.85, 525.8] },
@@ -95,32 +90,6 @@ function cross(B, F, y0, y1, uc = 0, c = 0, col = K.verdigris) {
 /** Square ledge round a tower. */
 const ledge = (B, F, y0, y1, half, col) => { B.use('stone'); B.pat = SMOOTH; box(B, F, -half, half, y0, y1, -half, half, col, 'fblrtd'); };
 
-function croixOuchy(B, near) {
-  const P = CH.croixouchy, F = chFrame('croixouchy'), A = P.arches; B.F = F;
-  for (const [k, S] of sides(F).entries()) {
-    B.use('stone');
-    P.stages.forEach(([y0, y1, w], i) => {
-      B.pat = i < 2 && near ? 1 : SMOOTH;
-      const holes = [], fill = filling(S, 'dark', near);
-      if (i === 3) for (const s of [-1, 1]) holes.push(archOutline(s * A.u - A.w / 2, s * A.u + A.w / 2, A.y0, A.ys, near ? 8 : 4));
-      if (i === 3 && near) holes.push(circle(0, A.ys + 0.78, 0.26));
-      if (i === 1 && k % 2 && near) for (const u of [-0.55, 0, 0.55]) holes.push(rectOutline(u - 0.13, u + 0.13, 426.6, 428.7));
-      wallWithHoles(B, S, -w, w, y0, y1, w, holes, K.sand, { depth: i === 3 ? 0.35 : 0.2, revealCol: K.sandLight, back: fill });
-      if (i === 1 && near && !(k % 2)) { B.pat = SMOOTH; for (const [a, b, c, d] of [[-1.1, 1.1, 428.75, 428.9], [-1.1, 1.1, 426.4, 426.5], [-1.1, -0.98, 426.5, 428.75], [0.98, 1.1, 426.5, 428.75]]) box(B, S, a, b, c, d, w, w + 0.06, K.sandLight); }
-      if (i === 3) { B.pat = SMOOTH; for (const s of [-1, 1]) box(B, S, s * 1.38 - 0.27, s * 1.38 + 0.27, y0, 434.5, w, w + 0.07, K.sandLight); }        // corner pilasters
-      if (i === 3 && near) { box(B, S, -0.1, 0.1, A.y0, A.ys, w - 0.3, w + 0.05, K.sandLight); box(B, S, -0.18, 0.18, A.ys - 0.12, A.ys + 0.05, w - 0.3, w + 0.1, K.sandLight); }
-    });
-  }
-  const T = P.attic; B.use('stone'); B.pat = near ? 1 : SMOOTH; box(B, F, T.u0, T.u1, T.y0, T.y1, T.c0, T.c1, K.sand, 'fblrt', K.zinc); B.pat = SMOOTH;
-  for (const [a, b, d] of [[T.y1 - 0.28, T.y1, 0.22], [T.y0, T.y0 + 0.3, 0.12]]) box(B, F, T.u0 - d, T.u1 + d, a, b, T.c0, T.c1 + d, K.sandLight, 'flrtd', K.zinc);
-  if (near) for (const [a, b] of [[T.u0, T.u0 + 1.5], [T.u1 - 1.5, T.u1], [-2.0, -1.6], [1.6, 2.0]]) box(B, F, a, b, T.y0 + 0.3, T.y1 - 0.28, T.c1, T.c1 + 0.12, K.sandLight);
-  for (const [y0, y1, w] of P.ledges) ledge(B, F, y0, y1, w, K.sandLight);
-  const R = P.roof; B.use('paint'); box(B, F, -R.half, R.half, R.y - 0.14, R.y, -R.half, R.half, K.leaf, 'fblrd');
-  if (near) for (const S of sides(F)) for (let u = -2.4; u <= 2.41; u += 0.6) box(B, S, u - 0.05, u + 0.05, R.y - 0.3, R.y - 0.14, 1.65, R.half - 0.15, K.wood, 'flrd');
-  B.use('roof'); frustum(B, F, -R.half, R.half, -R.half, R.half, R.y, R.top, R.half - 0.05, K.tile);
-  cross(B, F, R.top - 0.1, P.cross);
-}
-
 /** Corner stones, long and short in turn, on the front at u (dir: which way they reach). */
 function quoins(B, F, u, dir, y0, y1, c) {
   B.use('stone'); B.pat = SMOOTH;
@@ -193,17 +162,14 @@ function belfry(B, near, P, { ring, y1, wall, plaster }) {
   });
 }
 
-export function buildChurch(B, key, data, { lod = 'near' } = {}) {
+export function buildChurch(B, key, data, { lod = 'near', ground } = {}) {
   const near = lod === 'near', P = CH[key]; B.pat = SMOOTH;
-  if (key === 'croixouchy') return croixOuchy(B, near);
+  if (key === 'croixouchy') return buildCroix(B, { lod, ground });
   if (key === 'valentin') return valentin(B, near);
   if (key === 'villamont') return villamont(B, near);
   if (P.open && data?.ring) belfry(B, near, P, data);
   if (P.cross) { const F = frame(P.cross.p, P.cross.n); B.F = F; cross(B, F, P.cross.y0, P.cross.y1, 0, 0, K.iron); }
 }
-
-/** The part of the survey's volume that goes: Croix-d'Ouchy's tower, which is too wide, with the block it stands on. Flat ring [x, z, …]. */
-export function towerRing() { const F = chFrame('croixouchy'), T = CH.croixouchy.attic, d = 0.08; return [[T.u0 - d, T.c0 - d], [T.u1 + d, T.c0 - d], [T.u1 + d, T.c1 + d], [T.u0 - d, T.c1 + d]].flatMap(([u, c]) => { const p = F(u, 0, c); return [p[0], p[2]]; }); }
 
 /** The front of the Valentin chapel stands up to a metre before the footprint. */
 export function chColliders() {

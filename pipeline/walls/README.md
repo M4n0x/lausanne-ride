@@ -1,10 +1,14 @@
 # Retaining walls (Wave 9, cliffs w15)
 
 `build.py` → `public/data/walls/walls.json.gz` (for the pipeline) and beside it `walls.pack.json.gz` (the same walls in 40 % fewer bytes, for the game:
-`wall_pack.py`, `unpackWalls()` in `src/world/walls/format.js`; at most 150 KB), drawn by `src/world/walls/` (2 merged meshes: stone
-ashlar and grey concrete, both weathered in `material.js`: damp streaks, moss, pour joints, drain holes, ivy) with
-colliders in `src/world/walls/colliders.js`. Concrete uses the CC0 set `road-concrete` (`public/data/materials/`) at
-2.6 m per repeat, two shutter boards. `src/world/walls/cut.js` cuts the ground along every wall's face.
+`wall_pack.py`, `unpackWalls()` in `src/world/walls/format.js`; at most 150 KB), drawn by `src/world/walls/` (3 merged meshes: cut
+blocks, squared rubble in courses and grey concrete, weathered in `material.js`: damp streaks, moss, pour joints, drain holes, small
+plants, ivy) with colliders in `src/world/walls/colliders.js`. Concrete uses the CC0 set `road-concrete` (`public/data/materials/`) at
+2.6 m per repeat, two shutter boards; the rubble is our own (`textures.py` → `walls-rubble`, 2.4 m). `src/world/walls/cut.js` cuts the
+ground along every wall's face.
+
+`stone.py` (last step of `build.py`) says what each wall is made of: known from photos (`CONCRETE`, `LOOK`: add a name there when a photo
+shows another stone), else by rule, and the same for all walls that meet. By hand on the finished file: `stone.py --put`.
 
 Sources: OSM `barrier=retaining_wall` (low side read from the DTM), way-edge banks (`bank`, ground rises
 > 1.6 m beyond a rideable way) and drops (`drop`, falls > 1.8 m; carries a 1 m parapet), hand-placed
@@ -225,6 +229,13 @@ line with the largest step, the same from metre to metre; the edge of the terrac
 - `mapped_faces.json` (`mapped.py`): mapped retaining walls that the grid had not shown (line up to 1.5 m off, or another level in the same 2 m cell), measured on the laser points
   and only where no wall stood: 24 runs, 171 m. Taken off the list by hand: runs under 2.5 m, and four with no room between two ways or on a narrow path (OSM 1333223173, 1164427995, two of 588639400: 74 m), and two in the ramp of the m2 at Jordils, which has walls of its own. Unlike the walls placed by hand they still go to the edge of a way they would stand on (`off_the_ways`).
 
+## Place de la Madeleine and Place du Château (w19, reports 127 and 130)
+
+`madeleine-rand-n`, `-rand-s` (stone edge between gravel and bank), `-spielplatz` (up from the playgrounds to the terrace) and `-garten` are in `yards.json`; `madeleine-efeu`,
+the wall under the creeper, stands free (`FREE` in `corners.py`; its line runs from east to west so that the green side, `IVY` in `src/world/walls/index.js`, looks at the square).
+`chateau-cour` and `chateau-cour-s` (`DROPS` in `corners.py`) are the parapet of the esplanade north and south of the great stair, 0.8 m over the gravel; the level given is 0.2 m
+lower because a drop's parapet is 1 m high. The four blocks beside the stair are `solids` in `pipeline/stairs/by_hand.json`. Measured on the laser of 2025.
+
 ## The feet of walls, and walls by hand at the Rue Pierre-Viret and the Flon (w19)
 
 - **Foot.** A wall found by rule stands on the ground within 2.5 m of its face, but at most `HANG` (1.5 m; `HANGS` for a single one) over the lowest of it: with the lowest
@@ -342,6 +353,9 @@ chosen: all laid at once; kept if the ground beside the piece came 5 cm or more 
 (metres gained x length + 0.12 x samples of steep ground gone) / (points + 0.5), 1.6 times that within 8 m of a way; then as many as fit. `drop`: tried and wrong (a door's path, a surveyed front, a path that became a step).
 
 The count: `node tools/steep-ground.mjs` (bare ground steeper than 50 degrees beside the ways, real banks among it): 3,024 places before, 2,670 after. To mend more, triangles must come from somewhere else.
+
+**Slits of a few decimetres** (`welds.py`, w20, report 137): two walls that should meet missed each other by 5 to 80 cm at 143 places; the low sun drew bright stripes through some. At the very end of `build.py` (`--welds`: only this) an end that
+misses another wall moves up to 35 cm to it, or gets a short piece more, where both stand over the same ground. Not across a way, a deck, a stair's opening or a house; six are left for such a reason. Test: "two that should meet do" in `test/walls.test.js`.
 
 **Beside the ends of stairs** (`walls` in the same file): the ground right before the first or last step fell into a hole or stood up in a spike where the step beside the stair had no wall, and no wall ended near enough to
 be carried on. The steps were traced on the laser from points round the end and laid where they brought the ground nearer to it; only the part outside the stair's own opening and off the ways is built (12 walls).

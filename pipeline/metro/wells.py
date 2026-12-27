@@ -84,8 +84,9 @@ UNDERPASSES = [
     # Place Saint-François, Tunnel Ouest: a wide stair, the escalator along its north wall, a hedge over the mouth
     _cut('Saint-François ouest', (-89.88, -624.83), (-.905, .426), 10.4, w=6.2, prof=[[0, 0], [2.0, 0], [7.4, 3.2]], cover=7.9, head=2.4,
          ends=['open', 'tube'], guard='wall', gh=1.0, rails=[1.42, 2.75], esc=[[1.42, 2.75]], lane=-.8, hedge=1.5, level=4, ways=[8020205]),
-    # ... and its lower mouth on the Petit-Chêne: a level cut along the facade, into the slope of the square
-    _cut('Saint-François ouest, Petit-Chêne', (-144.24, -580.7), (.3665, -.9304), 14, w=4.4, prof=[[.5, 0], [3, .4], [10, .5]], cover=9.8, head=2.3, hedge=2.5,
+    # ... and its lower mouth on the Petit-Chêne: a level cut along the facade, into the slope of the street. As rebuilt after 2023, from the laser of 2025 (report 140): the floor
+    # runs in level with the street, no sill, 5 m between the walls, and falls 0.44 m to the roof, which begins 6.6 m in; the ground before it: path_levels.json
+    _cut('Saint-François ouest, Petit-Chêne', (-144.46, -580.14), (.3665, -.9304), 14.6, w=5.2, prof=[[0, 0], [2.6, .2], [5.6, .44]], cover=6.6, head=2.45, hedge=2.5,
          ends=['open', 'tube'], guard='rail', level=2, ways=[5118828]),
     # Tunnel Est: north side (two flights either side of a balustrade), south side (two escalators), both walled round
     _cut('Saint-François est, nord', (-11.27, -552.5), (0, -1), 9.7, w=3.75, prof=[[0, 0], [1.9, 0], [7.6, 4.0]], steps=[24], cover=7.2,

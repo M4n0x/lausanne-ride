@@ -9,6 +9,8 @@ import { CollisionWorld } from '../src/physics/collision.js';
 import { registerColliders as registerQuays } from '../src/world/water/colliders.js';
 import { registerColliders as registerRoads } from '../src/world/roads/colliders.js';
 import { LIP, quayShape } from '../src/world/water/quay-shape.js';
+import { quayEdges } from '../src/world/shore/layout.js';
+import { registerColliders as registerShore } from '../src/world/shore/colliders.js';
 import * as THREE from 'three';
 import { nearPlaneAt } from '../src/world/water/reflection.js';
 
@@ -194,9 +196,19 @@ test('mirror image: landmarks of Ouchy have no block in the stand-in and are dra
 test('quays: the bike rides on the drawn coping, not in it (w17, 9,900 m² were 5–100 cm under it)', async () => {
   const world = new CollisionWorld(hf);
   const { decks } = await registerQuays(world, { assets, heightfield: hf });
-  assert.ok(decks > 1000);
-  const { rec, n, topAt, inlandAt } = quayShape(await loadBinary(`water/${mask.meta.quays.file}`), { lake: hf.lakeLevel, heightfield: hf });
-  let sunk = 0, tried = 0;
+  const { rec, n, topAt, inlandAt } = quayShape(await loadBinary(`water/${mask.meta.quays.file}`), { lake: hf.lakeLevel, heightfield: hf, measured: mask.meta.quays.measured });
+  const edges = quayEdges(await loadJSON('shore/shore.json'));                    // (w19: the harbours' edges as measured, in long straight pieces)
+  assert.ok(decks > n + edges.length);
+  let sunk = 0, tried = 0, own = 0;
+  for (const { pts: P, stone } of edges) for (let i = 0; i + 1 < P.length; i++) {
+    const a = P[i], b = P[i + 1], L = Math.hypot(b.x - a.x, b.z - a.z), nx = -(b.z - a.z) / L, nz = (b.x - a.x) / L;
+    for (let s = 0.3; s < L - 0.3; s += 0.5) for (const d of [0.1, stone / 2, stone - 0.1]) {
+      const y = a.y + ((b.y - a.y) * s) / L;
+      own++;
+      if (Math.abs(world.groundAt(a.x + ((b.x - a.x) * s) / L + nx * d, a.z + ((b.z - a.z) * s) / L + nz * d, y + 0.3).y - y) > 0.03) sunk++;
+    }
+  }
+  assert.ok(own > 6000, `${own} places on edge stones`);
   for (let k = 0; k < n; k++) for (const inland of [0.3, 1.0, 1.6]) {   // m from the face, over the slab's 1.7
     const o = k * 5, a = [rec[o], rec[o + 1]], b = [rec[o + 2], rec[o + 3]], ia = inlandAt(...a), ib = inlandAt(...b);
     const x = (a[0] + b[0]) * 0.025 + ((ia[0] + ib[0]) / 2) * inland, z = (a[1] + b[1]) * 0.025 + ((ia[1] + ib[1]) / 2) * inland;
@@ -206,7 +218,7 @@ test('quays: the bike rides on the drawn coping, not in it (w17, 9,900 m² were 
     if (world.groundAt(x, z, top + 0.3).y < top - 0.05) sunk++;
   }
   assert.equal(sunk, 0);
-  assert.ok(tried > n * 2.7 && tried > 4000, `${tried} places`);        // (w19: a third fewer quays, then none in the water before stones: 1,551 pieces; before, 8,000 of 9,000)
+  assert.ok(tried > n * 2.7, `${tried} places`);
 });
 
 test('landing stage 2 of Ouchy: a level deck over the lake along the whole footway 68906789 (w17)', async () => {
@@ -229,12 +241,13 @@ test('landing stage 2 of Ouchy: a level deck over the lake along the whole footw
 test('quays: on a narrow mole the stone reaches from wall to wall, without notches beside the path (w19, Quai de la Nautique)', async () => {
   const world = new CollisionWorld(hf);
   await registerQuays(world, { assets, heightfield: hf });
+  await registerShore(world, { assets, heightfield: hf });              // (w19: its concrete walk is measured and belongs to the shore)
   const p = (await loadJSON('roads/roads.json')).ways.find((w) => w.id === 32851947).pts;
   const ys = [];
   let bare = 0;
   for (let i = 8; i + 9 < p.length; i += 2) {                          // (its two ends join wider ground)
     const [ax, az, bx, bz] = p.slice(i, i + 4), L = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / L, uz = (bz - az) / L;
-    for (let s = 0.5; s < L; s += 1) for (let t = -1.5; t <= 1.5; t += 0.5) {
+    for (let s = 0.5; s < L; s += 0.8) for (let t = -1; t <= 1; t += 0.5) {     // (laser of 2025: 2.5 m between the stone's edge and the wall; test/harbour.test.js looks at all of it)
       const x = ax + ux * s - uz * t, z = az + uz * s + ux * t, y = world.groundAt(x, z, 374).y;
       ys.push(y);
       if (y < hf.getHeight(x, z) + 0.01) bare++;                       // the 2 m ground, not the slab

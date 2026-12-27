@@ -72,12 +72,12 @@ The 56 best-known bars, cafés and restaurants, looked up one by one: `venues.js
 from; `general` lists what no source showed. `VENUES.md` is the same as a table. Photographs were only looked at.
 
 - `places.json`: other places set by hand in the same format (shops and offices, a terrace on a roof); `terrace.free`: it stands on a slab that a model draws.
-- `build.py` takes `door`, `sign` and `signs` (placed by hand: `at` = [x, z, heading°, metres over the ground]; `wall`: probed
-  like the signs on the landmark houses, `exact`: on the wall measured there; `abs`: its height above the sea, where the ground steps at the wall). `fallback` is the plain lettering used while a
+- `build.py` takes `door`, `sign` and `signs` (placed by hand: `at` = [x, z, heading°, metres over the ground]; `blade: "text"`: a projecting sign, `at` on the wall; `wall`: probed
+  like the signs on the landmark houses, `exact`: on the wall measured there, `model` besides where a model draws that wall; `abs`: its height above the sea, where the ground steps at the wall). `fallback` is the plain lettering used while a
   logo without an open licence is missing in `logos/`. `trace_logo.py` turns a bitmap logo into outlines.
 - `node pipeline/signs/venues.mjs` -> `public/data/venues/venues.json` (layer `src/world/venues`): tables, parasols, fronts. `terrace.things`: single pieces
   `[x, z, kind, heading, colour]` (bar counter, pool table, hut, pool …: `THINGS` in `format.js`); `terrace.seats`: single tables `[x, z, heading, kind, table, chairs]`.
-  Under the Pont Bessières (`inVault`) everything stands on the floor of the vault, not on the street over it.
+  Under the Pont Bessières and in the arches of the Grand-Pont (`inRoom`, src/world/roads/rooms.js) everything stands on the floor there, not on the street over it.
   A table keeps clear of lanes, crossings, stairs, houses and trees; it moves by at most 2.6 m, else it is left out and
   printed. `deck`: height of a terrace built on a slab. Run it before props (they keep off) and people (guests sit there).
 

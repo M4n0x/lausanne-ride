@@ -11,11 +11,27 @@ laser survey (swissSURFACE3D), in local metres. Heights are over the lake (372.1
 |---|---|---|
 | `shores` | 42 stretches that are *not* a quay wall: `riprap`, `gravel`, `ramp`. Walk along `pts` with the lake on the right; `w` = width of the strip, `cope` = width of the slabs along the paving's edge, `both` = stones on both sides (a spur). With `wall` (its thickness) a stretch has a parapet instead of slabs, `high` over the paving: `pts` then follow the parapet's face on the lake as `[x, z, top over the lake]` (Quai de Belgique, twelve pieces, laser of 2025; from the ramp at x -373 to x -288 the laser flew over the city's building site of spring 2025, there the photos of 2020 and 2023 count: the city rebuilt all 1.2 km of the wall from 2015 to August 2025, true to the old one). `kind: wall` has no stones before it, the wall stands in the water | `src/world/shore`; `shore.py` for all others |
 | `quaysteps` | the flights down to the water in the ten openings of that parapet: `[x, z, direction down x, z, top over the lake, steps, id, width if not `w`]`; `cheek`: thickness and height of the slim wall that goes down beside each, on the side away from the long wall | `shore.py` `quay_flights()`: `pipeline/stairs` builds them; `cheeks()`: `src/world/shore` |
+| `quays` | (w19) every quay edge between x -1249 and -400 as straight pieces with corners, `[x, z, top over the lake]`, **the land on the right**; `stone`: width of the edge stone on the photo, `up`: how much it stands over the paving (0: level), `flat`: so far inland the paving hardly rises (2.8 m), `reach`: so far the ground is laid (3.3 m). From the laser of 2025: a line through the outermost points of the paving (spread 6 to 10 cm), 6 cm further in, where the photo has the edge | `src/world/water/quays.js`, the ground (`edge_ground()`, `quayCuts()`) |
+| `moles` | the two moles: `edge` as in `quays` (harbour side), `back` the outer face of the low wall from the head back to the land `[x, z, its top]`, `wall` its thickness, `high` over the walk, `rest`: so many of the last points are a kerb beside open paving at `level`, `from`: the walk begins at that point of the edge; `lamps` every 25 m | `src/world/shore` (walk, wall, lamps, stones), `src/world/water/quays.js` (edge) |
+| `ramps` | the three slipways: the line `a`-`b` across them at height `y`, the lake on its right, `fall` per metre, from `up` m inland to `out` m into the lake | the ground |
+| `rocks` | banks of rock as ground: axis `a`-`b` with heights, width on top; `stones`: blocks on `both` sides or along the `sides` | the ground, `src/world/shore` |
 | `decks` | piers, landing stages, the bathing deck: axis `a` (land) → `b`, width, height at both ends, material, ladders, rails, fenders | `src/world/shore` |
 | `pedalos`, `swim.buoys` | pedal boats on the beach of the hire (solid; people walk round them: re-run `pipeline/people` when they move, no bench stands among them: `pipeline/props`), buoys round the bathing zone | `src/world/shore`; check: `tools/pedalo-check.mjs` |
 | `boats`, `boxes` | boats at the Vieux-Port one by one; inside `boxes` they replace those the detector found | `pipeline/boats/build.mjs` |
 | `basin`, `labyrinth` | Place de la Navigation: water level, steps, jets, footbridges; the pattern in dark red stone | `src/world/shore` |
 | `fountains` | the other fountains that the map gives an outline: height and thickness of the rim | `src/world/shore` |
+
+## The edges of the harbours (w19)
+
+They came from the contour of the 2 m grid: wavy, up to 1.3 m off, their tops 0.1 to 0.6 m too high, with a band of slabs 2 to 3 m wide that hid the ground's slope into
+the lake and dark notches behind it. Now the measured line does it all, as the parapet of the Quai de Belgique:
+
+- `edge_ground()` lays the corners of the 2 m ground: paving on its measured height up to the line (1.5 cm under it, 6 cm under the walk of a mole), the bed 0.6 m under the lake right
+  before it, a bank under the stones of a mole, the slope of a slipway. `pipeline/terrain/path_levels.py` lays them last, no later step moves them.
+- `quayCuts()` (`src/world/shore/layout.js`) cuts the ground along the line, so the paving ends upright at the stone. Edge stones, walks and walls are drawn on that line, and the
+  bike and the people stand on the same (`src/world/water/colliders.js`, `src/world/shore/colliders.js`).
+- `edge_segments()`: the last records of `quays.bin.gz` (`measured` in `water/meta.json`); the contour keeps 7 m away.
+- Test: `test/harbour.test.js`. A change here needs `shore/build.py` and the ground (`pipeline/rebuild.sh ground`), then what stands on it (`city`).
 
 Who reads it, through `shore.py`:
 

@@ -36,8 +36,8 @@ function builder() {
 
 const joins = (a, b) => !!a && !!b && Math.hypot(a.bx - b.ax, a.bz - b.az) < 0.01;
 
-const STONES = ['#ffffff', '#ece6da', '#f4f2ea', '#dcdad0'];
-const ASHLAR = [0.9, 0, 3], COPING = [0.8, 0, 2], STEEL = [0.45, 0.8, 0];
+const STONES = ['#fbfbf9', '#f7f1e6', '#eef3ea', '#e9e8e4']; // one for each wall (w20: it changed twice along the same one)
+const RUBBLE = [0.9, 0, 3], POURED = [0.92, 0, 2], COPING = [0.8, 0, 2], STEEL = [0.45, 0.8, 0];
 
 const FILL = 9; // m: dips narrower than about twice this (ramps to the water) are bridged by a level coping
 
@@ -67,32 +67,39 @@ export function levelCoping(segments) {
   return caps;
 }
 
+/** Where two pieces of a wall meet at an angle their faces meet in one line (w20: a slit of daylight stood open at every bend): the vector from the joint to
+ *  that line for a wall 1 m thick to either side. null: too sharp a bend, both ends are closed instead. */
+export function mitre(a, b) {
+  const k = 1 + a[0] * b[0] + a[1] * b[1];
+  return k < 0.5 ? null : [(a[0] + b[0]) / k, (a[1] + b[1]) / k];
+}
+
 export function buildWalls(walls, ground) {
   const b = builder();
   walls.forEach((w, wi) => {
     const t = w.height > 2.5 ? 0.3 : 0.17; // half thickness
     const { segments } = groundStrip(w.pts, ground);
-    const caps = levelCoping(segments);
+    const caps = levelCoping(segments), hex = w.concrete ? '#a5a5a0' : STONES[wi % STONES.length], stone = w.concrete ? POURED : RUBBLE;
+    const side = segments.map(({ ax, az, bx, bz }) => { const len = Math.hypot(bx - ax, bz - az) || 1; return [-(bz - az) / len, (bx - ax) / len]; });
+    const end = segments.length - 1, bend = segments.map((q, i) => (joins(segments[i - 1], q) ? mitre(side[i - 1], side[i]) : null)); // at the start of piece i
+    if (end > 1 && joins(segments[end], segments[0])) bend[0] = bend[end + 1] = mitre(side[end], side[0]);                               // (a wall all round)
     segments.forEach(({ ax, az, ya, bx, bz, yb }, i) => {
-      const [ca, cb] = caps[i];
-      const len = Math.hypot(bx - ax, bz - az) || 1;
-      const nx = -(bz - az) / len, nz = (bx - ax) / len;
-      const h = w.height;
-      const hex = STONES[(wi + (i >> 1)) % STONES.length];
+      const [ca, cb] = caps[i], [nx, nz] = side[i], h = w.height;
+      const A = bend[i] ?? side[i], B = bend[i + 1] ?? side[i];
       b.at(ax, az);
-      const P = (x, z, s, y) => [x + nx * t * s, y, z + nz * t * s];
-      b.quad(P(ax, az, 1, ya - 0.5), P(bx, bz, 1, yb - 0.5), P(bx, bz, 1, cb + h), P(ax, az, 1, ca + h), [nx, 0, nz], hex, ASHLAR);
-      b.quad(P(bx, bz, -1, yb - 0.5), P(ax, az, -1, ya - 0.5), P(ax, az, -1, ca + h), P(bx, bz, -1, cb + h), [-nx, 0, -nz], hex, ASHLAR);
+      const Pa = (s, y) => [ax + A[0] * t * s, y, az + A[1] * t * s], Pb = (s, y) => [bx + B[0] * t * s, y, bz + B[1] * t * s];
       const o = 1.35, lip = 0.11;
-      b.quad(P(ax, az, o, ca + h + lip), P(bx, bz, o, cb + h + lip), P(bx, bz, -o, cb + h + lip), P(ax, az, -o, ca + h + lip), [0, 1, 0], '#e8e4da', COPING,
+      // the faces run up behind the lip of the coping: it is open underneath, and from below one saw the sky through it (w20)
+      b.quad(Pa(1, ya - 0.5), Pb(1, yb - 0.5), Pb(1, cb + h + lip), Pa(1, ca + h + lip), [nx, 0, nz], hex, stone);
+      b.quad(Pb(-1, yb - 0.5), Pa(-1, ya - 0.5), Pa(-1, ca + h + lip), Pb(-1, cb + h + lip), [-nx, 0, -nz], hex, stone);
+      b.quad(Pa(o, ca + h + lip), Pb(o, cb + h + lip), Pb(-o, cb + h + lip), Pa(-o, ca + h + lip), [0, 1, 0], '#cdcabf', COPING,
         [[i * 1.9, 0], [(i + 1) * 1.9, 0], [(i + 1) * 1.9, 0.3], [i * 1.9, 0], [(i + 1) * 1.9, 0.3], [i * 1.9, 0.3]]);
-      b.quad(P(ax, az, o, ca + h), P(bx, bz, o, cb + h), P(bx, bz, o, cb + h + lip), P(ax, az, o, ca + h + lip), [nx, 0, nz], '#d8d4ca', COPING);
-      b.quad(P(bx, bz, -o, cb + h), P(ax, az, -o, ca + h), P(ax, az, -o, ca + h + lip), P(bx, bz, -o, cb + h + lip), [-nx, 0, -nz], '#d8d4ca', COPING);
-      const first = !joins(segments[i - 1], segments[i]), last = !joins(segments[i], segments[i + 1]);
-      for (const [end, x, z, y, top, s] of [[first, ax, az, ya, ca, -1], [last, bx, bz, yb, cb, 1]]) {
-        if (!end) continue;
-        const n = [(bx - ax) / len * s, 0, (bz - az) / len * s];
-        b.quad(P(x, z, -s, y - 0.5), P(x, z, s, y - 0.5), P(x, z, s, top + h), P(x, z, -s, top + h), n, hex, ASHLAR);
+      b.quad(Pa(o, ca + h), Pb(o, cb + h), Pb(o, cb + h + lip), Pa(o, ca + h + lip), [nx, 0, nz], '#c2beb3', COPING);
+      b.quad(Pb(-o, cb + h), Pa(-o, ca + h), Pa(-o, ca + h + lip), Pb(-o, cb + h + lip), [-nx, 0, -nz], '#c2beb3', COPING);
+      for (const [open, P, y, top, s] of [[!bend[i], Pa, ya, ca, -1], [!bend[i + 1], Pb, yb, cb, 1]]) {
+        if (!open) continue;
+        const n = [-nz * -s, 0, nx * -s];
+        b.quad(P(-s, y - 0.5), P(s, y - 0.5), P(s, top + h + lip), P(-s, top + h + lip), n, hex, stone);
       }
     });
   });

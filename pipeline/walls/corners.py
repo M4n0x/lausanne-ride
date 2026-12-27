@@ -38,6 +38,15 @@ WALLS = {
         (577.65, -528.6, 504.95, 505.85), (577.65, -530.6, 504.76, 505.8), (573.0, -530.7, 504.31, 505.51), (568.0, -530.8, 503.9, 505.14), (563.0, -530.9, 503.44, 504.71),
         (560.2, -530.7, 503.16, 504.51), (558.2, -530.1, 502.88, 504.24), (556.7, -528.3, 502.59, 504.34), (555.0, -525.5, 502.3, 504.35),
         (553.6, -523.0, 502.01, 504.32), (553.0, -521.5, 501.98, 504.0), (552.8, -519.7, 502.01, 503.55), (551.4, -517.2, 501.98, 503.3)],
+    # ... the low wall west of its square, and the long one behind it: over the niche of the fountain (src/world/props/gates.js) and on beside the path (w20, report 139) ...
+    'mon-repos-cour-o': [(537.65, -530.55, 501.93, 502.85), (541.55, -536.4, 502.5, 502.95), (542.3, -537.4, 502.6, 502.85)],
+    'mon-repos-fond': [
+        (547.2, -541.9, 503.5, 504.3), (549.5, -540.0, 503.1, 504.45), (551.15, -538.1, 503.15, 504.4), (554.4, -536.35, 503.12, 504.4), (555.6, -535.5, 503.12, 504.3),
+        (558.0, -534.85, 503.2, 504.33), (560.8, -535.4, 503.39, 504.62), (564.0, -535.4, 503.63, 504.97), (566.8, -535.2, 503.79, 505.17), (570.0, -534.85, 504.1, 505.33),
+        (572.8, -534.7, 504.36, 505.64), (576.0, -534.6, 504.61, 505.85), (578.8, -534.7, 504.96, 506.13), (582.0, -534.2, 505.23, 506.25), (584.8, -534.0, 505.45, 506.45),
+        (588.0, -534.0, 505.74, 506.7), (590.8, -533.6, 505.99, 506.86), (594.0, -533.3, 506.28, 506.99), (596.8, -533.2, 506.55, 507.36), (600.0, -532.8, 506.8, 507.63),
+        (602.8, -532.3, 507.0, 507.77), (606.0, -532.0, 507.35, 508.02), (608.8, -531.7, 507.64, 508.36), (612.0, -531.3, 507.86, 508.48), (614.8, -530.85, 508.2, 508.7),
+        (618.0, -530.6, 508.5, 509.15), (624.0, -529.7, 508.97, 509.46), (626.8, -529.4, 509.28, 510.14), (630.0, -529.5, 509.81, 510.41), (632.8, -528.6, 509.84, 510.53)],
     # ... along the pavement of the Avenue Mon-Repos, a planted bank behind it ...
     'mon-repos-ouest': [
         (551.4, -517.2, 501.98, 503.3), (556.3, -513.9, 502.11, 503.55), (560.75, -511.15, 502.26, 503.72), (565.2, -508.4, 502.39, 503.89),
@@ -83,6 +92,8 @@ WALLS = {
         (-51.85, -983.19, 500.7, 504.1)],
     # the round parapet behind the palace in the east, where the ground is as high outside as inside (see rumine-nord below)
     'rumine-nord-o': [(45.1, -1098.3, 513.0, 514.4), (43.76, -1099.87, 512.95, 514.4), (44.82, -1103.99, 512.95, 514.4), (44.93, -1108.3, 512.9, 514.4)],
+    # Place de la Madeleine (report 127): the wall between the gravel and the playground, brown under its creeper; level ground on both sides (laser 2025: 2.6 m high)
+    'madeleine-efeu': [(-25.1, -950.6, 509.3, 511.65), (-29.7, -951.25, 509.2, 511.65), (-39.05, -952.8, 509.15, 511.6), (-44.35, -954.05, 509.15, 511.6)],
     'rumine-rampe-n': [
         (-49.15, -989.43, 500.9, 504.1), (-51.72, -990.54, 500.8, 502.9), (-52.82, -991.28, 500.6, 502.3), (-53.47, -992.16, 500.4, 501.95),
         (-53.76, -992.89, 500.4, 501.85)],
@@ -103,6 +114,13 @@ DROPS = {
     'arlaud': [
         (-118.85, -953.8, 492.85, 500.88), (-118.3, -953.82, 492.8, 500.86), (-115.66, -952.43, 492.68, 500.72), (-113.3, -951.3, 492.66, 500.62),
         (-109.66, -949.41, 492.7, 500.48)],
+    # Place du Château (report 130): the edge of the esplanade over the path between the two flights, north of the great stair up to the castle and south
+    # of it into the corner of the house; its parapet is 0.8 m high (laser 2025: 542.1), so the level given here is 0.2 m under the gravel
+    'chateau-cour': [
+        (129.15, -1152.55, 539.65, 541.1), (129.75, -1155.3, 539.65, 541.1), (130.3, -1157.0, 539.65, 541.1), (130.8, -1158.4, 539.65, 541.1), (131.35, -1160.0, 539.65, 541.1),
+        (131.8, -1161.3, 539.65, 541.1), (132.3, -1162.2, 539.65, 541.1), (132.75, -1163.2, 539.65, 541.1), (133.3, -1164.4, 539.65, 541.1)],
+    'chateau-cour-s': [
+        (120.2, -1126.8, 539.5, 541.1), (121.08, -1129.4, 539.5, 541.1), (121.89, -1131.77, 539.5, 541.1), (122.59, -1133.65, 539.6, 541.1), (123.38, -1135.49, 539.65, 541.1), (124.4, -1138.05, 539.65, 541.1)],
     # Escalier de l'Université: the landing between the flights, over the yard behind the kiosk
     'rumine-hof': [(-51.69, -983.56, 500.7, 503.4), (-52.31, -982.24, 500.7, 503.4)],
     # The round terrace behind the palace (w19, report 89; OSM 342268986): its parapet is 1.6 m high, one level (514.4) all round, so the level given here is
@@ -113,8 +131,8 @@ DROPS = {
         (14.4, -1113.0, 507.0, 513.4), (11.5, -1107.1, 506.2, 513.4)],
 }
 RAIL = {'rumine-terrasse', 'chuv-cour-est', 'chuv-terrasse-o', 'maupas-garages', 'maupas-mur'}            # a railing stands on them
-CONCRETE = {'arlaud', 'chuv-cour-est', 'chuv-halle', 'chuv-terrasse-o', 'maupas-garages', 'maupas-mur', 'maupas-abri'}
-FREE = {'rumine-rampe-s', 'rumine-rampe-n', 'rumine-nord-o'}         # they hold up no ground
+CONCRETE = {'mon-repos-fond', 'mon-repos-cour-o', 'mon-repos-porte-o', 'arlaud', 'chuv-cour-est', 'chuv-halle', 'chuv-terrasse-o', 'maupas-garages', 'maupas-mur', 'maupas-abri'}
+FREE = {'rumine-rampe-s', 'rumine-rampe-n', 'rumine-nord-o', 'madeleine-efeu'}         # they hold up no ground
 MOVED = {1072581878, 342265169, 342265174, 342268986}                    # the mapped lines they replace
 
 

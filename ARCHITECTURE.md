@@ -307,9 +307,15 @@ a tilting horizon makes people sick, a tilting bar brings the outer sleeve up in
   their block (with the shutters, doors, awnings and balconies on them), the new wall stands in the same plane, and the surveyed roof and collider stay. A new house is one entry in
   `KNOWN`; `pipeline/hero-palud/build.mjs` finds the block numbers. A part with `keepShops` leaves the real shops and their signs. `galerieSud` and `galerieNord`
   (`galerie-fronts.js`) are the two fronts over the entrances of `src/world/galerie`; the faces they share with its arches are in its `plan.js`. Test for all of them: `test/hero-known.test.js`.
+  Rue du Petit-Chêne (w19, report 126, `petit-chene.js`: `petitBas`, `petitMitte`, `petitHaut` in `KNOWN`): the fronts of 20 houses between the station and Saint-François, in three
+  models so that only the near part is drawn in full. The frame is the world itself. What is seen and what is guessed: `pipeline/hero-palud/petit-chene.md`. The bank at the top stays with `hero-stfrancois`.
+  Its lamps and bollards: `pipeline/props/petit-chene.json`; shop signs and terraces: `pc-…` in `pipeline/signs/places.json`. Test: `test/petit-chene.test.js`.
   Tour Edipresse (w19, report 124, `edipresse.js`, entry in `KNOWN`): the tower with both black pavilions and its forecourt replace their part of block 1421; the L-shaped house behind stays surveyed. The first floor
   stands out over the forecourt and a drive passes under the lobby: both are cut out of the collider in `pipeline/buildings/collider_patches.json` (`over`), the walls beside the drive are in `pipeline/walls/southeast.py`.
   From far its grid is pattern 18 of `facade-shader.js` (one quad for ten storeys), so that it does not flicker. Test: `test/edipresse.test.js`.
+  Ouchy, report 134 (w19): `rhodanie2.js` (round corner house with the Migros shop: positions on its front are metres `s` along `RH.line`, the walls to the avenue and over the wing are new, roofs and colliders of block 2576 stay) and
+  `navigation16.js` (balcony house, replaces its part of block 2639 whole, and the front of the shops 3327). Their names hang from `pipeline/signs/places.json` with `exact`; the terrace wall is a collider. Test: `test/ouchy-corner.test.js`.
+  Church of the Croix-d'Ouchy (w19, report 135): `croix.js`, called by `churches.js`; replaces block and collider. Test: `test/croix.test.js`.
   Window glass (w19, `glass.js`): models draw flat panes with `B.use('glass')`; `panes()` finds where each begins and ends and the shader puts a dim room behind it and the sky in it. `HOMES` in `index.js`
   names the hotels and dwellings with curtains, `drape` of an opening (0 none, 2 long curtains) overrides it. In the far models upright panes are pattern 16 of `facade-shader.js`. Test: `test/hero-glass.test.js`.
   The drive of the Royal Savoy is warm asphalt: pieces of exactly the colour `WARM_ASPHALT` (`terrain/cover.js`) in `pipeline/cover/savoy.json`; ground and street shader both read it from the cover picture, and so are the flush stone lines in it (`WARM_ASPHALT.line`). In its box the ways are hardly pulled towards the camera: one asphalt, no seams. Porch, steps, pillars, island and garage railing: `savoy-porch.js`; `test/savoy-entrance.test.js` rides from the street to both arches.
@@ -330,7 +336,8 @@ a tilting horizon makes people sick, a tilting bar brings the outer sleeve up in
   along its face, for `getHeight()` and the mesh alike; near a wall's end it leaves ground alone that runs on past it (`runsOn`, w18).
   Cells at house fronts whose hidden corner stands between two levels have corner heights of their own (`walls/fronts.json.gz`, `fronts.js`, made by
   `pipeline/terrain/fronts.py`, w19): no teeth of ground over doors, no trench at a wall's foot.
-  Weather, joints and ivy: `src/world/walls/material.js`.
+  What each is made of (cut blocks, concrete, or squared rubble in courses like most old walls of the city): `pipeline/walls/stone.py`, walls that meet are of one stone and
+  one tone (w20). Its look with weather, joints, drains, small plants and ivy: `src/world/walls/material.js`; the rubble is drawn by `pipeline/walls/textures.py`.
   A wall is drawn from its outside only; its back and ends reach down to the ground they stand on (`backFoot`, w17).
   A wall that drops more than 1 m beside a path or a square has a parapet (`drop`) or a railing on its coping (`r`, drawn by the props
   layer, w19). Beside walls and fronts the ground follows the half-metre survey (`pipeline/terrain/refit.py`, w19).
@@ -349,6 +356,13 @@ a tilting horizon makes people sick, a tilting bar brings the outer sleeve up in
   streets that end in or behind its walls take the street's height there (`REACH`, wider than the opening). The railway above stays on the heightfield.
 - The vault under the north end of the Pont Bessières (w19): `src/world/roads/vault.js` is its plan; `bridges.js` draws it, `roads/colliders.js` adds the floor (a tunnel
   with `own` walls) and `loadWallRooms` (subways/openings.js) opens the wall before it. What stands under it has its height in `venues.json` (`inVault`).
+- The Grand-Pont (w19): `src/world/roads/grandpont.js` holds its measured piers, arches and the three rooms of the bar Les Arches, draws them (called by
+  `bridges.js`) and gives the floors to `roads/colliders.js`; `around()` leads riders past the pier in the middle of the Rue Centrale. The ground in the rooms comes
+  from the `hand` corners of `pipeline/terrain/path_levels.json`, the hill behind them is held by `dutoit` in `pipeline/walls/build.py`. `src/world/roads/rooms.js`
+  (`inRoom`, `roomFloor`) knows both places with tables under a bridge.
+- Tunnels with a round vault and fronts of stone (w20): `src/world/roads/arched.js` draws the fronts of the Tunnel de la Barre and of the underpass of the Avenue William-Fraisse
+  (called by `build.js`, solid through `colliders.js`); `pipeline/walls/vaults.py` holds the same numbers for the step that cuts the hill, with the walls beside them. A portal of
+  the walls layer with `f` (`face`) is only cut and solid there, its front is drawn by `arched.js`; `a` (`arch`) is the rise of the vault, for the portal and its barrel.
 - Subways for people on foot (w19): `pipeline/subways/` (hand data from the laser points, ends from stairs, walls and metro cuts) → `subways/subways.json`,
   `src/world/subways/`: `layout.js` (lines, walls, lamps), `mesh.js` (light baked into the colours, 2 draw calls each, only within 90 m, no shadow pass),
   `cut.js` + `openings.js` (drawn houses and walls are cut open where they stand in one, while they load), `colliders.js`: tunnels with `own` floors, in
@@ -366,6 +380,7 @@ a tilting horizon makes people sick, a tilting bar brings the outer sleeve up in
   `terrain/pitches.json` (clay, tartan, turf, hard court, with line markings). Since w20 each pitch has the colours measured on the aerial photo
   (`pipeline/ground/pitch_colours.py`, by hand) and the shader reads them from a small texture (`pitchTexels`). What stands on them, tennis nets, hoops,
   goals, ball fences, a skate ramp, is listed in `pipeline/props/sport.json` (`src/world/props/sport.js`, `sport-models.js`, `test/sport.test.js`).
+  The gate of the Parc de Mon-Repos and the fountain behind it are models of their own: `pipeline/props/gates.json`, `src/world/props/gates.js`, `gate-models.js`, `test/park-gate.test.js`.
 
 - Language: one for the whole game, `src/lang/index.js`. `t(key)` gives a text at this moment, `tr(key)` (`ui/dom.js`) a text node that follows every switch
   (only for what is built once), `setLang` / `onLang`. Texts: `src/lang/{en,fr,de}.js`, same keys; a new text goes into all three (`test/lang.test.js` finds what is
@@ -409,6 +424,7 @@ a tilting horizon makes people sick, a tilting bar brings the outer sleeve up in
   `?spawn`, `?cam`, `?orbit`, `?robot` and `?report` neither move the rider there nor write anything. In the real game: `node tools/continue-check.mjs --base <url> --lang fr`.
 - New ride (pause menu): `src/world/forget.js` forgets the place, the stories found and the docks discovered, then the page reloads; settings stay.
 - Map station teleport (`src/ui/minimap.js`, `src/ui/map-layout.js`, pure, `test/minimap.test.js`): clicking the small minimap or pressing M opens the large map; discovered stations (red squares) sit above landmark labels (labels avoid station squares) and act as buttons that teleport straight to that station and collapse the map, with hover/focus tooltips for both discovered and undiscovered stations. Checked in the real game by `tools/station-check.mjs`.
+- The picture under the loading screen is the first frame of the live scene (`public/data/opening.webp`): take it again when the lakefront has changed, `node tools/opening-shot.mjs --url <built page>`.
 - Start screen, mouse, knock, tower, coming back and new ride in the real game: `node tools/welcome-check.mjs --base <url> --lang fr`.
 
 ### 5.7 Keys (KeyboardEvent.code — one owner per key)
@@ -460,6 +476,8 @@ Measured streets (nearly all; pipeline/roads/SURVEY.md) also have `e`: `[s dm, l
 line to the kerbs (0 no pavement, -1 a kerb without one); `width` is then only their median. `lc`: `[[lanes against the way], [lanes along it]]`,
 cm right of the line, and `bus`: `[1, 0]` where the outermost of them is a bus lane. Read them through `sectionOf(way)` in
 src/world/roads/edges.js (kerb and pavement at any metre), never `width / 2`: a street is seldom symmetrical.
+`public/data/traffic/network.json`: a link's thirteenth value holds the curves of its lanes, `[[one per lane along], [one per lane against]]`, each `[s dm, cm to the right, …]`
+in the direction of travel (0: straight on). Take the lanes from `buildLanes` in src/world/traffic/sim.js, never from the offsets alone.
 Also `public/data/roads/bridges.json` (deck geometry). The roads layer sets `ctx.roads` to the parsed roads.json.
 
 `public/data/roads/render.json`: hints for drawing. `corners` (rounded kerbs), `carried` (pavements that run on

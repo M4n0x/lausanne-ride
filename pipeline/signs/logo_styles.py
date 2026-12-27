@@ -25,7 +25,7 @@ def L(names, bg=W, **kw):
 
 LOGOS = {
     # food retail
-    'migros': L('migros|supermarché migros*|mm migros*|migros restaurant*|change migros*', '#161616', h=0.95, fit=0.5, big=True),
+    'migros': L('migros|supermarché migros*|mm migros*|migros restaurant*', '#161616', h=0.95, fit=0.5, big=True),
     'migrolino': L('migrolino*', W),
     'coop': L('coop|coop supermarché*|coop restaurant*', '#161616', h=0.95, fit=0.6, big=True),
     'coop-city': L('coop city*', '#161616', art='coop', h=0.95, fit=0.6, big=True, text='city', font='round', fg='#f28b00'),

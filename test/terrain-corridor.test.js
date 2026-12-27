@@ -233,10 +233,18 @@ test('corridor: lake and shoreline cells are untouched', () => {
       return inside;
     });
   };
-  let changed = 0, sunk = 0, quay = 0, channel = 0, step = 0;
+  // ...and what is measured along the harbours (w19): the bed before a quay, a slipway, the banks under the stones of the moles and of the spur, no further than 8 m from their lines
+  const T = JSON.parse(fs.readFileSync(fileURLToPath(new URL('../pipeline/shore/traced.json', import.meta.url))));
+  const lines = [...T.quays.map((e) => e.pts), ...T.moles.flatMap((e) => [e.edge, e.back]), ...T.rocks.map((e) => [e.a, e.b]), ...T.ramps.map((e) => [e.a, e.b])];
+  const atShore = (k) => {
+    const x = meta.x0 + (k % meta.cols) * meta.res, z = meta.z0 + Math.floor(k / meta.cols) * meta.res;
+    return lines.some((P) => P.some((a, i) => { const b = P[i + 1]; if (!b) return false; const dx = b[0] - a[0], dz = b[1] - a[1], t = Math.min(1, Math.max(0, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz))); return Math.hypot(x - a[0] - t * dx, z - a[1] - t * dz) < 8; }));
+  };
+  let changed = 0, sunk = 0, quay = 0, channel = 0, step = 0, shore = 0;
   for (let k = 0; k < o.length; k++) {
     if (c[k] <= lim && c[k] !== o[k] && inChannel(k)) { channel++; continue; }
     if (Math.min(c[k], o[k]) <= lim && c[k] !== o[k] && atSteps(k)) { step++; continue; }
+    if (Math.min(c[k], o[k]) <= lim && c[k] !== o[k] && atShore(k)) { shore++; continue; }
     if (o[k] <= lim) {
       if (o[k] === c[k]) continue;
       const land = (sdRaw[k] - wm.encoding.offset) / wm.encoding.scale <= 0.5;
@@ -245,10 +253,11 @@ test('corridor: lake and shoreline cells are untouched', () => {
   }
   let lakeCells = 0;
   for (let k = 0; k < hf.data.length; k++) if (Math.abs(hf.data[k] - hf.lakeLevel) < 0.015) lakeCells++;
-  assert.ok(Math.abs(lakeCells - meta.lakeCells) <= meta.lakeCells * 1e-3 + quay, `lake cells ${lakeCells} vs bake ${meta.lakeCells}`);
+  assert.ok(Math.abs(lakeCells - meta.lakeCells) <= meta.lakeCells * 1e-3 + quay + shore, `lake cells ${lakeCells} vs bake ${meta.lakeCells}`);
   assert.ok(quay < 4000, `${quay} quay shore cells raised`);
   assert.ok(channel < 60, `${channel} cells of a channel lowered`);
   assert.ok(step < 40, `${step} cells under and beside the steps of the quay moved`);
+  assert.ok(shore < 3500, `${shore} cells along the measured edges moved`);
   assert.equal(changed, 0, `${changed} cells at/below lake + ${LAKE_PAD} m changed`);
   assert.equal(sunk, 0, `${sunk} cells lowered to lake + ${LAKE_PAD} m (shoreline moved)`);
 });

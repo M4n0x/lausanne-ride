@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { partsById, triangleInRings } from '../src/world/buildings/hide.js';
 import { leftovers, misses, rays, roofUnder } from '../tools/leftovers.mjs';
 
-const MAX = { front: 88, opening: 1, roof: 7, small: 3, hole: 42, air: 7 }; // m2; holes and walls in the air: m of outline
+const MAX = { front: 83, opening: 1, roof: 7, small: 0, free: 0, hole: 38, air: 7 }; // m2; holes and walls in the air: m of outline
 const PLACE = 46; // the largest single place (the two end walls of the Lausanne Palace, 5 to 9 cm before the edge of the new front)
 
 test('houses with a front of their own: the surveyed house does not stand through them, no wall is missing', async () => {

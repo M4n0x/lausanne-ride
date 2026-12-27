@@ -15,7 +15,11 @@ import { buildCaroline, crFrame, crHide, crDetails, crColliders } from './caroli
 import { buildParkingMontbenon, pmonFrame, pmonHide, pmonDetails } from './parking-montbenon.js';
 import { buildGalerieSud, buildGalerieNord, gsFrame, gnFrame, gsHide, gnHide } from './galerie-fronts.js';
 import { buildEdipresse, edFrame, edHide, edDetails, edColliders, edNames } from './edipresse.js';
+import { buildBas, buildMitte, buildHaut, pcFrame, pcHide, pcDetails, pcAt, pcColliders } from './petit-chene.js';
 import { buildCloselet, clFrame, clHide, clDetails } from './closelet.js';
+import { buildRhodanie2, rhFrame, rhHide, rhDetails, rhColliders } from './rhodanie2.js';
+import { buildNavigation16, nvFrame, nvHide, nvDetails, nvColliders } from './navigation16.js';
+import { buildMauborget, mbFrame, mbHide, mbDetails, mbNames } from './mauborget.js';
 
 const pt = (F, u, c) => { const p = F(u, 0, c); return [p[0], p[2]]; };
 export const KNOWN = {
@@ -31,6 +35,13 @@ export const KNOWN = {
   parkingMontbenon: { frame: pmonFrame, build: buildParkingMontbenon, hide: pmonHide, details: pmonDetails, buried: true, at: () => [pt(pmonFrame(), 30, -20)] },
   closelet: { frame: clFrame, build: buildCloselet, hide: clHide, details: clDetails, at: () => [pt(clFrame(), 6, -4)] },
   edipresse: { frame: edFrame, build: buildEdipresse, hide: edHide, details: edDetails, ownRoof: true, ownSigns: edNames(), at: () => [pt(edFrame(), 6, -12), pt(edFrame(), 22, -16), pt(edFrame(), -5, -14)], colliders: edColliders },
+  // Rue du Petit-Chêne in three parts (petit-chene.js)
+  petitBas: { frame: pcFrame, build: buildBas, hide: () => pcHide('bas'), details: () => pcDetails('bas'), at: () => pcAt('bas'), colliders: pcColliders },
+  petitMitte: { frame: pcFrame, build: buildMitte, hide: () => pcHide('mitte'), details: () => pcDetails('mitte'), at: () => pcAt('mitte'), ownSigns: ['Alpha by Fassbind', 'Alpha-Palmiers'] },
+  petitHaut: { frame: pcFrame, build: buildHaut, hide: () => pcHide('haut'), details: () => pcDetails('haut'), at: () => pcAt('haut') },
+  rhodanie2: { frame: rhFrame, build: buildRhodanie2, hide: rhHide, details: rhDetails, at: () => [pt(rhFrame(), 12, -4)], colliders: rhColliders },
+  navigation16: { frame: nvFrame, build: buildNavigation16, hide: nvHide, details: nvDetails, ownRoof: true, at: () => [pt(nvFrame(), 12, -10), pt(nvFrame(), 33, -1)], colliders: nvColliders },
+  mauborget: { frame: mbFrame, build: buildMauborget, hide: mbHide, details: mbDetails, ownRoof: true, ownSigns: mbNames(), at: () => [pt(mbFrame(), 10, -6)] },
   galerieSud: { frame: gsFrame, build: buildGalerieSud, hide: gsHide, at: () => [pt(gsFrame(), 4, -4), pt(gsFrame(), 15, -4)] },
   galerieNord: { frame: gnFrame, build: buildGalerieNord, hide: gnHide, at: () => [pt(gnFrame(), 4, -4), pt(gnFrame(), 14, -4)] },
 };

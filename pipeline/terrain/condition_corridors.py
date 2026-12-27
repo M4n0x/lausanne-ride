@@ -137,6 +137,8 @@ DECK_SIDE = 4.0      # m beside a surveyed deck in which a roof in the DTM must 
 PIN_DECK_FLAT = 10.0   # street flush with the deck this far from a pinned end (the outline deck reaches 8 m past it)
 MIX_TOL = 0.6       # overlapping ways: only targets within this of the dominant one are averaged
 OVER_MOUTH = 3.0    # m: a way this much above the street at a tunnel's mouth runs over it
+FREED = 1.5           # m a fix of the survey took off the ground (survey_fixes.py: the edge of a bridge, which the 2 m survey carries up to 8 m out in front of it)...
+UP_THERE = 1.0        # ...a way whose target lies this much above what it left runs up there and writes nothing down here
 
 
 # ----------------------------------------------------------------------------- grid helpers
@@ -1197,6 +1199,7 @@ def main():
     # the rest are width-weighted averaged.
     splats, doms = [], []
     behind = np.zeros(rows * cols, bool)
+    freed = (raw.reshape(rows, cols) - H0 > FREED).ravel()
     release = np.zeros(rows * cols, bool)
     riding = np.zeros(rows * cols, bool)
     claim = np.zeros(rows * cols, bool)
@@ -1277,6 +1280,7 @@ def main():
         # across a headwall only downwards: the street writes the first cells behind it, a path above the mouth none in
         # front of it (Riponne: the terrace's sidewalk stood as a ridge in the car park's entry)
         okv &= ~(gate & (tgt > base.ravel()[flat] + OVER_MOUTH))
+        okv &= ~(freed[flat] & (tgt > H0.ravel()[flat] + UP_THERE))      # (w19: the Route Hélène-Monastier stood 0.8 m too high before the Grand-Pont, pulled up by the pavement on it)
         flat, wgt, tgt, dev = flat[okv], wgt[okv], tgt[okv], dev[okv]
         # dominant way: the one whose edge (centreline distance - half-width) is nearest; a
         # sidewalk below a street wall keeps its own level on its side of the wall
@@ -1641,6 +1645,7 @@ def main():
         q = np.frombuffer(gzip.decompress(open(qf, 'rb').read()), '<i2').reshape(-1, 5).astype(float)
         with open(wmf) as f:
             wm = json.load(f)
+        q = q[:len(q) - wm.get('quays', {}).get('measured', 0)]   # (w19) the measured edges have their own levels: path_levels.lay()
         raw = np.frombuffer(gzip.decompress(open(os.path.join(ROOT, 'public', 'data', 'water', wm['file']), 'rb').read()), np.uint8)
         sdw = (raw.reshape(wm['rows'], wm['cols']).astype(float) - wm['encoding']['offset']) / wm['encoding']['scale']
         if sdw.shape == (rows, cols):

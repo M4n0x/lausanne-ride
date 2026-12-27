@@ -212,15 +212,15 @@ export class PaintMask {
 
 /** [a, b] (arc length) minus where `inside(s)` holds, sampled every 0.25 m; pieces under 0.3 m dropped. */
 function cutRun(a, b, inside) {
-  const out = [];
+  const out = [], least = Math.min(0.3, 0.8 * (b - a));       // (a dash that is short itself stays: rows of white stones, w20)
   const n = Math.max(1, Math.ceil((b - a) / 0.25));
   let start = inside(a) ? null : a;
   for (let k = 1; k <= n; k++) {
     const s = a + ((b - a) * k) / n, inn = inside(s);
-    if (inn && start !== null) { if (s - start > 0.3) out.push([start, s - (b - a) / n / 2]); start = null; }
+    if (inn && start !== null) { if (s - start > least) out.push([start, s - (b - a) / n / 2]); start = null; }
     else if (!inn && start === null) start = s - (b - a) / n / 2;
   }
-  if (start !== null && b - start > 0.3) out.push([start, b]);
+  if (start !== null && b - start > least) out.push([start, b]);
   return out;
 }
 
@@ -248,6 +248,25 @@ function onOneLevel(hf, rows, hw, at) {
   if (best.length < 2) return [];
   // (every 2 m)
   return best.filter((_, k) => k === best.length - 1 || k % 5 === 0);
+}
+
+/** The rows a line needs: one goes where every edge of the paint runs straight past it, to 2 mm, over at most 18 m (w19). */
+function needed(hf, lay, us) {
+  if (lay.length < 3) return lay;
+  let bare = false;      // (paint on the ground itself stays in short pieces)
+  const E = lay.map(([px, pz, tx, tz]) => us.map((u) => { const x = px - tz * u, z = pz + tx * u, y = hf.getHeight(x, z); bare ||= !!hf.bare; return [x, y, z]; })), out = [lay[0]];
+  if (bare) return lay;
+  const bends = (p, a, b) => {
+    const dx = b[0] - a[0], dz = b[2] - a[2], q = dx * dx + dz * dz || 1e-9, f = ((p[0] - a[0]) * dx + (p[2] - a[2]) * dz) / q;
+    return Math.abs(a[1] + (b[1] - a[1]) * f - p[1]) > 0.002 || Math.abs((p[0] - a[0]) * dz - (p[2] - a[2]) * dx) > 0.004 * Math.sqrt(q);
+  };
+  for (let a = 0, b = 2; b < lay.length; b++) {
+    let keep = Math.hypot(lay[b][0] - lay[a][0], lay[b][1] - lay[a][1]) > 18;
+    for (let k = a + 1; k < b && !keep; k++) for (let c = 0; c < us.length; c++) if (bends(E[k][c], E[a][c], E[b][c])) { keep = true; break; }
+    if (keep) { a = b - 1; out.push(lay[a]); }
+  }
+  out.push(lay[lay.length - 1]);
+  return out;
 }
 
 export function paintLine(geo, hf, pts, width, dash, gap, color, level = 6, clip = null, mask = null) {
@@ -314,7 +333,7 @@ export function paintLine(geo, hf, pts, width, dash, gap, color, level = 6, clip
       if (clip) us = barColumns(hf, rowsP, u0, u1);
       else { us = []; for (let c = 0; c <= across; c++) us.push(u0 + ((u1 - u0) * c) / across); }
       let prev = null;
-      for (const [px, pz, tx, tz] of lay) {
+      for (const [px, pz, tx, tz] of clip ? lay : needed(hf, lay, us)) {
         const row = [];
         for (const u of us) row.push(put(geo, hf, px - tz * u, pz + tx * u, level, color));
         if (prev) for (let c = 0; c < us.length - 1; c++) { geo.up(prev[c], row[c], prev[c + 1]); geo.up(prev[c + 1], row[c], row[c + 1]); quads++; }
@@ -327,10 +346,22 @@ export function paintLine(geo, hf, pts, width, dash, gap, color, level = 6, clip
 
 /** An area between two edges: [x, z of the left edge, x, z of the right edge, ...]: the coated strip in the middle of a street, a bar of a hatched triangle. */
 function paintStrip(geo, hf, p, color) {
-  let prev = null;
-  for (let i = 0; i < p.length; i += 4) {
-    const row = [0, 1 / 3, 2 / 3, 1].map((f) => put(geo, hf, p[i] + (p[i + 2] - p[i]) * f, p[i + 1] + (p[i + 3] - p[i + 1]) * f, 5.5, color));
-    if (prev) for (let c = 0; c < 3; c++) { geo.up(prev[c], row[c], prev[c + 1]); geo.up(prev[c + 1], row[c], row[c + 1]); }
+  const F = [0, 1 / 3, 2 / 3, 1], mix = (a, b, t) => a.map((v, k) => v + (b[k] - v) * t);
+  const high = (r) => F.map((f) => hf.getHeight(r[0] + (r[2] - r[0]) * f, r[1] + (r[3] - r[1]) * f));
+  const rows = [p.slice(0, 4)];
+  // (w20) one more row wherever the street rises over the straight line from one to the next: at the joint of two streets the asphalt came through as a dark wedge
+  const lay = (a, ha, b, hb, depth) => {
+    if (depth < 3 && [0.25, 0.5, 0.75].some((t) => high(mix(a, b, t)).some((h, k) => h > ha[k] + (hb[k] - ha[k]) * t + 0.004))) {
+      const m = mix(a, b, 0.5), hm = high(m);
+      lay(a, ha, m, hm, depth + 1); lay(m, hm, b, hb, depth + 1);
+    } else rows.push(b);
+  };
+  for (let i = 4; i < p.length; i += 4) { const a = p.slice(i - 4, i), b = p.slice(i, i + 4); lay(a, high(a), b, high(b), 0); }
+  let prev = null, bent = false;
+  for (const r of rows) {
+    const h = high(r), was = bent, row = F.map((f) => put(geo, hf, r[0] + (r[2] - r[0]) * f, r[1] + (r[3] - r[1]) * f, 5.5, color));
+    bent = Math.max(h[1] - (2 * h[0] + h[3]) / 3, h[2] - (h[0] + 2 * h[3]) / 3) > 0.003;       // (across it one piece does where the street is straight)
+    if (prev) for (let c = 0, w = was || bent ? 1 : 3; c < 3; c += w) { geo.up(prev[c], row[c], prev[c + w]); geo.up(prev[c + w], row[c], row[c + w]); }
     prev = row;
   }
 }

@@ -390,7 +390,7 @@ test('underpass stairs: thirteen cuts at six places, no metro sign, the ground l
     assert.ok(w.lines.length === 0 && !w.totem && !w.canopy, `${w.name}: metro furniture`);
     const F = wellFrame(w), end = Math.min(F.cover, F.L);
     // the 2 m survey must not dip beside the parapet (it used to show the pit as a hollow)
-    if (w.part || w.name === 'Saint-François ouest, Petit-Chêne') continue;
+    if (w.part || w.name === 'Saint-François ouest, Petit-Chêne') continue;      // (along the passage to the Petit-Chêne stands a house)
     for (const sd of [-1, 1]) for (let u = 0; u <= end; u += 0.5) {
       const [x, z] = F.at(u, sd * (F.hw + 0.5)), d = hf.getHeight(x, z) - F.rim(u, sd);
       assert.ok(Math.abs(d) < 0.6, `${w.name}: ground ${d.toFixed(2)} m off the rim at ${u} m, side ${sd}`);

@@ -112,6 +112,16 @@ test('signs: a firm known only by its street hangs on no house, a closed shop on
   assert.deepEqual(closed.map((s) => s.name), []);
 });
 
+test('shops: the Migros of Ouchy is in the round house at the corner, its money exchange opposite is no supermarket, the post there is a counter inside it (report 134)', () => {
+  const S = JSON.parse(read('shopfronts.json')).shopfronts, of = (b) => S.filter((s) => s.building === b);
+  // (its front is a model, so there is no generic shop window in the list: the big M on both sides and the two boards hang on the model, src/world/hero-palud/rhodanie2.js)
+  const at = ([x, y, z]) => [...data.x].filter((v, i) => Math.hypot(v - x, data.y[i] - y, data.z[i] - z) < 0.5 && data.flags[i] & 2).length;
+  assert.equal(at([-720.3, 379.1, 691.3]), 2, 'the M at Avenue de Rhodanie 2'); for (const p of [[-723.5, 385.6, 688.3], [-718.7, 379, 691.3]]) assert.ok(at(p) >= 1, `MIGROS at ${p}`);
+  assert.deepEqual(of(2576).filter((s) => /llerie/.test(s.name)).map((s) => s.name), [], 'an association is no hotel');
+  assert.deepEqual(of(2639).filter((s) => ['supermarket', 'post'].includes(s.kind)).map((s) => s.name), [], 'Place de la Navigation 16');
+  assert.deepEqual(S.filter((s) => /^change /i.test(s.name) && s.brand === 'migros').map((s) => s.name), []);
+});
+
 test('signs: signs on hidden buildings are left out, hero-wall signs (flag 2) stay', () => {
   const i = [...data.building].findIndex((b, k) => b >= 0 && !(data.flags[k] & 2));
   const id = data.building[i];

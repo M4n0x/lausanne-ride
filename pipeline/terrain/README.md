@@ -436,6 +436,11 @@ agree without a step. `surface.bare()`, `survey_fixes.apply()`, the raw grid of 
 - `HANGING`: pavements on brackets. The laser saw the ground under them (Avenue Benjamin-Constant, 7 m lower), so its cells there are passed over on reading and the survey of 2021 holds.
 - Made with `ground25.py <points.npy> <classes.npy>` (a minute; needs `data-raw/` and the current streets and footprints). `test/ground25.test.js` holds the game's ground to it.
 - `refit.py` never takes ground from beyond a wall, and a vertex beyond a wall is not held at a way's level (Rue Pierre-Viret: the path at its foot had been lifted by 7 m).
+- Two builds of the same sources give the same ground (w20). On the grid two points are often equally near, before a front and behind it, and which one a
+  spatial index names first hangs on all its other entries: a change at the edge of the map moved 900 corners elsewhere, by up to 8 m, and about 60 spots
+  beside houses jumped between two levels from build to build. Whoever takes "the nearest" here sets the order for equally near ones by something that lies
+  at the spot itself: in `refit.py` no house and no wall between, then the height nearest to the older survey, then the place; in `fronts.py` the houses come
+  in a fixed order, each from a fixed corner on. To see whether a step keeps to it: run it twice, once with a hut more at the edge of the map.
 
 ## Level ground up to the face of a wall (w19)
 

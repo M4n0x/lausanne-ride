@@ -65,9 +65,10 @@ BASE = 30000          # cm, in the file
 
 
 def blocks(polys):
-    """The houses, those that touch as one"""
+    """The houses, those that touch as one. In a fixed order, each from a fixed corner on (w20): both hung on all the houses of the town, and with them where
+    every metre along a front begins; one hut more at its edge moved 20 corners elsewhere, by up to 5 m."""
     g = shapely.union_all([p.buffer(TOUCH, join_style='mitre') for p in polys]).buffer(-TOUCH, join_style='mitre')
-    return [p for p in getattr(g, 'geoms', [g]) if p.area > SMALL]
+    return sorted((shapely.normalize(p) for p in getattr(g, 'geoms', [g]) if p.area > SMALL), key=lambda p: p.bounds)
 
 
 def stations(rings):
@@ -213,7 +214,7 @@ def corners(H, meta, F, y, no, held, ways, log=print):
     tight[STRtree(F.blocks).query(shapely.points(P), predicate='dwithin', distance=TIGHT)[0]] = True
     ok = (ahead > AHEAD * r) | (tight[a] & (ahead > 0) & (r < 0.8))
     a, b, r = a[ok], b[ok], r[ok]
-    o = np.lexsort([r, a])
+    o = np.lexsort([fz[b], fx[b], np.round(r, 3), a])      # (equally near: always the same one)
     a, b = a[o], b[o]
     first = np.r_[True, a[1:] != a[:-1]] if len(a) else np.zeros(0, bool)
     a, b = a[first], b[first]

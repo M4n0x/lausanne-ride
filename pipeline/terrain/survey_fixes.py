@@ -47,6 +47,9 @@ FIXES = [
     dict(name='ruelle-du-grand-pont', lo=478.0, hi=487.6,
          poly=[(-212.2, -776.5), (-197.8, -776.5), (-199.8, -765), (-203.6, -757.5), (-206.2, -749), (-209.8, -741),
                (-213.5, -734), (-219, -727.5), (-231, -727.5), (-231, -757), (-222, -764), (-212.2, -764.2)]),
+    # Route Hélène-Monastier before the arches of the Grand-Pont: the survey carries the bridge's edge up to 8 m in front of it (0.5 to 2.4 m over the
+    # street). The street before the bar Les Arches as the survey has it further out, on its even slope (report 133).
+    strip('arches-rue', 3.0, [(-264.8, -788.3, 485.8), (-259.2, -780.0, 485.1), (-253.6, -771.7, 484.5), (-248.1, -763.4, 483.8), (-243.6, -756.7, 483.3), (-240.3, -751.7, 482.9), (-236.9, -746.7, 482.5), (-233.6, -741.8, 482.1), (-230.3, -736.8, 481.7), (-226.9, -731.8, 481.3), (-223.6, -726.8, 480.9), (-220.3, -721.8, 480.8)]),
     # Avenue William-Fraisse beside the railway: a house in steps up the bank (1429), its terraces 437.7, 443.4 and 446.5 m, stands in the survey as
     # the bank itself and came through its own roofs in spikes. Below it the ground of the street; the bed between it and the railway (laser 2025)
     dict(name='fraisse-terrasses', lo=0, hi=0,

@@ -141,6 +141,7 @@ def pavements(rec):
 
 # ------------------------------------------------------------------ the driving lanes
 LANE, STRIP, WIDE = 2.55, 1.9, 4.4      # m: what a second lane needs; less than a strip is no lane; in a wider one cars keep to the middle of the street
+BEIGE = 4                                 # the pale strip in the middle of a street: nobody drives on it
 BESIDE = 1.45                             # m from the middle of a lane to the line of the bays beside it (traffic/placement.js: laneClearance)
 CLOSE = 12                                # lines of bays that weigh as much as two directions one metre nearer to each other
 OFF = .8                                  # and at least, where a street is too narrow for that
@@ -175,6 +176,8 @@ class Lanes:
         self.paint = [LineString(np.reshape(q[5], (-1, 2))) for q in self.lines]
         self.arrows = [q for q in sv['arrows'] if q[0] != 'bus']
         self.lt, self.at = STRtree(self.paint), STRtree([Point(q[1], q[2]) for q in self.arrows])
+        self.edges = [LineString(np.reshape(xz, (-1, 2))[k::2]) for _, colour, *xz in sv.get('strips', []) if colour == BEIGE for k in (0, 1)]
+        self.et = STRtree(self.edges)
         self.fixed = sv.get('lanes', {})
         self.bays, self.near = collections.defaultdict(list), {}
         for wid, _, _, *xz in sv.get('bays', []):
@@ -252,6 +255,15 @@ class Lanes:
                     hit[int(np.clip(round(u - .5), 0, len(s) - 1))].append(t)
             for q, t in hit.items():
                 out[q].append((float(np.median(t)), kind, side, along))
+        for k in self.et.query(street, 'intersects'):       # both edges of a strip
+            hit = collections.defaultdict(list)
+            for q in np.arange(0, self.edges[k].length, .7):
+                p = self.edges[k].interpolate(q)
+                u, t = c.locate(p.x, p.y)
+                if 0 < u < c.L and abs(t) < 6:
+                    hit[int(np.clip(round(u - .5), 0, len(s) - 1))].append(t)
+            for q, t in hit.items():
+                out[q].append((float(np.median(t)), f'strip{k // 2}', 0, 0))
         return out
 
     def of(self, rec, tags):
@@ -272,7 +284,11 @@ class Lanes:
                 arrows.append((*c.locate(x, z), 1 if d > 0 else -1))
         sure = .8 if tags.get('lanes') or tags.get('lanes:forward') else .3
         marks, seen = self.marks(rec, c, street, s), collections.defaultdict(list)
-        for i in np.flatnonzero(ok) if ok.any() else range(len(s)):
+        spots = np.flatnonzero(ok) if ok.any() else np.arange(len(s))
+        strip = [i for i in range(len(s)) if sum(q[1][:5] == 'strip' for q in marks[i]) > 1]
+        if len(strip) > .15 * len(s):                       # beside a strip in the middle: all along where they lie there
+            spots = [i for i in strip if ok[i]] or strip
+        for i in spots:
             against, along = divide(-left[i], right[i], marks[i], count, [(t, d) for q, t, d in arrows if abs(q - s[i]) < 45], sure)
             two = bool(against and along)
             seen[tuple(bool(q[2]) for q in against), tuple(bool(q[2]) for q in along)].append(
@@ -310,11 +326,20 @@ class Lanes:
 def divide(lo, hi, marks, count, arrows=(), sure=.8):
     """The lanes between the kerbs lo and hi: ([[from, to, bus lane], ...] against the way, the same along it), outwards from the middle."""
     nf, nb = count
+    strips = collections.defaultdict(list)
+    for m in marks:
+        if m[1][:5] == 'strip':
+            strips[m[1]].append(m[0])
+    strips = [(min(v), max(v)) for v in strips.values() if len(v) > 1]
+    marks = [m for m in marks if m[1][:5] == 'strip' or not any(p - .35 < m[0] < q + .35 for p, q in strips)]        # (not the line along its edge)
+    west, east = [q for p, q in strips if q < -.5], [p for p, q in strips if p > .5]
+    if west and east and max(west) + 3.8 < min(east):       # one on either side: both directions drive between them, bays and cycle lanes lie behind
+        lo, hi = max(lo, max(west)), min(hi, min(east))
     edge = [(lo, 'kerb', 0, 0), *sorted(m for m in marks if lo + .3 < m[0] < hi - .3), (hi, 'kerb', 0, 0)]
     every = []
     for p, q in zip(edge, edge[1:]):
         a, b, wd = p[0], q[0], q[0] - p[0]
-        if wd < STRIP or {p[1], q[1]} == {'cycle', 'cycle2'} and wd < 2.6:
+        if wd < STRIP or p[1] == q[1] and p[1][:5] == 'strip' or {p[1], q[1]} == {'cycle', 'cycle2'} and wd < 2.6:
             continue
         outer = wd < 4.6 and (p[1] == 'kerb' and q[1][:5] == 'cycle' or q[1] == 'kerb' and p[1][:5] == 'cycle')
         cycle = outer and wd < 2.6 and (q[2] < 0 if p[1] == 'kerb' else p[2] > 0)
@@ -338,6 +363,7 @@ def divide(lo, hi, marks, count, arrows=(), sure=.8):
         wd = wide[1] - wide[0]
         cand = [(m[0], 0. if m[1] == 'centre' else .25) for m in marks if m[1] in ('centre', 'lane') and abs(m[0]) < 6.5] + [(0., .5)]
         cand += [(wide[0] + wd * k, .9) for k in (nb / (nf + nb), .43, .57)]
+        cand += [((p[0] + q[0]) / 2, .1) for p, q in zip(edge, edge[1:]) if p[1] == q[1] and p[1][:5] == 'strip']
 
         def price(t, start):
             cost, na, nl = start + .3 * abs(t), 0, 0
@@ -660,7 +686,7 @@ def fit_sidewalks(ways, report, walls=(), houses=()):
                 stack += [(a, k), (k, b)]
         return [out[k] for k in sorted(keep)], fits
 
-    walks = [w for w in ways if not (w['osm']['id'] in STAY or w['hidden'] or w['bridge'] or w['tunnel'] or w['area']) and w['tags'].get('footway') == 'sidewalk']
+    walks = [w for w in ways if not (w['osm']['id'] in STAY or w.get('laser') or w['hidden'] or w['bridge'] or w['tunnel'] or w['area']) and w['tags'].get('footway') == 'sidewalk']      # (laser: set by hand for good, STAYS in build_roads.py)
     stuck = set()
     for _ in range(6):
         moved, far = {}, collections.Counter()
@@ -1148,6 +1174,17 @@ def fillets():
         a, b = (math.atan2(qz + dz * T - cz, qx + dx * T - cx) for dx, dz in ((ux, uz), (vx, vz)))
         turn = (b - a + math.pi) % (2 * math.pi) - math.pi
         out.append((Polygon([(qx, qz)] + [(cx + R * math.cos(a + turn * k / 12), cz + R * math.sin(a + turn * k / 12)) for k in range(13)]).buffer(0), cx, cz, R))
+    return out
+
+
+def ends(ways):
+    """The round pieces of asphalt in which the streets meet and end (`disc` in src/world/roads/build.js): [polygon]. The outlines of the streets stop at their
+    last point, so that signs, poles, lamps and trunks stood on the road right behind it (w20)."""
+    out = []
+    for w in ways:
+        e, p = w.get('e'), w['pts']
+        if e and not w['tunnel'] and not w['bridge'] and w['kind'] in ROADS:
+            out += [Point(at).buffer(min(q[1], q[2]) / 100) for at, q in ((p[:2], e[:5]), (p[-2:], e[-5:])) if min(q[1], q[2]) > 60]
     return out
 
 

@@ -12,9 +12,11 @@ export const frame = (x, z) => [(x - A[0]) * U[0] + (z - A[1]) * U[1], (x - A[0]
 
 const cross = (P, s) => { let k = 0; while (k < P.length - 2 && P[k + 1][0] < s) k++; const [a, b] = [P[k], P[k + 1]], f = Math.max(0, Math.min(1, (s - a[0]) / (b[0] - a[0]))); return a[1] + (b[1] - a[1]) * f; };
 export const PITCH = 8.37, POSTS = Array.from({ length: 10 }, (_, k) => 23.7 + PITCH * k), END = 99.2;
+/** Where the wall begins, 9 m before the frame's origin (report 129; laser 2025: its top falls evenly from 503.8 to 503.5, the platform behind it from 502.85 to 502.5). */
+export const START = -9;
 /** The street front [s, o]: the wall and the bays; from 46 m on the ledge comes 2.8 m forward, the bays stay behind. */
-export const EDGE = [[0, 0.12], [15, 0.2], [24, 0.42], [31, 0.36], [39.8, 0.15], [46, -0.05], [48.7, 2.72], [75, 2.82], [94.3, 3.0], [END, 3.05]];
-const TOP = [[0, 503.8], [15, 504.5], [24, 504.8], [31, 504.9], [39.8, 505.3], [46, 505.5], [48.7, 505.7], [END, 505.75]];
+export const EDGE = [[START, 0.12], [0, 0.12], [15, 0.2], [24, 0.42], [31, 0.36], [39.8, 0.15], [46, -0.05], [48.7, 2.72], [75, 2.82], [94.3, 3.0], [END, 3.05]];
+const TOP = [[START, 503.5], [0, 503.8], [15, 504.5], [24, 504.8], [31, 504.9], [39.8, 505.3], [46, 505.5], [48.7, 505.7], [END, 505.75]];
 export const edge = (s) => cross(EDGE, s), top = (s) => cross(TOP, s);
 export const BAND = 503.6, LEDGE = 504.35, TIMBER = 502.95;      // undersides of the parapet (about 503.9 on the photos; the game's terrace lies 0.3 m lower there), the ledge, the timber over the bays
 export const HALL = { s0: 23.85, s1: 48.7, deep: 15, flat: 6, slope: 0.1, ceil: 503.45 };   // the open bays: from here to there
@@ -24,10 +26,10 @@ export const HOLES = [[...at(36.27, 0.1), ...at(36.27, -HALL.deep - 0.2), 12.5, 
   // and in front of it no ground stands higher than the street (triangles of the grid that span the step)
   [...at(20, 3.43), ...at(48.6, 3.43), 3, 505.6, 501.1], [...at(48.6, 4.6), ...at(END, 4.6), 1.5, 505.6, 501.2]];
 /** Is this point at the front, where nothing of the street may climb to the terrace? */
-export const atFront = (x, z) => { const [s, o] = frame(x, z); return s > -0.5 && s < END + 0.5 && o > -3 && o < edge(s) + 3; };
+export const atFront = (x, z) => { const [s, o] = frame(x, z); return s > START - 0.5 && s < END + 0.5 && o > -3 && o < edge(s) + 3; };
 
 /** Does something at this point stick out of the parapet, up on the terrace? */
-export const sticksOut = (x, y, z) => { if (y < 502.5) return false; const [s, o] = frame(x, z); return s > 0 && s < END && o > edge(s) && o < edge(s) + 3; };
+export const sticksOut = (x, y, z) => { if (y < 502.5) return false; const [s, o] = frame(x, z); return s > START && s < END && o > edge(s) && o < edge(s) + 3; };
 
 const ID = 'riponne-parking', MOUTH = 648051269;
 /** walls of parseWalls(): those along the front make way for it (what stays keeps its number, and so its look). */
@@ -42,7 +44,7 @@ export function withFront(walls) {
     for (const c of ['x', 'z', 'yb', 'yt', 'back']) q[c] = a[c] + (b[c] - a[c]) * f;
     return [{ ...w, pts: [q, ...w.pts.slice(k)] }];
   });
-  const pts = [0, END].map((s) => { const [x, z] = at(s, edge(s)); return { x, z, yb: 500.5, yt: 505, nx: N[0], nz: N[1], back: 0 }; });
+  const pts = [START, END].map((s) => { const [x, z] = at(s, edge(s)); return { x, z, yb: 500.5, yt: 505, nx: N[0], nz: N[1], back: 0 }; });
   return [...out, { no: -1, id: ID, kind: 'front', side: 1, pts, open: null, mat: 1, depth: 0, y0: null, thru: false, hero: false }];
 }
 
@@ -93,7 +95,7 @@ export function drawFront(face, paint, ground) {
     if (b > POSTS[0] && b < 49) face(P(a, top(a) - 1.02, oa - th), P(b, top(b) - 1.02, ob - th), P(b, top(b) - 1.02, -0.6), P(a, top(a) - 1.02, -0.6), up, 0.8, T);      // (from the parapet back to the edge of the terrace)
     if (b > POSTS[0]) face(P(a, foot(a), oa), P(b, foot(b), ob), P(b, foot(b), Math.min(-0.4, ob - 0.6)), P(a, foot(a), Math.min(-0.4, oa - 0.6)), down, 0.5, T);
   }
-  for (const [s, n] of [[0, w], [END, e]]) face(P(s, top(s) - 1.4, edge(s)), P(s, top(s) - 1.4, edge(s) - 0.3), P(s, top(s), edge(s) - 0.3), P(s, top(s), edge(s)), n, 0.9, T);
+  for (const [s, n] of [[START, w], [END, e]]) face(P(s, top(s) - 1.4, edge(s)), P(s, top(s) - 1.4, edge(s) - 0.3), P(s, top(s), edge(s) - 0.3), P(s, top(s), edge(s)), n, 0.9, T);
   // ---- posts
   POSTS.forEach((s, k) => { const o = s < 46 ? edge(s) - 0.03 : 0.12; box(s - 0.15, s + 0.15, street(s) - 0.3, s < 46 ? BAND : LEDGE, o - 0.3, o, 0.95); });
   // ---- timber over the open bays and the shop, closed timber beyond

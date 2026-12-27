@@ -120,6 +120,8 @@ const SEEN = [
   { x: -515.7, z: -1049.9, h: 19.8, r: 5, type: TYPE.PLANE }, { x: -521.4, z: -1041.8, h: 23.4, r: 6, type: TYPE.PLANE },
   // report 122, Olympic park: the great umbrella pine below the canal (photos from the kiosk and from the quay), split into three crowns
   { x: -27, z: 742.8, h: 16.4, r: 6, type: TYPE.PINE },
+  // the pine on the bank before the east front of the Tunnel de la Barre (photo of 2020)
+  { x: 186, z: -1268.6, h: 24.5, r: 4.7, type: TYPE.PINE },
 ];
 for (const t of SEEN) {
   const near = crowns.filter((c) => Math.hypot(c.x - t.x, c.z - t.z) < t.r);
@@ -326,8 +328,16 @@ for (const r of JSON.parse(fs.readFileSync(new URL('public/data/roads/render.jso
   for (let a = Math.floor((corner.x - R) / CELL); a <= Math.floor((corner.x + R) / CELL); a++)
     for (let b = Math.floor((corner.z - R) / CELL); b <= Math.floor((corner.z + R) / CELL); b++) { const k = `${a},${b}`; if (!lanes.has(k)) lanes.set(k, []); lanes.get(k).push({ corner }); }
 }
+// (w20) And the round piece of asphalt in which a street meets the next one or ends (street.py `ends`)
+for (const w of roads.ways) {
+  if (!w.e || w.tunnel || w.bridge || w.area || !DRIVABLE.test(w.kind)) continue;
+  for (const [x, z, a, b] of [[w.pts[0], w.pts[1], w.e[1], w.e[2]], [w.pts.at(-2), w.pts.at(-1), w.e.at(-4), w.e.at(-3)]]) {
+    const r = Math.min(a, b) / 100 + 0.65; if (r < 1.25) continue;
+    for (let i = Math.floor((x - r) / CELL); i <= Math.floor((x + r) / CELL); i++) for (let j = Math.floor((z - r) / CELL); j <= Math.floor((z + r) / CELL); j++) { const k = `${i},${j}`; if (!lanes.has(k)) lanes.set(k, []); lanes.get(k).push({ disc: [x, z, r] }); }
+  }
+}
 // (w19) A measured tree in a car park or a paved yard stands there in a pit: only the lanes themselves are closed to it.
-const onRoad = (x, z, real) => (!real && inAsphalt(x, z)) || (lanes.get(`${Math.floor(x / CELL)},${Math.floor(z / CELL)}`) || []).some((g) => (g.corner ? g.corner.drives(x, z, 0.65) : edgeGap(g, x, z) < g.room));
+const onRoad = (x, z, real) => (!real && inAsphalt(x, z)) || (lanes.get(`${Math.floor(x / CELL)},${Math.floor(z / CELL)}`) || []).some((g) => (g.corner ? g.corner.drives(x, z, 0.65) : g.disc ? Math.hypot(x - g.disc[0], z - g.disc[1]) < g.disc[2] : edgeGap(g, x, z) < g.room));
 const free = (x, z, real, holds) => !onRoad(x, z, real) && (holds || slope(x, z) < STEEP) && !roadHit(x, z, CLEAR) && !inBuilding(x, z) && !hf.isLake(x, z) && !nearDock(x, z) && !occupied(x, z) && inCore(x, z);
 const road = { moved: 0, dropped: 0 };
 for (let i = trees.length - 1; i >= 0; i--) {
@@ -554,19 +564,23 @@ for (const w of roads.ways) {
 const models = [createModels(0), createModels(1)];
 const lowest = Array.from({ length: SPECIES_COUNT }, (_, type) =>
   Math.min(...models.flatMap((m) => Array.from({ length: VARIANTS }, (_, v) => leafBottom(m[type * VARIANTS + v])))));
-const clearance = { lift1: 0, lift2: 0, lift3: 0, narrowed: 0, pines: 0, bushes: 0 };
+const clearance = { lift1: 0, lift2: 0, lift3: 0, narrowed: 0, beside: 0, pines: 0, bushes: 0 };
 for (let i = trees.length - 1; i >= 0; i--) {
   const t = trees[i];
   // highest road surface under this crown, and the distance to the nearest lane edge
   let gap = Infinity, floor = -Infinity; // lowest height the foliage may reach
+  const base = hf.getHeight(t.x, t.z) - 0.2, ways = [];
   for (const [p, head] of over.get(`${Math.floor(t.x / CELL)},${Math.floor(t.z / CELL)}`) || []) {
     const { x0, z0, x1, z1 } = p, dx = x1 - x0, dz = z1 - z0, u = Math.max(0, Math.min(1, ((t.x - x0) * dx + (t.z - z0) * dz) / (dx * dx + dz * dz || 1)));
     const px = x0 + dx * u, pz = z0 + dz * u, d = edgeGap(p, t.x, t.z);
-    gap = Math.min(gap, d);
-    if (d < t.radius * 1.35) floor = Math.max(floor, hf.getHeight(px, pz) + head);
+    ways.push([d, hf.getHeight(px, pz) + head]);
   }
+  // (w20) a street so high beside it (on the wall, on the bank) that no bough is above it keeps the crown off by itself; it made sticks of trees which only had to be raised over the pavement at their foot
+  const far = Math.min(...ways.filter(([, y]) => (y - base) / t.height > LIFT.at(-1)).map(([d]) => d)) / 1.35;
+  if (far < t.radius && far >= Math.max(1.5, t.radius * 0.45)) { t.radius = far; clearance.beside++; }
+  for (const [d, y] of ways) { gap = Math.min(gap, d); if (d < t.radius * 1.35 - 1e-9) floor = Math.max(floor, y); }
   if (floor === -Infinity) continue;
-  let need = (floor - (hf.getHeight(t.x, t.z) - 0.2)) / t.height; // in tree heights
+  let need = (floor - base) / t.height; // in tree heights
   // spruces and cedars carry boughs to the ground: beside a way they become high-crowned pines
   if ((t.type === TYPE.SPRUCE || t.type === TYPE.CEDAR) && lowest[t.type] < need) { t.type = TYPE.PINE; clearance.pines++; }
   if (lowest[t.type] >= need) continue;

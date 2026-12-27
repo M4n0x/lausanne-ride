@@ -1,7 +1,7 @@
 // Avenue d'Ouchy 3 (w19, reports 104 and 105): the low house at the corner with NonStop Gym, its roof is the terrace of the restaurant Pasta e Sfizi, whose glass front stands under the slab at the foot of the tower.
 // Owner: hero-palud. Laser 2025: terrace 453.0, top of its parapet 454.0, slab over the restaurant 455.35, pavement 447.5 (corner) to 449.6. Aerial photo 2023: line of the parapet, slab. Street photos (KartaView
 // 2016 to 2018, looked at only): show windows in broad cream frames between rounded piers, a plain band over them with the name, ribbed metal above it, a wide window and the way in at the rounded corner.
-// ASSUMED: number of windows on the side of the Avenue Tissot, the front of the restaurant (glass doors under the slab; no photo shows it), "toujours ouvert" (the photo shows its end).
+// The side of the Avenue Tissot ends where the wall of the tower begins (surveyed, it stays). ASSUMED: number of windows on that side, the front of the restaurant (glass doors under the slab; no photo shows it), "toujours ouvert" (the photo shows its end).
 // Frames: u along each front as seen from the street, left to right, c outward.
 import { box, makeFrame, rgb, hash, scale } from './geom.js';
 import { room } from './etraz.js';
@@ -9,8 +9,8 @@ import { strips, rectRing, DETAIL } from './fronts.js';
 import { deck } from './facade.js';
 
 export const O3 = {
-  line: [[-34.9, -246.9], [-39.2, -233.5], [-38.0, -230.0], [-14.2, -216.85]], floor: 453.02, top: 454.0, head: 451.55, sill: 0.55,
-  ground: [[449.6, 448.2], [448.1, 447.5], [447.5, 448.45]], windows: [5, 1, 9], door: 1,
+  line: [[-34.9, -246.9], [-39.2, -233.5], [-38.0, -230.0], [-17.0, -218.4]], floor: 453.02, top: 454.0, head: 451.55, sill: 0.55,
+  ground: [[449.6, 448.2], [448.1, 447.5], [447.5, 448.33]], windows: [5, 1, 8], door: 1,
   rest: { a: [-35.2, -247.1], b: [-13.2, -234.75], slab: [455.05, 455.35], back: -0.75, bays: 10, door: 3 },
   terrace: [[-35.3, -246.7], [-39.0, -233.5], [-37.9, -230.25], [-31.4, -226.6], [-27.2, -236.6], [-26.6, -242.2]],
 };

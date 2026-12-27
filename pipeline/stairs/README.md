@@ -56,6 +56,9 @@ the lower one of two. `handrail=no` stays without. `rail: 1` (by_hand.json) = th
 
 Handrails end 0.4 m past the last step (`stepped` in `src/world/stairs/mesh.js`): a flight's line often runs on level into the street, and the rail ran on with it.
 
+`steel: 1` (by_hand.json, w20): an open stair of gratings, the ground goes on under it. The laser sees that ground and not the steps: such a flight needs its heights by hand (the
+way up to the garden over the Rue Pierre-Viret, 342163964, had five steps and ended before a bank).
+
 Check: `node tools/stairs-audit.mjs` (treads, gaps and missing walls against the laser), `node --test test/stairs.test.js`.
 
 Four stairs that ran along a wall and were mapped beside it, on level ground (`by_hand.json`, w19, ledges): 342973172 (825, -1428), 706341384 (239, -1043), 329827200 (800, -1319) and

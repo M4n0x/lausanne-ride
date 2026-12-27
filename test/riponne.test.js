@@ -89,3 +89,12 @@ test('Riponne: "Go to" knows the stage, at a free place before it', () => {
   const h = HOUSES.find(([n]) => n === 'Riponne, wooden stage'); assert.ok(h); assert.equal(world.collide(h[2], h[3], 0.4, hf.getHeight(h[2], h[3])).hit, false); assert.ok(Math.hypot(h[2] - STAGE.x, h[3] - STAGE.z) < 15);
   assert.equal(RAISED.eaves.length, 5);
 });
+
+test('Riponne: the red kiosk at the foot of the big stair stands round its plain body, on every side', async () => {
+  const { KIOSK, sides } = await import('../src/world/riponne/kiosk.js');
+  const S = sides(), mid = [-60.4, -983.3]; assert.equal(S.length, 6);
+  for (const { F, L } of S) { assert.ok(L > 2.8 && L < 3.2); const p = F(L / 2, 0, 0.1), q = F(L / 2, 0, 0); assert.ok(Math.hypot(p[0] - mid[0], p[2] - mid[1]) > Math.hypot(q[0] - mid[0], q[2] - mid[1]), 'its boards face outward'); }
+  const all = buildRiponne((x, z) => hf.getHeight(x, z)); let n = 0, top = 0;
+  for (let i = 0; i < all.pos.length; i += 3) if (Math.hypot(all.pos[i] - mid[0], all.pos[i + 2] - mid[1]) < 4.2) { n++; top = Math.max(top, all.pos[i + 1]); }
+  assert.ok(n > 600 && Math.abs(top - KIOSK.top - 0.42) < 0.01, `${n} corners, top ${top.toFixed(2)}`);
+});

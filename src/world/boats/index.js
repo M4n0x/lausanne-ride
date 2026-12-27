@@ -22,9 +22,9 @@ import { buildPontoons } from './pontoons.js';
 import { buildBreakwater } from './breakwater.js';
 import { buildLanding, toSteamerFrame, mergeMeshes } from './landing.js';
 
-export const LOD0_MAX = 24;
+export const LOD0_MAX = 16;      // (w19: 24 and 450 m before; with the 120 boats more of Ouchy a picture hardly has more triangles)
 export const LOD0_RANGE = 130;
-export const LOD1_RANGE = 450;
+export const LOD1_RANGE = 300;
 export const FAR_RANGE = 6000;
 const WIND_FROM = (225 * Math.PI) / 180; // south-west breeze (the "vent" of a summer afternoon)
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));

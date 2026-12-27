@@ -206,7 +206,7 @@ export class CollisionWorld {
    * Floor of a road tunnel under the terrain (w13): points [{x, z, y: floor, top: ceiling}, ...] along the
    * axis, width = wall to wall. A rider near the floor rides it (groundAt ignores the hill above); one on
    * the hill rides the hill. Side walls from below the floor to the ceiling keep riders and cameras in.
-   * opts: { id, walls = true, wallCut = 0, parts } (wallCut: m the side walls stop short of each end of `points`; parts(ax, az,
+   * opts: { id, walls = true, wallCut = 0, parts } (wallCut: m the side walls stop short of each end of `points`, or [m at the first, m at the last]; parts(ax, az,
    * bx, bz) → [[from, to], …]: what stands of a side wall, where another tunnel branches off).
    * own (w19): inside it only walls added with `own` stand in the way, not the houses over it, whose walls reach down through it.
    * reach: feet up to this far over the floor stand on it (default TUNNEL_REACH; a low one under a street: its clear height).
@@ -222,13 +222,13 @@ export class CollisionWorld {
         (k) => this._bucket(k).decks.push(idx));
     }
     if (opts.walls !== false) {
-      const cut = opts.wallCut ?? 0;
+      const [cut0, cut1] = Array.isArray(opts.wallCut) ? opts.wallCut : [opts.wallCut ?? 0, opts.wallCut ?? 0];
       let s0 = 0;
       const total = points.reduce((t, p, i) => (i ? t + Math.hypot(p.x - points[i - 1].x, p.z - points[i - 1].z) : 0), 0);
       for (let i = 0; i < points.length - 1; i++) {
         const a = points[i], b = points[i + 1];
         const len = Math.hypot(b.x - a.x, b.z - a.z);
-        const ta = Math.max(0, (cut - s0) / (len || 1)), tb = Math.min(1, (total - cut - s0) / (len || 1));
+        const ta = Math.max(0, (cut0 - s0) / (len || 1)), tb = Math.min(1, (total - cut1 - s0) / (len || 1));
         s0 += len;
         if (len < 1e-6 || tb <= ta) continue;
         for (const s of [1, -1]) { // from corner to corner: closed on the outer side of a bend, no fin on the inner one

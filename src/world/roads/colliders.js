@@ -14,6 +14,8 @@
 //                 underside (y1) → riders under the bridge hit them, riders on top don't.
 import { stationChain, abutmentRanges, railRuns, railPoints, inGap, closedEnds } from './build.js';
 import { bridgeLayout } from './bridges.js';
+import { roomFloors } from './grandpont.js';
+import { archedColliders } from './arched.js';
 import { vaultColliders } from './vault.js';
 
 const WAY_DECK_MIN = 3.5;   // m, collider width floor of the railing-less way decks (see registerColliders)
@@ -125,6 +127,7 @@ export async function registerColliders(world, { assets, heightfield }) {
       walls++;
     }
     if (lay?.sides?.some((sd) => sd.open)) vaultColliders(world);
+    if (lay?.rooms) roomFloors(world);
     for (const f of lay?.feet || []) world.addPolygon(f.ring, { yMin: f.y0, yMax: f.y1, kind: 'wall', id: `${s.id}/foot` });
     for (const o of lay?.posts || []) {
       world.addCircle(o.x, o.z, o.r, { yMin: o.y0, yMax: o.y1, kind: 'wall', id: `${s.id}/obelisk` });
@@ -162,5 +165,6 @@ export async function registerColliders(world, { assets, heightfield }) {
       }
     }
   }
+  if (data.structures?.length) archedColliders(world, (await assets.loadJSON('roads/roads.json').catch(() => null))?.ways);     // the pillars beside the Tunnel de la Barre, the pavements at William-Fraisse
   return { decks, piers, walls, rails };
 }

@@ -14,7 +14,7 @@ import { Heightfield } from '../../src/core/heightfield.js';
 import { wallProbe } from '../buildings/wall_probe.mjs';
 import { loadBuildings } from './floorlines.mjs';
 import { SEATS, SEAT_R, THINGS, THING_SIZE } from '../../src/world/venues/format.js';
-import { frame, floor as vaultFloor, inVault } from '../../src/world/roads/vault.js';
+import { inRoom, roomFloor } from '../../src/world/roads/rooms.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const data = (f) => path.join(ROOT, 'public/data', f);
@@ -66,7 +66,7 @@ export function obstacles({ ways, rings, trees, ground }) {
   }
   for (const t of trees) put(t.x, t.z, t.x, t.z, 3, { tree: t });
   return (x, z, r, { wall = 0.1, relief = 0.4 } = {}) => {
-    if (inVault(x, z)) return inVault(x, z, r) ? null : 'wall of the vault';     // under the Pont Bessières: the street over it is in nobody's way
+    if (inRoom(x, z)) return inRoom(x, z, r) ? null : 'wall of the vault';       // under a bridge: the street over it is in nobody's way
     for (const it of grid.get(`${Math.floor(x / CELL)},${Math.floor(z / CELL)}`) ?? []) {
       if (it.lane && segDist(x, z, it.lane) < it.half + r) return `way ${it.id}`;
       if (it.tree && Math.hypot(x - it.tree.x, z - it.tree.z) < 0.35 + r) return 'tree';
@@ -108,7 +108,7 @@ export function layOut(records, { blocked, ground, wall, onDeck }) {
   let free = false;        // the slab is part of a model (`free`): the survey has no roof there to ask, the record says where the tables stand
   let deck = 0;            // height of the slab the terrace of this venue stands on (0: the ground)
   const taken = (x, z, r) => {
-    if (inVault(x, z)) return blocked(x, z, r);
+    if (inRoom(x, z)) return blocked(x, z, r);
     if (!deck) return blocked(x, z, r);
     if (free) return null;
     return [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].every(([a, b]) => onDeck(x + a, z + b, deck)) ? null : 'edge of the slab';
@@ -130,10 +130,10 @@ export function layOut(records, { blocked, ground, wall, onDeck }) {
     let mix = 0;
     deck = t.deck ?? 0; free = !!(t?.free);
     const up = deck ? [deck] : [];
-    const level = (x, z) => r2(inVault(x, z) ? vaultFloor(frame(x, z)[1]) : deck || ground(x, z));
+    const level = (x, z) => r2(inRoom(x, z) ? roomFloor(x, z) : deck || ground(x, z));
     const seat = (x, z, h, kind = set.kind, own = []) => {
       const p = put(v.id, x, z, SEAT_R[kind]);
-      if (p) out.seats.push([...p, Math.round(h), SEATS.indexOf(kind), C(own[0] ?? (t.mixed ? MIX[mix++ % 5] : set.table)), C(own[1] ?? (t.mixed ? MIX[(mix * 3) % 5] : set.chair)), ...(inVault(...p) ? [level(...p)] : up)]);
+      if (p) out.seats.push([...p, Math.round(h), SEATS.indexOf(kind), C(own[0] ?? (t.mixed ? MIX[mix++ % 5] : set.table)), C(own[1] ?? (t.mixed ? MIX[(mix * 3) % 5] : set.chair)), ...(inRoom(...p) ? [level(...p)] : up)]);
       return p;
     };
     const face = v.door ? deg(v.door[0] - v.at[0], v.door[1] - v.at[1]) : 0;

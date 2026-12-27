@@ -152,6 +152,18 @@ out.terrace = { id: 800, name: 'Terrasse Jean-Monnet (roof of Rue de Genève 2�
     blocks: parts901.map((p) => ({ ring: p.ring, top: lowTop })),
     tower: { ring: hull, top: Math.max(...hi.map((p) => p[1])) },
   };
+  // One flat roof covers both parts and the way through between them (laser 2025, photo of 2023; report 146). On it, written to
+  // be read from the footbridge: FLON and INTERFACE in red dots, DES TRANSPORTS PUBLICS in white (text, foot of the first letter,
+  // height, metres per letter, dots or strokes); all of it reads northwards, along `dir`
+  out.interface.roof = {
+    ring: [[-274.46, -706.63], [-273.56, -715.13], [-271.78, -720.19], [-272.7, -723.25], [-271.05, -738.98], [-276.44, -739.55], [-277.86, -726.02], [-278.03, -724.38], [-279.85, -707.19]],
+    passage: [[-277.86, -726.02], [-276.2, -726.54], [-275.93, -725.69], [-275.31, -726.46], [-273.44, -724.96], [-274.65, -723.45], [-272.7, -723.25], [-271.78, -720.19], [-277.11, -721.43], [-278.03, -724.38]],
+    ceiling: 483.2, border: 0.8, dir: [0.12, -0.993],
+    text: [['FLON', -277.0, -708.15, 2.1, 1.47, 1], ['INTERFACE', -274.8, -721.75, 2.25, 1.62, 1], ['DES TRANSPORTS PUBLICS', -273.45, -725.6, 0.66, 0.583, 0]],
+  };
+  // The net of small discs over the east end of the Voie du Chariot, 7.3 m over the street (photos of 2020 and 2023, laser 2025;
+  // report 147): o = its middle, u = along the street, s/t = from … to along and across, y = height
+  out.interface.discs = { o: [-318, -741.9], u: [0.963, 0.27], s: [-10.5, 7.5], t: [0.9, 5.5], y: 486.8 };
   // the TL agency pavilion (footprint 919): glazed hall under a planted roof (Commons Agence_TL_Flon.jpg). Outline of the
   // roof as measured in SWISSIMAGE 2023 (the LOD2 body ends up to 4 m short of its west side), height of its west and east
   // edge in the laser points of 2025

@@ -5,13 +5,14 @@ import { QUAY_MODELS, QUAY_MATERIALS } from './quay-models.js';
 import { STREET_MODELS, STREET_MATERIALS } from './street-models.js';
 import { RING_MODELS, RING_MATERIALS } from './ring-models.js';
 import { SPORT_MODELS, SPORT_MATERIALS } from './sport-models.js';
+import { GATE_MODELS, GATE_MATERIALS } from './gate-models.js';
 import { BLOCKS, CLOCK } from './countdown.js';
 import { gratefulWoman, guillaumeTell, generalOnHorse as guisan, limb as bend } from './monuments.js';
 import { STATUES, STATUE_MATERIALS } from './statues.js';
 
 /** Materials added to geometry.js M: [hex, roughness, metalness, layer, emissive] */
 export const PARK_MATERIALS = {
-  ...QUAY_MATERIALS, ...STREET_MATERIALS, ...RING_MATERIALS, ...SPORT_MATERIALS, ...STATUE_MATERIALS,
+  ...QUAY_MATERIALS, ...STREET_MATERIALS, ...RING_MATERIALS, ...SPORT_MATERIALS, ...GATE_MATERIALS, ...STATUE_MATERIALS,
   patina: ['#5f7d70', 0.6, 0.35], bronzeD: ['#3f3a30', 0.42, 0.6], ironD: ['#26282a', 0.5, 0.5], croco: ['#2b5a47', 0.38, 0.1],
   steelB: ['#b9bfc2', 0.28, 0.9], marble: ['#cfc8b8', 0.7, 0, 2], sandstone: ['#a89c84', 0.85, 0, 2], jura: ['#dcc698', 0.82, 0], juraD: ['#d3b480', 0.82, 0], larch: ['#fff0d2', 0.7, 0, 1], paleWood: ['#d6c8b0', 0.78, 0],
   pRed: ['#b5302a', 0.45, 0], pYellow: ['#e3b326', 0.45, 0], pBlue: ['#2f6da8', 0.45, 0], pGreen: ['#4c8a4a', 0.45, 0], pPink: ['#c9698f', 0.45, 0],
@@ -413,5 +414,5 @@ function flagMast(k) {
 function stele(k) { foot(k, 'stoneD', 1.05, 0.5, 0.1); block(k, 'marble', 0.85, 1.55, 0.26, 0.08, 0, 0, 0.04); k.box('bronzeD', 0.5, 0.55, 0.012, 0, 1.0, -0.135); }
 function stoneBall(k) { k.ball('stoneD', 0.425, 0, 0.4, 0, 20); }
 
-export const PARK_MODELS = { ...STATUES, ...QUAY_MODELS, ...STREET_MODELS, ...RING_MODELS, ...SPORT_MODELS, chessBoard, chessSet, pingPong, picnicTable, boulesFrame, seatWall, woodSeat, meetingZone, dryBasin, cornerSeat, yardGate, yardWall, roundSeat, corolla, swing, nestSwing, playTower, climbNet, slide, springRider, seesaw, roundabout, playHouse, beams, sandpit,
+export const PARK_MODELS = { ...STATUES, ...QUAY_MODELS, ...STREET_MODELS, ...RING_MODELS, ...SPORT_MODELS, ...GATE_MODELS, chessBoard, chessSet, pingPong, picnicTable, boulesFrame, seatWall, woodSeat, meetingZone, dryBasin, cornerSeat, yardGate, yardWall, roundSeat, corolla, swing, nestSwing, playTower, climbNet, slide, springRider, seesaw, roundabout, playHouse, beams, sandpit,
   hillSlide, maypole, parallelBars, highBar, wallBars, infoBoard, binoculars, bookBooth, flowerClock, generalOnHorse, archerAndSon: guillaumeTell,   gratefulWoman, voluptuousWoman, totemPole, heavyTorso, parkLamp,   mosaicSnake, greenEngine, wireRock, steelStar, windArc, countdownClock, discMast, bronzeWing, bronzeColumn, flameBowl, flagMast, stele, stoneBall };

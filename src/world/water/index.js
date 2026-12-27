@@ -18,6 +18,7 @@
 // (quays.js, 1 draw call). Total: ≤ 3 draw calls.
 import { loadWaterMask, WATER_EDGE, RING_EDGE, OPEN_SD } from './mask.js';
 import { createQuayWalls } from './quays.js';
+import { SHORE_FILE, quayEdges } from '../shore/layout.js';
 import { createReflection } from './reflection.js';
 import { RIPPLE_SIZE, buildRipples, seaState } from './ripples.js';
 import { WATER_PARS, WATER_MAIN, WATER_COLOR, WATER_ROUGHNESS, WATER_LIGHT } from './shader.js';
@@ -165,7 +166,8 @@ export default {
     let quays = null;
     if (mask.meta.quays) {
       try {
-        quays = createQuayWalls(THREE, await ctx.assets.loadBinary(`water/${mask.meta.quays.file}`), { lake, heightfield: ctx.heightfield });
+        const [file, shore] = await Promise.all([ctx.assets.loadBinary(`water/${mask.meta.quays.file}`), ctx.assets.loadJSON(SHORE_FILE).catch(() => null)]);
+        quays = createQuayWalls(THREE, file, { lake, heightfield: ctx.heightfield, measured: mask.meta.quays.measured, edges: shore ? quayEdges(shore) : [] });
         quays.loadStone(ctx);
         quays.mesh.receiveShadow = !!ctx.quality?.shadows;
         quays.mesh.name = 'water:quays';

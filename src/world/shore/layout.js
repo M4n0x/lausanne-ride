@@ -31,7 +31,7 @@ export function deckFrame(d, lake) {
 
 /** Points of a shore's edge line: { x, z, y (absolute), nx, nz } with n towards the lake (right of the walk). */
 export function edgePoints(s, lake) {
-  const q = s.line, n = q.length / 3, out = [];
+  const q = s.step ? quads(s.line, 3, s.step).flat() : s.line, n = q.length / 3, out = [];   // (`step`: the line is written with its corners only)
   for (let i = 0; i < n; i++) {
     const a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1);
     const tx = q[b * 3] - q[a * 3], tz = q[b * 3 + 1] - q[a * 3 + 1], l = Math.hypot(tx, tz) || 1;
@@ -73,12 +73,64 @@ export function quayCuts(data) {
     if (!l || Math.hypot(P[0].x - l.x, P[0].z - l.z) > 4) out.push((run = []));
     for (const p of P) run.push({ x: p.x, z: p.z, y: p.y, foot: s.kind === 'wall' ? data.lake - DEEP : p.y - BANK });
   }
-  return out.map((R) => ({
-    id: 'shore:parapet', kind: 'drop', side: 1, open: null, pts: R.map(({ x, z, y, foot }, i) => {
-      const a = R[Math.max(0, i - 1)], b = R[Math.min(R.length - 1, i + 1)], l = Math.hypot(b.x - a.x, b.z - a.z) || 1;
-      return { x, z, yb: foot - 0.4, yt: y + 1, nx: -(b.z - a.z) / l, nz: (b.x - a.x) / l, back: 3.3 };
-    }),
+  return [...out.map((R) => cutLine('shore:parapet', R)), ...edgeCuts(data)];
+}
+/** A line the ground is cut along, the lake on the right: [{ x, z, y: the ground behind it, foot: before it }] (absolute). */
+const cutLine = (id, R) => ({
+  id, kind: 'drop', side: 1, open: null, pts: R.map(({ x, z, y, foot }, i) => {
+    const a = R[Math.max(0, i - 1)], b = R[Math.min(R.length - 1, i + 1)], l = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+    return { x, z, yb: foot - 0.4, yt: y + 1, nx: -(b.z - a.z) / l, nz: (b.x - a.x) / l, back: 3.3 };
+  }),
+});
+
+export const EDGE_LIP = 0.005, SLAB_UP = 0.005;   // m: edge stones and the walks of the moles over the measured paving; the ground is laid 2 cm under it (6 cm under a walk: pipeline/shore/shore.py)
+/** The measured edges of the harbours, quays and moles alike (w19): [{ id, stone (width), up (over the paving), pts: [{ x, z, y, foot (absolute), nx, nz, bend }] }],
+ *  the land on the right; (nx, nz) points inland, `bend`: as much longer is the way along it to a line beside this one (mitre). */
+export function quayEdges(data) {
+  return [...(data.quays ?? []), ...(data.moles ?? [])].map((q) => ({
+    id: q.id, stone: q.stone, up: q.up ?? 0, pts: mitred(quads(q.line).map(([x, z, y, foot]) => ({ x, z, y: data.lake + y, foot: data.lake + foot }))),
   }));
+}
+const rows = (flat, n) => Array.from({ length: flat.length / n }, (_, i) => flat.slice(i * n, i * n + n));
+/** The points of a line, n numbers each (x, z, ...), with more of them on the straight: one at least every `step` m. */
+function quads(flat, n = 4, step = 4) {
+  const P = rows(flat, n), out = P.slice(0, 1);
+  for (let i = 0; i + 1 < P.length; i++) { const a = P[i], b = P[i + 1], m = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / step - 1e-6)); for (let k = 1; k <= m; k++) out.push(a.map((v, j) => v + ((b[j] - v) * k) / m)); }
+  return out;
+}
+function mitred(P) {
+  const n = P.slice(1).map((b, i) => { const a = P[i], l = Math.hypot(b.x - a.x, b.z - a.z) || 1; return [-(b.z - a.z) / l, (b.x - a.x) / l]; });
+  return P.map((p, i) => {
+    const a = n[Math.max(0, i - 1)], b = n[Math.min(n.length - 1, i)], l = Math.hypot(a[0] + b[0], a[1] + b[1]) || 1, nx = (a[0] + b[0]) / l, nz = (a[1] + b[1]) / l;
+    return { ...p, nx, nz, bend: 1 / Math.max(0.45, nx * b[0] + nz * b[1]) };
+  });
+}
+/** The moles (w19): { id, wall (thickness), high (over the walk), back: the low wall's outer face from the head to the land [{ x, z, top, floor (paving inside it), nx, nz (inland), bend }], walk: outline of the
+ *  concrete walk [{ x, z, y }] }. The harbour side is in quayEdges(). */
+export const moles = (data) => (data.moles ?? []).map((m) => {
+  const back = mitred(quads(m.back, 3).map(([x, z, y]) => ({ x, z, top: data.lake + y }))), n = m.back.length / 3, end = m.rest ? m.back.slice((n - m.rest) * 3) : null;
+  let rest = false;                                         // from there on the wall is a kerb beside open paving at `level`
+  for (const p of back) { rest ||= !!end && Math.hypot(p.x - end[0], p.z - end[1]) < 0.01; p.floor = rest ? data.lake + m.level : p.top - m.high; }
+  return { id: m.id, wall: m.wall, high: m.high, lamps: m.lamps ?? [], back, walk: rows(m.walk, 3).map(([x, z, y]) => ({ x, z, y: data.lake + y })) };
+});
+/** Is (x, z) in the outline [{ x, z }]? */
+export function within(P, x, z) {
+  let on = false;
+  for (let i = 0, j = P.length - 1; i < P.length; j = i++) if ((P[i].z > z) !== (P[j].z > z) && x < ((P[j].x - P[i].x) * (z - P[i].z)) / (P[j].z - P[i].z) + P[i].x) on = !on;
+  return on;
+}
+
+const BESIDE = 0.35;             // m: the stones along a mole lie on a bank this far under its walk
+/** The ground is cut along those edges and all round the moles, so the paving ends right at the stone and nothing of it looks out. */
+function edgeCuts(data) {
+  const E = quayEdges(data), M = moles(data), out = [];
+  for (const e of E) {
+    const m = M.find((q) => q.id === e.id), P = e.pts.map(({ x, z, y, foot }) => ({ x, z, y: y - e.up, foot }));
+    if (m) for (const { x, z, floor } of m.back) if (Math.hypot(x - P.at(-1).x, z - P.at(-1).z) > 0.1) P.push({ x, z, y: floor, foot: floor - BESIDE });
+    const first = P[0], joins = out.find((q) => Math.hypot(q.at(-1).x - first.x, q.at(-1).z - first.z) < 0.3);
+    if (joins) joins.push(...P.slice(1)); else out.push(P);
+  }
+  return out.map((P) => cutLine('shore:quay', [...P].reverse()));
 }
 
 /** The flush coping along the paving's edge: per point the height, over whatever ground lies under the slab. */
@@ -109,20 +161,20 @@ export function stones(data, ground) {
   const out = [], frames = data.decks.map((d) => deckFrame(d, data.lake)), runs = parapets(data);
   data.shores.forEach((s, k) => {
     if (s.kind !== 'riprap') return;
-    const P = edgePoints(s, data.lake);
+    const P = edgePoints(s, data.lake), step = s.gap ?? 1, big = step > 1 ? 1.34 : 1;   // `gap`: the blocks of the moles are larger and lie wider apart (photo of 2023), none deep under water
     let along = 0;
     for (let i = 0; i + 1 < P.length; i++) {
       const a = P[i], b = P[i + 1], L = Math.hypot(b.x - a.x, b.z - a.z);
-      for (; along < L; along += 0.82) {
+      for (; along < L; along += 0.82 * step) {
         const t = along / L, x0 = a.x + (b.x - a.x) * t, z0 = a.z + (b.z - a.z) * t, nx = a.nx + (b.nx - a.nx) * t, nz = a.nz + (b.nz - a.nz) * t;
         const from = s.both ? -s.w / 2 : 0.45, to = s.both ? s.w / 2 : s.w + 0.5;
-        for (let d = from, j = 0; d <= to; d += 0.86, j++) {
+        for (let d = from, j = 0; d <= to; d += 0.86 * step, j++) {
           const e = hash(x0, z0, j + k), f = hash(z0, x0, j + 9), x = x0 + nx * (d + (e - 0.5) * 0.5) - nz * (f - 0.5) * 0.7, z = z0 + nz * (d + (e - 0.5) * 0.5) + nx * (f - 0.5) * 0.7;
           const g = ground(x, z);
-          if (!(g > data.lake - 0.95) || frames.some((q) => q.has(x, z, 0.3)) || onWalk(data.ways ?? [], x, z)) continue;
+          if (!(g > data.lake - (s.gap ? 0.75 : 0.95)) || frames.some((q) => q.has(x, z, 0.3)) || onWalk(data.ways ?? [], x, z)) continue;
           const wall = atParapet(runs, x, z, 3);
           if (wall && wall.v < 0.2) continue;      // behind a parapet: on the paving of a lookout
-          const r = 0.42 + 0.34 * hash(x, z, 3) * hash(z, x, 5) + (d > to * 0.6 ? 0.12 : 0);
+          const r = (0.42 + 0.34 * hash(x, z, 3) * hash(z, x, 5) + (d > to * 0.6 ? 0.12 : 0)) * big;
           // the first row stays under the coping, the others lie on the bank a third deep
           let y = g + r * 0.22;
           if (!s.both && d < 0.9) y = Math.min(y, a.y - r * 0.55);

@@ -29,6 +29,9 @@ const NONE = JSON.parse(fs.readFileSync(new URL('./guards.json', import.meta.url
 const JOIN = 3, REACH_ON = 1.3, HEIGHT = 1.0, SPAN = 1.8, LEAST = 1.5, BACK = [0.25, 0.15, 0.35, 0.5, 0.08], DOCK = 1.7, MIDDLE = 0.62, BESIDE = 0.5;
 
 const W = await loadWorld(), hf = W.heightfield, walls = wallsNow();
+const { offFronts } = await import('./fronts.mjs');
+const offFences = offFronts(props.fences, W), offWalls = offFronts(props.walls, W, 0.5);          // (the level ground beside them needs no railing, so W may keep them)
+props.fences = offFences.fences; props.walls = offWalls.fences;
 const found = openEdges(W, { walls });
 const out = [], WHY = process.env.WHY ? [] : null;
 
@@ -219,6 +222,7 @@ props.stats = { ...props.stats, guards: out.length, guards_m: Math.round(m) };
 fs.writeFileSync(FILE, process.argv.includes('--dry') ? text : JSON.stringify(props));
 console.log(`${out.length} railings, ${m.toFixed(0)} m, for ${found.openM.toFixed(0)} m of open edge; ${dropped} too short`);
 if (WHY) fs.writeFileSync(process.env.WHY, JSON.stringify(WHY));
+if (offFences.m + offWalls.m) console.log(`${offFences.m.toFixed(0)} m of fences and ${offWalls.m.toFixed(0)} m of garden walls ran along a house front: taken out (fronts.mjs)`);
 if (up.raised) console.log(`${up.raised.toFixed(0)} m of mapped railings went from the foot of their wall to its top, ${up.gone.toFixed(0)} m went where the top had one`);
 
 /**

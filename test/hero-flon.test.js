@@ -148,9 +148,9 @@ test('colliders: dock and MAD stair outside the footprints, clear of the passage
 
 test('camera ceilings: under the MAD canopy and the twins glass roof, null in the open', () => {
   const ceil = makeCeiling(built.ceilings);
-  assert.equal(built.ceilings.length, 3);
+  assert.equal(built.ceilings.length, 4);
   for (const c of built.ceilings) {
-    const cx = c.poly.reduce((s, p) => s + p[0], 0) / 4, cz = c.poly.reduce((s, p) => s + p[1], 0) / 4;
+    const cx = c.poly.reduce((s, p) => s + p[0], 0) / c.poly.length, cz = c.poly.reduce((s, p) => s + p[1], 0) / c.poly.length;
     const y = ceil(cx, cz);
     assert.ok(y !== null && y > G + 3.5 && y < G + 13, `ceiling ${y}`);
   }
@@ -199,7 +199,7 @@ test('Tour Bel-Air: partial hiding of block 742, footprint fidelity, height, bui
 
 test('Interface Flon (901, within its footprint)', () => {
   // Interface Flon walls stay within 0.35 m of footprint 901 (both parts) and the TL pavilion (919), 3–15 m up
-  const rings = [...data.interface.blocks.map((b) => b.ring), data.interface.tower.ring, data.interface.pavilion.ring];
+  const rings = [...data.interface.blocks.map((b) => b.ring), data.interface.roof.ring, data.interface.tower.ring, data.interface.pavilion.ring];
   let n = 0;
   for (const p of Object.values(built.far.parts)) for (let i = 0; i < p.pos.length; i += 3) {
     const x = p.pos[i], y = p.pos[i + 1] - G, z = p.pos[i + 2];
@@ -208,6 +208,32 @@ test('Interface Flon (901, within its footprint)', () => {
     assert.ok(rings.some((r) => inside(r, x, z) || distToRing(r, x, z) <= 0.35), `Interface vertex (${x.toFixed(1)}, ${z.toFixed(1)})`);
   }
   assert.ok(n > 20);
+});
+
+test('Interface Flon: one roof over the station, the way through runs under it (report 146)', () => {
+  const { roof, blocks, tower } = data.interface;
+  // heights of the faces over a spot that look up (1) or down (-1)
+  const faces = (kit, x, z, look) => Object.values(kit.parts).flatMap((p) => {
+    const out = [];
+    for (let i = 0; i < p.pos.length; i += 9) {
+      const [a, b, c] = [0, 3, 6].map((k) => [p.pos[i + k], p.pos[i + k + 1], p.pos[i + k + 2]]);
+      const u0 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v0 = [c[0] - a[0], c[1] - a[1], c[2] - a[2]], m = [u0[1] * v0[2] - u0[2] * v0[1], u0[2] * v0[0] - u0[0] * v0[2], u0[0] * v0[1] - u0[1] * v0[0]];
+      if (m[1] * look < 0.9 * Math.hypot(...m)) continue;
+      const s = (q, r) => (r[0] - q[0]) * (z - q[2]) - (r[2] - q[2]) * (x - q[0]), u = s(a, b), v = s(b, c), w = s(c, a);
+      if ((u >= 0 && v >= 0 && w >= 0) || (u <= 0 && v <= 0 && w <= 0)) out.push((a[1] + b[1] + c[1]) / 3);
+    }
+    return out;
+  });
+  const top = blocks[0].top; let n = 0;
+  for (let x = -280; x < -270; x += 0.7) for (let z = -740; z < -706; z += 0.7) {
+    if (!inside(roof.ring, x, z) || distToRing(roof.ring, x, z) < 0.3 || inside(tower.ring, x, z)) continue;
+    n++;
+    for (const k of [built.near, built.far]) assert.ok(faces(k, x, z, 1).some((y) => Math.abs(y - top) < 0.15), `a hole in the roof at (${x.toFixed(1)}, ${z.toFixed(1)})`);
+    if (inside(roof.passage, x, z)) for (const k of [built.near, built.far]) assert.ok(faces(k, x, z, -1).some((y) => Math.abs(y - roof.ceiling) < 0.01), `no ceiling over the way through at (${x.toFixed(1)}, ${z.toFixed(1)})`);
+  }
+  assert.ok(n > 200);
+  // high enough to ride through
+  assert.ok(roof.ceiling - G > 2.8 || roof.ceiling > 482.5);
 });
 
 test('Pont Chauderon: lattice lifts within footprints 784/786, four end pylons on the parapet line with colliders', () => {

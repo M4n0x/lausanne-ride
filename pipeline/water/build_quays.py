@@ -6,6 +6,7 @@ midpoint between the last land and first lake vertex). A shoreline segment becom
   - it's urban: within 25 m of an OSM highway / building / pier, or inside a marina, and
   - the survey shows no even bank there (banks(), w19), and
   - it's not a beach, breakwater (riprap) or slipway, nor stones, gravel or a ramp in pipeline/shore/traced.json (w19), nor the bank of a channel (build_mask.py): walls stand there.
+The harbours between x -1249 and -400 have measured edges instead (w19: `quays` and `moles` in pipeline/shore/traced.json): they end the file.
 Run after build_mask.py:  .venv/bin/python -I pipeline/water/build_quays.py
 
 Output public/data/water/quays.bin.gz: int16 LE records [x0, z0, x1, z1, top] per segment;
@@ -24,7 +25,7 @@ from shapely.strtree import STRtree
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 OUT = os.path.join(ROOT, 'public/data/water')
 sys.path.insert(0, os.path.join(ROOT, 'pipeline', 'shore'))
-from shore import no_quay  # noqa: E402
+from shore import edge_segments, no_quay  # noqa: E402
 OE, ON = 2538250, 1151750
 TO = Transformer.from_crs(4326, 2056, always_xy=True)
 URBAN_DIST = 25.0
@@ -210,13 +211,20 @@ def main():
     print('quay segments', int(keep.sum()), 'length m', float(ln[keep].sum()))
     rec = np.stack([np.round(w[:, 0] / 0.05), np.round(w[:, 1] / 0.05), np.round(w[:, 2] / 0.05), np.round(w[:, 3] / 0.05),
                     np.round(np.clip(wt, 0.45, 6.0) * 100)], 1).astype('<i2')
+    # (w19) the measured edges of the harbours come last: drawn and ridden on from shore.json, the steps of the ground read them here
+    seg = np.array(edge_segments())
+    own = np.c_[np.round(seg[:, :4] / 0.05), np.round(seg[:, 4] * 100)].astype('<i2')
+    own = own[(own[:, 0] != own[:, 2]) | (own[:, 1] != own[:, 3])]
+    rec = np.concatenate([rec, own])
+    print('measured edges', len(own), 'pieces,', round(float(np.hypot(seg[:, 2] - seg[:, 0], seg[:, 3] - seg[:, 1]).sum())), 'm')
     gz = gzip.compress(rec.tobytes(), 9, mtime=0)
     open(os.path.join(OUT, 'quays.bin.gz'), 'wb').write(gz)
 
     # "near a quay" raster for the shader (8 m, blurred)
     ucols = int(np.ceil(meta['cols'] * res / URBAN_RES)); urows = int(np.ceil(meta['rows'] * res / URBAN_RES))
     u = np.zeros((urows, ucols), np.float32)
-    ii = ((mx[keep] - x0) / URBAN_RES).astype(int).clip(0, ucols - 1); jj = ((mz[keep] - z0) / URBAN_RES).astype(int).clip(0, urows - 1)
+    ux, uz = np.r_[mx[keep], (seg[:, 0] + seg[:, 2]) / 2], np.r_[mz[keep], (seg[:, 1] + seg[:, 3]) / 2]
+    ii = ((ux - x0) / URBAN_RES).astype(int).clip(0, ucols - 1); jj = ((uz - z0) / URBAN_RES).astype(int).clip(0, urows - 1)
     u[jj, ii] = 1
     u = ndimage.maximum_filter(u, 3)
     u = ndimage.gaussian_filter(u, 1.0)
@@ -225,7 +233,7 @@ def main():
     ugz = gzip.compress(ub.tobytes(), 9, mtime=0)
     open(os.path.join(OUT, 'urban.bin.gz'), 'wb').write(ugz)
 
-    meta['quays'] = {'file': 'quays.bin.gz', 'count': int(keep.sum()), 'format': 'int16 [x0,z0,x1,z1 (0.05 m), top above lake (cm)], land on the right'}
+    meta['quays'] = {'file': 'quays.bin.gz', 'count': len(rec), 'measured': len(own), 'format': 'int16 [x0,z0,x1,z1 (0.05 m), top above lake (cm)], land on the right; the last `measured` are the edges of pipeline/shore/traced.json'}
     meta['urban'] = {'file': 'urban.bin.gz', 'cols': ucols, 'rows': urows, 'res': URBAN_RES, 'x0': x0, 'z0': z0}
     json.dump(meta, open(os.path.join(OUT, 'meta.json'), 'w'), indent=1)
     print(f'quays.bin.gz {len(gz)} B, urban.bin.gz {len(ugz)} B ({ucols}x{urows})')

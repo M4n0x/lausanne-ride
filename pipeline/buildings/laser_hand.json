@@ -10,6 +10,8 @@
   {"b": 1429, "at": [-473.1, -257.5], "why": "roof and block of the old platform 5, down to the ledge of the retaining wall (447.6 and 443.4 m in the laser of 2025); only its western end stands (pipeline/walls/simplon.json has the walls)", "ring": [[-532.5, -295.0], [-532.5, -262.0], [-360, -205], [-355, -240], [-430, -262]]}
  ],
  "not_new": [
+  [-593, 827, "a tent under the flags, on the day of the flight only"],
+  [-607, 892, "the large red parasol of a summer stand"],
   [619, 753, "the winter dome over a tennis court: open in summer"],
   [-458, 780, "parasols and awnings of a restaurant terrace"],
   [-505, -334, "platform roof drawn by the station's own layer"],

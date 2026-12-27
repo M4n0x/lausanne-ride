@@ -12,7 +12,9 @@
 //               h?: 1 (w19: drawn by a hero model, with its colliders: here only for the cut in the ground),
 //               u?: 1 (w17: the abutment under a bridge's end: the street behind it lies FLUSH m over its top),
 //               o?: 1 (w19: something passes below its foot: it ends in the air there; every other wall reaches down to the ground; 2: a room lies behind, no face of the ground under it),
-//               x?: [m, m] (w19: this much of the wall's start and end is not cut into the ground: a way leads past there) }] }
+//               x?: [m, m] (w19: this much of the wall's start and end is not cut into the ground: a way leads past there),
+//               a?: m (w20, portal and barrel: the opening ends in a round vault: this much of its height lies between the spring line and the crown),
+//               f?: 1 (w20, portal: its front is drawn by src/world/roads/arched.js; solid and cut into the ground as any other) }] }
 //   k: 'barrel' (w12): a tunnel drawn mouth to mouth; p = [x, z, floor, ceiling, ...], open = [width, height],
 //   dig = [the pieces (point numbers) the ground reaches into: the ground shader discards it there], into = the barrel it
 //   joins at its last point (a slip road: junction.js).
@@ -36,6 +38,12 @@ export function unpackWalls(json) {
 }
 /** Wall body thickness (m) and coping height (m). */
 export const THICK = 0.5, COPING = 0.12;
+/** (w20) A round vault over an opening 2h wide, `rise` from its spring line to the crown: [[l, m below the crown], …] from side to side, a step of
+ *  about `step` m. */
+export function vaulted(h, rise, step = 0.9) {
+  const R = (h * h + rise * rise) / (2 * rise), end = rise > R ? Math.PI - Math.asin(h / R) : Math.asin(Math.min(1, h / R)), n = Math.max(6, Math.ceil((2 * end * R) / step));
+  return Array.from({ length: n + 1 }, (_, i) => { const a = -end + (2 * end * i) / n; return i === 0 ? [-h, rise] : i === n ? [h, rise] : [R * Math.sin(a), R - R * Math.cos(a)]; });
+}
 /** How far the street runs over the top of an abutment (m; pipeline/walls/build.py). */
 export const FLUSH = 0.12;
 
@@ -81,7 +89,7 @@ export function parseWalls(json) {
       pts[k].nx = (-dz / L) * w.s; pts[k].nz = (dx / L) * w.s; // right of the direction × side
     }
     const mat = w.g ? 1 : w.m ?? (w.k === 'portal' ? 1 : 0);
-    out.push({ no: w.g ? -1 : numberOf(w), id: w.id ?? null, kind: w.k, side: w.s, pts, open: w.open || null, mat, depth: w.d || 0, y0: w.y0 ?? null, thru: !!w.thru, hero: !!w.h, railed: !!w.par, rail: w.r ?? 0, into: w.into ?? null, guard: !!w.nt, hidden: !!w.g, flush: !!w.u, spans: !!w.o, room: w.o === 2, ease: w.x ?? null });
+    out.push({ no: w.g ? -1 : numberOf(w), tone: w.c ?? null, id: w.id ?? null, kind: w.k, side: w.s, pts, open: w.open || null, mat, depth: w.d || 0, y0: w.y0 ?? null, thru: !!w.thru, hero: !!w.h, railed: !!w.par, rail: w.r ?? 0, into: w.into ?? null, guard: !!w.nt, hidden: !!w.g, flush: !!w.u, spans: !!w.o, room: w.o === 2, ease: w.x ?? null, arch: w.a ?? 0, face: !!w.f });
   }
   return out;
 }

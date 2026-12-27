@@ -43,6 +43,7 @@ REPORT = os.path.join(ROOT, 'reports', 'traffic')
 ROUTES = os.path.join(HERE, 'trolleybus_routes.json')
 
 CONTACT_H = 5.75     # contact wire above the road (m)
+OUTER_WIRE = 3.3     # m beside the middle of a round vault: no wire hangs further out (0.3 m beside the middle of its pair), all as high as the ceiling leaves room there
 ANCHOR_H = 7.1       # span wire anchor above the road
 POLE_EXTRA = 0.7     # pole top above the anchor
 # places where a house is open at the height of the anchor: [x, z, radius]; the wire goes to a pole there
@@ -125,6 +126,13 @@ def relax(pairs, spans, held, report):
     return [[move(p) for p in run] for run in pairs], [[move(p) for p in sp] for sp in spans]
 
 
+def ceiling(vault, c):
+    """Height of a round vault (half its width, height of its crown, rise) over the street, c m beside its middle."""
+    half, high, rise = vault
+    R = (half ** 2 + rise ** 2) / (2 * rise)
+    return high - R + math.sqrt(R * R - min(abs(c), half) ** 2)
+
+
 def main():
     osm = older.elements(json.load(open(RAW_OSM))['elements'])
     roads = json.load(open(os.path.join(ROOT, 'public', 'data', 'roads', 'roads.json')))
@@ -135,6 +143,7 @@ def main():
     # graded through-tunnels (roads tunnel_grades: Barre, Fraisse, Avenue d'Ouchy) carry their wires through
     ways = {w['id']: w for w in roads['ways'] if not (w.get('tunnel') and not w.get('ys')) and not w.get('indoor') and len(w['pts']) >= 4}
     # contact wire height in a tunnel: under the lower portal opening (walls.json.gz portals `open` [w, h])
+    vault, bores = {}, {}          # tunnels with a round vault (walls.json.gz `a`): half its width, height of the crown, rise; the middle of its two mouths
     tun_h = {274137051: 4.35}      # the stone arch of the Avenue d'Ouchy (pipeline/walls/ouchy.py): 4.4 to 4.9 m over the lanes (w19)
     mouth = [Polygon([ouchy.at(*q) for q in ouchy.OUTLINE]).buffer(MOUTH_FREE)]    # no pole stands in it, nor in front of a headwall (find 63)
     try:
@@ -144,6 +153,10 @@ def main():
                 mouth.append(LineString([wl['p'][:2], wl['p'][-4:-2]]).buffer(MOUTH_FREE))
             if wl.get('k') == 'portal' and wl.get('thru') and wl.get('id') in ways:
                 tun_h[wl['id']] = min(tun_h.get(wl['id'], CONTACT_H), wl['open'][1] - 0.4)
+                if wl.get('a'):
+                    vault[wl['id']] = v = (wl['open'][0] / 2, wl['open'][1], wl['a'])
+                    bores.setdefault(wl['id'], []).append([(wl['p'][0] + wl['p'][-4]) / 2, (wl['p'][1] + wl['p'][-3]) / 2])
+                    tun_h[wl['id']] = min(CONTACT_H, ceiling(v, OUTER_WIRE) - 0.4)
     except (OSError, KeyError, ValueError):
         pass
     for wid, w in ways.items():
@@ -383,6 +396,7 @@ def main():
             foot_lines.append(line.buffer(r))
             walk_lines.append(line)
     car_lines += [f[0].buffer(.3) for f in cross.fillets()]      # the asphalt at rounded corners (w19: 46 poles stood on it)
+    car_lines += [g.buffer(.3) for g in cross.ends(roads['ways'])]      # and where streets end (w20)
     keepout = car_lines + foot_lines
     for d in docks:
         keepout.append(Point(d['x'], d['z']).buffer(4))
@@ -506,7 +520,14 @@ def main():
         """m from the line to the middle of the lane a bus drives in, to the right of its direction (ux, uz) * sgn"""
         s, side = beside(wid, x, z, -uz * sgn, ux * sgn)            # side +1: it drives along the way
         own = way_lanes.get(wid, [[], []])[0 if side > 0 else 1]
-        return own[0] if own else max(0.0, float(section(wid).kerb(s, side)) - LANE_HALF)
+        off = own[0] if own else max(0.0, float(section(wid).kerb(s, side)) - LANE_HALF)
+        for a, b in (np.array(m) for m in bores.values() if len(m) == 2):         # in a vault and 2 m before its mouths: where there is height for it
+            d = (b - a) / math.dist(a, b); r = np.array([-uz, ux]) * sgn; q = np.array([x, z]) + r * off - a
+            if -2.0 < q @ d < math.dist(a, b) + 2.0 and abs(q @ [-d[1], d[0]]) < 8.0:
+                over = abs(q @ [-d[1], d[0]]) - (OUTER_WIRE - 0.3)
+                if over > 0:
+                    off += over if (q @ [-d[1], d[0]]) * (r @ [-d[1], d[0]]) < 0 else -over
+        return off
 
     # ------------------------------------------------------------------ pairs along each chain
     pairs = []
@@ -589,11 +610,11 @@ def main():
         def contact_h(st):
             i = int(np.clip(np.searchsorted(cum, st) - 1, 0, len(seglen) - 1))
             if tun[i]:
-                return tun_h[wids[i]], True
+                return tun_h[wids[i]], wids[i]
             for k in range(1, len(ch) - 1):   # at a portal: the tunnel side's height
                 if tun[k - 1] != tun[k] and abs(cum[k] - st) < 0.6:
-                    return tun_h[wids[k - 1] if tun[k - 1] else wids[k]], True
-            return CONTACT_H, False
+                    return tun_h[wids[k - 1] if tun[k - 1] else wids[k]], wids[k - 1] if tun[k - 1] else wids[k]
+            return CONTACT_H, None
         hcs = [contact_h(st) for st in stations]
         # per station: normal = bisector of the neighbouring chords (smooth on curves)
         sts = []
@@ -614,8 +635,14 @@ def main():
             hc, in_tun = hcs[k]
             if in_tun:
                 # in the barrel / at the portal: a short hanger from the ceiling over each pair, no span or pole
-                for c in sorted({sgn * lane_off(wids[i], x, z, ux, uz, sgn) for sgn in on}):
-                    arms.append([(x + nx * c, z + nz * c, ry + hc + 0.4), (x + nx * c, z + nz * c, ry + hc + 0.05)])
+                # (w20) under a vault up to its ceiling; where that is far over the wire, from a wire between its two walls, as in the Tunnel de la Barre
+                pairs_at, v = sorted({sgn * lane_off(wids[i], x, z, ux, uz, sgn) for sgn in on}), vault.get(in_tun)
+                high = v and ceiling(v, 0.0) > hc + 1.5
+                if high:
+                    spans.append([(x + nx * c, z + nz * c, ry + hc + 0.32 + (0.12 if abs(c) == v[0] else 0.0)) for c in [-v[0], *pairs_at, v[0]]])
+                for c in pairs_at:
+                    if not high:
+                        arms.append([(x + nx * c, z + nz * c, ry + (ceiling(v, c) if v else hc + 0.4)), (x + nx * c, z + nz * c, ry + hc + 0.05)])
                     held[node_key(x + nx * c, z + nz * c)] = (nx, nz, 0.0)
                 sup[k] = True
                 report['tunnel_hung'] += 1

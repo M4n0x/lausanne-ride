@@ -1,7 +1,7 @@
 // Tables, planters, hedges and posts of the known cafés and bars. Node-safe. The terraces are laid out clear of the lanes
 // by pipeline/signs/venues.mjs; the check here only keeps later road changes from closing a way.
 import { parseVenues, VENUES_FILE, SEAT_R, THING_SIZE, place } from './format.js';
-import { inVault } from '../roads/vault.js';
+import { inRoom } from '../roads/rooms.js';
 import { centrelines } from '../props/colliders.js';
 
 export async function registerColliders(world, { assets, heightfield }) {
@@ -11,7 +11,7 @@ export async function registerColliders(world, { assets, heightfield }) {
   try { roads = await assets.loadJSON('roads/roads.json'); } catch { /* full radii */ }
   const clear = centrelines(roads);
   const post = (x, z, r, h, key, at) => {
-    const own = inVault(x, z);                        // under the bridge: the street passes 9 m over it
+    const own = inRoom(x, z);                         // under a bridge: the street passes over it
     if (!own && clear(x, z) < r + 1.0) return;
     const y = at ?? heightfield.getHeight(x, z);
     world.addCircle(x, z, r, { yMin: y - 0.5, yMax: y + h, kind: 'prop', id: 'venue', own });
@@ -20,7 +20,7 @@ export async function registerColliders(world, { assets, heightfield }) {
   for (const s of v.seats) post(s.x, s.z, SEAT_R[s.kind], 1.0, 'tables', s.y);
   for (const p of [...v.planters, ...v.palms]) post(p.x, p.z, 0.42, 1.2, 'posts');
   for (const t of v.things) {
-    const [a, b, h] = THING_SIZE[t.kind], P = [[-a, -b], [a, -b], [a, b], [-a, b]].map(([u, f]) => place(t, u, f)), own = inVault(t.x, t.z);
+    const [a, b, h] = THING_SIZE[t.kind], P = [[-a, -b], [a, -b], [a, b], [-a, b]].map(([u, f]) => place(t, u, f)), own = inRoom(t.x, t.z);
     P.forEach((p, i) => world.addWall(...p, ...P[(i + 1) % 4], { yMin: t.y - 0.5, yMax: t.y + h, kind: 'prop', id: 'venue', own }));
     counts.posts++;
   }

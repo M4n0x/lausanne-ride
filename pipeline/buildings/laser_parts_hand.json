@@ -1,5 +1,6 @@
 {"about": "Decisions by hand about what laser_parts.py finds, each looked at on the photo of 2023: yes = build it although a rule says no, no = leave it out (x, z, why).",
  "yes": [
+  {"at": [857.4, -1123.3], "open": true, "why": "carport along the wall between the two car parks, open to the south (the photo shows the cars under it)"},
   {"at": [-548, -286], "kind": "Gebaeude Einzelhaus", "why": "western end of the old platform building, still standing in 2025, 6 m over the ground beside it (laser_hand.json, down)"},
   {"at": [127, 146], "open": true, "hung": true, "why": "glazed pergola behind a house"},
   {"at": [-295, -849], "open": true, "hung": true, "why": "canopy over the pavement along the front"},
@@ -39,5 +40,11 @@
   {"at": [1216, -217], "why": "a hedge and trees filed as a building"},
   {"at": [59, -1296], "why": "under the trees at the kerb: buses or vans"},
   {"at": [37, -583], "why": "parasols along the front"},
-  {"at": [-274.6, -647.2], "why": "house 973 under the viaduct has walls by hand (WALLS_BY_HAND)"}
+  {"at": [-274.6, -647.2], "why": "house 973 under the viaduct has walls by hand (WALLS_BY_HAND)"},
+  {"at": [-41.4, -633.5], "why": "a tent, a parasol or a stand of the day of the flight: not on the photo of 2023"},
+  {"at": [-556.7, 825.0], "why": "a tent, a parasol or a stand of the day of the flight: not on the photo of 2023"},
+  {"at": [-351.1, 829.5], "why": "a tent, a parasol or a stand of the day of the flight: not on the photo of 2023"},
+  {"at": [-1011.3, -1266.3], "why": "a tent, a parasol or a stand of the day of the flight: not on the photo of 2023"},
+  {"at": [-1014.8, 313.0], "why": "a tent, a parasol or a stand of the day of the flight: not on the photo of 2023"},
+  {"at": [-946.6, -1255.6], "why": "a tent, a parasol or a stand of the day of the flight: not on the photo of 2023"}
  ]}

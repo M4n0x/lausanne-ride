@@ -99,6 +99,7 @@ MIN_WIDTH = {'primary': 6.0, 'secondary': 6.0, 'tertiary': 5.0, 'unclassified': 
 # what lies there where the map names another stone (their tone: PATHS in pavements.py)
 SURFACES = {329819569: 'paving_stones', 329819570: 'paving_stones', 329819571: 'paving_stones', 329819572: 'paving_stones',      # to the four basins at the Rue du Bugnon (photo, w19)
             339247313: 'paving_stones', 1024238811: 'paving_stones',      # Olympic park, the terrace of the kiosk and the canal: small pale pavers, no setts (photo, w19)
+            614748454: 'asphalt',                                         # Place de la Madeleine: the way round the lawn, old asphalt with grit, no setts (photos of 2020, report 127)
             995955407: 'asphalt'}                                         # Plateforme 10, in front of the arcades: coarse asphalt, no cobbles (photos of 2019 to 2023, w20)
 # measured on the aerial photo, where one lane is squeezed between a wall and a sidewalk
 WIDTHS = {**LANES, 329819569: 1.1, 329819570: 1.1, 329819571: 1.1, 329819572: 1.1,   # the ways of rough slabs to the basins at the Rue du Bugnon (photo, w19)
@@ -200,11 +201,16 @@ def load_overture():
 # Mapped centre lines that run through an open underpass stair or along the face of a wall: (after which node, x, z) puts a point in, (node, None,
 # x, z) moves that node (nodes of this way only); (node, x, z, id) puts in the point `id` of another way, so that the two meet there. Position of stair and street: swissALTI3D 0.5 m, SWISSIMAGE (w15).
 RESHAPE = {
+    # reports 127 and 130: the level ends of two flights by hand (pipeline/stairs/by_hand.json); the way goes on from there over the ground
+    164244499: [(561177095, -6.69, -958.29)],
+    45269833: [(585125030, 137.52, -1142.02)],
     # Montbenon: the steps from the Avenue Jean-Jacques-Mercier up to the esplanade, mapped 10 m too far east and turned round (laser 2025, w19, report 119;
     # pipeline/stairs/by_hand.json). Their foot lies on the pavement below, a point more in its line
     560084448: [(5401239963, None, -502.95, -733.2), (5401239964, None, -500.9, -731.88), (5401239965, None, -498.3, -731.19), (5401239966, None, -495.7, -730.5), (5401239967, None, -495.65, -728.9),
                 (5401239968, None, -495.6, -727.3), (5401239969, None, -497.2, -727.25), (5401239970, None, -498.8, -727.2), (5401239971, None, -500.4, -727.15), (5401239962, None, -502.0, -727.1)],
     862069089: [(288883205, -311.7, -213.5)],      # Place des Saugettes: round the end of a bench
+    # Rue Centrale under the Grand-Pont: a pier stands in the strip between its two lanes (photo of 2023); the map's straight line led through the lane beside it (w20)
+    86072783: [(367379238, -186.11, -695.64), (367379238, -196.22, -689.17)],
     # Avenue des Jordils: the narrow lane between the two pale squares, mapped 1.6 m beside its middle (photo of 2023, w19)
     959889220: [(564447976, None, -471.1, 481.2), (564447976, -496.0, 498.0), (564447976, -486.4, 490.1)],
     # Rue du Bugnon, the four basins: round them between the basin and the stone seats in its corners, and straight through the middle of the hedges' openings (laser 2025, w19)
@@ -332,9 +338,10 @@ RESHAPE = {
     # garage ramps in that avenue's sidewalk, mapped half under it
     338130936: [(3451995594, None, 250.0, -531.1), (3451995596, None, 266.1, -533.4), (3451995594, 258.0, -532.25)],
     338130937: [(3451994492, None, 227.6, -529.7), (12307871726, None, 222.2, -529.75), (3451995593, None, 212.0, -530.0)],
-    # Avenue William-Fraisse, the covered sidewalk beside the tunnel: mapped 1 m off its lower mouth
-    # and the edge of the deck there, 3.2 m further in than mapped (laser, w19): the mouths of the street and of both sidewalks
-    1034154437: [(9527103203, None, -576.8, -311.4)], 1034154438: [(9527103203, None, -576.8, -311.4)],
+    # Avenue William-Fraisse: the edge of the deck at its lower mouth, 3.2 m further in than mapped (laser, w19): the mouths of the street and of both
+    # sidewalks. The western one runs in the tunnel beside the carriageway, not in a passage of its own (w20, report 137)
+    1034154437: [(9527103203, None, -575.46, -311.3), (9527103202, None, -547.78, -354.06)], 1034154438: [(9527103203, None, -575.46, -311.3)],
+    1421314418: [(9527103202, None, -547.78, -354.06)],
     24976122: [(271392336, None, -570.08, -307.9)], 28506685: [(271392336, None, -570.08, -307.9)],
     1034154456: [(9527106598, None, -566.4, -305.8)], 1264600388: [(9527106598, None, -566.4, -305.8)],
     # Parking Riponne, the ramp beside the church of Valentin: its roof starts 4 m before the mapped mouth
@@ -417,7 +424,7 @@ RESHAPE = {
     1264600416: [(13100595963, None, -430.0, -231.8), (561213755, None, -441.6, -235.2)], 1426391875: [(561213755, None, -441.6, -235.2)],
     1425301688: [(13100595963, None, -430.0, -231.8)],
     # ... Route Hélène-Monastier: along the foot of the wall under the Grand-Pont, 5.4 m wide, 2.3 m beside it: the asphalt climbed it in points
-    550906292: [(366997940, None, -268.2, -787.0), (366997940, -258.85, -773.15)], 128555676: [(366997940, None, -268.2, -787.0), (1420431819, None, -267.1, -779.05)],
+    550906292: [(366997940, None, -268.2, -787.0), (366997940, -258.85, -773.15), (366997955, -235.52, -742.28), (366997955, -247.77, -760.55)], 128555676: [(366997940, None, -268.2, -787.0), (1420431819, None, -267.1, -779.05)],
     # Rue Madeleine: where the way from the metro's lift joins it (OWN_LINKS)
     1425862165: [(13106617897, -70.1, -957.4)],
     # Bumps on ways (w19). Place de l'Europe: the stair on its two measured flights, the path from its last step on
@@ -490,12 +497,23 @@ RESHAPE = {
     # ...and its paths round the clipped yews, not through them (laser and photo, w19)
     339387281: [(567923242, None, -2.9, 725.0), (567923243, None, -2.0, 723.0), (567923244, None, -1.6, 721.3)],
     339247309: [(3464322821, None, 4.8, 698.4), (3464322821, 15.0, 701.6), (3464322821, 8.2, 699.55), (3464322817, None, 16.9, 702.7), (3464322809, None, 17.9, 704.3), (3464322798, None, 25.2, 707.6)],
+    # under the Grand-Pont through the middle of an arch, clear of the piers as measured (grandpont.js, w19, report 133); the street before the bar Les Arches beside its tables
+    1253965727: [(3461418956, None, -219.48, -723.17), (9812552798, None, -209.15, -730.21)],
+    1331979694: [(6708863871, None, -202.05, -693.56), (6708863871, -190.42, -701.36)],
+    # Place du Tunnel: the passage beside the Tunnel de la Barre begins at the wall as measured (vaults.py, w19), not 1.2 m behind it: a pit was dug there
+    126785734: [(1404552379, None, 120.9, -1254.85)], 303307897: [(1404552379, None, 120.9, -1254.85)],
+    # the Tunnel de la Barre is as long as its measured fronts (vaults.py): the streets before it end there, 0.35 m short of the stone, and not inside, where their last metre climbed the hill
+    23405137: [(253400024, None, 122.39, -1264.73), (253400025, None, 179.48, -1261.56)], 27336568: [(253400024, None, 122.39, -1264.73)], 544983837: [(253400025, None, 179.48, -1261.56)],
 }
 # Mapped as bridges, but on solid ground behind the abutment (w17): the sidewalk at the north end of the Pont Bessières
 ON_GROUND = {919950620,
              304691295,    # the path through the garden on the roof of the car park Mon-Repos: level with the lawn, no railings (laser 2025, w20)
              241870270,    # over a yard that is level with it (w20)
              1164427999}   # w19: the pavement of the Avenue d'Echallens over the Chemin des Clochetons: solid ground up to the wall's face (laser 2025)
+# Parc de Mon-Repos: the path behind the gate fills the room between its two walls (laser 2025, aerial photo; w20, report 139)
+RESHAPE[330256802] = [(3372114795, None, 545.31, -526.04), (3372114800, None, 558.3, -532.5), (3372114800, 573.0, -532.7), (3372114800, 566.0, -533.05),
+                      (1763035824, 624.0, -527.95), (1763035824, 612.0, -529.4), (1763035824, 600.0, -530.8), (1763035824, 588.0, -531.9)]
+RESHAPE[1329922322] = RESHAPE[330256800] = [(3372114795, None, 545.31, -526.04)]    # (they meet in the middle of the gate's opening)
 RESHAPE.update(parks_theatre.RESHAPE)
 # Mapped ways left out: from the loop at the foot of that wall to the delivery door in it (w15); on the roof of the hospital's
 # lower building, 5-10 m over the ground (w17: 592 m in the 2025 survey); inside its connecting wing over the yard; the lift in
@@ -534,7 +552,7 @@ COVERED = {i: LineString(np.reshape(q['p'], (-1, 2))) for q in json.load(open(os
 import ast  # noqa: E402
 _twice = [k.value for d in ast.walk(ast.parse(open(__file__).read())) if isinstance(d, ast.Dict) for n, k in enumerate(d.keys) if isinstance(k, ast.Constant) and k.value in {q.value for q in d.keys[:n] if isinstance(q, ast.Constant)}]
 assert not _twice, f'listed twice in one table, the first entry would be lost: {_twice}'      # (it was: 1355620603 and 916821925, w19)
-STAYS = {1024238811, 342363414, 411343384, 1368677924, 333166538, 1164427998, 63873752, 342145006, 435635576, 342973172, 706341384, 329827200, 1374864811, 333880803}      # (their points in RESHAPE are final: beside the end of a wall no later step knows its side)
+STAYS = {164244499, 45269833, 1024238811, 342363414, 411343384, 1368677924, 333166538, 1164427998, 63873752, 342145006, 435635576, 342973172, 706341384, 329827200, 1374864811, 333880803, 1331979694, 1253965727}      # (their points in RESHAPE are final: beside the end of a wall no later step knows its side)
 
 
 def reshape(ways):
@@ -1533,6 +1551,12 @@ FILL_STEP = 1.2      # m: see level_with
 CURATED_SQUARES['Terrasse du Valentin'] = ('slabs', [(-216.6, -1034.0), (-213.6, -1031.6), (-207.2, -1038.8), (-198.3, -1029.6), (-196.2, -1032.6), (-182.4, -1054.6),
                                                      (-188.0, -1055.5), (-192.9, -1051.3), (-194.5, -1052.6), (-197.6, -1048.9), (-206.3, -1056.2), (-211.4, -1050.2),
                                                      (-207.5, -1046.7), (-210.5, -1043.6)])
+# the way in before the gate of the Parc de Mon-Repos: setts across the pavement, and its square up to the walls (aerial photo 2023; w20, report 139)
+CURATED_SQUARES['Parc de Mon-Repos, before the gate'] = ('pavers', [(541.4, -527.9), (546.6, -524.7), (542.9, -518.6), (535.2, -523.0), (536.7, -526.1)])
+CURATED_SQUARES['Parc de Mon-Repos, pavement left of the gate'] = ('asphalt', [(541.4, -527.9), (537.7, -530.3), (536.7, -529.9), (534.8, -527.7), (533.6, -527.9), (524.1, -533.1), (521.6, -531.2), (531.0, -526.2), (535.2, -523.0), (536.7, -526.1)])
+CURATED_SQUARES['Parc de Mon-Repos, pavement right of the gate'] = ('asphalt', [(546.6, -524.7), (552.9, -521.3), (552.7, -519.6), (551.3, -517.3), (549.2, -514.7), (547.4, -515.8), (542.9, -518.6)])
+CURATED_SQUARES['Parc de Mon-Repos, square of the gate'] = ('pavers', [(537.9, -530.4), (541.6, -536.1), (543.5, -538.3), (548.3, -539.4), (551.6, -537.7), (555.6, -535.3), (558.0, -534.7), (558.1, -530.3), (556.6, -528.4),
+                                                                      (554.9, -525.6), (552.9, -521.6), (545.1, -525.9)])
 CURATED_SQUARES['Placette du Valentin'] = ('pavers', [(-220.5, -1037.6), (-213.1, -1031.6), (-204.1, -1023.2), (-203.4, -1020.7), (-206.9, -1019.1), (-213.4, -1020.0), (-220.6, -1021.6), (-225.3, -1023.0), (-227.6, -1029.6), (-224.1, -1033.3)])   # up to the shop front under it
 # the court before the Fnac, from the foot of the stairs of Bel-Air to the escalators: one floor from the glass front to the wall of the pavement
 CURATED_SQUARES['Cour de la Fnac'] = ('slabs', [(-353.1, -862.3), (-368.0, -867.6), (-368.9, -870.2), (-367.6, -873.5), (-366.9, -875.8), (-364.6, -879.1), (-356.0, -872.9), (-356.3, -869.3), (-352.5, -866.9)])
@@ -1545,6 +1569,7 @@ CURATED_SQUARES['Place Saint-François, north and east of the church'] = ('paver
     (-8.9, -638.0), (-8.9, -624.5), (0.8, -624.0), (0.8, -621.5), (-6.5, -621.2), (-6.4, -617.5), (-4.4, -612.0), (-0.5, -606.8), (-4.0, -601.4), (-27.0, -601.0), (-27.5, -613.0),
     (-72.0, -614.0), (-76.0, -612.0), (-80.0, -611.5), (-85.0, -612.5), (-91.0, -616.5), (-97.5, -613.2)])
 # asphalt under the long roof over the bicycles east of the roundabout (aerial photo of 2020; a building site since)
+CURATED_SQUARES['Rue du Petit-Chêne, crossing with the Chemin de Mornex'] = ('pavers', [(-308.5, -466.6), (-290.2, -473.0), (-290.4, -461.4), (-294.4, -461.9), (-296.6, -457.6), (-303.5, -458.2), (-309.0, -460.1)])     # setts from house to house, the asphalt of the Avenue Sainte-Luce and of the Chemin de Mornex begins behind them (photo of 2023, w19)
 CURATED_SQUARES['Place de la Gare, bicycles'] = ('asphalt', [(-263.9, -329.3), (-260.1, -330.9), (-252.7, -332.2), (-237.3, -329.8), (-239.8, -313.8), (-250.4, -314.6), (-259.1, -317.0), (-265.0, -322.0)])
 ON_ROOFS = ['Terrasse du Valentin', 'Rue Etraz 2, before the shops']   # squares on top of a building, or under its bays: paved over its footprint too
 STEEP_SQUARES = ['Escaliers du Marché']   # really paved on a slope: fit_areas.mjs drops other pieces above 25 degrees
@@ -1568,6 +1593,9 @@ ROWS = {130522931: 2.927}
 ROWS_HALF = 4.5
 # Place Grand-Saint-Jean: the mapped line is the seam (aerial photo): paving stones from there to the houses in the north, setts in the south
 SEAM = {83377767: 7.0}      # m to the left of the line
+# Place du Château: the mapped esplanade reaches up to 0.5 m past its parapet south of the great stair (chateau-cour-s in walls/corners.py) and came through the wall (report 130)
+BESIDE_CHATEAU = [(120.8, -1129.2), (121.75, -1131.85), (122.45, -1133.7), (123.23, -1135.55), (124.25, -1138.1), (126.0, -1137.6), (123.0, -1128.5)]
+NO_FILL = {614748454}   # Place de la Madeleine: gravel, lawn and a planted bank round it, no paving from wall to wall (cover/madeleine.json, report 127)
 LAID_IN = []   # [outline of the whole square, direction]: pieces that the garden cuts off it are laid the same way
 
 
@@ -1767,7 +1795,7 @@ def build_areas(ways, elements, hf, report):
     fills, filled, own = 0, [], []      # own: (area, direction)
     for w in ways:
         t = w['tags']
-        if w['hidden'] or w['bridge'] or w['area']:
+        if w['hidden'] or w['bridge'] or w['area'] or w['osm']['id'] in NO_FILL:
             continue
         cobbled = t.get('surface') in PAVED_STONE
         if not (w['kind'] == 'pedestrian' or (w['kind'] in ('living_street', 'footway', 'residential') and cobbled)):
@@ -1948,6 +1976,7 @@ def build_areas(ways, elements, hf, report):
         U = U.difference(unary_union([Polygon(open_wells.footprint(w, covered=False)) for w in open_wells.STAIRWELLS])).buffer(0)
         # none under the water of the basins (w19: it showed through from above)
         U = U.difference(unary_union(basins())).buffer(0)
+        U = U.difference(Polygon(BESIDE_CHATEAU)).buffer(0)
         # not through ground-standing buildings (QA w11 ouchy-03, flon-11: a pedestrian-area outline ran 8-12 m
         # into a school / the Ansermet block, the paint and the rider went through the wall)
         if solid_u is not None:
@@ -2083,6 +2112,7 @@ def write_areas(path, areas):
 
 
 # ----------------------------------------------------------------------------------------------
+UNDER_ARCH = {1034154437: 0.11, 1034154456: 0.11}   # m: pavements beside the street in one tunnel, over its asphalt (src/world/roads/arched.js draws them)
 MOUTH_RUN = 6.0   # m outside a tunnel mouth over which the draped road eases from the portal level to the ground
 
 
@@ -2131,8 +2161,8 @@ def tunnel_grades(ways, hf, report):
     for e in walls:
         if e.get('k') == 'barrel':
             P = np.array(e['p'], float).reshape(-1, 4)
-            # how far beside its axis a way may run: in a wide one a pavement does (w16, Fraisse)
-            reach = 2.2 if e['open'][0] < 10 else e['open'][0] / 2 - 1.0
+            # how far beside its axis a way may run: in a wide one the pavements along its walls do (w16, w20: Fraisse)
+            reach = 2.2 if e['open'][0] < 10 else e['open'][0] / 2 - 0.6
             tunnels.append((LineString(P[:, :2]), np.concatenate([[0.0], np.cumsum(np.hypot(*np.diff(P[:, :2], axis=0).T))]), P[:, 2], reach))
     mouths, done = [], []
     stairs = [w for w in ways if (w['kind'] == 'steps' or w['osm']['id'] in COVERED) and len(w['x']) > 1]
@@ -2149,6 +2179,8 @@ def tunnel_grades(ways, hf, report):
         if t is None:
             continue
         w['ys'] = [float(np.interp(t[0].project(Point(px, pz)), t[1], t[2])) for px, pz in zip(x, z)]
+        up = UNDER_ARCH.get(w['osm']['id'], 0.0)
+        w['ys'] = [y + up for y in w['ys']]
         w['grade'] = True
         w['indoor'] = False   # (a covered sidewalk one can ride through: Fraisse)
         for k, k2 in ((0, 1), (len(x) - 1, len(x) - 2)):
@@ -2163,6 +2195,8 @@ def tunnel_grades(ways, hf, report):
             ux, uz = ux / ul, uz / ul
             yB = float(hf.h(mx + ux * MOUTH_RUN, mz + uz * MOUTH_RUN))
             mouths.append([r2(mx), r2(mz), round(ux, 4), round(uz, 4), r2(half), r2(MOUTH_RUN), r2(y0), r2(yB)])
+            # (w20, Fraisse: a way that ends before the front lies there on the grade the street outside has, not on the floor drawn out level)
+            w['ys'][k] = up + y0 + (yB - y0) * min(1.0, max(0.0, (x[k] - mx) * ux + (z[k] - mz) * uz) / MOUTH_RUN)
         done.append({'id': w['osm']['id'], 'name': w['name'], 'y0': [r2(w['ys'][0]), r2(w['ys'][-1])], 'length': r1(np.hypot(np.diff(x), np.diff(z)).sum())})
     # a mouth that stays closed (w15): the street in front of it ends at its headwall just the same (Riponne car park: the
     # asphalt at the end of the entrance climbed the hill behind it and stood in the opening)
@@ -2399,6 +2433,8 @@ def main():
                 rec['bus'] = bus
         elif rec['id'] in ouchy.LANES:
             rec['lc'] = ouchy.LANES[rec['id']]
+        elif rec['tunnel'] and str(rec['id']) in lanes.fixed:
+            rec['lc'] = lanes.fixed[str(rec['id'])]
     lips = bridge_fix.end_lips(out_ways, decks, hf, MOTOR, report)
     report['deckLips'] = len(lips)
     sizes = {}
@@ -2419,6 +2455,7 @@ def main():
     ids = {str(w['osm']['id']) for w in ways}
     with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'yard_paths.json')) as f:         # (yard_paths.py)
         yards = {k: v for k, v in json.load(f).items() if k in ids}
+    yards.update({str(w['osm']['id']): [[0.0, math.ceil(10 * float(np.hypot(np.diff(w['x']), np.diff(w['z'])).sum())) / 10]] for w in ways if w['osm']['id'] in NO_FILL})     # (the ground round it is drawn piece by piece: its own asphalt lies there already)
     sizes['render.json'] = write_json(os.path.join(OUT, 'render.json'), {
         'version': 1, 'inSquare': report.get('inSquare', []), 'inSlabs': report.get('inSlabs', []),
         'inArea': sorted(set(report.get('inArea', []))), 'lift': [w['osm']['id'] for w in ways if w.get('lift')], 'trim': report.get('trim', {}),

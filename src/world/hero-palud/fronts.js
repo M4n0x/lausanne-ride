@@ -10,10 +10,13 @@ const IRON = rgb('#26282a');
 
 /** Rings (world, flat) of the strips that hide the walls of `runs`: from `inner` m behind the wall to `outer` before it. */
 export function strips(F, runs, inner = 0.75, outer = 0.4) {
-  return runs.map((r) => { const Q = edge(F, r), L = runLength(r); return [[0.02, -inner], [L - 0.02, -inner], [L - 0.02, outer], [0.02, outer]].flatMap(([u, c]) => { const p = Q(u, 0, c); return [p[0], p[2]]; }); });
+  const past = inner === DETAIL ? PAST : -0.02;
+  return runs.map((r) => { const Q = edge(F, r), L = runLength(r); return [[-past, -inner], [L + past, -inner], [L + past, outer], [-past, outer]].flatMap(([u, c]) => { const p = Q(u, 0, c); return [p[0], p[2]]; }); });
 }
-/** Depth of a strip that takes the doors, awnings and balconies of the survey (hide.js `details`): they are asked for 0.5 m behind themselves. */
-export const DETAIL = 0.9;
+/** Depth of a strip that takes the doors, awnings and balconies of the survey (hide.js `details`): they are asked for 0.5 m behind themselves. Such a strip runs PAST m
+ * over the ends of its wall: a balcony or door whose middle lies there still hangs over the new front, and where two walls meet at an angle no wedge stays open
+ * between their strips (report 141: the door of Rue Caroline 11 stood alone on the pavement). */
+export const DETAIL = 0.9, PAST = 0.7;
 /** Ring (world, flat) of a rectangle [u0, u1, c0, c1]. */
 export const rectRing = (F, [u0, u1, c0, c1]) => [[u0, c0], [u1, c0], [u1, c1], [u0, c1]].flatMap(([u, c]) => { const p = F(u, 0, c); return [p[0], p[2]]; });
 

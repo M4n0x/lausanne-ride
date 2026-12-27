@@ -1,11 +1,12 @@
 // Boats data build. Owner: boats agent.
 //   node pipeline/boats/osm.mjs                  → data-raw/boats/osm_harbour.json (OSM piers, breakwaters)
 //   .venv/bin/python pipeline/boats/detect.py    → data-raw/boats/detected.json (boats seen in SWISSIMAGE)
+//   .venv/bin/python pipeline/boats/berths.py    → pipeline/boats/berths.json (only with the 10 cm photo at hand)
 //   node pipeline/boats/build.mjs                → public/data/boats/boats.json
 //
 // Moored boats:
-//   - Port d'Ouchy, CGN basin, Vieux-Port, Bellerive: every boat detected in the 0.25 m orthophoto
-//     (position, heading, length, beam, cover colour), see detect.py.
+//   - Port d'Ouchy and the Jetée d'Osches: every berth measured on the 0.1 m photo (position, heading, length, beam, blue cover), see berths.py.
+//   - CGN basin, Bellerive and single boats: detected in the 0.25 m orthophoto, see detect.py.
 //   - Port de Vidy (outside the orthophoto): rows along the OSM pontoons A–F, both sides, 3.4 m pitch.
 // Steamer: the Belle Époque paddle steamer at the Ouchy landing stage, measured on the orthophoto.
 // Lake: a few boats sailing slow loops offshore (checked against the water mask by test/boats.test.js).
@@ -16,6 +17,7 @@ import { encodeMoored, MOORED_FIELDS, BITS, HULLS, COVERS, FINISH, FOOT, footpri
 const ROOT = new URL('../../', import.meta.url).pathname;
 const det = JSON.parse(readFileSync(`${ROOT}data-raw/boats/detected.json`)).boats;
 const osm = JSON.parse(readFileSync(`${ROOT}data-raw/boats/osm_harbour.json`));
+const berths = JSON.parse(readFileSync(`${ROOT}pipeline/boats/berths.json`)).boats;   // (w19) the rows of Ouchy, off the photo with 10 cm a pixel: berths.py
 
 // deterministic hash → [0, 1)
 function rnd(...k) {
@@ -55,40 +57,25 @@ function makeBoat({ x, z, heading, len, beam, motor, blueCover, area, sailing = 
 }
 
 const moored = [];
-// ------------------------------------------------------------------ detected (orthophoto)
-for (const b of det) {
-  const inRow = !!b.row;
-  const len = clamp(b.len * 1.08 + 0.3, 5.2, 12.5);
-  const blue = b.blue > 0.18;
-  const r = rnd(b.x, b.z, 7);
-  const motor = !blue && (inRow ? r < (len < 6.5 ? 0.42 : 0.24) : r < 0.7);
-  const ratio = motor ? 0.36 : 0.33;
-  const beam = clamp(Math.min(b.beam * 0.95, len * ratio + 0.15), len * 0.29, len * 0.38);
-  // rows: bow toward the pontoon / walkway (the orthophoto bow/stern cue is ambiguous at 0.25 m)
-  let heading = b.heading;
-  if (inRow && b.pier) {
-    const dx = b.pier[0] - b.x, dz = b.pier[1] - b.z;
-    const toPier = Math.atan2(dx, -dz);
-    const d0 = Math.abs(wrap(heading - toPier)), d1 = Math.abs(wrap(heading + Math.PI - toPier));
-    if (d1 < d0) heading += Math.PI;
-  }
-  let x = b.x, z = b.z, gap = 0;
-  if (inRow && b.pier) {
-    // keep the bow (+ pulpit / forestay overhang) clear of the pontoon edge or the quay face
-    const hx = Math.sin(heading), hz = -Math.cos(heading);
-    const pontoon = b.row.startsWith('pier-');
-    const face = pontoon ? 1.2 : 0.0;                    // pontoon half-width; quay rows are traced on the face
-    const clear = pontoon ? 0.55 : 1.5;                  // quay: forestay / pulpit stay well off the wall
-    const fore = len * FOOT.fore;                        // the raked bow reaches past len / 2 (kit.js)
-    const along = (b.pier[0] - x) * hx + (b.pier[1] - z) * hz; // pier line ahead of the centre (m)
-    const need = fore + face + clear;
-    if (along < need) { x -= hx * (need - along); z -= hz * (need - along); }
-    gap = Math.max(clear, Math.max(along, need) - fore - face);
-  }
-  const boat = makeBoat({ x: +x.toFixed(2), z: +z.toFixed(2), heading, len, beam, motor, blueCover: blue, area: inRow ? 'row' : 'buoy' });
-  boat.gap = inRow ? gap : 0;
+// ------------------------------------------------------------------ the rows of Ouchy, as measured (berths.py)
+// Length and beam on the photo are those of all one sees from above: the raked bow and the transom reach past `len` (format.js FOOT), the fenders past `beam`.
+for (const b of berths) {
+  const blue = b.blue > 0.2, r = rnd(b.x, b.z, 7), motor = !blue && r < (b.len < 6.5 ? 0.42 : 0.24);
+  const aft = motor ? FOOT.aftMotor : FOOT.aftSail, len = clamp(b.len / (FOOT.fore + aft), 5, 12.5), back = (len * (FOOT.fore - aft)) / 2;
+  const boat = makeBoat({
+    x: +(b.x - Math.sin(b.heading) * back).toFixed(2), z: +(b.z + Math.cos(b.heading) * back).toFixed(2),
+    heading: b.heading, len, beam: clamp(b.beam * 0.95, len * 0.27, len * 0.4), motor, blueCover: blue, area: 'row',
+  });
   boat.row = b.row;
+  boat.gap = b.away ? 0 : Math.max(0.3, b.gap - (b.row.startsWith('pier-') ? 1.2 : 0));   // (bow lines only where the bow looks at the pontoon)
   moored.push(boat);
+}
+// ------------------------------------------------------------------ the others: single boats that detect.py found in the photo of 25 cm
+for (const b of det) {
+  if (b.row || berths.some((q) => Math.hypot(q.x - b.x, q.z - b.z) < 4)) continue;
+  const blue = b.blue > 0.18, r = rnd(b.x, b.z, 7), motor = !blue && r < 0.7;
+  const len = clamp(b.len / (FOOT.fore + (motor ? FOOT.aftMotor : FOOT.aftSail)), 5, 12.5);
+  moored.push(makeBoat({ x: +b.x.toFixed(2), z: +b.z.toFixed(2), heading: b.heading, len, beam: clamp(b.beam * 0.95, len * 0.29, len * 0.38), motor, blueCover: blue, area: 'buoy' }));
 }
 
 // ------------------------------------------------------------------ the two boat hires at the Vieux-Port (w19)
@@ -155,6 +142,15 @@ export const sdAt = (x, z) => {
   if (c < 0 || r < 0 || c >= wm.cols || r >= wm.rows) return null;
   return (wd[r * wm.cols + c] - wm.encoding.offset) / wm.encoding.scale;
 };
+/** (w19) The map draws a jetty from the middle of the quay: it begins where the land ends, 1 m inland of it. */
+function fromShore(pts) {
+  const P = pts.map((p) => [...p]);
+  for (const [i, j] of [[0, 1], [P.length - 1, P.length - 2]]) {
+    const L = Math.hypot(P[j][0] - P[i][0], P[j][1] - P[i][1]), d = [(P[j][0] - P[i][0]) / L, (P[j][1] - P[i][1]) / L];
+    for (let k = 0; k < L - 4 && (sdAt(...P[i]) ?? 0) < -2; k += 0.5) { P[i][0] += d[0] * 0.5; P[i][1] += d[1] * 0.5; }
+  }
+  return P;
+}
 const pontoons = [];
 for (const p of osm.piers) {
   if (p.area || p.pts.length < 2 || SHORE_PIERS.has(p.id)) continue;
@@ -165,7 +161,7 @@ for (const p of osm.piers) {
     const d = sdAt(x, z); tot++;
     if (d === null || d > 0.5) water++;
   }
-  if (water / tot >= 0.6) pontoons.push(p.pts.map(([x, z]) => [+x.toFixed(2), +z.toFixed(2)]));
+  if (water / tot >= 0.6) pontoons.push(fromShore(p.pts).map(([x, z]) => [+x.toFixed(2), +z.toFixed(2)]));
   else console.log('skip pier (on land)', p.id);
 }
 
@@ -261,10 +257,10 @@ const lake = [
 }
 
 // ------------------------------------------------------------------ no two hulls touch
-// oriented-rectangle overlap (separating axes) with a 0.3 m margin: narrow the beam toward
-// 0.29 × length, then drop the smaller boat
+// oriented-rectangle overlap (separating axes) with a 0.2 m margin: narrow the beam toward
+// 0.27 × length, then drop the smaller boat
 // on the rendered footprint (bow rake, swim platform, fenders; format.js footprint), not on len × beam
-function corners(b, m = 0.15) {
+function corners(b, m = 0.105) {
   const hx = Math.sin(b.h), hz = -Math.cos(b.h), f = footprint(b), B = f.half + m;
   return [[f.fore + m, 1], [f.fore + m, -1], [-(f.aft + m), -1], [-(f.aft + m), 1]].map(([L, t]) => [b.x + hx * L - hz * B * t, b.z + hz * L + hx * B * t]);
 }
@@ -293,6 +289,49 @@ function penetration(a, b) {
   }
   return best;
 }
+// (w19) no hull over a measured edge: 0.15 m of water between them, the boat moved straight off the quay
+const EDGES = [...shore.quays.map((q) => q.pts), ...shore.moles.map((m) => m.edge)].flatMap((P) => P.slice(1).map((b, i) => [P[i][0], P[i][1], b[0], b[1]]));
+/** ... nor over a jetty (JETTY: half its width as drawn, and 0.1 m): the boat goes to the side its middle lies on. */
+const JETTY = 1.3;
+function offJetty(b) {
+  let moved = 0;
+  for (const P of pontoons) for (let i = 0; i + 1 < P.length; i++) {
+    const [a, c] = [P[i], P[i + 1]], L = Math.hypot(c[0] - a[0], c[1] - a[1]), dx = (c[0] - a[0]) / L, dz = (c[1] - a[1]) / L;
+    if (Math.hypot(b.x - a[0], b.z - a[1]) > L + 15) continue;
+    const hx = Math.sin(b.h), hz = -Math.cos(b.h), f = footprint(b), w = b.beam / 2, side = Math.sign((b.z - a[1]) * dx - (b.x - a[0]) * dz) || 1;
+    let most = 0;
+    for (let l = -f.aft; l <= f.fore + 0.01; l += (f.aft + f.fore) / 16) for (const t of [-1, 0, 1]) {
+      const k = l > f.fore * 0.6 ? 1 - (l - f.fore * 0.6) / (f.fore * 0.4) : 1, x = b.x + hx * l - hz * w * t * k - a[0], z = b.z + hz * l + hx * w * t * k - a[1], u = x * dx + z * dz, v = (z * dx - x * dz) * side;
+      if (u > 0 && u < L && v < JETTY) most = Math.max(most, JETTY - v);
+    }
+    if (most > 0.01) { b.x -= dz * side * (most + 0.01); b.z += dx * side * (most + 0.01); moved = Math.max(moved, most); }
+  }
+  return moved;
+}
+function offQuay(b, apply = true) {
+  let moved = 0;
+  for (let k = 0; k < 3; k++) {
+    const hx = Math.sin(b.h), hz = -Math.cos(b.h), f = footprint(b), w = b.beam / 2;
+    let most = 0, to = null;
+    for (const [x0, z0, x1, z1] of EDGES) {
+      const L = Math.hypot(x1 - x0, z1 - z0), nx = -(z1 - z0) / L, nz = (x1 - x0) / L;      // n: inland
+      for (const [l, t] of [[f.fore, 0], [f.fore * 0.6, 0.8], [f.fore * 0.6, -0.8], [0, 1], [0, -1], [-f.aft, 0.8], [-f.aft, -0.8]]) {
+        const x = b.x + hx * l - hz * w * t - x0, z = b.z + hz * l + hx * w * t - z0, u = (x * (x1 - x0) + z * (z1 - z0)) / L, v = x * nx + z * nz + 0.15;
+        if (u > -0.2 && u < L + 0.2 && v > most && v < 3) { most = v; to = [nx, nz]; }
+      }
+    }
+    if (!to) break;
+    moved = Math.max(moved, most);
+    if (!apply) break;
+    b.x -= to[0] * (most + 0.01); b.z -= to[1] * (most + 0.01);
+  }
+  return moved;
+}
+// (w19) the rows on the photo run on over the quay, where boats stand on trailers and between them nothing: what lies on land is none of the harbour's
+const ashore = (b) => { const s = sdAt(b.x, b.z); return s !== null && s < -1; };
+const before = moored.length;
+for (let i = moored.length - 1; i >= 0; i--) if (ashore(moored[i])) moored.splice(i, 1);
+console.log(`on land: ${before - moored.length} left out`);
 // first nudge neighbours apart sideways (berth rows: the detected centres are ~0.5 m off), ≤ 0.9 m per boat
 let nudged = 0;
 for (const b of moored) b.moved = 0;
@@ -309,21 +348,23 @@ for (let pass = 0; pass < 30; pass++) {
     a.x -= p.nx * s; a.z -= p.nz * s; b.x += p.nx * s; b.z += p.nz * s; a.moved += s; b.moved += s;
     hits++; nudged++;
   }
+  for (const b of moored) if (Math.max(offJetty(b), offQuay(b)) > 0.02) hits++;
   if (!hits) break;
 }
 for (const b of moored) { delete b.moved; b.x = +b.x.toFixed(2); b.z = +b.z.toFixed(2); }
 let dropped = 0, narrowed = 0;
-for (let pass = 0; pass < 40; pass++) {
+for (let i = moored.length - 1; i >= 0; i--) if (offJetty({ ...moored[i] }) > 0.14) { moored.splice(i, 1); dropped++; }     // no room between two jetties: nothing lies there on the photo
+for (let pass = 0; pass < 200; pass++) {
   let hits = 0;
   for (let i = 0; i < moored.length; i++) for (let j = i + 1; j < moored.length; j++) {
     const a = moored[i], b = moored[j];
     if (!a || !b || !overlaps(a, b)) continue;
     hits++;
     const big = a.beam / a.len >= b.beam / b.len ? a : b;
-    if (big.beam > big.len * 0.3 + 0.01) { big.beam = Math.max(big.len * 0.29, big.beam - 0.25); narrowed++; continue; }
+    if (big.beam > big.len * 0.265 + 0.01) { big.beam = Math.max(big.len * 0.265, big.beam - 0.1); narrowed++; continue; }
     const small = a.len < b.len ? a : b;
-    if (small.len > 6.2) { small.len -= 0.4; small.beam = Math.min(small.beam, small.len * 0.36); continue; }
-    moored[moored.indexOf(small)] = null; dropped++;
+    if (small.len > 5.2) { small.len -= 0.2; small.beam = Math.min(small.beam, small.len * 0.36); continue; }
+    moored[moored.indexOf(small)] = null; dropped++; if (process.env.WHY) console.log('dropped', small.x, small.z, small.len.toFixed(1), small.row ?? '-');
   }
   for (let i = moored.length - 1; i >= 0; i--) if (!moored[i]) moored.splice(i, 1);
   if (!hits) break;

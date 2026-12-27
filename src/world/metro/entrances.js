@@ -53,6 +53,15 @@ export function wellStations(sw, F, step = 2) {
   return out;
 }
 
+/** The riser across an open mouth at u, in pieces [v0, v1, foot at v0, at v1, top at v0, at v1]: it ends on the ground as it lies right
+ *  before the mouth. Up to the tops of the side walls it stood as a sill across the Tunnel Ouest, where the street climbs beside the cut (w20). */
+export function mouthRiser(F, u, H, n = 8) {
+  const y = F.floor(u), o = u < F.L / 2 ? -0.05 : 0.05, out = [];
+  const at = (k) => { const v = F.inner * ((2 * k) / n - 1), g = H(...F.at(u + o, v)) ?? y; return [v, Math.min(y, g) - 0.3, Math.max(y, g + 0.01)]; };
+  for (let k = 0, p = at(0); k < n; k++) { const q = at(k + 1); out.push([p[0], q[0], p[1], q[1], p[2], q[2]]); p = q; }
+  return out;
+}
+
 /** no wall on side sd between u0 and u1: another cut joins there */
 export const inGap = (sw, sd, u0, u1) => !!sw.gaps?.some((g) => g[0] === sd && u0 >= g[1] - 1e-6 && u1 <= g[2] + 1e-6);
 
@@ -411,10 +420,8 @@ export function meshWell(B, G, sw, H, tile) {
   }
   // where the ground stops at an open end (`prof` starts there) it is a few cm off the floor on one side or the other, and the
   // sky showed between the two (w15): a riser from below the lower one up to the higher one
-  for (const [end, u] of [[endA, sw.prof[0][0]], [endB, L]]) {
-    if (end !== 'open' || u > cover) continue;
-    const y = F.floor(u), [gl, gr] = [-1, 1].map((s) => F.rim(u, s));
-    B.quad(P(u, -inner, Math.min(y, gl) - 0.3), P(u, inner, Math.min(y, gr) - 0.3), P(u, inner, Math.max(y, gr + 0.01)), P(u, -inner, Math.max(y, gl + 0.01)), STEP, CONCM);
+  for (const [end, u] of [[endA, sw.prof[0][0]], [endB, L]]) if (end === 'open' && u <= cover) for (const q of mouthRiser(F, u, H)) {
+    B.quad(P(u, q[0], q[2]), P(u, q[1], q[3]), P(u, q[1], q[5]), P(u, q[0], q[4]), STEP, CONCM);
   }
   // skirt under an open end that stands clear of the ground (the terrain is cut away under the floor)
   if (endA === 'open' && sw.guard === false) B.quad(P(0, -hw, F.floor(0) - 2), P(0, hw, F.floor(0) - 2), P(0, hw, F.floor(0)), P(0, -hw, F.floor(0)), CONC, CONCM);

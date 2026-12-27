@@ -26,7 +26,8 @@ import { buildRumine, porticoCeiling } from './rumine.js';
 import { buildStMaire, buildStLaurent } from './landmarks.js';
 import { ND, ndFrame, buildNotreDame } from './notredame.js';
 import { buildSynagogue } from './synagogue.js';
-import { buildChurch, towerRing, CH } from './churches.js';
+import { buildChurch, CH } from './churches.js';
+import { coHide } from './croix.js';
 import { buildJustice } from './justice.js';
 import { buildTribunal } from './tribunal.js';
 import { buildPiscine, pmHide } from './piscine.js';
@@ -281,7 +282,7 @@ const MODELS = {
   nestle: (B, data, lod) => buildNestle(B, { lod }),
   instituts: (B, data, lod) => buildInstituts(B, { lod }),
   ...Object.fromEntries(Object.entries(KNOWN).map(([k, h]) => [k, (B, data, lod, o) => h.build(B, { lod, ground: o?.hf ? (x, z) => o.hf.getHeight(x, z) : undefined })])),
-  ...Object.fromEntries(Object.keys(CH).map((k) => [k, (B, data, lod) => buildChurch(B, k, data[k], { lod })])),
+  ...Object.fromEntries(Object.keys(CH).map((k) => [k, (B, data, lod, o) => buildChurch(B, k, data[k], { lod, ground: o?.hf ? (x, z) => o.hf.getHeight(x, z) : undefined })])),
 };
 /** Hotels and dwellings: curtains behind their windows (glass.js). */
 const HOMES = new Set(['palace', 'savoy', 'paix', 'closelet', 'treyblanc', 'mercier']);
@@ -307,7 +308,7 @@ export function hiddenParts(data) {
   // + tiny rings around generic triangles that reach into the gallery (a ground-floor passage's ceiling slab)
   const myParts = part ? [part, ...(data.hdv.extraParts ?? []).map((p) => ({ id: p.id, ring: p.ring }))] : [];
   if (data.notredame?.block != null) { const F = ndFrame(); myParts.push({ id: data.notredame.block, ring: ND.hide.flatMap(([u, c]) => { const p = F(u, 0, c); return [p[0], p[2]]; }) }); }
-  if (data.croixouchy?.block != null) myParts.push({ id: data.croixouchy.block, ring: towerRing() });
+  if (data.croixouchy?.block != null) myParts.push({ id: data.croixouchy.block, ring: coHide() });
   if (data.piscine?.block != null) myParts.push({ id: data.piscine.block, ring: pmHide(), ownSigns: ['Piscine de Mon-Repos'] });
   if (data.capitole?.block != null) myParts.push(...cpHide().map((ring) => ({ id: data.capitole.block, ring, ownSigns: ['Capitole'] })));
   if (data.paix?.block != null) myParts.push(...phHide().map((ring) => ({ id: data.paix.block, ring })));

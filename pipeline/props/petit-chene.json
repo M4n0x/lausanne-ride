@@ -1,0 +1,148 @@
+{
+ "about": "Rue du Petit-Chêne (w19, report 126): what the maps do not have. lamps [x, z, source], bollards [x, z, source]; lamps: foot of the post read off the aerial photo, they have the same head on the street photos of 2022 and 2023; bollards: photo = seen on a street photo, guess = drawn the same way at the upper end. All lamps within `reach` m of `line` are of the slim dark kind with a flat black bowl.",
+ "line": [
+  [
+   -371,
+   -376
+  ],
+  [
+   -369.9,
+   -387.8
+  ],
+  [
+   -365,
+   -408.5
+  ],
+  [
+   -350.6,
+   -425.7
+  ],
+  [
+   -312.9,
+   -454.8
+  ],
+  [
+   -303.2,
+   -464.1
+  ],
+  [
+   -248.2,
+   -484.7
+  ],
+  [
+   -209.5,
+   -503.3
+  ],
+  [
+   -177.7,
+   -526
+  ],
+  [
+   -158.8,
+   -548.8
+  ],
+  [
+   -147.6,
+   -582
+  ],
+  [
+   -141,
+   -594
+  ]
+ ],
+ "reach": 17,
+ "lamps": [
+  [
+   -299.9,
+   -460.0,
+   "aerial photo 2023"
+  ],
+  [
+   -282.3,
+   -475.2,
+   "aerial photo 2023"
+  ],
+  [
+   -269.4,
+   -475.3,
+   "aerial photo 2023"
+  ],
+  [
+   -250.2,
+   -481.4,
+   "aerial photo 2023"
+  ],
+  [
+   -234.5,
+   -487.5,
+   "aerial photo 2023"
+  ],
+  [
+   -221.7,
+   -498.7,
+   "aerial photo 2023"
+  ],
+  [
+   -193.3,
+   -515.5,
+   "aerial photo 2023"
+  ],
+  [
+   -182.9,
+   -518.0,
+   "aerial photo 2023"
+  ],
+  [
+   -176.6,
+   -531.2,
+   "aerial photo 2023"
+  ],
+  [
+   -166.6,
+   -535.1,
+   "aerial photo 2023"
+  ]
+ ],
+ "bollards": [
+  [
+   -302.28,
+   -460.97,
+   "photo"
+  ],
+  [
+   -303.31,
+   -462.05,
+   "photo"
+  ],
+  [
+   -305.25,
+   -464.07,
+   "photo"
+  ],
+  [
+   -306.29,
+   -465.16,
+   "photo"
+  ],
+  [
+   -210.41,
+   -506.44,
+   "guess"
+  ],
+  [
+   -209.38,
+   -505.35,
+   "guess"
+  ],
+  [
+   -207.45,
+   -503.32,
+   "guess"
+  ],
+  [
+   -206.41,
+   -502.23,
+   "guess"
+  ]
+ ]
+}

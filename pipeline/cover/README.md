@@ -49,6 +49,10 @@ as the street right across the gap at one only (Chemin de la Source, 8 m; checke
 
 `savoy.json`: the drive of the Hôtel Royal Savoy in its own warm grey, from the kerb of the street to the house, its flush stone lines, the paving before the lift, two clipped hedges and a few shrubs (report 113); same fields as `cite.json`.
 
+`madeleine.json`: the Place de la Madeleine (report 127): gravel, asphalt round the large lawn, the two lawns with their stone edge, the planted bank under the pines, the soft grounds of the playgrounds, clipped hedges and shrubs. `NO_FILL` in `pipeline/roads/build_roads.py` keeps the paving from wall to wall out of it. The walls are `madeleine-*` in `pipeline/walls` (`yards.json`, `corners.py`), the stair is 164244499 in `pipeline/stairs/by_hand.json`.
+
+`chateau.json`: the grass beds beside the great stair of the Place du Château and the way over its landing (report 130); the stair is 45269833 in `by_hand.json`, the walls are `chateau-cour`, `chateau-cour-s` and `chateau-davel`.
+
 `olympic.json`: the park of the Olympic Museum (report 122): forecourt, landings of the steps, the places of the statues beside the long stairs, the terrace of the canal, the lawns
 between them; same fields as `cite.json`. Slabs, pools and columns on it: `src/world/hero-lakeside/olympic-court.js`.
 

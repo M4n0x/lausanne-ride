@@ -54,6 +54,7 @@ export function elPoint(el, s, out) {
   return out;
 }
 
+/** A line moved `off` m to the right (a number, or one for each of its points) */
 function offsetPolyline(pts, off) {
   const n = pts.length / 2, xs = new Array(n), zs = new Array(n);
   for (let i = 0; i < n; i++) {
@@ -72,9 +73,28 @@ function offsetPolyline(pts, off) {
       const c = Math.max(0.5, (-az / la) * rx + (ax / la) * rz);
       m = 1 / c;
     }
-    xs[i] = pts[2 * i] + rx * off * m; zs[i] = pts[2 * i + 1] + rz * off * m;
+    const o = (typeof off === 'number' ? off : off[i]) * m;
+    xs[i] = pts[2 * i] + rx * o; zs[i] = pts[2 * i + 1] + rz * o;
   }
   return [xs, zs];
+}
+
+/** A link's line with a point at every knot of a lane's curve (format.js `bend`): { pts, ys, by: [m further to the right, ...] } */
+function withKnots(pts, ys, knots) {
+  const n = pts.length / 2, cum = [0], S = [], P = [], Y = ys ? [] : null, by = [];
+  for (let i = 1; i < n; i++) cum.push(cum[i - 1] + Math.hypot(pts[2 * i] - pts[2 * i - 2], pts[2 * i + 1] - pts[2 * i - 1]));
+  const L = cum[n - 1];
+  for (let i = 0; i < knots.length; i += 2) S.push(Math.min(L, knots[i] / 10));
+  const at = [...cum, ...S.filter((s) => cum.every((c) => Math.abs(c - s) > 0.15))].sort((a, b) => a - b);
+  let i = 0, k = 0;
+  for (const s of at) {
+    while (i < n - 2 && cum[i + 1] < s) i++;
+    while (k < S.length - 2 && S[k + 1] < s) k++;
+    const f = (s - cum[i]) / (cum[i + 1] - cum[i] || 1), g = Math.max(0, Math.min(1, (s - S[k]) / (S[k + 1] - S[k] || 1)));
+    P.push(pts[2 * i] + (pts[2 * i + 2] - pts[2 * i]) * f, pts[2 * i + 1] + (pts[2 * i + 3] - pts[2 * i + 1]) * f); Y?.push(ys[i] + (ys[i + 1] - ys[i]) * f);
+    by.push((knots[2 * k + 1] + (knots[2 * k + 3] - knots[2 * k + 1]) * g) / 100);
+  }
+  return { pts: P, ys: Y, by };
 }
 
 function trimPolyline(xs, zs, ys, t0, t1) {
@@ -231,8 +251,9 @@ export function buildLanes(net) {
         // two-way: the divider sits where the lane counts put it (1 + 3 lanes on 13 m: 3.25 m right of the
         // centreline), so the outer lanes of the wider side stay on the carriageway
         else off = ((dir > 0 ? l.lb : l.lf) - nl) * lw / 2 + Math.max(0.95, (nl - k - 0.5) * lw) + (dir > 0 ? c0 : -c0);
-        const [xs0, zs0] = offsetPolyline(pts, off);
-        const [xs, zs, yy] = trimPolyline(xs0, zs0, ys, t0, t1);
+        const knots = l.bend?.[dir > 0 ? 0 : 1]?.[k], q = knots ? withKnots(pts, ys, knots) : null;      // (w20: aside where the street gets narrower or something stands there)
+        const [xs0, zs0] = q ? offsetPolyline(q.pts, q.by.map((v) => v + off)) : offsetPolyline(pts, off);
+        const [xs, zs, yy] = trimPolyline(xs0, zs0, q ? q.ys : ys, t0, t1);
         const el = makeEl(xs, zs, yy, {
           type: 'lane', id: lanes.length, link: li, dir, k, nl, off, from, to, kind: l.kind, rank: RANK[l.kind] ?? 1,
           speed: l.speed, bus: !!(l.flags & LINK_FLAGS.bus), t0,

@@ -202,3 +202,15 @@ test('the picture of the colours is nowhere black: its soft edges drew a dark li
   assert.ok(r > gr && gr > b, 'warmer than grey: coverPaint takes nothing of it for paint');
   g.dispose();
 });
+
+test('every plant and hedge set by hand fits the packed file: up to 5.1 m high and 2.55 m wide (a wider bush: two of them)', () => {
+  const dir = new URL('../pipeline/cover/', import.meta.url), off = [];
+  let n = 0;
+  for (const f of fs.readdirSync(dir).filter((q) => q.endsWith('.json'))) {
+    const { shrubs, hedges } = JSON.parse(fs.readFileSync(new URL(f, dir)));
+    for (const [x, z, h, w] of Array.isArray(shrubs) ? shrubs : []) { n++; if (!(h > 0 && h * 50 <= 255 && w > 0 && w * 100 <= 255)) off.push(`${f}: ${x}, ${z}: ${h} m high, ${w} m wide`); }
+    for (const q of Array.isArray(hedges) ? hedges : []) if (q.line) { n++; if (!(q.h * 50 <= 255 && q.w * 100 <= 255)) off.push(`${f}: hedge at ${q.line[0]}: ${q.h} m high, ${q.w} m wide`); }
+  }
+  assert.ok(n > 100, `${n} plants`);
+  assert.deepEqual(off, []);
+});

@@ -106,7 +106,7 @@
   "note": "Logos are trademarks of their owners, shown only to depict the real shops. Source and licence of each file: pipeline/signs/logos/SOURCES.md",
   "shops": {
    "migros": [
-    8,
+    7,
     0
    ],
    "amavita": [
@@ -125,10 +125,6 @@
     6,
     0
    ],
-   "la-poste": [
-    5,
-    0
-   ],
    "mcdonalds": [
     5,
     0
@@ -142,6 +138,10 @@
     4
    ],
    "caritas": [
+    4,
+    0
+   ],
+   "la-poste": [
     4,
     0
    ],
@@ -228,10 +228,6 @@
    "dosenbach": [
     0,
     2
-   ],
-   "fooby": [
-    2,
-    0
    ],
    "fust": [
     2,
@@ -749,7 +745,7 @@
  },
  "atlas": "SDF glyph atlas baked from the fonts above (pipeline/signs/build.py)",
  "brands": {
-  "migros": 8,
+  "migros": 7,
   "amavita": 6,
   "coop": 6,
   "k kiosk": 6,
@@ -772,7 +768,6 @@
   "ochsner-shoes": 3,
   "import-parfumerie": 3,
   "globus": 3,
-  "la poste": 2,
   "coop pronto": 2,
   "avec": 2,
   "ubs": 2,
@@ -786,7 +781,6 @@
   "h&m": 2,
   "claire's": 2,
   "sun-store": 2,
-  "fooby": 2,
   "amplifon": 2,
   "dosenbach": 2,
   "fust": 2,
@@ -803,6 +797,7 @@
   "pathé": 1,
   "marionnaud": 1,
   "brezelkönig": 1,
+  "la poste": 1,
   "let's go fitness": 1,
   "crédit agricole": 1,
   "intimissimi": 1,

@@ -147,7 +147,7 @@ test('Synagogue: up the stairs on the left, over the terrace, down the flight be
   for (const q of [[-3, 6], [0, 2], [3, 5.5], [0, 7], [7, 3], [9.7, -1.5], [9.7, -3]]) {
     const [x, z] = at(F, q), g = world.groundAt(x, z, 478.2).y;
     assert.ok(Math.abs(drawn(B, x, z, g + 0.3) - g) < 0.25, `carries at ${g.toFixed(2)} but is drawn at ${drawn(B, x, z, g + 0.3).toFixed(2)} at ${q}`);
-    assert.ok(hf.getHeight(x, z) < g - 0.05, `ground through the terrace at ${q}`);
+    const y0 = hf.getHeight(x, z); assert.ok(y0 < g && y0 < drawn(B, x, z, g + 0.3) - 0.05, `ground through the terrace at ${q}`); // never what one rides on, 5 cm under what one sees
   }
   assert.ok(world.collide(...at(F, [0, 7.5]), 0.3, 477.9).hit, 'the balustrade holds');
   assert.ok(world.collide(...at(F, [2, 1.4]), 0.3, 477.9).hit, 'the front is closed');

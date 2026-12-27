@@ -82,5 +82,11 @@
 {"k":"cornerSeat","x":464.73,"z":-959.53,"h":8.2,"s":null,"by":"laser"},
 {"k":"cornerSeat","x":463.79,"z":-952.99,"h":98.2,"s":null,"by":"laser"},
 {"k":"cornerSeat","x":457.25,"z":-953.93,"h":188.2,"s":null,"by":"laser"},
-{"k":"cornerSeat","x":458.19,"z":-960.47,"h":278.2,"s":null,"by":"laser"}
-]
+{"k":"cornerSeat","x":458.19,"z":-960.47,"h":278.2,"s":null,"by":"laser"},
+{"k": "sandwichBoard", "x": -285.1, "z": -476.32, "h": 251, "s": null, "by": "photo"},
+{"k": "sandwichBoard", "x": -270.69, "z": -481.57, "h": 251, "s": null, "by": "photo"},
+{"k": "sandwichBoard", "x": -244.94, "z": -490.94, "h": 250, "s": null, "by": "guess"},
+{"k": "sandwichBoard", "x": -215.69, "z": -504.66, "h": 239, "s": null, "by": "guess"},
+{"k": "sandwichBoard", "x": -186.75, "z": -524.13, "h": 227, "s": null, "by": "guess"},
+{"k": "sandwichBoard", "x": -167.28, "z": -513.48, "h": 122, "s": null, "by": "guess"},
+{"k": "sandwichBoard", "x": -329.53, "z": -427.88, "h": 34, "s": null, "by": "guess"}]

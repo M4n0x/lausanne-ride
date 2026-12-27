@@ -90,6 +90,17 @@ test('laser: the missing houses stand, with a roof where the survey has it', asy
   assert.ok(y.filter(Number.isFinite).length > 0.8 * shut.length, 'roofs over their middle');
 });
 
+test('laser: a tent of the day of the flight is no roof on posts (report 131), and a carport is open', async () => {
+  const parts = JSON.parse(fs.readFileSync(new URL('../pipeline/buildings/laser_parts.json', import.meta.url), 'utf8')).new, hf = await Heightfield.load();
+  const middle = (r) => { const p = r.parts[0].p, n = p.length / 2; let x = 0, z = 0; for (let i = 0; i < n; i++) { x += p[2 * i] / n; z += p[2 * i + 1] / n; } return [x, z]; };
+  const gone = [...laser.new, ...parts].filter((r) => r.gone), at = gone.map(middle), y = await roofs(at);
+  assert.ok(gone.length >= 8 && gone.every((r) => r.gone.length > 20), `${gone.length} tents, each with its reason`);
+  assert.ok(at.some(([x, z]) => Math.hypot(x + 41, z + 634) < 3), 'the one before the church Saint-François');
+  assert.deepEqual(at.filter(([x, z], i) => y[i] > hf.getHeight(x, z) + 1 && y[i] < hf.getHeight(x, z) + 5), []);
+  const carport = parts.find((r) => Math.hypot(r.at[0] - 857.4, r.at[1] + 1123.3) < 1);
+  assert.ok(carport.open && !rings.some((r) => pointInRing(...middle(carport), r.ring)), 'one drives under the carport');
+});
+
 test('laser: garages, sheds and kiosks have no balconies', async () => {
   const small = new Set(laser.new.filter((r) => r.area < 40 && r.h < 4 && !r.open).map((r) => `${r.at}`)), D = await details(), at = [...small].map((s) => s.split(',').map(Number));
   assert.ok(at.length > 80);

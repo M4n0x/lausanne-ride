@@ -101,7 +101,7 @@ def before_fronts(x, z, g, polys, walls):
     """(weight, height) of the points (k, 16) of cells a front runs through. The bare-earth survey ran its ground up to where a house stands
     from both sides and joined them: right before the front it banks up or falls off. Where the later survey does not see that ground, the
     nearest one it does see counts, but none beyond a wall: a path between a house and the wall of a street lay on the level of the street
-    (Rue Pierre-Viret, 7 m). Where the ground points of 2025 show it (laser25.py, ground25.py) it is seen."""
+    (Rue Pierre-Viret, 7 m); nor one behind the house or garage itself, if there is another. Where the ground points of 2025 show it (laser25.py, ground25.py) it is seen."""
     no = in_house(x, z, polys)
     sure = ~no & ((np.abs(surface(x, z) - g) < 0.3) | laser25.inside(x, z) | ground25.seen(x, z))
     r = np.arange(-4.0, 4.01, 1.0)
@@ -110,18 +110,24 @@ def before_fronts(x, z, g, polys, walls):
     ok = np.isfinite(G) & ((np.abs(surface(X, Z) - G) < 0.3) | laser25.inside(X, Z) | ground25.seen(X, Z))
     ok[ok] = ~in_house(X[ok], Z[ok], polys)
     q = ~no & ~sure
-    P, Q = np.column_stack([X[ok], Z[ok]]), np.column_stack([x[q], z[q]])
-    D, K = cKDTree(P).query(Q, k=24, distance_upper_bound=4.0)
-    d, k, open_ = np.full(len(Q), np.inf), np.zeros(len(Q), int), np.arange(len(Q))
-    for n in range(K.shape[1]):            # the nearest one on this side of the walls
-        open_ = open_[np.isfinite(D[open_, n])]
-        cut = beyond(Q[open_], P[K[open_, n]], walls)
-        here = open_[~cut]
-        d[here], k[here], open_ = D[here, n], K[here, n], open_[cut]
-        if not len(open_):
-            break
+    P, Q, was = np.column_stack([X[ok], Z[ok]]), np.column_stack([x[q], z[q]]), g[q]
+    D, K = cKDTree(P).query(Q, k=64, distance_upper_bound=4.0)
+    # (w20) On a grid two points are often equally near, before a front and behind it. Which one the tree named first hung on all the other points of the
+    # town: a change at its edge moved 900 corners elsewhere, by up to 8 m. The one nearest to the older survey in height counts; the last word has their place
+    far = ~np.isfinite(D)
+    o = np.lexsort((K, np.where(far, 0, np.abs(G[ok][np.where(far, 0, K)] - was[:, None])), np.where(far, 9, np.round(D, 3))))
+    D, K = np.take_along_axis(D, o, 1), np.take_along_axis(K, o, 1)
+    d, k = np.full(len(Q), np.inf), np.zeros(len(Q), int)
+    for shut in ((walls, STRtree(polys)), (walls,)):       # the nearest one with neither wall nor house between, else the nearest on this side of the walls
+        open_ = np.flatnonzero(~np.isfinite(d))
+        for n in range(K.shape[1]):
+            open_ = open_[np.isfinite(D[open_, n])]
+            if not len(open_):
+                break
+            cut = np.any([beyond(Q[open_], P[K[open_, n]], t) for t in shut], 0)
+            here = open_[~cut]
+            d[here], k[here], open_ = D[here, n], K[here, n], open_[cut]
     near = np.isfinite(d)
-    was = g[q]
     to = np.where(near, G[ok][np.where(near, k, 0)], was)
     g = g.copy()
     g[q] = np.where(np.abs(was - to) > 0.5 + 0.15 * np.where(near, d, 0), to, was)

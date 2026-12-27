@@ -930,14 +930,21 @@ def venue_style(q):
 
 def venue_signs(terr):
     """The signs of venues.json with a place of their own (`signs`: under a bridge, on the station), not found by the
-    wall search. `wall`: on a hero wall (probed like the others), `exact`: on the drawn wall measured at `at`, else
-    free-standing or hanging."""
+    wall search. `wall`: on a hero wall (probed like the others), `exact`: on the drawn wall measured at `at` (`model`: that wall is a hand-made model's), else
+    free-standing or hanging. `blade`: "text", a projecting sign."""
     out = []
     for v in VENUES.values():
         for q in v.get('signs', []):
             x, z, hd, up = q['at']
             Sign.current, Sign.current_bid = v['name'], -1
             up = q['abs'] - float(terr.height(x, z)) if 'abs' in q else up      # `abs`: metres above the sea, where the ground steps at the wall
+            if q.get('blade'):                                   # hangs out from the wall at `at` (heading: away from the wall), written on both sides
+                r, n_b = math.radians(hd), len(out)
+                wall = type('Wall', (), dict(h=r, at=staticmethod(lambda _, o: (x + math.sin(r) * o, z - math.cos(r) * o))))
+                compose_blade(v, venue_style(q)[1], wall, 0, float(terr.height(x, z)) + up, h32(v['name']), out)
+                for sg in out[n_b:]:
+                    sg.fixed = True
+                continue
             sg = Sign(x, float(terr.height(x, z)) + up, z, math.radians(hd),
                       'totem' if q.get('posts') else q.get('form', 'board'))
             lkey, st = venue_style(q)
@@ -956,6 +963,8 @@ def venue_signs(terr):
                 sg.room = 1.5
             else:
                 sg.fixed = True
+                if q.get('model'):       # on a front that a hand-made model draws: no wall of the survey behind it
+                    sg.flags |= 2
             out.append(sg)
     # w19: a school's name over its entrance (pipeline/buildings/civic.py finds the front and the height between two rows of windows)
     for bid, name, x, z, hd, y, wide in json.load(open(os.path.join(ROOT, 'public/data/buildings/meta.json'))).get('schools', []):

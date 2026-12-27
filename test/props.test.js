@@ -8,6 +8,7 @@ import { Heightfield } from '../src/core/heightfield.js';
 import { CollisionWorld } from '../src/physics/collision.js';
 import { parseProps, PROPS_FILE } from '../src/world/props/format.js';
 import { registerColliders } from '../src/world/props/colliders.js';
+import { buildWalls } from '../src/world/props/strips.js';
 import { parseHedges } from '../src/world/grass/format.js';
 import { pieces, edgeGap } from './spans.js';
 
@@ -283,4 +284,20 @@ test('props: no post on the asphalt where a rounded kerb joins two streets (w19:
   assert.ok(corners.length > 300 && posts.length > 2500, `${corners.length} corners, ${posts.length} posts`);
   const on = posts.filter(([, x, z]) => corners.some((c) => Math.abs(x - c.x) < 32 && Math.abs(z - c.z) < 32 && c.drives(x, z) && Math.hypot(x - c.cx, z - c.cz) > c.R + 0.1));
   assert.deepEqual(on.map(([k, x, z]) => `${k} (${x}, ${z})`), []);
+});
+
+test('garden walls: no slit of daylight at a bend, none under the coping (w20)', () => {
+  const at = (chunks, near, up) => { // the corners of all upright faces near a place, at a height
+    const out = new Set();
+    for (const c of chunks.values()) for (let i = 0; i < c.pos.length; i += 3) if (Math.abs(c.nor[i + 1]) < 0.1 && Math.hypot(c.pos[i] - near[0], c.pos[i + 2] - near[1]) < 0.6 && Math.abs(c.pos[i + 1] - up) < 1e-6) out.add(`${c.pos[i].toFixed(3)},${c.pos[i + 2].toFixed(3)}`);
+    return [...out];
+  };
+  const L = buildWalls([{ height: 1.4, pts: [[0, 0], [5, 0], [5, 5]] }], () => 0);
+  assert.equal(at(L, [5, 0], 1.51).length, 4, 'both pieces share the corners of their faces (2) and of the lip of their coping (2), at the very top');
+  assert.equal(at(L, [5, 0], -0.5).length, 2);
+  const ring = buildWalls([{ height: 1.4, pts: [[0, 0], [4, 0], [4, 4], [0, 4], [0, 0]] }], () => 0);
+  assert.equal(at(ring, [0, 0], -0.5).length, 2, 'a wall all round is closed where it began');
+  const back = buildWalls([{ height: 1.4, pts: [[0, 0], [5, 0], [0.5, 1]] }], () => 0);
+  assert.ok(at(back, [5, 0], -0.5).length >= 4, 'a hairpin: both ends closed instead of a spike');
+  for (const c of [L, ring, back]) for (const q of c.values()) for (let i = 0; i < q.pos.length; i += 3) assert.ok(Math.abs(q.pos[i]) < 6.1 && Math.abs(q.pos[i + 2]) < 6.1, 'no spike');
 });

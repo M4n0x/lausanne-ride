@@ -307,9 +307,10 @@ export const GLYPHS = {
   Y: [[0, 1, 0.35, 0.48], [0.7, 1, 0.35, 0.48], [0.35, 0.48, 0.35, 0]],
   '-': [[0.1, 0.45, 0.4, 0.45]],
   '·': [[0.1, 0.45, 0.2, 0.45]],
+  "'": [[0.12, 1, 0.06, 0.72]],
   ' ': [],
 };
-const ADV = { I: 0.35, '·': 0.4, '-': 0.6, ' ': 0.45, M: 1.0 };
+const ADV = { I: 0.35, '·': 0.4, '-': 0.6, "'": 0.32, ' ': 0.45, M: 1.0 };
 
 /** Incised / relief letters on the wall plane: text centred at uc, baseline y, letter height h. */
 export function inscription(B, F, text, uc, y, h, c, col) {

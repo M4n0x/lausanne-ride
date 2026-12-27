@@ -1,0 +1,19 @@
+{
+ "name": "Coursed squared rubble (old retaining walls)",
+ "source": "procedural (pipeline/walls/textures.py)",
+ "url": "",
+ "license": "CC0-1.0",
+ "author": "Lausanne Ride",
+ "maps": [
+  "albedo",
+  "normal",
+  "orm"
+ ],
+ "tileMetres": 2.4,
+ "meanAlbedo": [
+  0.2091,
+  0.2059,
+  0.2
+ ],
+ "notes": "courses of 14-22 cm, stones of 19-45 cm, flush grey mortar; a course ends at the upper and lower edge"
+}

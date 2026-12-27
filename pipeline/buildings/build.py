@@ -2810,7 +2810,7 @@ def prepare(terrain, laser=True, parts=True):
         all_b.append(canopies[-1])
     if laser and parts:                                      # (behind everything: no number moves)
         low = new_houses(json.load(open(PARTS_FILE))['new'], terrain, roof_stats)
-        canopies.extend(b for b in low if b['walls'] is None)
+        canopies.extend(b for b in low if b['walls'] is None and not b.get('gone'))
         all_b.extend(low)
     log('roofs', {k: round(v) for k, v in roof_stats.items()})
     return {'buildings': buildings, 'canopies': canopies, 'notable': notable, 'all_b': all_b,

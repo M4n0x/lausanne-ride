@@ -280,11 +280,11 @@ def place(b):
             tx, tz, half = (q.x - p.x) / L, (q.y - p.y) / L, b['half_at'](n[0], s)
             for u in [e * (1.25 + 1.4 * j) for j in range(5) for e in (1, -1)]:
                 px, pz = c.x - tz * u, c.y + tx * u
-                if abs(u) < max(half, 1.3) and b['clear'](px, pz, 0.1) and not len(solid_tree.query(Point(px, pz), 'dwithin', 0.4)):
+                if abs(u) < max(half, 1.3) and b['clear'](px, pz, 0.1, mapped=True) and not len(solid_tree.query(Point(px, pz), 'dwithin', 0.4)):
                     extra['bollards'].append((px, pz, 0))
                     b['occupy'](px, pz, 0.15)
                     put += 1
-        p = None if put or n and n[1] < 0.3 else b['find'](x, z, 0.1, 1.5)      # (beside the ways: it only stands a little too near)
+        p = None if put or n and n[1] < 0.3 else b['find'](x, z, 0.1, 1.5, mapped=True)      # (beside the ways: it only stands a little too near)
         if p and all(math.dist(p, q[:2]) > 1.1 for q in extra['bollards']) and not len(solid_tree.query(Point(p), 'dwithin', 0.4)) and not len(door_tree.query(Point(p), 'dwithin', 1.0)):
             extra['bollards'].append((*p, 0))
             b['occupy'](*p, 0.15)

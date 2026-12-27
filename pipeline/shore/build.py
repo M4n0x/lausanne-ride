@@ -13,10 +13,11 @@ import sys
 import numpy as np
 from pyproj import Transformer
 from scipy.ndimage import median_filter, gaussian_filter1d
+from shapely.geometry import LineString, Point
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 sys.path[:0] = [os.path.dirname(os.path.abspath(__file__)), os.path.join(ROOT, 'pipeline', 'terrain')]
-from shore import TRACED, cheeks, quay_steps, resample  # noqa: E402
+from shore import TRACED, cheeks, fine, inside, quay_steps, resample, thin, under_edge  # noqa: E402
 from surface import bare, surface  # noqa: E402
 
 LAKE = 372.13
@@ -74,6 +75,10 @@ def shores():
         n = right(p)
         if o['cope'] and not s.get('both'):
             p, n, o['w'] = snap(p, n, s['w'])
+            if o['cope']:                                 # (w19) its slabs end where a measured edge begins
+                on = np.array([min(LineString([c[:2] for c in e['pts']]).distance(Point(c0)) for e in TRACED['quays']) > 4 for c0 in p])
+                if not on.all():
+                    p, n = p[on], n[on]
         # the paving just inland of the edge; trees and people don't count: the bare ground
         y = np.median([bare(p[:, 0] - n[:, 0] * d, p[:, 1] - n[:, 1] * d) for d in (0.8, 1.2, 1.6, 2.0)], axis=0) - LAKE
         if o['cope']:                                     # its slabs lie level with the paving behind them
@@ -84,7 +89,31 @@ def shores():
             y = np.interp(np.linspace(0, d[-1], len(p)), d, [q[2] for q in s['pts']]) - s['high']
         o['line'] = [r2(v) for (x, z), h in zip(p, y) for v in (x, z, h)]
         out.append(o)
+    for m in TRACED['moles']:                             # (w19) stones all along the lake side of a mole and round its head: the lake on the right of the walk
+        y = inside(m)[::-1]
+        out.append({'kind': 'riprap', 'w': 3.6, 'cope': 0, 'gap': 1.45, 'mole': m['id'], 'step': 2, 'line': [r2(v) for q in y for v in q]})
+    for a in TRACED['rocks']:                             # banks of rock: a groyne, both sides of the ramp up to the footbridge
+        (x0, z0, y0), (x1, z1, y1), L = a['a'], a['b'], math.dist(a['a'][:2], a['b'][:2])
+        n = (-(z1 - z0) / L, (x1 - x0) / L)
+        if a.get('stones') == 'both':
+            out.append({'kind': 'riprap', 'w': a['w'] + 4.5, 'cope': 0, 'gap': 1.45, 'both': 1, 'line': [r2(v) for q in fine([[x0, z0, y0], [x1, z1, y1]], 2.0) for v in q]})
+        elif a.get('stones') == 'sides':
+            for s in (1, -1):
+                q = [[x + n[0] * s * a['w'] / 2, z + n[1] * s * a['w'] / 2, y] for x, z, y in ((x0, z0, y0), (x1, z1, y1))][::s]
+                out.append({'kind': 'riprap', 'w': 2.6, 'cope': 0, 'gap': 1.45, 'line': [r2(v) for c in fine(q, 2.0) for v in c]})
     return out
+
+
+def edges():
+    """(w19) The measured edges of the harbours and the moles, [x, z, top over the lake, what lies before the foot]*, the land on the right."""
+    foot = lambda pts: [r2(v) for q in thin([(x, z, y, min(under_edge(x, z), y - 0.3)) for x, z, y in fine(pts, 1.0)]) for v in q]   # (the game divides them again: `quads`)
+    quays = [{'id': q['id'], 'stone': q['stone'], **({'up': q['up']} if q.get('up') else {}), 'line': foot(q['pts'])} for q in TRACED['quays']]
+    moles = []
+    for m in TRACED['moles']:
+        n = len(m['back']) - m.get('rest', 0)             # (`rest`: the last points of the wall stand beside open ground, not beside the walk)
+        moles.append({'id': m['id'], 'stone': 0.4, 'wall': m['wall'], 'high': m['high'], **({'rest': m['rest'], 'level': m['level']} if m.get('rest') else {}), 'lamps': m['lamps'], 'line': foot(m['edge']), 'back': [r2(v) for q in m['back'] for v in q],
+                      'walk': [r2(v) for q in m['edge'][m.get('from', 0):] + inside(m)[:n] for v in q]})
+    return quays, moles
 
 
 def ways(out):
@@ -134,8 +163,9 @@ def main():
     if missing:
         raise SystemExit(f'fountains gone from the map: {sorted(missing)}')
     banks = shores()
+    quays, moles = edges()
     out = {'version': 1, 'source': TRACED['source'], 'lake': LAKE,
-           'decks': TRACED['decks'], 'shores': banks, 'cheeks': cheeks(), 'ways': ways(banks), 'swim': TRACED['swim'], 'pedalos': TRACED['pedalos'],
+           'decks': TRACED['decks'], 'shores': banks, 'quays': quays, 'moles': moles, 'cheeks': cheeks(), 'ways': ways(banks), 'swim': TRACED['swim'], 'pedalos': TRACED['pedalos'],
            'basin': basin(ring[TRACED['basin']['osm']]), 'labyrinth': TRACED['labyrinth'], 'masts': TRACED['masts'],
            'fountains': [{**f, 'ring': [r2(v) for p in ring[f['osm']][:-1] for v in p]} for f in TRACED['fountains']]}
     os.makedirs(os.path.join(ROOT, 'public/data/shore'), exist_ok=True)

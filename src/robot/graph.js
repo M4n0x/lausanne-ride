@@ -13,6 +13,7 @@
 // railway platforms, bus-stop areas. Squares (area=true) are crossed by straight "area" edges between
 // the ways that touch them; dead ends within LINK_DIST of another way get an off-road "link" edge.
 import { CLOSED_WAYS } from '../world/props/parks.js';
+import { around } from '../world/roads/grandpont.js';
 
 export const SKIP_KINDS = new Set(['elevator', 'corridor', 'bus_stop', 'platform']);
 export const LINK_DIST = 12;
@@ -138,7 +139,8 @@ export function buildGraph(roads, opts = {}) {
     return `${n}:below`;
   };
   const areaWays = [];
-  for (const way of roads.ways || []) {
+  for (const mapped of roads.ways || []) {
+    const way = around(mapped);
     const w = (way.tunnel && inSubway(way)) || way;
     if (exclude && exclude.has(Number(w.id))) { skipped.excluded++; excludedIds.push(w.id); continue; }
     if (SKIP_KINDS.has(w.kind)) { skipped.kind++; continue; }

@@ -40,13 +40,22 @@ function meets(T, p, d, far) {
 const cut = (T, y) => T.flatMap((P) => { const s = []; for (let i = 0; i < 3; i++) { const a = 3 * i, b = 3 * ((i + 1) % 3); if ((P[a + 1] > y) !== (P[b + 1] > y)) { const t = (y - P[a + 1]) / (P[b + 1] - P[a + 1]); s.push([P[a] + (P[b] - P[a]) * t, P[a + 2] + (P[b + 2] - P[a + 2]) * t]); } } return s.length === 2 ? [s] : []; });
 const off = ([a, b], [x, z]) => { const d = [b[0] - a[0], b[1] - a[1]], t = Math.max(0, Math.min(1, ((x - a[0]) * d[0] + (z - a[1]) * d[1]) / (d[0] ** 2 + d[1] ** 2 || 1))); return Math.hypot(a[0] + d[0] * t - x, a[1] + d[1] * t - z); };
 
-const BUDGET = { academie: [15_000, 1500], palace: [32_000, 2800], savoy: [75_000, 4400], mercier: [16_000, 2800], opera: [9000, 1500], arlaud: [9000, 1500], monrepos: [16_000, 2800], etraz: [14_000, 700], caroline: [24_000, 900], parkingMontbenon: [6500, 120], closelet: [5000, 400], edipresse: [45_000, 4000], galerieSud: [4500, 340], galerieNord: [4500, 250] };
+const BUDGET = { academie: [15_000, 1500], palace: [32_000, 2800], savoy: [75_000, 4400], mercier: [16_000, 2800], opera: [9000, 1500], arlaud: [9000, 1500], monrepos: [16_000, 2800], etraz: [14_000, 700], caroline: [24_000, 900], parkingMontbenon: [6500, 120], closelet: [5000, 400], edipresse: [45_000, 4000], galerieSud: [4500, 340], galerieNord: [4500, 250], petitBas: [9500, 1100], petitMitte: [21_500, 2800], petitHaut: [14_500, 2200], rhodanie2: [14_000, 1500], navigation16: [14_000, 1500], mauborget: [18_000, 2400] };
 // m between an old wall and the new one behind it: the ground floor of Rue Caroline 11 is open under the house, its shops stand 3.4 m back
 // (Royal Savoy: the recesses beside the wings are 2.8 m deeper than the survey drew them)
 // Houses with their own roof (known.js ownRoof): old walls that stand inside the new house on all four sides do not count.
+// (Place de la Navigation 16-18: the survey drew the front up to 0.7 m before the balconies, the windows stand 1.75 m behind their edge)
 // (Tour Edipresse: the surveyed walls went straight down, the lobby stands back 3 m under the first floor)
-const REACH = { caroline: 3.8, savoy: 3.2, edipresse: 3.2 };
+// m2 of old roof at least that a house with its own roof replaces; the smaller of them (one house of a surveyed block of three) by name
+const ROOF = { navigation16: 560 };
+const REACH = { caroline: 3.8, savoy: 3.2, edipresse: 3.2, navigation16: 2.6 };
 const LASER = {
+  // Avenue de Rhodanie 2: roof edge along the straight front, round the corner and over the wing; parapet of the wing
+  rhodanie2: [[3, -0.22, 386.53], [6, -0.22, 386.53], [12, -0.22, 386.54], [17.83, -0.92, 386.58], [23.06, -3.69, 386.54], [26.97, -8.07, 386.53], [28.28, -10.7, 386.54], [29.44, -16.5, 386.58], [-1.94, -2.3, 386.56], [-6.14, -6.59, 386.59], [-14.47, 0.6, 380.77], [-10.47, 0.62, 380.75], [-6.47, 0.64, 380.77], [-2.47, 0.65, 380.77]],
+  // Place de la Navigation 16-18: terrace of the fifth floor, both roofs, band over the shops, roof edge of the low shops
+  navigation16: [[10, -0.5, 394.08], [14, -0.5, 394.12], [22, -0.5, 394.1], [23.5, -3, 394.12], [8, -14, 400.27], [12, -14, 400.17], [14, -10, 400.21], [16, -14, 397.35], [3.2, -14, 397.06], [2.5, -24, 397.07], [4, 1, 379.37], [8, 1, 379.38], [12, 1, 379.37], [27, 1.5, 379.41], [31, 1.5, 379.43], [35, 1.5, 379.41], [39, 1.5, 379.42]],
+  // Rue Mauborget 4-12, Rue des Terreaux 2-10: ridges and slopes of the wings, flat top of the pavilion, canopy of the shop
+  mauborget: [[27, -10, 517.29], [18, -5, 517.57], [37, -24, 520.99], [11, 2, 499.73], [3, -7, 517.99], [23, -17, 517.41], [9, -5, 521.51], [-19, -29, 518.25], [-6, -20, 517.67], [1, -16, 517.21], [-25, -37, 517.09], [0, -13, 517.56], [-1, -11, 517.86]],
   // Tour Edipresse: roof, lift house; roofs of the pavilions, the plant on the western one
   edipresse: [[2, -2, 507.1], [10, -4, 507.1], [10, -21, 507.1], [4, -12, 509.6], [6, -10, 509.6], [15, -12, 466.8], [32, -12, 466.9], [22, -20, 466.7], [-4, -12, 466.6], [-9, -18, 466.6], [24, -26, 468.1], [24, -30.4, 469.0], [24, -32.9, 469.0]],
   // Le Closelet: attic beside the round gable, the gable, roof edge along the Avenue d'Ouchy
@@ -73,11 +82,17 @@ const LASER = {
   // both fronts of the Galerie Saint-François: balcony, cornice, attic; cornice, curved gable, attic beside it
   galerieSud: [[0.92, 1.42, 502.61], [3.42, 1.42, 502.45], [8.42, 1.42, 502.26], [0.92, 0.9, 517.16], [5.92, 0.9, 517.05], [11.42, 0.9, 517.07], [17.42, 0.9, 517.14], [3.42, 0.3, 517.38], [9.92, 0.3, 517.27], [17.42, 0.3, 517.24], [0.92, -0.25, 519.53], [5.92, -0.25, 519.59], [11.42, -0.25, 519.59], [15.42, -0.25, 519.48]],
   galerieNord: [[2.42, 1.35, 517.17], [14.42, 1.35, 517.15], [16.9, 1.35, 517.2], [9.42, 1.35, 519.3], [7.92, 1.35, 519.47], [6.42, 1.35, 519.07], [4.92, 1.35, 517.93], [2.42, 0.2, 519.61], [4.92, -0.1, 519.84], [14.42, 0.2, 519.87], [11.92, 0.2, 519.86], [15.6, 0, 519.92]],
+  // Rue du Petit-Chêne (frame = world): cornices and ledges of the houses from the station up to Saint-François
+  petitBas: [[-378.58, -388.57, 474.35], [-375.02, -407.87, 471.45], [-374.02, -411.04, 471.37], [-372.33, -423.52, 484.35], [-371.15, -423.27, 484.19], [-369.1, -428.96, 484.21], [-310.09, -447.69, 470.25], [-331.85, -422.57, 470.09], [-336.41, -407.33, 470.12]],
+  petitMitte: [[-255.33, -487.69, 479.07], [-254.23, -487.9, 478.96], [-250.06, -489.3, 478.92], [-243.85, -492.3, 484.07], [-241.39, -492.87, 482.15], [-225.25, -499.82, 482.07], [-222.35, -501.66, 482.37], [-214.45, -505.88, 481.96], [-204, -511.99, 481.88]],
+  petitHaut: [[-183.29, -533.43, 491.58], [-175.75, -545.2, 491.69], [-159.56, -507.52, 496.1], [-183.06, -514.81, 496.2], [-169.69, -496.57, 496.15], [-159.95, -557.33, 495.77], [-158.94, -559.3, 495.76], [-157.96, -561.27, 495.77], [-153.99, -577.49, 512.89], [-151.62, -580.09, 501.17], [-145.63, -594.27, 500.93]],
 };
 
 // share of the old wall that may end in the open: where the walls stand back under the eaves, the outermost strip of the old corners does
-const AIR = { savoy: 0.025 };
-const TIP = { academie: 571.7, mercier: 529.2, savoy: 461.0, opera: 506.35, arlaud: 517.0, monrepos: 531.1, etraz: 528.42, caroline: 540.05, parkingMontbenon: 484.81, closelet: 450.4, edipresse: 512.3, galerieSud: 519.5, galerieNord: 519.92 }, UNDER = { palace: 526.4 };   // highest point of the model or, where the surveyed roof is higher, its limit
+// (Place de la Navigation 16-18: the top floor to the avenue stands 3.6 m back, laser; the survey drew one wall up to the roof;
+// Rue Mauborget: the drum of the old dome in the court stood upright where the new glass slopes, a step of the old roof is under the new one)
+const AIR = { savoy: 0.025, navigation16: 0.01, mauborget: 0.01 };
+const TIP = { academie: 571.7, mercier: 529.2, savoy: 461.0, opera: 506.35, arlaud: 517.0, monrepos: 531.1, etraz: 528.42, caroline: 540.05, parkingMontbenon: 484.81, closelet: 450.4, edipresse: 512.3, galerieSud: 519.5, galerieNord: 519.92, petitBas: 484.2, petitMitte: 493.3, petitHaut: 512.9, rhodanie2: 386.54, navigation16: 400.46, mauborget: 528.9 }, UNDER = { palace: 526.4 };   // highest point of the model or, where the surveyed roof is higher, its limit
 
 for (const [key, h] of Object.entries(KNOWN)) {
   const near = make(h, 'near'), far = make(h, 'far'), T = tris(near), F = h.frame(), parts = knownParts(key, data[key]?.blocks ?? []);
@@ -102,13 +117,13 @@ for (const [key, h] of Object.entries(KNOWN)) {
       const d = Math.hypot(n[0], n[2]) || 1, N = [n[0] / d, 0, n[2] / d], g = hf.getHeight(m[0], m[2]); // the new wall stands within 2.2 m of the old one (under wide eaves), or before it (its short sides); 0.35 m at the eaves
       for (const [a, b] of [[1 / 3, 1 / 3], [0.15, 0.15], [0.7, 0.15], [0.15, 0.7]]) { const q = [0, 1, 2].map((k) => v[0][k] + e[k] * a + f[k] * b); if (q[1] < g + 0.5 || (h.ownRoof && [N, [-N[0], 0, -N[2]], [N[2], 0, -N[0]], [-N[2], 0, N[0]]].every((D) => [-1.5, 1.5].every((r) => meets(T, [q[0] + r * N[0], q[1], q[2] + r * N[2]], D, 60))))) continue; n_++; if (![[q[1], N], [q[1] - 0.35, N], [q[1], out], [q[1] - 0.35, out]].some(([y, D]) => meets(T, [q[0] - D[0] * reach, y, q[2] - D[2] * reach], D, 2 * reach))) holes.push([...q.map((x) => +x.toFixed(1)), id]); }
     }
-    assert.ok(walls > 300, `walls taken away: ${walls.toFixed(0)} m²`); if (h.ownRoof) { assert.ok(roof[1] > 800, `${roof[1]} m² of roof`); assert.ok(roof[0] / roof[1] > 0.93, `own roof over ${(100 * roof[0] / roof[1]).toFixed(1)} % of the old one`); } else assert.ok(flat < walls * 0.12, `roof taken away: ${flat.toFixed(0)} of ${walls.toFixed(0)} m²`); if (process.env.HOLES) { const o = F(0, 0, 0), t = F(1, 0, 0), n = F(0, 0, 1), loc = (q) => [(q[0] - o[0]) * (t[0] - o[0]) + (q[2] - o[2]) * (t[2] - o[2]), q[1], (q[0] - o[0]) * (n[0] - o[0]) + (q[2] - o[2]) * (n[2] - o[2])].map((x) => x.toFixed(1)).join('/'); console.log(key, 'holes u/y/c', holes.map(loc).join(' ')); }
+    assert.ok(walls > 300, `walls taken away: ${walls.toFixed(0)} m²`); if (h.ownRoof) { assert.ok(roof[1] > (ROOF[key] ?? 800), `${roof[1]} m² of roof`); assert.ok(roof[0] / roof[1] > 0.93, `own roof over ${(100 * roof[0] / roof[1]).toFixed(1)} % of the old one`); } else assert.ok(flat < walls * 0.12, `roof taken away: ${flat.toFixed(0)} of ${walls.toFixed(0)} m²`); if (process.env.HOLES) { const o = F(0, 0, 0), t = F(1, 0, 0), n = F(0, 0, 1), loc = (q) => [(q[0] - o[0]) * (t[0] - o[0]) + (q[2] - o[2]) * (t[2] - o[2]), q[1], (q[0] - o[0]) * (n[0] - o[0]) + (q[2] - o[2]) * (n[2] - o[2])].map((x) => x.toFixed(1)).join('/'); console.log(key, 'holes u/y/c', holes.map(loc).join(' ')); }
     assert.ok(holes.length <= n_ * (AIR[key] ?? 0), `${holes.length} holes of ${n_} points: ${JSON.stringify(holes.slice(0, 5))}`);
   });
   test(`${key}: no wall, column or step across a way`, () => {
     const b = [Infinity, -Infinity, Infinity, -Infinity]; for (const P of T) for (let i = 0; i < 9; i += 3) { b[0] = Math.min(b[0], P[i]); b[1] = Math.max(b[1], P[i]); b[2] = Math.min(b[2], P[i + 2]); b[3] = Math.max(b[3], P[i + 2]); }
-    let n = 0;
-    for (const w of ways) if (!w.tunnel && !w.bridge && !w.layer) for (let i = 0; i + 3 < w.pts.length; i += 2) {
+    let n = 0; // (area: the outline of a square runs along the houses, nobody walks on it)
+    for (const w of ways) if (!w.tunnel && !w.bridge && !w.layer && !w.area) for (let i = 0; i + 3 < w.pts.length; i += 2) {
       const p = [w.pts[i], w.pts[i + 1]], q = [w.pts[i + 2], w.pts[i + 3]]; if (Math.max(p[0], q[0]) < b[0] || Math.min(p[0], q[0]) > b[1] || Math.max(p[1], q[1]) < b[2] || Math.min(p[1], q[1]) > b[3]) continue;
       const l = Math.hypot(q[0] - p[0], q[1] - p[1]);
       for (let s = 0; s <= l; s += 0.5) { const x = p[0] + ((q[0] - p[0]) * s) / l, z = p[1] + ((q[1] - p[1]) * s) / l; if (x < b[0] || x > b[1] || z < b[2] || z > b[3]) continue; const y = world.groundAt(x, z, hf.getHeight(x, z) + 1).y; n++;

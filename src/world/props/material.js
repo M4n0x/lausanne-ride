@@ -4,8 +4,8 @@ import * as THREE from 'three';
 import { loadPbrImages } from '../../core/pbr.js';
 
 const SIZE = 512;
-const SETS = ['props-wood', 'props-limestone', 'props-molasse'];
-const MEAN = [[132, 101, 73], [170, 164, 152], [142, 142, 127]]; // sRGB averages, used until the maps arrive
+const SETS = ['props-wood', 'props-limestone', 'walls-rubble']; // (w20: garden walls are of the stone of the retaining walls they run on from)
+const MEAN = [[132, 101, 73], [170, 164, 152], [126, 125, 123]]; // sRGB averages, used until the maps arrive
 
 function arrayTexture(fill, srgb) {
   const data = new Uint8Array(SIZE * SIZE * 4 * SETS.length);

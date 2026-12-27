@@ -1,8 +1,8 @@
 // Roads: the three big Lausanne bridges as they really are (Wave 6). Pure JS, Node-safe.
 //
-//   Grand-Pont (1839–44)        19 round arches of grey Meillerie limestone (rubble ashlar), 7.2 m openings,
-//                               light impost bands, concrete deck slab cantilevered past the spandrels
-//                               (2022), cast-iron balustrade 1.1 m (1892, Bezencenet & Girardet).
+//   Grand-Pont (1839–44)        19 round arches of grey Meillerie limestone (coursed rubble), 7.2 m openings, concrete slab cantilevered
+//                               past the stone (2022), cast-iron balustrade 1.1 m (1892, Bezencenet & Girardet): measured in
+//                               grandpont.js, with the bar under its vaults (w19).
 //   Pont Chauderon (1904–05)    reinforced-concrete (Melan) segmental arches of 28.75 m springing low from
 //                               rough masonry piers, two parallel ribs, spandrel arcades of small
 //                               round-headed openings, cornice, dark cast-iron railing.
@@ -39,6 +39,7 @@
 // bridgeLayout() is shared with colliders.js so riders hit the piers that are drawn.
 import { stationChain, pierBox, COLORS } from './build.js';
 import { FROM, W, drawVault } from './vault.js';
+import { grandPont, drawGrandPont } from './grandpont.js';
 
 export function bridgeLook(struct) {
   const n = struct.name || '';
@@ -48,7 +49,6 @@ export function bridgeLook(struct) {
   return null;
 }
 
-const GP = { pier: 2.0, open: 7.2, inset: 0.9, slab: 0.85, overCrown: 0.9, end: 2.0 };
 const CH = { pier: 3.0, span: 28.75, inset: 0.3, slab: 1.0, overCrown: 0.3, clear: 6 };
 // Bessières (fr.wikipedia, lausanne.ch): 81.2 m between the abutment faces, 80 m between the hinges, 20 panels of
 // 4 m, five plate-girder ribs 3 m apart under a 15 m deck, 4 m abutment piers, a 15 m masonry vault each side.
@@ -179,29 +179,7 @@ export function bridgeLayout(struct, chain, hf) {
   const L = chain.L;
   const piers = [], spans = [], posts = [];
   const width = (s) => { const st = chain.at(s); return [st.uL, st.uR]; };
-  if (look === 'grandpont') {
-    const sA = GP.end, sB = L - GP.end;
-    let n = Math.max(1, Math.round((sB - sA - GP.pier) / (GP.open + GP.pier)));
-    const pitch = (sB - sA - GP.pier) / n;
-    const cs = [];
-    for (let k = 0; k <= n; k++) cs.push(sA + GP.pier / 2 + k * pitch);
-    cs.splice(0, cs.length, ...slidePiers(cs, chain, GP.pier, GP.inset, struct.under, 6.6, 7.7));
-    for (const c of cs) {
-      const [uL, uR] = width(c);
-      const u0 = uL + GP.inset, u1 = uR - GP.inset;
-      const g = Math.min(groundAt(hf, chain, c, u0), groundAt(hf, chain, c, u1));
-      piers.push(pierRecord(chain, c, GP.pier, u0, u1, g - 0.5, chain.at(c).y - GP.slab));
-    }
-    piers.splice(0, piers.length, ...cutPiers(piers, struct.under));
-    cs.splice(0, cs.length, ...cs.filter((c, k) => k === 0 || k === cs.length - 1 || piers.some((p) => p.s === c)));
-    n = cs.length - 1;
-    for (let k = 0; k < n; k++) {
-      const a0 = cs[k] + GP.pier / 2, a1 = cs[k + 1] - GP.pier / 2;
-      const crown = chain.at((a0 + a1) / 2).y - GP.slab - GP.overCrown;
-      spans.push({ a0, a1, crown, spring: crown - (a1 - a0) / 2, round: true });
-    }
-    return { look, piers, spans, covered: [sA, sB], posts };
-  }
+  if (look === 'grandpont') return grandPont(chain, hf);
   if (look === 'chauderon') {
     let sA = null, sB = null;
     for (let s = 0; s <= L; s += 1) {
@@ -364,8 +342,7 @@ export function buildNamedBridge(g, hf, struct, runs) {
   const lay = bridgeLayout(struct, chain, hf);
   if (!lay) return false;
   const L = chain.L, S = chain.S;
-  // Grand-Pont: dark grey Meillerie rubble (photos: piers sRGB ~70-90), pale only in the parapet and cornice
-  const C = lay.look === 'grandpont' ? { ...COLORS, tint: [0.40, 0.40, 0.41], impost: [0.62, 0.62, 0.61], vouA: [0.50, 0.50, 0.50], vouB: [0.36, 0.36, 0.37] } : COLORS;
+  const C = COLORS;
   const deckSlab = (u0f, u1f, depth, sideColor, grp) => {
     // top of the structure under the way ribbons + the slab edges (fascia) + soffit
     for (let i = 0; i < S.length - 1; i++) {
@@ -385,80 +362,74 @@ export function buildNamedBridge(g, hf, struct, runs) {
     }
   };
 
-  if (lay.look === 'grandpont' || lay.look === 'chauderon') {
-    const gp = lay.look === 'grandpont';
-    const K = gp ? GP : CH;
-    const wall = gp ? g.ashlar : g.concrete;            // spandrels + arches
-    const pierG = g.ashlar;                             // piers: stone on both bridges
-    const pierTint = gp ? C.tint : C.pierStone;
+  /** The balustrade's pillars, solid, every `each` m */
+  const pillars = (each, color) => {
+    for (const side of [-1, 1]) {
+      const key = side < 0 ? 'uL' : 'uR';
+      for (const run of runs[side]) for (let t = run[0] + 0.3; t < run[1]; t += each) {
+        const st = chain.at(t);
+        pierBox(g.steel, { x: st.x + st.nx * (st[key] - side * 0.1), z: st.z + st.nz * (st[key] - side * 0.1), tx: st.tx, tz: st.tz }, -0.11, 0.11, 0.22, st.y - 0.05, st.y + 1.2, color);
+      }
+    }
+  };
+  if (lay.look === 'grandpont') {
+    drawGrandPont(g, hf, chain, C);
+    railings(1.1, C.castIron, 0.08);                    // painted light grey
+    pillars(9.174, C.castIron);
+    return true;
+  }
+  if (lay.look === 'chauderon') {
+    const K = CH, wall = g.concrete, pierG = g.ashlar, pierTint = C.pierStone;      // spandrels and arches of concrete, piers of stone
     const uIn0 = (st) => st.uL + K.inset, uIn1 = (st) => st.uR - K.inset;
-    deckSlab(uIn0, uIn1, K.slab, gp ? C.fascia : C.tint, g.concrete);
+    deckSlab(uIn0, uIn1, K.slab, C.tint, g.concrete);
     // cornice under the slab edge on the Chauderon (a moulded band)
-    if (!gp) for (const u of [(st) => st.uL + 0.05, (st) => st.uR - 0.05]) {
+    for (const u of [(st) => st.uL + 0.05, (st) => st.uR - 0.05]) {
       face(g.concrete, chain, u, sampleTs(0, L, 3).map((t) => [t, chain.at(t).y - K.slab - 0.45]), null, (t) => chain.at(t).y - K.slab, C.tint);
     }
     // spandrel faces (both outer planes; the Chauderon also has the two inner faces of its twin ribs)
     const ribW = (st) => (st.uR - st.uL - 2 * K.inset) * 0.4;
-    const planes = gp ? [uIn0, uIn1] : [uIn0, uIn1, (st) => uIn0(st) + ribW(st), (st) => uIn1(st) - ribW(st)];
+    const planes = [uIn0, uIn1, (st) => uIn0(st) + ribW(st), (st) => uIn1(st) - ribW(st)];
     const top = (t) => chain.at(t).y - K.slab;
     for (const sp of lay.spans) {
-      const ts = sampleTs(sp.a0, sp.a1, (sp.a1 - sp.a0) / (gp ? 14 : 22)).map((t) => [t, archY(sp, t)]);
+      const ts = sampleTs(sp.a0, sp.a1, (sp.a1 - sp.a0) / 22).map((t) => [t, archY(sp, t)]);
       for (const u of planes) face(wall, chain, u, ts, null, top, C.tint);
-      // intrados (barrel vault underside): full width (Grand-Pont) / two ribs (Chauderon)
-      const bands = gp ? [[uIn0, uIn1]] : [[uIn0, planes[2]], [planes[3], uIn1]];
+      // intrados (barrel vault underside) of the two ribs
+      const bands = [[uIn0, planes[2]], [planes[3], uIn1]];
       for (let i = 0; i < ts.length - 1; i++) {
         const A = chain.at(ts[i][0]), B = chain.at(ts[i + 1][0]);
         for (const [f0, f1] of bands) wall.quad(P(A, f0(A), ts[i][1]), P(B, f0(B), ts[i + 1][1]), P(B, f1(B), ts[i + 1][1]), P(A, f1(A), ts[i][1]), C.tint);
       }
-      if (gp) {
-        // dressed voussoirs: a ring of radial blocks 0.75 m deep, 6 cm proud of both spandrel faces, alternate
-        // blocks a shade apart so the radial joints read (QA w11 flon-14: "radial voussoirs, not rubble")
-        const mid = (sp.a0 + sp.a1) / 2, c = sp.a1 - sp.a0, f = sp.crown - sp.spring;
-        if (f > 0.3) {
-          const R = (c * c / 4 + f * f) / (2 * f), cy = sp.crown - R, a0 = Math.atan2(sp.spring - cy, -c / 2);
-          const span = a0 - Math.atan2(sp.spring - cy, c / 2), n = Math.max(7, Math.round((span * R) / 0.5) | 1);
-          for (const [u, sgn] of [[uIn0, -1], [uIn1, 1]]) {
-            for (let k = 0; k < n; k++) {
-              const t0 = a0 - (span * k) / n, t1 = a0 - (span * (k + 1)) / n;
-              const pt = (a, r) => { const s = mid + r * Math.cos(a), st = chain.at(s); return P(st, u(st) + sgn * 0.06, Math.min(top(s) - 0.05, cy + r * Math.sin(a))); };
-              wall.quad(pt(t0, R), pt(t1, R), pt(t1, R + 0.75), pt(t0, R + 0.75), k === (n >> 1) ? C.impost : (k & 1 ? C.vouA : C.vouB));
-            }
-          }
+      // arch ring standing 12 cm proud of the spandrel faces, 0.9 m deep
+      for (const [u, sgn] of [[uIn0, -1], [uIn1, 1]]) {
+        const ring = (st) => u(st) + sgn * 0.12;
+        face(g.concrete, chain, ring, ts, null, (t) => Math.min(top(t), archY(sp, t) + 0.9), C.tint);
+        for (let i = 0; i < ts.length - 1; i++) {
+          const A = chain.at(ts[i][0]), B = chain.at(ts[i + 1][0]);
+          const ya = Math.min(top(ts[i][0]), ts[i][1] + 0.9), yb = Math.min(top(ts[i + 1][0]), ts[i + 1][1] + 0.9);
+          g.concrete.quad(P(A, u(A), ya), P(B, u(B), yb), P(B, ring(B), yb), P(A, ring(A), ya), C.tint);
+          g.concrete.quad(P(A, u(A), ts[i][1]), P(B, u(B), ts[i + 1][1]), P(B, ring(B), ts[i + 1][1]), P(A, ring(A), ts[i][1]), C.tint);
         }
       }
-      if (!gp) {
-        // arch ring standing 12 cm proud of the spandrel faces, 0.9 m deep
+      // soffit of the deck slab between the twin ribs
+      const A = chain.at(sp.a0), B = chain.at(sp.a1);
+      g.concrete.quad(P(A, planes[2](A), top(sp.a0)), P(B, planes[2](B), top(sp.a1)), P(B, planes[3](B), top(sp.a1)), P(A, planes[3](A), top(sp.a0)), C.tint);
+      // spandrel arcade: small round-headed openings over the haunches (dark recesses), both outer faces
+      const gap = (t) => top(t) - archY(sp, t);
+      for (let t = sp.a0 + 1.2; t < sp.a1 - 1.2; t += 1.7) {
+        const h = gap(t) - 1.2;
+        if (h < 1.6) continue;
+        const y0 = archY(sp, t) + 0.5, y1 = Math.min(top(t) - 0.7, y0 + h - 0.2);
+        if (y1 - y0 < 1.2) continue;
         for (const [u, sgn] of [[uIn0, -1], [uIn1, 1]]) {
-          const ring = (st) => u(st) + sgn * 0.12;
-          face(g.concrete, chain, ring, ts, null, (t) => Math.min(top(t), archY(sp, t) + 0.9), C.tint);
-          for (let i = 0; i < ts.length - 1; i++) {
-            const A = chain.at(ts[i][0]), B = chain.at(ts[i + 1][0]);
-            const ya = Math.min(top(ts[i][0]), ts[i][1] + 0.9), yb = Math.min(top(ts[i + 1][0]), ts[i + 1][1] + 0.9);
-            g.concrete.quad(P(A, u(A), ya), P(B, u(B), yb), P(B, ring(B), yb), P(A, ring(A), ya), C.tint);
-            g.concrete.quad(P(A, u(A), ts[i][1]), P(B, u(B), ts[i + 1][1]), P(B, ring(B), ts[i + 1][1]), P(A, ring(A), ts[i][1]), C.tint);
-          }
-        }
-        // soffit of the deck slab between the twin ribs
-        const A = chain.at(sp.a0), B = chain.at(sp.a1);
-        g.concrete.quad(P(A, planes[2](A), top(sp.a0)), P(B, planes[2](B), top(sp.a1)), P(B, planes[3](B), top(sp.a1)), P(A, planes[3](A), top(sp.a0)), C.tint);
-        // spandrel arcade: small round-headed openings over the haunches (dark recesses), both outer faces
-        const gap = (t) => top(t) - archY(sp, t);
-        for (let t = sp.a0 + 1.2; t < sp.a1 - 1.2; t += 1.7) {
-          const h = gap(t) - 1.2;
-          if (h < 1.6) continue;
-          const y0 = archY(sp, t) + 0.5, y1 = Math.min(top(t) - 0.7, y0 + h - 0.2);
-          if (y1 - y0 < 1.2) continue;
-          for (const [u, sgn] of [[uIn0, -1], [uIn1, 1]]) {
-            const A = chain.at(t - 0.5), B = chain.at(t + 0.5), M = chain.at(t);
-            const o = sgn * 0.015;
-            g.concrete.quad(P(A, u(A) + o, y0), P(B, u(B) + o, y0), P(B, u(B) + o, y1 - 0.5), P(A, u(A) + o, y1 - 0.5), C.recess);
-            // round head: a fan of 4 slices over the 1 m opening (radius 0.5 m)
-            for (let k = 0; k < 4; k++) {
-              const a0 = Math.PI * (1 - k / 4), a1 = Math.PI * (1 - (k + 1) / 4);
-              const Q0 = chain.at(t + 0.5 * Math.cos(a0)), Q1 = chain.at(t + 0.5 * Math.cos(a1));
-              g.concrete.quad(P(Q0, u(Q0) + o, y1 - 0.5 + 0.5 * Math.sin(a0)), P(M, u(M) + o, y1 - 0.5), P(M, u(M) + o, y1 - 0.5),
-                P(Q1, u(Q1) + o, y1 - 0.5 + 0.5 * Math.sin(a1)), C.recess);
-            }
+          const A = chain.at(t - 0.5), B = chain.at(t + 0.5), M = chain.at(t);
+          const o = sgn * 0.015;
+          g.concrete.quad(P(A, u(A) + o, y0), P(B, u(B) + o, y0), P(B, u(B) + o, y1 - 0.5), P(A, u(A) + o, y1 - 0.5), C.recess);
+          // round head: a fan of 4 slices over the 1 m opening (radius 0.5 m)
+          for (let k = 0; k < 4; k++) {
+            const a0 = Math.PI * (1 - k / 4), a1 = Math.PI * (1 - (k + 1) / 4);
+            const Q0 = chain.at(t + 0.5 * Math.cos(a0)), Q1 = chain.at(t + 0.5 * Math.cos(a1));
+            g.concrete.quad(P(Q0, u(Q0) + o, y1 - 0.5 + 0.5 * Math.sin(a0)), P(M, u(M) + o, y1 - 0.5), P(M, u(M) + o, y1 - 0.5),
+              P(Q1, u(Q1) + o, y1 - 0.5 + 0.5 * Math.sin(a1)), C.recess);
           }
         }
       }
@@ -470,17 +441,12 @@ export function buildNamedBridge(g, hf, struct, runs) {
       const springL = left ? left.spring : top(s0), springR = right ? right.spring : top(s1);
       // pier body up to the lower springing on its sides; spandrel/pier faces up to the slab
       const A = chain.at(s0), B = chain.at(s1);
-      const u0 = (st) => uIn0(st) - (gp ? 0 : 0.25), u1 = (st) => uIn1(st) + (gp ? 0 : 0.25);   // Chauderon pilasters stand proud
-      for (const u of [u0, u1]) face(pierG, chain, u, [[s0, p.y0], [s1, p.y0]], null, (t) => (gp ? top(t) : top(t) - 0.0), pierTint);
+      const u0 = (st) => uIn0(st) - 0.25, u1 = (st) => uIn1(st) + 0.25;   // Chauderon pilasters stand proud
+      for (const u of [u0, u1]) face(pierG, chain, u, [[s0, p.y0], [s1, p.y0]], null, top, pierTint);
       // side faces inside the openings (ground → springing)
       g.ashlar.quad(P(A, u0(A), p.y0), P(A, u1(A), p.y0), P(A, u1(A), springL), P(A, u0(A), springL), pierTint);
       g.ashlar.quad(P(B, u0(B), p.y0), P(B, u1(B), p.y0), P(B, u1(B), springR), P(B, u0(B), springR), pierTint);
-      if (!gp) slab(pierG, chain, s0, s1, u0(A), u1(A), top(s0) - 0.02, top(s0), top(s1) - 0.02, top(s1), pierTint, 'none');
-      // Grand-Pont: light impost band at the springing, proud of the faces
-      if (gp) {
-        const y = Math.min(springL, springR);
-        slab(g.ashlar, chain, s0 - 0.12, s1 + 0.12, uIn0(A) - 0.12, uIn1(A) + 0.12, y - 0.32, y, y - 0.32, y, C.impost);
-      }
+      slab(pierG, chain, s0, s1, u0(A), u1(A), top(s0) - 0.02, top(s0), top(s1) - 0.02, top(s1), pierTint, 'none');
     }
     // abutment ends: solid masonry from the slab to the ground outside the arched part
     for (const [a, b] of [[0, Math.max(0, lay.piers[0].s - lay.piers[0].t / 2)], [lay.piers[lay.piers.length - 1].s + lay.piers[0].t / 2, L]]) {
@@ -488,21 +454,8 @@ export function buildNamedBridge(g, hf, struct, runs) {
       const ts = sampleTs(a, b, 3).map((t) => [t, Math.min(groundAt(hf, chain, t, chain.at(t).uL), groundAt(hf, chain, t, chain.at(t).uR)) - 0.5]);
       for (const u of [uIn0, uIn1]) face(g.ashlar, chain, u, ts, null, top, pierTint);
     }
-    // coping stones on top of the Grand-Pont spandrel walls (light band right under the slab)
-    if (gp) for (const u of [(st) => uIn0(st) - 0.06, (st) => uIn1(st) + 0.06]) {
-      face(g.ashlar, chain, u, sampleTs(0, L, 3).map((t) => [t, top(t) - 0.35]), null, top, C.coping);
-    }
-    // cast-iron balustrade on the slab edges (Grand-Pont: painted light grey; Chauderon: dark)
-    railings(gp ? 1.1 : 1.15, gp ? C.castIron : C.castIronDark, 0.08);
-    // posts every ~12 m (the balustrade's pillars), solid
-    for (const side of [-1, 1]) {
-      const key = side < 0 ? 'uL' : 'uR';
-      for (const run of runs[side]) for (let t = run[0] + 0.3; t < run[1]; t += gp ? 9.4 : 12) {
-        const st = chain.at(t);
-        pierBox(g.steel, { x: st.x + st.nx * (st[key] - side * 0.1), z: st.z + st.nz * (st[key] - side * 0.1), tx: st.tx, tz: st.tz },
-          -0.11, 0.11, 0.22, st.y - 0.05, st.y + 1.2, gp ? C.castIron : C.castIronDark);
-      }
-    }
+    railings(1.15, C.castIronDark, 0.08);               // dark cast iron
+    pillars(12, C.castIronDark);
     return true;
   }
 

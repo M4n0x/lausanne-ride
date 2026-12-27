@@ -116,6 +116,10 @@ export function stepped(f) {
 /** Runs of a side: { kind: 'guard' (railing against a drop, on the edge) | 'hand' (handrail along the steps) | 'wall' (solid higher than one steps), a, b } */
 export function runs(f, side, P) {
   const out = [], hand = f.h & (side > 0 ? 2 : 1), parapet = f[side > 0 ? 'pr' : 'pl'];
+  if (f.steel) {                                     // (its railing runs from the first to the last step, whatever the drop: steelFlight)
+    const [s0, s1] = stepped(f), on = P.map((o, i) => i).filter((i) => P[i].s >= s0 - PAST && P[i].s <= s1 + PAST);
+    return on.length > 1 && !gapAt(f, side, (s0 + s1) / 2) ? [{ kind: 'guard', a: on[0], b: on[on.length - 1] }] : [];
+  }
   const kind = (o) => openAt(f, side, o.s, P) ? null : { guard: !parapet && !f.isFree(side) && !gapAt(f, side, o.s) && needsGuard(o), wall: o.top - o.y > WALL, drop: o.y - o.lo > 0.6 };
   for (const k of ['guard', 'wall', 'drop']) {
     let a = -1;
@@ -215,6 +219,7 @@ function flight(geos, f, hf) {
   const split = (a, b) => [a, ...f.P.map((p) => p.s).filter((s) => s > a + 0.01 && s < b - 0.01), b];
   for (let k = 0; k < T.length; k++) {
     const [a, b, H] = T[k], up = k + 1 < T.length ? top(T[k + 1], 0) > top(T[k], 1) : k > 0 && top(T[k], 0) > top(T[k - 1], 1);
+    if (f.steel && k && k + 1 < T.length) continue;   // (gratings: steelFlight)
     const S = split(a, b);
     for (let i = 0; i + 1 < S.length; i++) {
       const A = cross(S[i]), B = cross(S[i + 1]), y0 = typeof H === 'number' ? H : H[0] + ((H[1] - H[0]) * (S[i] - a)) / (b - a), y1 = typeof H === 'number' ? H : H[0] + ((H[1] - H[0]) * (S[i + 1] - a)) / (b - a);
@@ -223,7 +228,7 @@ function flight(geos, f, hf) {
       const i2 = geo.v(B.l[0], y1, B.l[1], 0, 1, 0, 0, v(S[i + 1]), lv, TINT), i3 = geo.v(B.r[0], y1, B.r[1], 0, 1, 0, 1, v(S[i + 1]), lv, TINT);
       geo.up(i0, i2, i1); geo.up(i1, i2, i3);
     }
-    if (k + 1 < T.length) riser(geo, cross(b), top(T[k], 1), top(T[k + 1], 0), lv, 0, TINT);
+    if (k + 1 < T.length && !f.steel) riser(geo, cross(b), top(T[k], 1), top(T[k + 1], 0), lv, 0, TINT);
   }
   // both ends reach into the ground, so nothing shows under the first and the last tread
   const e0 = cross(0), e1 = cross(f.L), t0 = top(T[0], 0), t1 = top(T[T.length - 1], 1);
@@ -234,6 +239,7 @@ function flight(geos, f, hf) {
   }
   const stone = f.m === 1 ? geos.ashlar : geos.concrete, [body, coping] = tints(f);
   for (const w of across(f, hf)) acrossMesh(geos, f, w, stone);
+  if (f.steel) { steelFlight(geos, f, hf, T); return; }
   for (const side of [-1, 1]) {
     if (f.row?.includes(side)) {               // the next strip lies there: the faces of the treads (it begins further on, and lies a centimetre or two higher or lower)
       for (const [a, b, H] of T) {
@@ -266,6 +272,51 @@ function flight(geos, f, hf) {
       const L = P.slice(r.a, r.b + 1), mid = (o) => [(o.x + o.ox) / 2, o.top, (o.z + o.oz) / 2];
       if (r.kind === 'guard') rail(geos.rails, L.map(mid), GUARD, 4);
       if (r.kind === 'hand') handrail(geos.rails, f, side, P, r, R.filter((v) => v.kind === 'guard'));
+    }
+  }
+}
+const GRATE = [0.5, 0.51, 0.52], BEAM = [0.36, 0.37, 0.38], BARE = [0.6, 0.59, 0.57], PLATE = 0.035, CHEEK = 0.05;
+/** The steps of an open stair of steel (`steel`, report 144, the way up to a garden over the Rue Pierre-Viret): gratings between two beams, a railing on
+ *  both sides, and under it the ground goes on. The laser had looked through the gratings and seen that ground, so the flight ended before the bank. */
+function steelFlight(geos, f, hf, T) {
+  const geo = geos.rails, h = f.half, q = {}, P = (s, t, y) => { f.at(s, t, q); return [q.x, y, q.z]; }, [s0, s1] = stepped(f), rise = f.height(s1) > f.height(s0) ? 1 : -1;
+  const face = (g, a, b, c, d, n, col) => {           // four corners with the normal n, wound to agree with it
+    const e = b.map((v, i) => v - a[i]), k = c.map((v, i) => v - a[i]), w = (e[1] * k[2] - e[2] * k[1]) * n[0] + (e[2] * k[0] - e[0] * k[2]) * n[1] + (e[0] * k[1] - e[1] * k[0]) * n[2];
+    const I = [a, b, c, d].map((p) => g.v(p[0], p[1], p[2], n[0], n[1], n[2], 0, g === geo ? 0 : 0.5, 0, col));
+    if (w > 0) { g.t(I[0], I[1], I[2]); g.t(I[0], I[2], I[3]); } else { g.t(I[0], I[2], I[1]); g.t(I[0], I[3], I[2]); }
+  };
+  const along = (s) => { f.at(s, 0, q); return [q.tx, 0, q.tz]; }, down = (p, d) => [p[0], p[1] - d, p[2]];
+  T.forEach(([a, b, H], k) => {
+    const last = k === (rise > 0 ? T.length - 1 : 0), first = !last && (!k || k === T.length - 1);
+    if (first) return;                                // (the pavement it begins on)
+    const y = [top(T[k], 0), top(T[k], 1)], u = rise > 0 ? a - 0.02 : a, v = rise > 0 ? b : b + 0.02, c = [P(u, -h, y[0]), P(u, h, y[0]), P(v, h, y[1]), P(v, -h, y[1])];
+    const t = along((a + b) / 2), lip = rise > 0 ? [c[0], c[1]] : [c[2], c[3]], thick = last ? 0.25 : PLATE;
+    if (!last) { face(geo, ...c, [0, 1, 0], GRATE); face(geo, ...c.map((p) => down(p, PLATE)), [0, -1, 0], BEAM); }
+    face(geo, lip[0], lip[1], down(lip[1], thick), down(lip[0], thick), t.map((x) => -x * rise), GRATE);
+  });
+  const S = [s0, ...f.y.filter((_, i) => i % 2 === 0).filter((s) => s > s0 + 0.01 && s < s1 - 0.01), ...f.P.map((p) => p.s).filter((s) => s > s0 + 0.01 && s < s1 - 0.01), s1].sort((a, b) => a - b);
+  for (const side of [-1, 1]) {
+    for (let k = 0; k + 1 < S.length; k++) {          // the beam: 5 cm wide, from a hand over the nosings to 22 cm under them
+      const [a, b] = [S[k], S[k + 1]], [ya, yb] = [f.height(a), f.height(b)], t = along((a + b) / 2), n = [-t[2] * side, 0, t[0] * side], i = side * h, o = side * (h + CHEEK);
+      const at = (s, y, r, dy) => P(s, r, y + dy);
+      face(geo, at(a, ya, o, 0.06), at(b, yb, o, 0.06), at(b, yb, o, -0.22), at(a, ya, o, -0.22), n, BEAM);
+      face(geo, at(a, ya, i, 0.06), at(b, yb, i, 0.06), at(b, yb, i, -0.22), at(a, ya, i, -0.22), n.map((v) => -v), BEAM);
+      face(geo, at(a, ya, i, 0.06), at(b, yb, i, 0.06), at(b, yb, o, 0.06), at(a, ya, o, 0.06), [0, 1, 0], BEAM);
+    }
+    if (gapAt(f, side, (s0 + s1) / 2)) continue;
+    const L = [Math.max(0, s0 - 0.1), ...S.slice(1, -1), Math.min(f.L, s1 + 0.3)].map((s) => P(s, side * (h + CHEEK / 2), f.height(s)));
+    rail(geos.rails, L, GUARD, 3);
+  }
+  // the ground under it, from one side to the other, never over the steps; its level ends lie on it. Where the ground beside it is higher or lower an upright face closes the step
+  const w = h + EDGE, n = Math.max(2, Math.ceil(f.L / 0.35)), beside = (s, side) => { f.at(Math.min(f.L - 0.05, Math.max(0.05, s)), side * (w + 0.03), q); return hf.getHeight(q.x, q.z); };
+  const G = (s, side) => (s > T[0][1] && s < T[T.length - 1][0] ? Math.min(beside(s, side), f.height(s) - 0.1) : f.height(s) - 0.02) - 0.012;
+  for (let k = 0; k < n; k++) {
+    const [a, b] = [(f.L * k) / n, (f.L * (k + 1)) / n], c = [P(a, -w, G(a, -1)), P(a, w, G(a, 1)), P(b, w, G(b, 1)), P(b, -w, G(b, -1))], t = along((a + b) / 2);
+    const e = c[1].map((v, i) => v - c[0][i]), g = c[3].map((v, i) => v - c[0][i]); let m = [e[1] * g[2] - e[2] * g[1], e[2] * g[0] - e[0] * g[2], e[0] * g[1] - e[1] * g[0]]; const l = Math.hypot(...m) || 1; m = m.map((v) => (v / l) * Math.sign(m[1] || 1));
+    face(geos.treads, ...c, m, BARE);
+    for (const side of [-1, 1]) {
+      const [ya, yb] = [beside(a, side), beside(b, side)], [p, r] = side < 0 ? [c[0], c[3]] : [c[1], c[2]], d = ya + yb - p[1] - r[1] > 0 ? 1 : -1;
+      if (Math.max(Math.abs(ya - p[1]), Math.abs(yb - r[1])) > 0.04) face(geos.treads, p, r, [r[0], yb, r[2]], [p[0], ya, p[2]], [t[2] * side * d, 0, -t[0] * side * d], BARE);
     }
   }
 }

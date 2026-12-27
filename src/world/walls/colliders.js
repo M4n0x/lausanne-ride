@@ -21,7 +21,8 @@ export async function registerColliders(world, { assets }) {
     if (w.kind === 'barrel') { // w13: a rideable floor under the hill, solid side walls (physics/collision.js addTunnel)
       const room = neighbours(w, walls);
       if (world.addTunnel) {
-        world.addTunnel(tunnelAxis(w.pts, world.hf), w.open?.[0] ?? 7, { id: 'walls:tunnel', wallCut: TUN_EXT, parts: room.length ? (...s) => outside(...s, room) : null });
+        const axis = tunnelAxis(w.pts, world.hf);
+        world.addTunnel(axis, w.open?.[0] ?? 7, { id: 'walls:tunnel', wallCut: [axis[0].ext, axis[axis.length - 1].ext], parts: room.length ? (...s) => outside(...s, room) : null });
         tunnels++;
       }
       continue;
@@ -43,16 +44,20 @@ export async function registerColliders(world, { assets }) {
 
 // The barrel runs face to face; its floor reaches TUN_EXT beyond each end, out onto the approach road, as
 // far as the ground shader cuts the terrain ramp out of the mouth (ground-shader.js uHoleC: 2.9 m).
-export const TUN_EXT = 2.9;
+export const TUN_EXT = 2.9, STAIR_EXT = 0.15;
 
 /** Barrel points → tunnel axis [{x, z, y: floor, top: ceiling}], each end extended TUN_EXT outwards, there down (or up) to
- *  the street (`ground`), as the drawn road runs (roads/build.js mouthField); along its own slope without ground. */
+ *  the street (`ground`), as the drawn road runs (roads/build.js mouthField); along its own slope without ground. Where a stair begins right at the
+ *  mouth the floor ends there (w20, report 138: at the Escaliers du Marché it ran on under the steps, and one stood before 1.3 m of stone).
+ *  ext: how far an end was carried on. */
 export function tunnelAxis(pts, ground = null) {
   const P = pts.map((p) => ({ x: p.x, z: p.z, y: p.yb, top: p.yt }));
   const ext = (a, b) => { // a: end point, b: its neighbour
-    const L = Math.hypot(a.x - b.x, a.z - b.z) || 1, f = TUN_EXT / L;
-    const x = a.x + (a.x - b.x) * f, z = a.z + (a.z - b.z) * f, y = a.y + (a.y - b.y) * f, g = ground?.getHeight(x, z);
-    return { x, z, y: Math.abs(g - y) < 0.6 ? g : y, top: a.top + (a.top - b.top) * f };
+    const L = Math.hypot(a.x - b.x, a.z - b.z) || 1, out = (e) => { const f = e / L; return { x: a.x + (a.x - b.x) * f, z: a.z + (a.z - b.z) * f, y: a.y + (a.y - b.y) * f, top: a.top + (a.top - b.top) * f, ext: e }; };
+    const p = out(TUN_EXT), over = (e) => { const q = out(e); return ground.getHeight(q.x, q.z) - q.y; }, g = ground ? over(TUN_EXT) : NaN;
+    if (Math.abs(g) < 0.6) p.y += g;
+    else if (ground && Math.abs(over(0.3)) < 0.15) return out(STAIR_EXT);
+    return p;
   };
   const n = P.length;
   return [ext(P[0], P[1]), ...P, ext(P[n - 1], P[n - 2])];

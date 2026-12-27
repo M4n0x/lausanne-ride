@@ -3,10 +3,14 @@
 ```
 node pipeline/boats/osm.mjs                 # OSM piers/breakwaters/ferry stops → data-raw/boats/osm_harbour.json
 .venv/bin/python pipeline/boats/detect.py   # boats seen in SWISSIMAGE → data-raw/boats/detected.json
+.venv/bin/python pipeline/boats/berths.py --photo <tiles>   # the rows of Ouchy off the 10 cm photo → pipeline/boats/berths.json (committed)
 node pipeline/boats/build.mjs               # → public/data/boats/boats.json (~36 KB)
 node pipeline/boats/measure.mjs --url "http://127.0.0.1:5259/?skipIntro&nohud" --views '<json>' --outdir reports/boats/x
 ```
 
+- **berths.py** (w19): the pontoons L/K/I/H, the mole, the Place de la Navigation and the Jetée d'Osches boat by boat on SWISSIMAGE 10 cm (summer 2023): unrolled along the
+  pontoon or the measured edge of the quay, sheared to the slant of the boats, cut where water shows between them. Place, length, beam, heading, blue cover; what lies on land is left out, and no
+  hull reaches over a measured edge or a jetty. `len` in `boats.json` is shorter than on the photo by what bow and stern reach past it (`FOOT` in `format.js`). It replaces the rows of detect.py.
 - **detect.py**: a boat mask (bright gelcoat or blue covers, on the water mask, minus OSM pontoons) from the
   0.25 m orthophoto. Dense rows (Port d'Ouchy pontoons L/K/I/H, the breakwater, the east quay, the CGN west
   quay) are split by `rows.py` (occupancy profile along the row → one boat per gap, PCA heading, length
@@ -20,8 +24,7 @@ node pipeline/boats/measure.mjs --url "http://127.0.0.1:5259/?skipIntro&nohud" -
 - **Pontoons**: OSM pier lines (non-area) that lie on the water mask, except the piers of `pipeline/shore/traced.json` (drawn by `src/world/shore`).
 - **Vieux-Port**: the 15 boats there were measured one by one (`boats` / `boxes` in the same file) and replace the detector's.
 - **Variety / spacing** (`build.mjs`): hull palette (whites, navy, varnished wood, greys…), rig height
-  (`mast`), teak decks / wood planking (`finish`), freeboard jitter at runtime; bows kept ≥ 0.55 m off a
-  pontoon edge and ≥ 1 m off a quay face; oriented-rectangle overlap pass (narrow beam, shorten, else drop)
+  (`mast`), teak decks / wood planking (`finish`), freeboard jitter at runtime; oriented-rectangle overlap pass (narrow beam, shorten, else drop)
   so no two hulls touch; `gap` = bow-to-face distance the bow lines stretch to (vertex shader).
 - **CGN landing stage 3** (`src/world/boats/landing.js`): stage deck on piles (OSM 108522505), fender piles
   + walers, bollards, bow/stern lines and springs, two gangways, hut with CGN fascia lettering, pole sign —

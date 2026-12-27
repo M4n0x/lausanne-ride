@@ -33,6 +33,8 @@ in the repository. No browser may load the game while `ground` or `city` runs: i
 - **Shore** (`shore/build.py`: piers, stones, coping, basins) before boats and props; the quays and walls read its `traced.json` directly.
 - **Traffic, wires, props, trees, grass, in this order:** the wires hang on façades and poles, street furniture keeps clear of parked
   cars and poles, trees of street furniture, grass of trees. The grass step also runs once before the props: they keep clear of its hedges.
+- **Lanes after everything that stands on the ground** (`traffic/clear_lanes.mjs`): where a lane of the network would run over a kerb or an island or through a pier,
+  a wall or a trunk, it leads aside in a gentle curve. `traffic/validate.mjs` after it: it moves the parked cars out of the lanes.
 - **Docks with `--spawns-only`:** without it, the docks move to other places.
 - **People last:** they walk round everything above.
 - **Signs once more with the game running:** `signs/raycast.mjs` looks at every sign from the street and finds the wall it really hangs on.

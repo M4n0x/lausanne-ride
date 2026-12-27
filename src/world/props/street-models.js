@@ -21,6 +21,12 @@ function globeLamp(k) { // two white globes on a slim mast
   k.tube('gateIron', [[-0.3, 3.44, 0], [-0.28, 3.3, 0], [0.28, 3.3, 0], [0.3, 3.44, 0]], 0.02, 5, 3);
   for (const s of [-1, 1]) k.ball('globe', 0.21, s * 0.3, 3.64, 0, 8);
 }
+function sandwichBoard(k) { // two boards leaning together, a sheet on either side
+  for (const s of [-1, 1]) {
+    k.box('gateIron', 0.62, 1.04, 0.025, 0, 0.5, s * 0.15, { rx: s * -0.24, r: 0.005 }); k.box('evWhite', 0.54, 0.84, 0.012, 0, 0.55, s * 0.158, { rx: s * -0.24 });
+    if (k.hi) k.box('shareRed', 0.4, 0.2, 0.012, 0, 0.78, s * 0.112, { rx: s * -0.24 }); if (k.hi) k.box('anthracite', 0.4, 0.05, 0.012, 0, 0.5, s * 0.18, { rx: s * -0.24 });
+  }
+}
 const post = (k, h, r = 0.03, mat = 'galv') => k.cyl(mat, r, r, h + 0.3, 0, h / 2 - 0.15, 0, 10);
 
 function boomGate(k) { // the arm is up, over the way at +x
@@ -86,4 +92,4 @@ function speedCamera(k) { k.cyl('camGrey', 0.19, 0.19, 2.8, 0, 1.1, 0, 12); for 
 function beachShower(k) { k.cyl('galv', 0.6, 0.6, 0.12, 0, 0, 0, 12); k.cyl('steelB', 0.05, 0.05, 2.25, 0, 1.12, 0.1, 12); k.tube('steelB', [[0, 2.2, 0.1], [0, 2.3, 0.05], [0, 2.3, -0.18]], 0.02, 6, 5); k.cyl('steelB', 0.09, 0.05, 0.05, 0, 2.26, -0.2, 12); k.cyl('steelB', 0.02, 0.02, 0.05, 0, 1.1, 0.03, 8); }
 
 export const STREET_MODELS = { boomGate, gateLeaf, cycleFrame, concreteBlock, carParkSign, taxiSign, carShareSign, wcSign, chargePost, repairPost, airPost, cashMachine, defibBox, parcelLocker, newsBox, dogBags, hikePost,
-  hospitalPost, speedCamera, beachShower, posterColumn, globeLamp };
+  hospitalPost, speedCamera, beachShower, posterColumn, globeLamp, sandwichBoard };

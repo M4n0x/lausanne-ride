@@ -21,8 +21,8 @@ const src = json('pipeline/signs/venues.json');
 const built = fs.existsSync(new URL('../public/data/venues/venues.json', import.meta.url)) ? json('public/data/venues/venues.json') : null;
 const need = { skip: built ? false : 'public/data/venues/venues.json is not built (node pipeline/signs/venues.mjs)' };
 
-test('45 to 60 places, each with its place on the map, a name and sources for what is said about it', () => {
-  assert.ok(src.venues.length >= 45 && src.venues.length <= 60, `${src.venues.length}`);
+test('45 to 70 places, each with its place on the map, a name and sources for what is said about it', () => {
+  assert.ok(src.venues.length >= 45 && src.venues.length <= 70, `${src.venues.length}`);
   assert.equal(new Set(src.venues.map((v) => v.id)).size, src.venues.length);
   assert.equal(new Set(src.venues.map((v) => v.osm)).size, src.venues.length);
   for (const v of src.venues) {

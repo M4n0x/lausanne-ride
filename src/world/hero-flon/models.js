@@ -10,6 +10,7 @@
 // Every builder writes a near kit (full detail) and a far kit (walls + flush windows + roofs).
 import { Kit, hex, mix, mul, rnd, outwardNormals } from './kit.js';
 import { MATS, REGION, SHOP, regionUV, roofUV } from './layout.js';
+import { GLYPHS } from '../hero-palud/geom.js';
 import { buildTerrace } from './terrace.js';
 import { buildFnac } from './fnac.js';
 
@@ -916,38 +917,97 @@ function buildBelairTop(near, far, p) {
 }
 
 // ------------------------------------------------------------------ Interface Flon (Tschumi, 2001): footprint 901
-const IF = { mesh: hex('#8d9296'), joint: hex('#5b6064'), steel: hex('#2f3336'), glass: hex('#3d474f'), red: hex('#a3333a'), white: hex('#e9e9e6') };
+const IF = { mesh: hex('#8d9296'), joint: hex('#5b6064'), steel: hex('#2f3336'), glass: hex('#3d474f'), red: hex('#a3333a'), white: hex('#e9e9e6'), slab: hex('#a59e93'), field: hex('#565456'), dot: hex('#cf6670'), disc: hex('#e6eaf0'), blue: hex('#9fb4cb') };
+
+/** The ring moved inwards by w metres, corner by corner. */
+function inset(ring, w) {
+  const n = outwardNormals(ring);
+  return ring.map((p, i) => { const a = n[(i + ring.length - 1) % ring.length], b = n[i], k = -w / (1 + a[0] * b[0] + a[1] * b[1]); return [p[0] + (a[0] + b[0]) * k, p[1] + (a[1] + b[1]) * k]; });
+}
+/** Lettering lying on a roof: [text, foot of the first letter x, z, height, metres per letter, 1 dots / 0 strokes], read along `dir`. */
+function roofText(k, [text, x, z, h, adv, dots], dir, y) {
+  const up = [dir[1], -dir[0]], P = (s, t) => [x + dir[0] * s + up[0] * t, y, z + dir[1] * s + up[1] * t], wide = (adv * 0.78) / 0.65, n = [0, 1, 0];
+  [...text].forEach((ch, i) => {
+    const at = i * adv, seen = [];
+    for (const [a, b, c, d] of GLYPHS[ch] ?? []) {
+      const p = [at + a * wide, b * h], q = [at + c * wide, d * h], l = Math.hypot(q[0] - p[0], q[1] - p[1]);
+      if (dots) {
+        const m = Math.max(1, Math.round(l / (h / 6)));
+        for (let j = 0; j <= m; j++) {
+          const o = [p[0] + ((q[0] - p[0]) * j) / m, p[1] + ((q[1] - p[1]) * j) / m];
+          if (seen.some((e) => Math.hypot(e[0] - o[0], e[1] - o[1]) < h / 10)) continue;
+          seen.push(o); disc(k, P(...o), 0.135, [0, 1, 0], IF.dot, 8);
+        }
+      } else {
+        const w = h * 0.1, e = [((q[0] - p[0]) / l) * w, ((q[1] - p[1]) / l) * w], c4 = [[-e[0] - e[1], -e[1] + e[0]], [e[0] - e[1], e[1] + e[0]], [e[0] + e[1], e[1] - e[0]], [-e[0] + e[1], -e[1] - e[0]]];
+        k.quad('metal', P(p[0] + c4[0][0], p[1] + c4[0][1]), P(q[0] + c4[1][0], q[1] + c4[1][1]), P(q[0] + c4[2][0], q[1] + c4[2][1]), P(p[0] + c4[3][0], p[1] + c4[3][1]), IF.white, n);
+      }
+    }
+  });
+}
+/** A round plate of m corners at p, facing n. */
+function disc(k, p, r, n, col, m = 8, turn = 0) {
+  const t = Math.hypot(n[0], n[1]) > 1e-6 ? [n[1], -n[0], 0] : [1, 0, 0], l = Math.hypot(...t), a = t.map((v) => v / l), b = [n[1] * a[2] - n[2] * a[1], n[2] * a[0] - n[0] * a[2], n[0] * a[1] - n[1] * a[0]];
+  const c = Array.from({ length: m }, (_, i) => { const w = turn + (i * 2 * Math.PI) / m, x = r * Math.cos(w), y = r * Math.sin(w); return [0, 1, 2].map((e) => p[e] + a[e] * x + b[e] * y); });
+  for (let i = 1; i + 1 < m; i++) k.tri('metal', c[0], c[i], c[i + 1], col, n);
+}
+/** The net of small white discs over the Voie du Chariot, on wires from house to house; it thins out towards the square. */
+function buildDiscs(k, d) {
+  const n = [-d.u[1], d.u[0]], P = (s, t, y = d.y) => [d.o[0] + d.u[0] * s + n[0] * t, y, d.o[1] + d.u[1] * s + n[1] * t], STEP = 0.42;
+  let i = 0;
+  for (let s = d.s[0], row = 0; s <= d.s[1]; s += STEP, row++) {
+    const lo = d.t[0] + 0.45 * Math.sin(s * 0.55) + 0.3 * Math.sin(s * 1.3), hi = d.t[1] - 0.5 - 0.5 * Math.sin(s * 0.45 + 1);
+    if (row % 3 === 0) { const a = P(s, d.t[0] - 2.6), b = P(s, d.t[1] + 1.7); k.beam('metal', [a[0], a[2]], [b[0], b[2]], 0.012, d.y + 0.02, d.y + 0.032, IF.joint); }
+    for (let t = lo; t <= hi; t += STEP) {
+      const r = rnd(i, 3), q = rnd(i, 7), v = rnd(i++, 11);
+      if (s > 3 && r < (s - 3) * 0.17) continue;
+      const m = [(q - 0.5) * 0.3, 1, (v - 0.5) * 0.3], l = Math.hypot(...m), up = m.map((e) => e / l), col = r > 0.93 ? IF.dot : q > 0.9 ? IF.blue : IF.disc, at = P(s + (v - 0.5) * 0.06, t);
+      disc(k, at, 0.15, up, col, 7, q * 6); disc(k, at, 0.15, up.map((e) => -e), col, 7, q * 6);
+    }
+  }
+}
 
 function buildInterface(near, far, d, groundAt, info) {
   const base = (ring) => Math.min(...ring.map((p) => groundAt(p[0], p[1])));
-  // the low station block (two footprint parts): glazed hall under a grey expanded-metal band and a black fascia
-  let sign = null;
-  for (const blk of d.blocks) {
-    const ring = blk.ring, y0 = base(ring) - 0.6, H = blk.top - y0;
-    const bands = [[0, H - 1.9, 'glass'], [H - 1.9, H - 0.45, 'mesh'], [H - 0.45, H, 'fascia']];
+  // the low station block: a glazed hall either side of the way through, over both of them one flat roof behind a grey
+  // expanded-metal band and a black fascia (laser 2025, photo of 2023, report 146)
+  const lid = d.roof, top = d.blocks[0].top;
+  for (const { ring } of d.blocks) {
+    const y0 = base(ring) - 0.6, H = lid.ceiling - y0;
     for (const f of facades(ring)) {
       const Fn = near.frame(f.a, f.b, f.n, y0), Ff = far.frame(f.a, f.b, f.n, y0), L = f.len;
-      if (!sign || L > sign.f.len) sign = { f, top: blk.top };
-      for (const [ya, yb, kind] of bands) {
-        if (kind === 'glass') {
-          Fn.rect('glass', 0, L, ya, yb, 0, IF.glass); Ff.rect('glass', 0, L, ya, yb, 0, IF.glass);
-          if (L > 1.0) {
-            const nm = Math.max(1, Math.round(L / 1.5));
-            for (let i = 0; i <= nm; i++) { const u = Math.min(L - 0.04, Math.max(0.04, (L * i) / nm)); Fn.box('metal', u - 0.04, u + 0.04, ya, yb, 0, 0.12, IF.steel); }
-            Fn.box('metal', 0, L, 0.6 + 2.6, 0.6 + 2.7, 0, 0.12, IF.steel);
-          }
-        } else if (kind === 'mesh') {
-          Fn.rect('metal', 0, L, ya, yb, 0.02, IF.mesh); Ff.rect('metal', 0, L, ya, yb, 0.02, IF.mesh);
-          if (L > 1.0) {
-            const nm = Math.max(1, Math.round(L / 1.25));
-            for (let i = 0; i <= nm; i++) { const u = Math.min(L - 0.03, Math.max(0.03, (L * i) / nm)); Fn.box('metal', u - 0.03, u + 0.03, ya, yb, 0.02, 0.08, IF.joint); }
-          }
-        } else {
-          Fn.box('metal', -0.05, L + 0.05, ya, yb, 0, 0.18, IF.steel); Ff.box('metal', 0, L, ya, yb, 0, 0.12, IF.steel);
-        }
+      Fn.rect('glass', 0, L, 0, H, 0, IF.glass); Ff.rect('glass', 0, L, 0, H, 0, IF.glass);
+      if (L > 1.0) {
+        const nm = Math.max(1, Math.round(L / 1.5));
+        for (let i = 0; i <= nm; i++) { const u = Math.min(L - 0.04, Math.max(0.04, (L * i) / nm)); Fn.box('metal', u - 0.04, u + 0.04, 0, H, 0, 0.12, IF.steel); }
+        Fn.box('metal', 0, L, 0.6 + 2.6, 0.6 + 2.7, 0, 0.12, IF.steel);
       }
     }
-    for (const k of [near, far]) k.flat('gravel', ring, blk.top + 0.02, C.gravel, 1);
+  }
+  let sign = null;
+  for (const f of facades(lid.ring)) {
+    const Fn = near.frame(f.a, f.b, f.n, lid.ceiling), Ff = far.frame(f.a, f.b, f.n, lid.ceiling), L = f.len, H = top - lid.ceiling;
+    if (!sign || L > sign.f.len) sign = { f, top };
+    for (const F of [Fn, Ff]) F.rect('metal', 0, L, 0, H - 0.45, 0.02, IF.mesh);
+    const nm = Math.max(1, Math.round(L / 1.25));
+    for (let i = 0; i <= nm; i++) { const u = Math.min(L - 0.03, Math.max(0.03, (L * i) / nm)); Fn.box('metal', u - 0.03, u + 0.03, 0, H - 0.45, 0.02, 0.08, IF.joint); }
+    Fn.box('metal', -0.05, L + 0.05, H - 0.45, H, 0, 0.18, IF.steel); Ff.box('metal', 0, L, H - 0.45, H, 0, 0.12, IF.steel);
+  }
+  // (a fan needs convex pieces: south of the way through, over it, north of it; the ceiling goes on over the halls)
+  const PIECES = [[0, 1, 2, 7, 8], [2, 3, 6, 7], [3, 4, 5, 6]], pick = (r) => PIECES.map((q) => q.map((i) => r[i]));
+  for (const k of [near, far]) for (const r of pick(lid.ring)) k.flat('metal', r, lid.ceiling, IF.mesh, -1);
+  {
+    // roof: pale edge slabs round a dark field 10 cm lower, with the lettering that is read from the footbridge
+    const field = inset(lid.ring, lid.border), y = top - 0.08;
+    for (const r of pick(lid.ring)) far.flat('gravel', r, top + 0.02, IF.field, 1);
+    for (const r of pick(field)) near.flat('gravel', r, y, IF.field, 1);
+    lid.ring.forEach((p, i) => {
+      const j = (i + 1) % lid.ring.length, q = lid.ring[j], a = field[i], b = field[j], up = [0, 1, 0];
+      near.quad('metal', [p[0], top + 0.02, p[1]], [q[0], top + 0.02, q[1]], [b[0], top + 0.02, b[1]], [a[0], top + 0.02, a[1]], IF.slab, up);
+      const l = Math.hypot(b[0] - a[0], b[1] - a[1]), m = [(a[0] + b[0] - p[0] - q[0]) / 2, 0, (a[1] + b[1] - p[1] - q[1]) / 2];
+      if (l > 0.05) near.quad('metal', [a[0], y, a[1]], [b[0], y, b[1]], [b[0], top + 0.02, b[1]], [a[0], top + 0.02, a[1]], IF.slab, m);
+    });
+    for (const t of lid.text) roofText(near, t, lid.dir, y + 0.015);
   }
   // "métro" sign on two posts at the roof edge of the longest façade
   {
@@ -986,6 +1046,7 @@ function buildInterface(near, far, d, groundAt, info) {
     for (const k of [near, far]) k.flat('metal', ring, top + 0.02, IF.steel, 1);
   }
   if (d.pavilion) buildPavilion(near, far, d.pavilion, groundAt);
+  buildDiscs(near, d.discs);
   info.interface = { top: d.tower.top };
 }
 
@@ -1211,6 +1272,7 @@ export function buildFlonSteps(data, groundAt) {
       if (data.interface) {
         const tn = near.triangles;
         buildInterface(near, far, data.interface, groundAt, info);
+        ceilings.push({ poly: data.interface.roof.passage, y: data.interface.roof.ceiling });
         info.interface.trianglesNear = near.triangles - tn;
         ids.push(data.interface.id);
         if (data.interface.pavilion) ids.push(data.interface.pavilion.id);

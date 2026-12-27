@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import zlib from 'node:zlib';
 import { loadWorld } from '../src/robot/load-world.js';
 import { buildGraph } from '../src/robot/graph.js';
+import { around } from '../src/world/roads/grandpont.js';
 import { wayOut } from '../src/robot/planners.js';
 import { createBikeState, stepBike, STEP } from '../src/physics/bike-physics.js';
 
@@ -108,13 +109,15 @@ function along(w) {
 
 test('nothing stands across a street, and no pit of a stair lies in one', () => {
   const STREETS = new Set(['primary', 'secondary', 'tertiary', 'residential', 'unclassified', 'living_street', 'cycleway', 'busway', 'primary_link', 'secondary_link', 'tertiary_link']);
-  const BENCH = [46788218, 492.65, -721.38];             // the long bench closes the end of this street, before its stairs (laser 2025, report 48)
+  // [way, x, z, m]: the long bench that closes the end of this street, before its stairs (laser 2025, report 48); the pier of the Grand-Pont that stands in the pale
+  // strip in the middle of the Rue Centrale: the lanes lead past it on either side (lanes-clear.test.js drives them)
+  const STANDS = [[46788218, 492.65, -721.38, 3.5], [86072783, -191.1, -692.4, 6]];
   const b = config.bounds, bad = [];
   let n = 0;
   for (const w of roads.ways) {
     if (!STREETS.has(w.kind) || w.tunnel || w.indoor || w.area || w.pts.length < 4) continue;
-    const S = along(w).filter((q) => q.x > b.xMin + 12 && q.x < b.xMax - 12 && q.z > b.zMin + 12 && q.z < b.zMax - 12); n++;
-    const hit = S.find((q) => q.hit && !(w.id === BENCH[0] && Math.hypot(q.x - BENCH[1], q.z - BENCH[2]) < 3.5)), step = S.find((q, i) => i > 1 && Math.hypot(S[i - 2].x - q.x, S[i - 2].z - q.z) < 0.8 && Math.abs(S[i - 2].y - q.y) > 0.5);
+    const S = along(around(w)).filter((q) => q.x > b.xMin + 12 && q.x < b.xMax - 12 && q.z > b.zMin + 12 && q.z < b.zMax - 12); n++;
+    const hit = S.find((q) => q.hit && !STANDS.some(([id, x, z, r]) => w.id === id && Math.hypot(q.x - x, q.z - z) < r)), step = S.find((q, i) => i > 1 && Math.hypot(S[i - 2].x - q.x, S[i - 2].z - q.z) < 0.8 && Math.abs(S[i - 2].y - q.y) > 0.5);
     if (hit) bad.push(`${w.id} ${w.name}: ${hit.hit} at ${hit.x.toFixed(1)}, ${hit.z.toFixed(1)}`);
     if (step) bad.push(`${w.id} ${w.name}: a step at ${step.x.toFixed(1)}, ${step.z.toFixed(1)}`);
   }
@@ -135,6 +138,21 @@ test('Escaliers du Marché: the passage under the Rue Pierre-Viret opens on the 
   for (const [x, z, y] of [[25.1, -913.6, 510.2], [25.6, -914.5, 510.3], [26.1, -915.4, 510.4], [26.6, -916.2, 510.8]]) {
     const h = world.collide(x, z, 0.3, y, {});
     assert.equal(h.hit, false, `${h.id} at ${x}, ${z}`);
+  }
+});
+
+test('Escaliers du Marché: one rides up and down the whole stair, from the passage to the covered flights (report 138)', () => {
+  const pts = [5119059, 302056840].flatMap((id) => { const p = roads.ways.find((w) => w.id === id).pts; return Array.from({ length: p.length / 2 }, (_, i) => [p[2 * i], p[2 * i + 1]]); });
+  for (const [name, P, y] of [['up', pts, 509.1], ['down', [...pts].reverse(), 513.7]]) {
+    const s = createBikeState({ x: P[0][0], z: P[0][1], y, heading: Math.atan2(P[1][0] - P[0][0], -(P[1][1] - P[0][1])) }, world); s.y = y;
+    let i = 1, t = 0;
+    for (; i < P.length && t < 30; t += STEP) {
+      const dx = P[i][0] - s.x, dz = P[i][1] - s.z;
+      if (Math.hypot(dx, dz) < 0.7) { i++; continue; }
+      const e = Math.atan2(dx, -dz) - s.heading, a = Math.atan2(Math.sin(e), Math.cos(e));
+      stepBike(s, { throttle: Math.abs(a) > 0.8 ? 0.3 : 1, steer: Math.max(-1, Math.min(1, a * 2.5)), brake: 0, boost: false }, STEP, world);
+    }
+    assert.equal(i, P.length, `${name}: stopped at ${s.x.toFixed(2)}, ${s.z.toFixed(2)}, ${s.y.toFixed(2)}`);
   }
 });
 

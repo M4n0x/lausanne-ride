@@ -48,6 +48,7 @@ which). A bench, bin or bicycle stand in the same place gives way. Kinds, sizes,
 Whether a slide or a swing stands somewhere was read off the photo; the model is a plain one of that kind, not a copy.
 
 `places.json` (by hand, same fields): single pieces seen on a photo, such as the stone benches on the terrace of the Rue Pierre-Viret.
+`petit-chene.json` (by hand): lamps of the Rue du Petit-Chêne read off the aerial photo, its bollards; all lamps along its `line` get style 4 (`lampBowl`).
 `yardGate`, `yardWall`: the entrance of the school yard beside the Escaliers des Grandes-Roches (report 80). Laser 2025: a wall 0.85 m high from the
 house, an opening of 2.3 m with one thin return 1.8 m up at its side, a pier 1.85 m high. That a gate hangs there and is shut is what the user remembers:
 OpenStreetMap has neither a gate nor an access tag. `CLOSED_WAYS` (src/world/props/parks.js) keeps routes and people out of the yard.

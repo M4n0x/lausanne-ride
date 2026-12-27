@@ -9,7 +9,8 @@
 //     distances from start to end], m: material, h: handrail bits, shut: ends (1 start, 2 end) at a wall under the terrace,
 //     hall: of these the ends that are open up to the terrace's slab (another layer builds what lies behind),
 //     row: [sides] where the next strip of one broad flight lies (CHUV): no edge and no wall there, its treads as they are given,
-//     open: [[side, from s, to s]] ways in from the side, nowing: [[end, side]] no wall across there, gap: [[side, from s, to s]] no railing, ... }], wells: [{ id, x, z, r, y: floor, g: ground round it, ... }],
+//     open: [[side, from s, to s]] ways in from the side, nowing: [[end, side]] no wall across there, gap: [[side, from s, to s]] no railing,
+//     steel: 1 an open stair of gratings over the ground (mesh.js steelFlight), ... }], wells: [{ id, x, z, r, y: floor, g: ground round it, ... }],
 //     solids: [{ id, p: convex ring, y: [foot, top], rail: [edges with a railing], c: colour of its walls, under: 1 when it is open below }] }: a terrace beside a flight that no other layer has
 
 // Basins with an outline are openings, too (`pools`, from shore/shore.json: src/world/shore/layout.js basinPool).

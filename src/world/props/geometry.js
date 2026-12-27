@@ -6,8 +6,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { SHELTER } from './format.js';
 import { PARK_MODELS, PARK_MATERIALS } from './park-models.js';
 
-export const LAYER = { none: 0, wood: 1, limestone: 2, molasse: 3 };
-export const TILE = [1, 0.9, 1.6, 2.2];
+export const LAYER = { none: 0, wood: 1, limestone: 2, rubble: 3 };
+export const TILE = [1, 0.9, 1.6, 2.4];
 
 /** [hex, roughness, metalness, layer, emissive] */
 const M = {
@@ -127,6 +127,12 @@ function lampStreet(k) { // 4.5 m post-top
   k.cyl('post', 0.27, 0.12, 0.14, 0, 4.43, 0, 20);
   k.cyl('lens', 0.2, 0.2, 0.05, 0, 4.34, 0, 20);
   k.cyl('post', 0.05, 0.28, 0.09, 0, 4.545, 0, 20);
+}
+function lampBowl(k) { // slim dark post under a flat black bowl, lit from inside (Rue du Petit-Chêne, photos of 2022 and 2023)
+  k.cyl('post', 0.075, 0.085, 0.9, 0, 0.45, 0, 12);
+  k.cyl('post', 0.05, 0.06, 3.5, 0, 2.6, 0, 12, true);
+  k.lathe('post', [[0.06, 4.2], [0.1, 4.28], [0.36, 4.5], [0.37, 4.56], [0.2, 4.6], [0.0, 4.62]], 18);
+  k.cyl('lens', 0.15, 0.09, 0.05, 0, 4.24, 0, 12);
 }
 function lanternHead(k, x, y, z) {
   k.cyl('post', 0.15, 0.09, 0.03, x, y - 0.2, z, 6);
@@ -407,7 +413,7 @@ function signGiveWay(k) { // inverted triangle, red border
 }
 
 const MODELS = {
-  lampTall, lampStreet, lampHeritage, lanternWall, bench, bin, bollard, planter, trough, fountain, bigBasin, lowPool, poolTrough, pool8, pool48, poolLow,
+  lampTall, lampStreet, lampHeritage, lampBowl, lanternWall, bench, bin, bollard, planter, trough, fountain, bigBasin, lowPool, poolTrough, pool8, pool48, poolLow,
   shelter, signal, signCrossing, signGiveWay, stopPole, pedHead, postbox, recycling, ticketMachine, meter, hydrant, mast, signOnly, graniteBlock,
   flagWhite: (k) => flagpole(k, 'white'), flagRed: (k) => flagpole(k, 'wine'),
   table0: (k) => terrace(k, 0), table1: (k) => terrace(k, 1), table2: (k) => terrace(k, 2), table3: (k) => terrace(k, 3),

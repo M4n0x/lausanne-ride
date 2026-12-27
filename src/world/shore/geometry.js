@@ -4,11 +4,11 @@ import earcut from 'earcut';
 import { OF } from './olympic-plan.js';
 import { buildOlympic } from './olympic.js';
 import { Kit, hex, mul, rnd } from '../hero-lakeside/kit.js';
-import { deckFrame, copingPoints, parapets, cheeks, basinCurve, basinRing, rimGround, pairs, deckSteps } from './layout.js';
+import { deckFrame, copingPoints, parapets, cheeks, basinCurve, basinRing, rimGround, pairs, deckSteps, moles, quayEdges, within, SLAB_UP } from './layout.js';
 
 export const MATS = ['stone', 'wood', 'concrete', 'paint', 'water', 'pave', 'flute', 'curtain'];   // flute, curtain: olympic.js
 const C = {
-  coping: hex('#c6c5bf'), step: hex('#c9c3b2'), riser: hex('#8f8a7c'), rim: hex('#b9b4a8'), parapet: hex('#b7b6b0'), stage: hex('#a9a69c'), side: hex('#7d7a72'),
+  coping: hex('#c6c5bf'), walk: hex('#aeaca6'), step: hex('#c9c3b2'), riser: hex('#8f8a7c'), rim: hex('#b9b4a8'), parapet: hex('#b7b6b0'), stage: hex('#a9a69c'), side: hex('#7d7a72'),
   plank: hex('#9b9384'), bath: hex('#a97564'), joint: hex('#5d3d34'), pile: hex('#5b5348'), steel: hex('#a7adb0'), white: hex('#e8e8e2'),
   yellow: hex('#e8c21f'), blue: hex('#2f5fae'), red: hex('#b52a2a'), dark: hex('#2b2d2f'), foam: hex('#d3dcdc'), plinth: hex('#8b8c88'),
   labyrinth: [0.259, 0.191, 0.181], floor: [0.42, 0.32, 0.295], roof: hex('#b0693f'), grating: hex('#8d9496'), edge: hex('#8f7764'), ochre: hex('#9c7650'), mast: hex('#eceae4'),
@@ -111,6 +111,53 @@ export function buildCoping(k, s, lake, ground) {
     u += L;
   }
   return u;
+}
+
+const POST = { up: 4.6, r: 0.07, head: [0.85, 0.12] };   // m: the lamps on the moles, every 25 m (photo of 2023: a white square plate on a white post)
+/** A mole (w19): its concrete walk from the harbour's edge to the low wall on the lake side, that wall round the head and back to the land, and the lamps. */
+export function buildMole(k, m, edge) {
+  const up = [0, 1, 0], ring = m.walk, q = (p, d, y) => [p.x + p.nx * p.bend * d, y, p.z + p.nz * p.bend * d];
+  const tri = earcut(ring.flatMap((p) => [p.x, p.z]));
+  for (let i = 0; i < tri.length; i += 3) k.tri('concrete', ...[0, 1, 2].map((j) => { const p = ring[tri[i + j]]; return [p.x, p.y + SLAB_UP, p.z]; }), C.walk, up);
+  for (let i = 0; i + 1 < m.back.length; i++) {
+    const a = m.back[i], b = m.back[i + 1], L = Math.hypot(b.x - a.x, b.z - a.z), n = [-(b.z - a.z) / L, 0, (b.x - a.x) / L], c = mul(C.coping, 0.94 + 0.1 * rnd(a.x * 10, a.z * 10, 1));
+    k.quad('concrete', q(a, 0, a.top), q(b, 0, b.top), q(b, m.wall, b.top), q(a, m.wall, a.top), c, up);
+    k.quad('concrete', q(a, m.wall, a.top), q(b, m.wall, b.top), q(b, m.wall, b.top - m.high - 0.2), q(a, m.wall, a.top - m.high - 0.2), C.parapet, n);
+    k.quad('concrete', q(a, 0, a.top), q(b, 0, b.top), q(b, 0, b.top - 1.6), q(a, 0, a.top - 1.6), mul(C.parapet, 0.85), n.map((v) => -v));
+  }
+  for (const [p, r] of [[m.back[0], m.back[1]], [m.back.at(-1), m.back.at(-2)]]) {
+    const L = Math.hypot(p.x - r.x, p.z - r.z), t = [(p.x - r.x) / L, 0, (p.z - r.z) / L];
+    k.quad('concrete', q(p, 0, p.top), q(p, m.wall, p.top), q(p, m.wall, p.top - 1.2), q(p, 0, p.top - 1.2), C.parapet, t);
+  }
+  // joints across the walk, every 5 m from the edge to the wall
+  let s = 0;
+  const E = edge.pts;
+  for (let i = 0; i + 1 < E.length; i++) {
+    const a = E[i], b = E[i + 1], L = Math.hypot(b.x - a.x, b.z - a.z), n = [-(b.z - a.z) / L, (b.x - a.x) / L], t = [n[1], -n[0]];
+    for (; s < L; s += 5) {
+      const x = a.x + t[0] * s, z = a.z + t[1] * s, w = toWall(m, x, z, n);
+      if (!w || !within(m.walk, x + n[0] * 0.6, z + n[1] * 0.6)) continue;
+      const y = a.y + ((b.y - a.y) * s) / L + SLAB_UP + 0.004, r = (d, o) => [x + n[0] * d + t[0] * o, y, z + n[1] * d + t[1] * o];
+      k.quad('concrete', r(edge.stone, -0.012), r(edge.stone, 0.012), r(w, 0.012), r(w, -0.012), mul(C.walk, 0.55), up);
+    }
+    s -= L;
+  }
+  for (const [x, z] of m.lamps) {
+    const y = ring.reduce((b, p) => { const d = Math.hypot(p.x - x, p.z - z); return d < b[0] ? [d, p.y] : b; }, [Infinity, 0])[1], [w, h] = POST.head;
+    k.lathe('paint', x, z, [[POST.r * 1.8, y - 0.1], [POST.r * 1.8, y + 0.5], [POST.r, y + 0.55], [POST.r * 0.8, y + POST.up]], 8, C.mast);
+    k.lathe('paint', x, z, [[0.001, y + POST.up - h], [w / 2, y + POST.up - h * 0.6], [w / 2, y + POST.up], [0.001, y + POST.up + h * 0.5]], 12, C.white);
+  }
+}
+/** How far (m) from the edge at (x, z) inland, along n, the low wall's inner face is; 0: farther than 6 m. */
+function toWall(m, x, z, n) {
+  let best = 6;
+  for (let i = 0; i + 1 < m.back.length; i++) {
+    const a = m.back[i], b = m.back[i + 1], ex = b.x - a.x, ez = b.z - a.z, det = n[0] * ez - n[1] * ex;
+    if (Math.abs(det) < 1e-6) continue;
+    const t = ((a.x - x) * ez - (a.z - z) * ex) / det, u = ((a.x - x) * n[1] - (a.z - z) * n[0]) / det;
+    if (t > 0.5 && t < best && u >= 0 && u <= 1) best = t;
+  }
+  return best < 6 ? best - m.wall : 0;
 }
 
 const BLOCK = 2.4, LEDGE = { out: 0.32, thick: 0.24 }, END = { long: 0.85, out: 0.12, up: 0.07 };   // m
@@ -301,6 +348,8 @@ export function* buildAll(data, ground) {
   for (const [x, z] of data.swim.buoys) buildBuoy(k, x, z, lake);
   for (const s of data.shores) if (s.line[0] < -330) buildCoping(k, s, lake, ground);
   yield { name: 'harbour', kit: k };
+  const E = quayEdges(data);
+  for (const m of moles(data)) { k = newKit(); buildMole(k, m, E.find((e) => e.id === m.id)); yield { name: `mole-${m.id}`, kit: k }; }
   k = newKit();
   for (const s of data.shores) if (s.line[0] >= -330) buildCoping(k, s, lake, ground);
   for (const r of parapets(data)) buildParapet(k, r);

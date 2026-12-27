@@ -3,6 +3,8 @@
 // Data: public/data/water/quays.bin.gz from pipeline/water/build_quays.py — int16 records
 // [x0, z0, x1, z1 (0.05 m), top above lake (cm)], one per 2 m shoreline segment on the water mask's
 // sd = 0 line, oriented with the land on the right (inland normal = (−dz, dx)).
+// (w19) Those are the walls along the grid's contour. The edges of the harbours that the laser measured (shore.json, quayEdges()) are drawn as they are: a
+// face from the bed to the paving and an edge stone as wide as on the photo; the ground, cut along the same line, runs up to it. No slab, no skirt.
 // Each segment → a vertical face from the lake bed to the quay top + a coping slab that covers the
 // terrain's sloped shore cell behind it + a short skirt under the slab's inland edge (no see-through
 // seam where the paving dips below the slab). The top follows the live heightfield (sampled across the
@@ -11,6 +13,7 @@
 
 import { loadPbrSet } from '../../core/pbr.js';
 import { LIP, quayShape } from './quay-shape.js';
+import { EDGE_LIP } from '../shore/layout.js';
 
 const BED = 3.2;         // face bottom below lake level (lake bed is drawn 2.5 m down)
 const SKIRT = 1.2;       // skirt depth under the coping's inland edge
@@ -74,14 +77,38 @@ const QUAY_NORMAL = /* glsl */`#include <normal_fragment_maps>
     normal = normalize(qt * qm.x * qk + qs * qm.y * qk + normal * qm.z);
   }`;
 
-export function createQuayWalls(THREE, buffer, { lake, heightfield = null }) {
-  const { rec, n, topAt, inlandAt, faceAt, reachAt } = quayShape(buffer, { lake, heightfield });
+/** A measured edge: face, edge stone, its inner side where it stands over the paving, and both ends. */
+function edgeStones({ pts: P, stone, up }, lake, put, tris) {
+  const back = up + 0.06, row = EDGE * 0.98;                              // (the stone's width always shows one course of the texture)
+  let s = 0;
+  const at = (p, d) => [p.x + p.nx * d * p.bend, p.z + p.nz * d * p.bend];
+  for (let i = 0; i + 1 < P.length; i++) {
+    const a = P[i], b = P[i + 1], L = Math.hypot(b.x - a.x, b.z - a.z), nx = -(b.z - a.z) / L, nz = (b.x - a.x) / L, ya = a.y + EDGE_LIP, yb = b.y + EDGE_LIP;
+    const [ax, az] = at(a, stone), [bx, bz] = at(b, stone), foot = lake - BED;
+    const f = [put(a.x, foot, a.z, -nx, 0, -nz, s, 0), put(b.x, foot, b.z, -nx, 0, -nz, s + L, 0), put(b.x, yb, b.z, -nx, 0, -nz, s + L, 0), put(a.x, ya, a.z, -nx, 0, -nz, s, 0)];
+    tris(f[0], f[2], f[1], f[0], f[3], f[2]);
+    const t = [put(a.x, ya, a.z, 0, 1, 0, s, 1), put(b.x, yb, b.z, 0, 1, 0, s + L, 1), put(bx, yb, bz, 0, 1, 0, s + L, 1 + row), put(ax, ya, az, 0, 1, 0, s, 1 + row)];
+    tris(t[0], t[2], t[1], t[0], t[3], t[2]);
+    const k = [put(ax, ya - back, az, nx, 0, nz, s, 0), put(bx, yb - back, bz, nx, 0, nz, s + L, 0), put(bx, yb, bz, nx, 0, nz, s + L, 0), put(ax, ya, az, nx, 0, nz, s, 0)];
+    tris(k[0], k[1], k[2], k[0], k[2], k[3]);
+    s += L;
+  }
+  for (const [p, q] of [[P[0], P[1]], [P.at(-1), P.at(-2)]]) {
+    const l = Math.hypot(p.x - q.x, p.z - q.z), tx = (p.x - q.x) / l, tz = (p.z - q.z) / l, y = p.y + EDGE_LIP, [x, z] = at(p, stone), foot = lake - BED;
+    const c = [put(p.x, foot, p.z, tx, 0, tz, 0, 0), put(p.x, y, p.z, tx, 0, tz, 0, 0), put(x, y, z, tx, 0, tz, stone, 0), put(x, foot, z, tx, 0, tz, stone, 0)];
+    if (p.nz * tx - p.nx * tz > 0) tris(c[0], c[1], c[2], c[0], c[2], c[3]); else tris(c[0], c[2], c[1], c[0], c[3], c[2]);
+  }
+}
+
+export function createQuayWalls(THREE, buffer, { lake, heightfield = null, measured = 0, edges = [] }) {
+  const { rec, n, topAt, inlandAt, faceAt, reachAt } = quayShape(buffer, { lake, heightfield, measured });
+  const own = edges.reduce((c, e) => c + e.pts.length + 1, 0);           // pieces and ends of the measured edges
   const key = (x, z) => `${x},${z}`;
 
-  const pos = new Float32Array(n * 16 * 3);  // 12 per segment + 4 per chain-end cap (≤ 2 per segment)
-  const nor = new Float32Array(n * 16 * 3);
-  const uvs = new Float32Array(n * 16 * 2); // (along-wall metres, 0 = face / 1 + metres from the water's edge = cap)
-  const idx = new Uint32Array(n * 24);
+  const pos = new Float32Array((n + own) * 16 * 3);  // 12 per segment + 4 per chain-end cap (≤ 2 per segment)
+  const nor = new Float32Array((n + own) * 16 * 3);
+  const uvs = new Float32Array((n + own) * 16 * 2); // (along-wall metres, 0 = face / 1 + metres from the water's edge = cap)
+  const idx = new Uint32Array((n + own) * 24);
   let v = 0, ii = 0;
   const put = (x, y, z, nx, ny, nz, u, w) => {
     pos[v * 3] = x; pos[v * 3 + 1] = y; pos[v * 3 + 2] = z;
@@ -143,6 +170,7 @@ export function createQuayWalls(THREE, buffer, { lake, heightfield = null }) {
       else { idx[ii++] = p0; idx[ii++] = p2; idx[ii++] = p1; idx[ii++] = p0; idx[ii++] = p3; idx[ii++] = p2; }
     }
   }
+  for (const e of edges) edgeStones(e, lake, put, (...q) => { for (const i of q) idx[ii++] = i; });
   const geom = new THREE.BufferGeometry();
   geom.setAttribute('position', new THREE.BufferAttribute(pos.subarray(0, v * 3), 3));
   geom.setAttribute('normal', new THREE.BufferAttribute(nor.subarray(0, v * 3), 3));
@@ -180,7 +208,7 @@ export function createQuayWalls(THREE, buffer, { lake, heightfield = null }) {
   mesh.castShadow = false;
   return {
     mesh,
-    count: n,
+    count: n, measured: edges.length,
     /** Swap the stone texture in when it arrives (after `ready`). */
     async loadStone(ctx) {
       const set = await loadPbrSet(ctx, 'road-dressed', { slots: ['map', 'normalMap'] });

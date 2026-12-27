@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import { loadWorld } from '../src/robot/load-world.js';
 import { openEdges } from '../tools/open-edges.mjs';
 import { parseProps, footOf } from '../src/world/props/format.js';
+import { offFronts } from '../pipeline/props/fronts.mjs';
 
 const W = await loadWorld(), found = openEdges(W);
 const read = (f) => JSON.parse(fs.readFileSync(new URL(f, import.meta.url)));
@@ -46,4 +47,25 @@ test('railings by rule stand on the upper level, and none across the middle of a
     for (const s of S) if (Math.min(p[0], p[2]) < Math.max(s[0], s[2]) && Math.max(p[0], p[2]) > Math.min(s[0], s[2]) && Math.min(p[1], p[3]) < Math.max(s[1], s[3]) && Math.max(p[1], p[3]) > Math.min(s[1], s[3]) && cross(...p, ...s)) bad.push(`${w.id} at ${s.map((v) => v.toFixed(1))}`);
   }
   assert.deepEqual(bad, []);
+});
+
+// report 143: "fences not making sense against the wall" (Rue Pierre-Viret). The map draws the edge of a plot along the front of its house.
+test('no fence and no garden wall runs along a house front over level ground', () => {
+  const mapped = props.guards ? props.fences.slice(0, -props.guards) : props.fences, off = offFronts(mapped, W), walls = offFronts(props.walls, W, 0.5);
+  assert.deepEqual(off.at, [], 'fences along a front: [x, z, m]');
+  assert.deepEqual(walls.at, [], 'garden walls along a front: [x, z, m]');
+});
+
+test('a fence ends at the corner of the house, and stays where it guards a drop', () => {
+  // a wall of a house along z = 0 from x = 0 to 10, seen from z > 0; `pit`: the ground before it lies 2 m lower
+  const world = (pit) => ({ heightfield: { getHeight: (x, z) => (pit && z < 0.25 ? 98 : 100) }, world: { raycast: (x, z, dx, dz, far) => {
+    if (dz >= 0 || x < 0 || x > 10 || z < 0) return null;
+    const dist = -z / dz;
+    return dist <= far ? { dist, kind: 'building', nx: 0, nz: 1 } : null;
+  } } });
+  const line = [11, -50, 3, 150, 3], cut = offFronts([line, [211, 0, 3, 100, 3], [11, 0, 15, 100, 15]], world(false));
+  assert.deepEqual(cut.fences, [[11, -50, 3, 0, 3], [11, 100, 3, 150, 3], [211, 0, 3, 100, 3], [11, 0, 15, 100, 15]]);
+  assert.ok(Math.abs(cut.m - 10) < 0.3, `${cut.m} m`);
+  assert.deepEqual(offFronts([line], world(true)).fences, [line], 'the railing of a light well stays');
+  assert.deepEqual(offFronts([[11, 50, 3, 50, 90]], world(false)).fences, [[11, 50, 3, 50, 90]], 'one that comes up to the wall stays');
 });

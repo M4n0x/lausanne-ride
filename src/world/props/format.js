@@ -4,6 +4,7 @@ export const PROPS_FILE = 'props/props.json';
 const D2R = Math.PI / 180;
 export const HUNG = 200;         // dm, added: a railing on the outer face of a wall whose top is a path's own surface: it stands on the higher ground beside it (pipeline/props/guards.mjs)
 export const BALUSTRADE = 300;   // dm, added: turned balusters of stone between piers, on the edge of a terrace (pipeline/props/edges.json)
+export const CONCRETE = 100;     // dm, added to the height of a garden wall: of concrete like the wall it stands on, not of rubble
 export const CHAINLINK = 100;    // dm, added to the height of a fence: wire mesh between steel posts (pipeline/props/build.py), else a railing
 
 function rows(a, n, fn) {
@@ -41,7 +42,7 @@ export function parseProps(data) {
     racks: rows(data.racks, 4, (a, i) => ({ ...oriented(a, i), variant: a[i + 3] })),
     signs: rows(data.signs, 4, (a, i) => ({ ...oriented(a, i), kind: a[i + 3] })),
     tables: rows(data.tables, 4, (a, i) => ({ ...oriented(a, i), umbrella: a[i + 3] })),
-    walls: data.walls.map(strip),
+    walls: data.walls.map((s) => ({ ...strip([s[0] % CONCRETE, ...s.slice(1)]), concrete: s[0] >= CONCRETE })),
     fences: data.fences.map((s) => ({ ...strip([s[0] % CHAINLINK, ...s.slice(1)]), chainlink: s[0] >= CHAINLINK && s[0] < HUNG, hung: s[0] >= HUNG && s[0] < BALUSTRADE, balustrade: s[0] >= BALUSTRADE })),
     park: parseParks(data),
     stats: data.stats,

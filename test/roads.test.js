@@ -6,7 +6,7 @@ import assets from '../src/core/assets.js';
 import { Heightfield } from '../src/core/heightfield.js';
 import { CollisionWorld } from '../src/physics/collision.js';
 import { registerColliders } from '../src/world/roads/colliders.js';
-import { buildRoads, decodeAreas, fitFootways, mouthField, offStreets, GROUPS, CURB_H, LV, PAINT_UP, stationChain, stairs } from '../src/world/roads/build.js';
+import { buildRoads, decodeAreas, fitFootways, mouthField, offStreets, GROUPS, CURB_H, LV, PAINT_UP, stationChain, stairs, stoneThrough } from '../src/world/roads/build.js';
 import { paintField } from '../src/world/roads/surface.js';
 import { paintLine, ON_GROUND } from '../src/world/roads/markings.js';
 import { bridgeLayout } from '../src/world/roads/bridges.js';
@@ -258,8 +258,8 @@ test('render geometry fits the budget', async () => {   // (its time: street-wor
 // mouths' road levels, not over the hill; the draped approaches stop climbing the headwall's grid cell
 test('through-tunnels run on the grade between their portals', async () => {
   const render = await assets.loadJSON('roads/render.json');
-  // (w16: Fraisse with its pavement and the passage beside it, its lower headwall 1.1 m further up the street; w19: 3.2 m further, on the edge of the deck, laser 436.5 there)
-  const want = { 23405137: [514.77, 515.8], 24976122: [436.58, 440.81], 1034154456: [440.79, 436.58], 1034154437: [441.0, 436.36], 274137051: [441.18, 440.19] };
+  // (Fraisse, w20: the street with both pavements 0.11 m higher in one opening; its ends lie outside the fronts, on the grade of the street there, laser 436.47 and 440.82)
+  const want = { 23405137: [514.77, 515.8], 24976122: [436.48, 440.82], 1034154456: [440.91, 436.71], 1034154437: [440.93, 436.71], 274137051: [441.18, 440.19] };
   for (const [id, [ya, yb]] of Object.entries(want)) {
     const w = roads.ways.find((q) => q.id === +id);
     assert.ok(w && w.tunnel && w.ys, `tunnel ${id} has ys`);
@@ -564,4 +564,16 @@ test('streets are drawn from above only: their triangles face up, as their norma
     }
   }
   assert.ok(m2 < 2 && none < 50, `${m2.toFixed(1)} m2 hang down a step: ${hung.slice(0, 5).join(' | ')}; ${none} without area`);
+});
+
+test('where a street of stone runs through, the asphalt of a street that only ends in it stops at its edge (w19: Petit-Chêne)', () => {
+  const hints = { trim: {}, inSquare: new Set(), inSlabs: new Set(), inArea: new Set(), lift: new Set() }, way = (id, surface, nodes, pts, o = {}) => ({ id, kind: 'residential', width: 6, surface, nodes, pts, ...o });
+  const stone = way(1, 'sett', [1, 2, 3], [-20, 0, 0, 0, 20, 0], { width: 8 }), side = way(2, 'asphalt', [2, 4], [0, 0, 0, 30]), slant = way(3, 'asphalt', [5, 2], [30, 30, 0, 0]), across = way(4, 'asphalt', [6, 2, 7], [0, -30, 0, 0, 0, 30]);
+  assert.deepEqual(stoneThrough({ ways: [stone, side] }, hints).cut.get(2), [4, 0]);
+  assert.ok(Math.abs(stoneThrough({ ways: [stone, slant] }, hints).cut.get(3)[1] - 4 * Math.SQRT2) < 1e-6);
+  assert.equal(stoneThrough({ ways: [stone, side, across] }, hints).nodes.size, 0, 'a street of asphalt that crosses stays whole');
+  assert.equal(stoneThrough({ ways: [way(5, 'sett', [1, 2], [-20, 0, 0, 0]), side] }, hints).nodes.size, 0, 'stone that ends there is no street running through');
+  const real = stoneThrough(roads, hints);
+  for (const id of [25422188, 25874688, 229151145]) assert.ok(Math.max(...(real.cut.get(id) ?? [0])) > 2.4, `${id}`);
+  assert.ok(real.nodes.size < 15, `${real.nodes.size}`);
 });

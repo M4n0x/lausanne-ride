@@ -1,5 +1,6 @@
 // The deck, the frames, the paling and the lamps of the Place de la Riponne as one mesh: pure geometry, Node-safe. Owner: riponne.
 import earcut from 'earcut';
+import { kiosk } from './kiosk.js';
 import { tier, T, N, TOPS, DECK, FOOT, BACK, STAGE, RAISED, FRAMES, DRUM, TABLE, RUNS, PALING_H, BENCH, LAMPS, LAMP_H, circle } from './plan.js';
 
 /** Kinds of surface (aMat.x); aMat.yz: metres across and along the boards. */
@@ -42,7 +43,7 @@ const rnd = (i) => { const v = Math.sin(i * 127.1 + 11.7) * 43758.5453; return v
 /** ground(x, z): height of the ground */
 export function buildRiponne(ground) {
   const kit = new Kit();
-  tiers(kit); stage(kit); raised(kit, ground); frames(kit); paling(kit, ground); lamps(kit, ground);
+  tiers(kit); stage(kit); raised(kit, ground); frames(kit); paling(kit, ground); lamps(kit, ground); kiosk(kit, K.STEEL);
   return kit;
 }
 

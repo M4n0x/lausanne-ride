@@ -12,14 +12,14 @@
   "n0": 1153249
  },
  "min": 366.99,
- "max": 601.8199999999999,
+ "max": 601.84,
  "lakeLevel": 372.1300048828125,
  "lakeCells": 385383,
  "source": "swisstopo swissALTI3D 2 m (2021), (c) swisstopo",
  "corridors": {
   "step": "pipeline/terrain/condition_corridors.py",
-  "ways": 6107,
-  "cellsChanged": 987501
+  "ways": 6108,
+  "cellsChanged": 986454
  },
- "encoded": {"file":"height.34df4475.gz","format":"med-zigzag-planes/u16","cols":1250,"rows":1500,"checksum":"34df4475","stamp":"1250x1500|300|0.01|366.99|601.8199999999999|987501","bytes":1158522,"sourceBytes":3750000,"step":"pipeline/terrain/encode_height.mjs"}
+ "encoded": {"file":"height.1dc27837.gz","format":"med-zigzag-planes/u16","cols":1250,"rows":1500,"checksum":"1dc27837","stamp":"1250x1500|300|0.01|366.99|601.84|986454","bytes":1158818,"sourceBytes":3750000,"step":"pipeline/terrain/encode_height.mjs"}
 }

@@ -70,6 +70,7 @@ city() {
   run paved node pipeline/grass/paved.mjs && run grass $PY pipeline/grass/build_mask.py   # no blade of grass on a street
   run bushes node pipeline/trees/bushes.mjs    # after trees and hedges: they keep clear of both
   run guards node pipeline/props/guards.mjs    # railings along every edge over a drop that has none yet (after all that stands on the ground, before the people)
+  run lanes node pipeline/traffic/clear_lanes.mjs
   run validate node pipeline/traffic/validate.mjs & run docks node pipeline/docks/build.mjs --spawns-only & wait
   run pits node pipeline/trees/pits.mjs        # the openings in the paving round the trunks: after all that stands beside them
   say "people"

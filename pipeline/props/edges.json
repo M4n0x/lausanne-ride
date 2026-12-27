@@ -1,5 +1,6 @@
 {"source": "swissSURFACE3D 2025 (swisstopo): rows of points 0.5 to 1.3 m over the ground; what each one is made of: free street photos of 2019",
 "lines": [
+{"name": "Place de la Riponne, railing over the ramp of the car park, its last metres up to the headwall", "kind": "railing", "h": 1.0, "outer": 1, "p": [[-122.2, -1068.1], [-123.3, -1065.9]]},
 {"name": "Avenue Jules-Gonin, railing over the ramp of the car park", "kind": "railing", "h": 1.1, "p": [[-487.1, -722.0], [-485.3, -721.4], [-483.4, -720.8], [-481.5, -719.9], [-479.3, -718.95], [-476.8, -718.0], [-474.9, -717.25], [-474.1, -717.9]]},
 {"name": "Avenue Jules-Gonin, railing from the parapet over the mouth of the ramp", "kind": "railing", "h": 1.1, "p": [[-466.4, -714.9], [-464.9, -713.6], [-463.6, -713.1]]},
 {"name": "Avenue Jules-Gonin, over the slope up to the path of setts", "kind": "chainlink", "h": 1.2, "p": [[-463.6, -713.1], [-461.4, -712.3], [-459.6, -711.6], [-457.9, -710.85], [-456.4, -710.4], [-454.9, -710.1]]},
@@ -11,6 +12,7 @@
 {"name": "Collège de Villamont, fence of the playground south of the gate", "kind": "chainlink", "h": 1.6, "p": [[361.6, -491.0], [360.1, -488.4], [358.3, -485.9]]},
 {"name": "Sentier de la place de l'Europe, railing on from the end of the wall to the bank", "kind": "railing", "h": 1.0, "p": [[-244.6, -742.8], [-243.2, -742.4], [-241.2, -741.9], [-239.0, -741.3]]},
 {"name": "Montbenon, railing on the low front wall as far as the landing of the steps (assumed: a drop of 2.3 m)", "kind": "railing", "h": 1.0, "p": [[-488.6, -728.85], [-490.65, -729.45], [-492.6, -730.0], [-494.85, -730.85]]},
+{"name": "Tunnel de la Barre: from the pillar of the east front along the top of the wall beside it, round its corner (photo of 2020)", "kind": "railing", "h": 1.0, "p": [[179.1, -1270.0], [180.35, -1271.0], [181.15, -1272.3]]},
 {"name": "Esplanade de Montbenon, balustrade from the head of the steps round the corner of the terrace (laser 2025, photo of 2019)", "kind": "balustrade", "h": 0.94, "p": [[-503.75, -727.75], [-503.55, -728.6], [-503.27, -729.4], [-503.24, -730.2], [-503.4, -731.0], [-503.75, -731.7], [-504.25, -732.25], [-505.05, -732.7], [-506.06, -733.1]]},
 {"name": "Esplanade de Montbenon, balustrade over the Avenue Jean-Jacques-Mercier: a pier every 4.48 m", "kind": "balustrade", "h": 0.94, "p": [[-506.06, -733.1], [-557.13, -749.9]]},
 {"name": "Esplanade de Montbenon, balustrade round the west corner of the terrace", "kind": "balustrade", "h": 0.94, "p": [[-557.13, -749.9], [-560.8, -751.1], [-562.3, -751.7], [-563.8, -751.68], [-565.0, -751.05], [-565.85, -750.15], [-566.2, -749.2], [-566.2, -748.3]]},
@@ -18,6 +20,7 @@
 {"name": "Hôtel Royal Savoy, way in from the street: no fence across it", "kind": "none", "p": [[-456.6, 264.45], [-450.2, 266.45]]},
 {"name": "Hôtel Royal Savoy, way in: the fence of the map ends at the garden wall (src/world/hero-palud/savoy-porch.js)", "kind": "none", "p": [[-440.3, 269.6], [-433.5, 271.8]]},
 {"name": "Hôtel Royal Savoy, ramp of the garage: its railing is part of the model", "kind": "none", "p": [[-424.9, 282.2], [-434.1, 279.3], [-435.5, 278.6], [-437.1, 277.5]]},
+{"name": "Parc de Mon-Repos, gate at the Rue Belle-Fontaine: its iron fence is part of the model (src/world/props/gates.js)", "kind": "none", "p": [[535.8, -529.1], [537.1, -531.1], [537.4, -530.9], [545.1, -525.7], [553.0, -521.0], [554.0, -520.6], [552.0, -517.5]]},
 {"name": "Pitch 643733958: the fence of the map stands beside the measured one (pipeline/props/sport.json)", "kind": "none", "p": [[262.3, -1258.9], [272.3, -1245.4], [293.7, -1261.2], [283.7, -1274.7], [262.3, -1258.9]]},
 {"name": "Olympic park, clipped hedge (the same rows as src/world/hero-lakeside/olympic-green.js)", "kind": "hedge", "h": 1.1, "w": 1, "p": [[-34.2, 668.3], [-30.3, 669.9], [-25.6, 671.8]]},
 {"name": "Olympic park, clipped hedge (the same rows as src/world/hero-lakeside/olympic-green.js)", "kind": "hedge", "h": 1.5, "w": 1.2, "p": [[-35.4, 670.3], [-32.3, 671.3], [-29.4, 672.3]]},
@@ -29,4 +32,10 @@
 {"name": "Olympic park, clipped hedge (the same rows as src/world/hero-lakeside/olympic-green.js)", "kind": "hedge", "h": 1.35, "w": 1.2, "p": [[1.3, 695], [3.8, 696.3], [5.9, 697.1]]},
 {"name": "Olympic park, clipped hedge (the same rows as src/world/hero-lakeside/olympic-green.js)", "kind": "hedge", "h": 2.4, "w": 2.2, "p": [[5.2, 700.2], [8.6, 701.3], [12, 702.5]]},
 {"name": "Olympic park, clipped hedge (the same rows as src/world/hero-lakeside/olympic-green.js)", "kind": "hedge", "h": 0.6, "w": 1.5, "p": [[4.35, 660.4], [6, 661.1]]},
-{"name": "Olympic park, clipped hedge (the same rows as src/world/hero-lakeside/olympic-green.js)", "kind": "hedge", "h": 0.7, "w": 1.2, "p": [[8.7, 660.6], [8.6, 662.6]]}]}
+{"name": "Olympic park, clipped hedge (the same rows as src/world/hero-lakeside/olympic-green.js)", "kind": "hedge", "h": 0.7, "w": 1.2, "p": [[8.7, 660.6], [8.6, 662.6]]},
+{"name": "Crêt de Montriond, railing on the wall of the lookout, up to the dome (report 136; photo of 2023)", "kind": "railing", "h": 1.0, "p": [[-775.4, -12.7], [-777.36, -10.72], [-780.32, -7.35], [-782.51, -3.49], [-783.1, -2.16], [-783.41, -0.73], [-783.6, 0.75], [-783.55, 2.21], [-783.01, 5.14], [-782.53, 6.55], [-781.85, 7.86], [-780.07, 10.24], [-777.82, 12.14], [-773.91, 14.33], [-772.53, 14.97], [-769.58, 15.3], [-766.65, 15.28], [-763.71, 14.73], [-760.95, 13.7], [-758.48, 12.1], [-756.36, 9.96], [-755.42, 8.79], [-754.63, 7.55], [-753.47, 4.74], [-752.85, 1.81], [-751.99, -1.16], [-751.04, -5.5], [-750.08, -9.85], [-746.97, -21.46], [-746.15, -27.42], [-744.21, -34.67], [-743.4, -39.16], [-741.82, -44.89]]},
+{"name": "Crêt de Montriond, railing over the wall under the path to the east (Commons photo of these paths: flat posts, two round rails)", "kind": "railing", "h": 1.0, "p": [[-735.86, 11.81], [-735.41, 5.81], [-734.64, 0.62], [-733.83, -6.83], [-732.5, -13.45], [-732.06, -17.93], [-731.04, -22.34], [-730.66, -26.8], [-729.99, -30.09], [-729.31, -37.19], [-729.32, -41.66]]},
+{"name": "Temple de la Croix-d'Ouchy, clipped hedge before the front, left", "kind": "hedge", "h": 2.0, "w": 2.0, "p": [[-348.89, 317.18], [-346.73, 312.56]]},
+{"name": "Temple de la Croix-d'Ouchy, clipped hedge before the front, left, along its side", "kind": "hedge", "h": 2.0, "w": 1.2, "p": [[-346.1, 313.57], [-342.61, 315.2]]},
+{"name": "Temple de la Croix-d'Ouchy, clipped hedge before the front, right", "kind": "hedge", "h": 2.0, "w": 2.0, "p": [[-350.92, 321.53], [-352.9, 325.79]]},
+{"name": "Temple de la Croix-d'Ouchy, clipped hedge before the front, right, along its side", "kind": "hedge", "h": 2.0, "w": 1.2, "p": [[-351.79, 325.76], [-348.84, 327.14]]}]}

@@ -31,6 +31,7 @@ const MOTOR = new Set(['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 
 import { atFront, sticksOut } from '../riponne/parking.js';
 import { buildStairs } from '../stairs/mesh.js';
 import { buildNamedBridge, bridgeLayout } from './bridges.js';
+import { drawArched, underStreet, UNDER as ARCHED } from './arched.js';
 import { buildMarkings, paintLine, maskGlyphs, PaintMask } from './markings.js';
 import { SurfaceGrid, paintField } from './surface.js';
 import { Patch, streetGround } from './drape.js';
@@ -222,7 +223,7 @@ function deckPiece(pl, a, b, u0, u1) {
 /** Render style for one way, or null (not drawn). */
 export function wayStyle(w, hints) {
   // (a through-tunnel with `ys` runs on the grade between its portals: drawn like a deck, QA w12 oldtown-01)
-  if ((w.tunnel && !w.ys) || w.indoor || w.area) return null;
+  if ((w.tunnel && !w.ys) || w.indoor || w.area || ARCHED.walks.has(w.id)) return null;     // (those lie on the pavements of the street beside them)
   const k = w.kind;
   if (SKIP_KINDS.has(k)) return null;
   if (hints.lift.has(w.id)) return null;
@@ -247,6 +248,35 @@ export function wayStyle(w, hints) {
   // (its own surface counts: a path of asphalt is no band of paving stones over the asphalt it crosses; pavements keep their look, on bridges too)
   if ((s === 'asphalt' || !s) && w.footway !== 'sidewalk' && !w.bridge) return { type: 'ribbon', mat: 'asphalt', level: 1.2, foot: true };
   return { type: 'ribbon', mat: 'sidewalk', level: 1 };
+}
+
+/** Where a street paved with stone runs through and streets of asphalt only end in it, the stone runs on under the wheels and the asphalt stops at its edge
+ *  (w19: Rue du Petit-Chêne, aerial photo of 2023; it lay as a dark patch on the setts up to the middle). → { cut: way id → [m at its start, m at its end], nodes } */
+const STONE_CROSSING = 256362033, UNDER_STONE = 0.8;   // Petit-Chêne / Mornex / Sainte-Luce: setts on the whole crossing; a render level under every stone
+export function stoneThrough(roads, hints) {
+  const at = new Map(), cut = new Map(), nodes = new Set();
+  for (const w of roads.ways) {
+    if (w.bridge || w.tunnel || w.area || !(w.nodes?.length > 1) || !(MOTOR.has(w.kind) || w.kind === 'pedestrian')) continue;
+    const st = wayStyle(w, hints), n = w.nodes.length, stone = st ? st.mat === 'pavers' : SETT.has(w.surface);          // (no style of its own: in a square)
+    if (!stone && st?.mat !== 'asphalt') continue;
+    for (let k = 0; k < n; k++) for (const d of [-1, 1]) {
+      if (k + d < 0 || k + d >= n) continue;
+      const x = w.pts[2 * (k + d)] - w.pts[2 * k], z = w.pts[2 * (k + d) + 1] - w.pts[2 * k + 1], l = Math.hypot(x, z) || 1;
+      const arm = { w, k, x: x / l, z: z / l, stone, end: k === 0 || k === n - 1 };
+      if (at.has(w.nodes[k])) at.get(w.nodes[k]).push(arm); else at.set(w.nodes[k], [arm]);
+    }
+  }
+  const through = (A) => A.some((a, i) => A.some((b, j) => j > i && a.x * b.x + a.z * b.z < -0.5));
+  for (const [node, arms] of at) {
+    const S = arms.filter((a) => a.stone && a.w.width >= 4), T = arms.filter((a) => !a.stone);
+    if (!T.length || !S.length || !through(S) || ((through(T) || T.some((a) => !a.end)) && node !== STONE_CROSSING)) continue;
+    nodes.add(node);
+    for (const a of T) {
+      const m = Math.max(...S.map((b) => { const sin = Math.abs(a.x * b.z - a.z * b.x); return a.x * b.x + a.z * b.z < -0.87 ? 0 : b.w.width / 2 / Math.max(0.35, sin); }));
+      const c = cut.get(a.w.id) ?? cut.set(a.w.id, [0, 0]).get(a.w.id); c[a.k ? 1 : 0] = Math.max(c[a.k ? 1 : 0], m);
+    }
+  }
+  return { cut, nodes };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -2540,6 +2570,7 @@ export async function buildRoads({ roads, render, bridges, areaData, hf: ground,
   const corners = (render?.corners || []).map((c, nth) => Object.assign(new Corner(c), { nth })).filter((c) => c.open);
   const joins = joints(roads.ways.filter((w) => MOTOR.has(w.kind) && wayStyle(w, hints)?.type === 'ribbon'));
   const curbPlan = await planCurbs(roads, hints, areaData, tick, { corners, joins });
+  const stone = stoneThrough(roads, hints);
   const kerbHere = clearOfKerbs(render, markings);
   stats.kerbs = tidyKerbs(curbPlan, corners, kerbHere);
   const pavedThere = pavedAlready(roads, curbPlan, corners);
@@ -2600,6 +2631,11 @@ export async function buildRoads({ roads, render, bridges, areaData, hf: ground,
     if (!clipped) continue;
     if (clipped !== true) { pts = clipped.pts; ys = clipped.ys; }
     const sec = sectionOf(w), s0 = clipped === true ? 0 : clipped.s0, ends = clipped === true && pts === w.pts ? joins.get(w.id) : null;
+    const under = ys && underStreet(w);                     // (w20) the street under the arch of the Avenue William-Fraisse, from wall to wall
+    if (under && mine) for (const p of under.sides) {
+      ribbon(geos.sidewalk, hf, p.pts, p.width, 1, p.ys, { tunnel: true, plain: true });
+      curbRun(geos.curb, hf, p, 5, true);
+    }
     const off = ys && kerbs.ways.get(w.id);
     if (off) {
       const pl = polyline(pts, ys);
@@ -2618,8 +2654,10 @@ export async function buildRoads({ roads, render, bridges, areaData, hf: ground,
       const g = geos[st.mat];
       const plain = w.name === 'Rue de Genève';   // (tram rails in it: no trenches)
       const notch = ys && notches.get(w.id);
+      const [low0, low1] = (!ys && clipped === true && pts === w.pts && stone.cut.get(w.id)) || [0, 0], L = low0 || low1 ? polyline(pts).L : Infinity;       // under the stone of the street it ends in
+      const lay = [{ from: 0, to: low0, level: UNDER_STONE }, { from: low0, to: L - low1, level: st.level }, ...(low1 ? [{ from: L - low1, to: L, level: UNDER_STONE }] : [])].filter((p) => p.to - p.from > 0.05);
       if (sec.measured && !notch) {
-        ribbon(g, hf, pts, w.width, st.level, ys, { plain, ends, span: carriageSpan(sec, { s0, runs: plan?.runs, lanes: laneCode(w) }) });
+        for (const p of lay) ribbon(g, hf, pts, w.width, p.level, ys, { plain, ends, span: carriageSpan(sec, { s0, runs: plan?.runs, lanes: laneCode(w) }), from: p.from, to: p.to });
         // (not under a piece that is carried across the mouth of a side street, below: that one lies on it, as wide)
         const over = ys ? [] : curbPlan.carry.of(w.id).map((c) => ({ side: c.side, from: c.from - 1, to: c.to + 1 }));
         const bare = (side, a, b) => over.filter((c) => c.side === side && Math.min(b, c.to) - Math.max(a, c.from) >= 0.8)
@@ -2645,13 +2683,13 @@ export async function buildRoads({ roads, render, bridges, areaData, hf: ground,
         // surface (that is the surface; pipeline/roads/yard_paths.py)
         const strip = st.mat === 'sidewalk' || st.foot, squares = [...(render?.inPart?.[w.id] || []), ...(render?.yards?.[w.id] || [])];
         const along = pts === w.pts || !squares.length ? null : alongWay(w.pts, pts);      // (a path that ends at the kerb begins metres further on than its way)
-        const parts = !ys && (FOOT_FIT.has(w.kind) || squares.length) ? footParts(pts, w.width / 2, (x, z, s) => { if (strip && pavedThere(x, z)) return true; const at = along ? along(x, z, s) : s; return squares.some(([a, b]) => at > a && at < b); }, onRoad) : null;
+        const parts = !ys && (FOOT_FIT.has(w.kind) || squares.length) ? footParts(pts, w.width / 2, (x, z, s) => { if (strip && pavedThere(x, z)) return true; const at = along ? along(x, z, s) : s; return squares.some(([a, b]) => at >= a && at <= b); }, onRoad) : null;
         if (parts) stats.footCut = (stats.footCut || 0) + 1;
         const span = ys && !notch && !off && clipped === true && FOOT_FIT.has(w.kind) ? deckWalkSpan(w, onDeck) : null;
         if (span) stats.deckWalks = (stats.deckWalks || 0) + 1;
         g.hw = w.width / 2; g.tag = walk(w, st) || (plan ? 3 : 0);      // setts along the kerbs
         if (st.mat === 'wood') g.seed = Math.atan2(pts[pts.length - 1] - pts[1], pts[pts.length - 2] - pts[0]);     // boards lie across (index.js)
-        for (const p of notch ? roundNotch(pts, ys, w.width, notch) : parts ? parts.map((q) => ({ pts: q, ys, width: w.width })) : [{ pts, ys, width: w.width, ends }]) ribbon(g, hf, p.pts, p.width, st.level, p.ys, { ...(span ? { span } : {}), tunnel: w.tunnel, plain: plain || !MOTOR.has(w.kind), ends: p.ends });   // (a walk has no trenches: report 86)
+        for (const p of notch ? roundNotch(pts, ys, w.width, notch) : parts ? parts.map((q) => ({ pts: q, ys, width: w.width })) : under ? [{ pts: under.middle, ys: under.ys, width: under.width }] : [{ pts, ys, width: w.width, ends }]) ribbon(g, hf, p.pts, p.width, st.level, p.ys, { ...(span ? { span } : {}), tunnel: w.tunnel, plain: plain || !MOTOR.has(w.kind), ends: p.ends });   // (a walk has no trenches: report 86)
         g.hw = 0; g.tag = 0;
       }
       stats.ribbons++;
@@ -2683,7 +2721,7 @@ export async function buildRoads({ roads, render, bridges, areaData, hf: ground,
       }
       }
       if (st.centre && !sec.measured && !markedCentre.has(w.id)) {
-        const cp = pts, cy = ys;
+        const cp = under?.line ?? pts, cy = under?.ys ?? ys;
         paintJobs.push((pf) => dashes(geos.markings, pf, cp, cy, { dash: 2, gap: 4, width: 0.15, start: 4, end: 4, level: 6, color: COLORS.white }));
         stats.centre++;
       }
@@ -2726,8 +2764,9 @@ export async function buildRoads({ roads, render, bridges, areaData, hf: ground,
   await ribGrid.build(tick);
   const rq = { y: -Infinity, group: null };
   const ribTop = (px, pz, h) => ribGrid.top(px, pz, rq, h + 0.5).y;
-  for (const e of nodeInfo.values()) {
-    if (!(e.count >= 3 || (e.end && e.count >= 2))) continue;
+  for (const [node, e] of nodeInfo) {
+    if (stone.nodes.has(node)) for (const k of Object.keys(e.mats)) if (k !== 'pavers') delete e.mats[k];         // the stone runs on
+    if (!Object.keys(e.mats).length || !(e.count >= 3 || (e.end && e.count >= 2))) continue;
     // a street that ends at the headwall of a closed tunnel: its disc lies level in the mouth too (w15, Riponne car park)
     const mouth = e.grade ? null : (render?.mouths || []).find((q) => Math.hypot(q[0] - e.x, q[1] - e.z) < 1);
     if (mouth) { e.grade = true; e.y = mouth[6]; }
@@ -2835,6 +2874,7 @@ export async function buildRoads({ roads, render, bridges, areaData, hf: ground,
     stats.structures++;
     await tick();
   }
+  if (bridges?.structures?.length) drawArched(geos);      // the fronts of the Tunnel de la Barre
   }
   if (helper) return { areas: squares, bodies: take(), stairs: stats.stairs, structures: stats.structures };
   noSheets(geos, hf.mouths ?? []);

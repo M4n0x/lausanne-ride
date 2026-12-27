@@ -107,7 +107,8 @@ test('the bike rides down to the bathing deck and the jetties and back up, and o
 
 test('no quay wall where the shore is stones, gravel or a ramp', () => {
   const quays = world.decks.filter((d) => d.id === 'water:quays' && Math.hypot(d.x1 - d.x0, d.z1 - d.z0) > 0.1);
-  assert.ok(quays.length > 1000);
+  const metres = quays.reduce((s, d) => s + Math.hypot(d.x1 - d.x0, d.z1 - d.z0), 0);
+  assert.ok(metres > 1500, `${metres.toFixed(0)} m of quay`);       // (w19: long straight pieces; it asked for 1,000 short ones)
   for (const s of data.shores) {
     if (s.kind === 'wall' || s.both) continue;
     const P = pairs(s.line.filter((_, i) => i % 3 < 2));
@@ -196,7 +197,7 @@ test('coping lies flush with the paving; stones stay below it', () => {
     const g = ground(p.x - p.nx * (s.cope + 0.6), p.z - p.nz * (s.cope + 0.6));
     if (Math.abs(p.top - g) > 0.3) high++;
   }
-  assert.ok(n > 360 && high / n < 0.03, `${high} of ${n} stations more than 0.3 m off the paving`);
+  assert.ok(n > 240 && high / n < 0.03, `${high} of ${n} stations more than 0.3 m off the paving`);   // (w19: 110 fewer, the west mole has a measured edge now: test/harbour.test.js)
   const S = stones(data, ground);
   assert.ok(S.length > 4000 && S.length < 20000, `${S.length} stones`);
   assert.ok(S.every((b) => Number.isFinite(b.y) && b.y > LAKE - 2 && b.y < LAKE + 3), 'stones at the water');

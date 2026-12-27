@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { Heightfield } from '../src/core/heightfield.js';
 import { parseProps } from '../src/world/props/format.js';
 import { MeshBuilder } from '../src/world/metro/structures.js';
-import { meshEntrance, meshWell, wellFrame } from '../src/world/metro/entrances.js';
+import { meshEntrance, meshWell, mouthRiser, wellFrame } from '../src/world/metro/entrances.js';
 
 const data = JSON.parse(readFileSync(new URL('../public/data/metro/metro.json', import.meta.url), 'utf8'));
 const hf = await Heightfield.load();
@@ -111,6 +111,36 @@ test('entrances: the floor of every open cut as measured, within 0.3 m', () => {
     if (worst > UP) bad.push(`${name}: floor ${worst.toFixed(2)} m off`);
   }
   assert.deepEqual(bad, []);
+});
+
+test('entrances: one goes level into every open mouth, no sill across it (w20, report 140, "weird entry": the riser stood up to the tops of the side walls)', () => {
+  let mouths = 0;
+  for (const w of data.stairwells) {
+    const F = wellFrame(w), B = new MeshBuilder(), G = new MeshBuilder(); meshWell(B, G, w, H, null);
+    for (const [end, u, out] of [[w.ends?.[0] ?? 'open', w.prof[0][0], -1], [w.ends?.[1], F.L, 1]]) {
+      if (end !== 'open' || u > F.cover) continue;
+      mouths++;
+      for (const [v0, v1, , , t0, t1] of mouthRiser(F, u, H)) for (const [v, t] of [[v0, t0], [v1, t1]]) {
+        const g = H(...F.at(u + out * 0.05, v)) ?? F.floor(u);
+        assert.ok(t <= Math.max(g, F.floor(u)) + 0.02, `${w.name}: a sill of ${(t - Math.max(g, F.floor(u))).toFixed(2)} m, ${v.toFixed(1)} m beside the middle`);
+      }
+      // nothing else of the cut stands in the opening either, up to a rider's head
+      const P = B.pos, [ox, oz] = F.at(u, 0), [ax, az] = F.at(u + 1, 0), dx = ax - ox, dz = az - oz;
+      for (let i = 0; i < P.length; i += 3) {
+        const a = (P[i] - ox) * dx + (P[i + 2] - oz) * dz, v = (P[i + 2] - oz) * dx - (P[i] - ox) * dz;
+        if (Math.abs(a) > 0.1 || Math.abs(v) > F.inner - 0.12 || P[i + 1] > F.floor(u) + 1.9) continue;
+        const g = Math.max(F.floor(u), H(...F.at(u + out * 0.05, v)) ?? -Infinity);
+        assert.ok(P[i + 1] < g + 0.06, `${w.name}: something ${(P[i + 1] - g).toFixed(2)} m high in its mouth`);
+      }
+    }
+  }
+  assert.ok(mouths >= 12, `${mouths} open mouths`);
+});
+
+test('Saint-François, passage to the Petit-Chêne: floor and street before it as on the laser of 2025 (w20, report 140)', () => {
+  const w = data.stairwells.find((q) => q.name === 'Saint-François ouest, Petit-Chêne'), F = wellFrame(w);
+  for (const [u, y] of [[0.6, 488.83], [1.6, 488.76], [2.6, 488.68], [3.6, 488.61], [4.6, 488.53], [5.6, 488.44]]) assert.ok(Math.abs(F.floor(u) - y) < 0.08, `floor ${F.floor(u).toFixed(2)} for ${y} at ${u} m`);
+  for (const [u, y] of [[-2.4, 489], [-0.4, 488.92]]) for (const v of [-1.5, 0, 1.5]) assert.ok(Math.abs(H(...F.at(u, v)) - y) < 0.2, `street ${H(...F.at(u, v)).toFixed(2)} for ${y}, ${-u} m before the mouth, ${v} m beside its middle`);
 });
 
 test('entrances: nothing of the street furniture stands in a cut of the metro', () => {

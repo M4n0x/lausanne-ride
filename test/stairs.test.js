@@ -352,3 +352,15 @@ test('stairs: edges set by hand refer to a line that stays (else the flight and 
   assert.ok(ids.length > 40, `${ids.length} flights`);
   assert.deepEqual(ids.filter((id) => !(hand.flights[id]?.p ?? survey[id]?.p)), []);
 });
+
+test('stairs: up to the garden of "Les Jardins" one climbs an open steel stair, not five steps and a bank (w20, report 144)', () => {
+  const f = by.get(342163964);
+  assert.equal(f.steel, 1); assert.deepEqual(f.n, [0, 12, 0]);
+  assert.ok(Math.abs(at(f, 0.2) - 514.3) < 0.2 && Math.abs(at(f, f.L - 0.2) - 516.5) < 0.1, 'from the pavement to the level of the garden');
+  f.at(f.L + 0.8, 0, Q); assert.ok(Math.abs(hf.getHeight(Q.x, Q.z) - 516.5) < 0.3, `the garden behind the last step: ${hf.getHeight(Q.x, Q.z)}`);
+  for (const side of [-1, 1]) {
+    const P = sides(f, side, hf), R = runs(f, side, P), [a, b] = stepped(f);
+    assert.deepEqual(R.map((r) => r.kind), ['guard'], `side ${side}: one railing, no wall`);
+    assert.ok(P[R[0].a].s <= a + 0.1 && P[R[0].b].s >= b - 0.1, `side ${side}: along all its steps`);
+  }
+});

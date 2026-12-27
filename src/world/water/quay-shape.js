@@ -17,16 +17,18 @@ const NARROW = 8;        // m between the water on both sides of a mole: the 2 m
 
 const done = new WeakMap();   // the layer and the colliders ask for the same buffer
 
-/** { rec, n, topAt(a, b), inlandAt(a, b), faceAt(a, b), reachAt(a, b) }: the segments, and per end point (as recorded) the
+/** Only the walls along the contour of the grid: the file's last `measured` records (meta.quays.measured) are the edges measured on the laser, which are
+ *  drawn (quays.js) and ridden on (colliders.js) as they are, from shore.json (`quayEdges()` in shore/layout.js).
+ *  { rec, n, topAt(a, b), inlandAt(a, b), faceAt(a, b), reachAt(a, b) }: the segments, and per end point (as recorded) the
  *  coping's height over the lake, the unit normal inland, how far the face stands out and how far the slab goes inland. */
-export function quayShape(buffer, { lake, heightfield = null }) {
+export function quayShape(buffer, { lake, heightfield = null, measured = 0 }) {
   let s = done.get(buffer);
-  if (!s) done.set(buffer, s = shape(buffer, lake, heightfield));
+  if (!s) done.set(buffer, s = shape(buffer, lake, heightfield, measured));
   return s;
 }
 
-function shape(buffer, lake, heightfield) {
-  const { rec, n } = dropFragments(new Int16Array(buffer));
+function shape(buffer, lake, heightfield, measured) {
+  const all = new Int16Array(buffer), { rec, n } = dropFragments(all.subarray(0, all.length - measured * 5));
   // continuous tops: average the top of segments that share an endpoint
   const acc = new Map();
   const key = (x, z) => `${x},${z}`;
