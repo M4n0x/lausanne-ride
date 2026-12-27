@@ -16,7 +16,7 @@ export default {
   'air.up': 'V : décoller', 'air.move': 'Voler', 'air.height': 'Monter, descendre', 'air.fast': 'Vite', 'air.land': 'Retour au vélo', 'air.nowhere': 'Pas de rue par ici', // src/ui/fly/index.js
 
   'hud.altitude': 'Altitude', 'hud.grade': 'Pente', 'hud.assist': 'Assist.', 'hud.help': 'Aide', 'hud.map': 'Carte', 'hud.menu': 'Menu',
-  'hud.nofull': 'Plein écran impossible ici', 'map.you': 'Vous', 'map.dock': 'Station de vélos', 'story': 'Histoire', 'stories': 'Histoires', 'near': 'Vers {name}',
+  'hud.nofull': 'Plein écran impossible ici', 'map.you': 'Vous', 'map.dock': 'Station de vélos', 'map.go': 'Cliquez sur une station rouge pour y aller', 'map.locked': 'Passez devant pour découvrir', 'story': 'Histoire', 'stories': 'Histoires', 'near': 'Vers {name}',
   'docks.found': 'Station découverte : {name}', 'post.again': 'Réécouter :',
   'sound.on': 'Son activé', 'sound.off': 'Son coupé',
   'first': 'Roulez où vous voulez.', 'first.her': 'Roulez où vous voulez. Noélie a {n} histoires pour vous.', 'first.alone': 'Roulez où vous voulez. {n} histoires à découvrir.',
@@ -33,7 +33,7 @@ export default {
   'help.or': 'ou', 'help.close': 'pour fermer',
   'help.1': 'Roulez où vous voulez, dans l’ordre que vous voulez, d’Ouchy au bord du lac jusqu’à la cathédrale.',
   'help.2': 'Chaque cercle sur la carte est une histoire. Approchez-vous et Noélie vous la raconte. Avec T, elle vous montre la plus proche.',
-  'help.3': 'Les carrés sont des stations de vélos. Passez devant pour les découvrir : le menu pause (Esc) vous laisse ensuite repartir de là. Maintenez Shift quand la rue devient raide.',
+  'help.3': 'Les carrés sont des stations de vélos. Passez devant pour les découvrir : cliquez ensuite dessus sur la grande carte (M) ou choisissez-les dans le menu pause (Esc) pour y aller. Maintenez Shift quand la rue devient raide.',
   'help.credits': 'Crédits complets dans le menu pause (Esc).',
 
   'menu.paused': 'En pause', 'menu.resume': 'Continuer', 'menu.quality': 'Qualité', 'menu.docks': 'Stations', 'menu.new': 'Nouvelle balade', 'menu.credits': 'Crédits',
@@ -43,7 +43,7 @@ export default {
   'st.lead': 'Trouvées : {n} sur {total}. Pas d’ordre, rien ne presse.', 'st.all': 'Les {total} sont trouvées.', 'st.again': 'Réécoutez-les quand vous voulez.',
   'st.found': 'Trouvées', 'st.found.listen': 'Trouvées, à réécouter', 'st.open': 'À découvrir, la plus proche d’abord', 'st.listen': 'Écouter',
   'her.lead': 'Votre guide, à la radio depuis la tour de la cathédrale. Sonnez avec B et elle répond. Appuyez sur T et elle vous montre l’histoire la plus proche.',
-  'her.voice': 'Voix', 'her.subtitles': 'Sous-titres', 'her.up': 'Cliquez et glissez vers le haut pour lever les yeux', 'her.look': 'Regardez par là : cliquez et glissez', 'docks.lead': 'Passez devant une station pour la découvrir. Vous pourrez ensuite repartir de là.', 'docks.all': 'Vous les avez toutes découvertes. Repartez d’où vous voulez.',
+  'her.voice': 'Voix', 'her.subtitles': 'Sous-titres', 'her.up': 'Cliquez et glissez vers le haut pour lever les yeux', 'her.look': 'Regardez par là : cliquez et glissez', 'docks.lead': 'Passez devant une station pour la découvrir. Vous pourrez ensuite repartir d’ici ou cliquer dessus sur la carte (M).', 'docks.all': 'Vous les avez toutes découvertes. Repartez d’où vous voulez.',
   'docks.open': 'Découvertes', 'docks.go': 'Y aller',
   'new.lead': 'Recommencez au vol d’ouverture, avec les {n} histoires à découvrir. Ce que vous avez trouvé sera oublié. Vos réglages restent.', 'new.go': 'Recommencer',
 

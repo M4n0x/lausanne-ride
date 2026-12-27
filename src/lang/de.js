@@ -16,7 +16,7 @@ export default {
   'air.up': 'V: abheben', 'air.move': 'Fliegen', 'air.height': 'Hoch, runter', 'air.fast': 'Schnell', 'air.land': 'Zurück aufs Velo', 'air.nowhere': 'Keine Strasse in der Nähe', // src/ui/fly/index.js
 
   'hud.altitude': 'Höhe', 'hud.grade': 'Steigung', 'hud.assist': 'Antrieb', 'hud.help': 'Hilfe', 'hud.map': 'Karte', 'hud.menu': 'Menü',
-  'hud.nofull': 'Vollbild ist hier nicht möglich', 'map.you': 'Sie', 'map.dock': 'Velostation', 'story': 'Geschichte', 'stories': 'Geschichten', 'near': 'Nahe {name}',
+  'hud.nofull': 'Vollbild ist hier nicht möglich', 'map.you': 'Sie', 'map.dock': 'Velostation', 'map.go': 'Rote Station anklicken, um dort zu starten', 'map.locked': 'Vorbeifahren zum Entdecken', 'story': 'Geschichte', 'stories': 'Geschichten', 'near': 'Nahe {name}',
   'docks.found': 'Station entdeckt: {name}', 'post.again': 'Nochmals hören:',
   'sound.on': 'Ton ein', 'sound.off': 'Ton aus',
   'first': 'Fahren Sie, wohin Sie wollen.', 'first.her': 'Fahren Sie, wohin Sie wollen. Noélie hat {n} Geschichten für Sie.', 'first.alone': 'Fahren Sie, wohin Sie wollen. {n} Geschichten warten auf Sie.',
@@ -33,7 +33,7 @@ export default {
   'help.or': 'oder', 'help.close': 'zum Schliessen',
   'help.1': 'Fahren Sie, wohin Sie wollen, in jeder Reihenfolge, von Ouchy am See bis hinauf zur Kathedrale.',
   'help.2': 'Jeder Kreis auf der Karte ist eine Geschichte. Fahren Sie hin, und Noélie erzählt sie Ihnen. Mit T zeigt sie Ihnen die nächstgelegene.',
-  'help.3': 'Quadrate sind Velostationen. Fahren Sie daran vorbei, um sie zu entdecken: Danach können Sie im Pausenmenü (Esc) dort starten. Halten Sie Shift gedrückt, wenn die Strasse steil wird.',
+  'help.3': 'Quadrate sind Velostationen. Fahren Sie daran vorbei, um sie zu entdecken: Danach können Sie sie auf der grossen Karte (M) anklicken oder im Pausenmenü (Esc) wählen. Halten Sie Shift gedrückt, wenn die Strasse steil wird.',
   'help.credits': 'Alle Quellen im Pausenmenü (Esc).',
 
   'menu.paused': 'Pause', 'menu.resume': 'Weiterfahren', 'menu.quality': 'Qualität', 'menu.docks': 'Stationen', 'menu.new': 'Neue Fahrt', 'menu.credits': 'Quellen',
@@ -43,7 +43,7 @@ export default {
   'st.lead': '{n} von {total} gefunden. Keine Reihenfolge, keine Eile.', 'st.all': 'Alle {total} gefunden.', 'st.again': 'Sie können sie jederzeit nochmals hören.',
   'st.found': 'Gefunden', 'st.found.listen': 'Gefunden: nochmals hören', 'st.open': 'Noch zu entdecken, die nächstgelegene zuerst', 'st.listen': 'Anhören',
   'her.lead': 'Ihre Stadtführerin, per Funk aus dem Turm der Kathedrale. Klingeln Sie mit B, und sie antwortet. Drücken Sie T, und sie zeigt Ihnen die nächstgelegene Geschichte.',
-  'her.voice': 'Stimme', 'her.subtitles': 'Untertitel', 'her.up': 'Klicken und nach oben ziehen, um hinaufzuschauen', 'her.look': 'Schauen Sie dorthin: klicken und ziehen', 'docks.lead': 'Fahren Sie an einer Station vorbei, um sie zu entdecken. Danach können Sie dort wieder starten.', 'docks.all': 'Sie haben alle entdeckt. Starten Sie, wo Sie wollen.',
+  'her.voice': 'Stimme', 'her.subtitles': 'Untertitel', 'her.up': 'Klicken und nach oben ziehen, um hinaufzuschauen', 'her.look': 'Schauen Sie dorthin: klicken und ziehen', 'docks.lead': 'Fahren Sie an einer Station vorbei, um sie zu entdecken. Danach können Sie von hier oder direkt auf der Karte (M) dort starten.', 'docks.all': 'Sie haben alle entdeckt. Starten Sie, wo Sie wollen.',
   'docks.open': 'Entdeckt', 'docks.go': 'Dorthin',
   'new.lead': 'Beginnen Sie noch einmal mit dem Flug am Anfang und allen {n} Geschichten. Was Sie gefunden haben, wird vergessen. Ihre Einstellungen bleiben.', 'new.go': 'Neu beginnen',
 

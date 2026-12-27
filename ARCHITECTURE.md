@@ -408,6 +408,7 @@ a tilting horizon makes people sick, a tilting bar brings the outer sleeve up in
   of `WELCOME` in `brain.js` instead of her greeting. The paper lifts when the street has its pictures, people and trees (`settled()` in `main.js`, at most 4 s after the click).
   `?spawn`, `?cam`, `?orbit`, `?robot` and `?report` neither move the rider there nor write anything. In the real game: `node tools/continue-check.mjs --base <url> --lang fr`.
 - New ride (pause menu): `src/world/forget.js` forgets the place, the stories found and the docks discovered, then the page reloads; settings stay.
+- Map station teleport (`src/ui/minimap.js`, `src/ui/map-layout.js`, pure, `test/minimap.test.js`): clicking the small minimap or pressing M opens the large map; discovered stations (red squares) sit above landmark labels (labels avoid station squares) and act as buttons that teleport straight to that station and collapse the map, with hover/focus tooltips for both discovered and undiscovered stations. Checked in the real game by `tools/station-check.mjs`.
 - Start screen, mouse, knock, tower, coming back and new ride in the real game: `node tools/welcome-check.mjs --base <url> --lang fr`.
 
 ### 5.7 Keys (KeyboardEvent.code — one owner per key)

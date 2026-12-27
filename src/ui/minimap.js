@@ -1,22 +1,40 @@
 // Minimap: north-up aerial overview (imagery service overview.webp) + player arrow, docks, landmarks.
-// Small = 600 m window centred on the player; large (KeyM) = the whole playable area with labels.
+// Small = 600 m window centred on the player (click to open large); large (KeyM) = the whole playable area
+// with labels and clickable discovered bike stations to teleport straight there.
 // Falls back to a line drawing of ctx.roads if the overview image is missing. Owner: hud agent.
-import { h, tr } from './dom.js';
+import { h, live, setText, tr } from './dom.js';
 import { dataUrl } from '../core/assets.js';
+import { lang, onLang, t } from '../lang/index.js';
 import { foot } from '../world/landmarks/spot.js';
+import { mapTransform, placeLabels, tipPosition, pickDock } from './map-layout.js';
 
 const INK = '#111111', PAPER = '#f6f3ee', RED = '#e3262f';
-const SMALL_SPAN = 600; // metres across in small mode
+const DOCK_PAD = 7;   // px around each station square kept clear of landmark labels
+const HIT_RADIUS = 16; // px around a station centre for canvas fallback clicks
 
-export function createMinimap(ctx, { getDocks, getLandmarks, getGoal, isVisited, isDiscovered }) {
+export function createMinimap(ctx, { getDocks, getLandmarks, getGoal, isVisited, isDiscovered, onTeleport = null, canAct = () => ctx.state === 'ride' }) {
   const canvas = h('canvas.mm-canvas');
+  const docksLayer = h('div.mm-docks');
   const scale = h('div.mm-scale', h('i'), h('span', '100 m'));
   const north = h('div.mm-north', 'N');
-  const hint = h('div.mm-hint', h('span.ui-key', 'M'));
+  const goHint = h('div.mm-go', h('i.mm-lg-dock.is-found'), h('span', tr('map.go')));
+  const hint = h('button.mm-hint', {
+    type: 'button',
+    onclick: (e) => {
+      e.stopPropagation();
+      if (!canAct()) return;
+      api.toggle();
+      hint.blur();
+    },
+  }, h('span.ui-key', 'M'));
+  const stopHintLabel = live(() => hint.setAttribute('aria-label', t('ctl.map')));
   const legend = h('div.mm-legend',
     h('span', h('i.mm-lg-you'), tr('map.you')), h('span', h('i.mm-lg-dock'), tr('map.dock')),
     h('span', h('i.mm-lg-lm'), tr('story')));
-  const el = h('div.mm', canvas, north, scale, hint, legend);
+  const tipName = h('div.mm-tip-name', '');
+  const tipSub = h('div.mm-tip-sub', '');
+  const tip = h('div.mm-tip', { hidden: true }, tipName, tipSub);
+  const el = h('div.mm', canvas, docksLayer, north, goHint, hint, scale, legend, tip);
   const g = canvas.getContext('2d');
 
   const imagery = ctx.layers?.terrain?.imagery;
@@ -26,6 +44,54 @@ export function createMinimap(ctx, { getDocks, getLandmarks, getGoal, isVisited,
   let ppm = 1;           // base pixels per metre
   let large = false;
   let cw = 0, ch = 0, dpr = 1;
+  let hoveredId = null;
+  let pinSig = '';
+  let lastView = null;
+
+  function hideTip() {
+    hoveredId = null;
+    tip.hidden = true;
+  }
+
+  function showTip(d, x, y, found) {
+    if (!large || !cw || !ch) return;
+    hoveredId = d.id;
+    tip.classList.toggle('is-found', found);
+    setText(tipName, d.name || d.id);
+    setText(tipSub, found ? t('docks.go') : t('map.locked'));
+    tip.hidden = false;
+    const pos = tipPosition(x, y, tip.offsetWidth || 120, tip.offsetHeight || 40, cw, ch, { top: 34, bottom: 34 });
+    tip.style.left = `${pos.x}px`;
+    tip.style.top = `${pos.y}px`;
+  }
+
+  function triggerDock(d, x, y) {
+    if (!canAct()) return;
+    const found = isVisited(d);
+    if (found) {
+      hideTip();
+      document.activeElement?.blur?.();
+      onTeleport?.(d);
+    } else {
+      showTip(d, x, y, false);
+    }
+  }
+
+  // Click anywhere on the small minimap to expand it; on the large map, catch clicks slightly beside a pin.
+  el.addEventListener('click', (e) => {
+    if (!canAct()) return;
+    if (!large) {
+      api.setLarge(true);
+      return;
+    }
+    if (!lastView || e.target.closest('.mm-hint, .mm-dock')) return;
+    const r = canvas.getBoundingClientRect();
+    const px = e.clientX - r.left, py = e.clientY - r.top;
+    const d = pickDock(getDocks(), px, py, lastView.sx, lastView.sz, HIT_RADIUS, isVisited);
+    if (d) triggerDock(d, lastView.sx(d.x), lastView.sz(d.z));
+    else hideTip();
+  });
+  docksLayer.addEventListener('pointerleave', () => hideTip());
 
   function bake(img) {
     const c = document.createElement('canvas');
@@ -92,6 +158,38 @@ export function createMinimap(ctx, { getDocks, getLandmarks, getGoal, isVisited,
   }
   const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(resize) : null;
   ro?.observe(canvas);
+  const stopLang = onLang(() => { pinSig = ''; dirty = true; if (hoveredId) hideTip(); });
+
+  function syncPins(dockPts) {
+    if (!large) {
+      if (pinSig) { pinSig = ''; docksLayer.replaceChildren(); }
+      return;
+    }
+    const sig = `${Math.round(cw)}x${Math.round(ch)}:${lang()}:` + dockPts.map((p) => `${p.d.id}:${p.found ? 1 : 0}:${Math.round(p.x)},${Math.round(p.y)}`).join('|');
+    if (sig === pinSig) return;
+    pinSig = sig;
+    const focused = document.activeElement?.closest?.('.mm-dock')?.dataset?.dock ?? null;
+    const nodes = [];
+    // Undiscovered first, discovered on top so red stations always win overlap at small viewport sizes.
+    const ordered = [...dockPts].sort((a, b) => (a.found ? 1 : 0) - (b.found ? 1 : 0));
+    for (const { d, x, y, found } of ordered) {
+      const label = `${d.name || d.id} (${t(found ? 'docks.go' : 'map.locked')})`;
+      const pin = h(found ? 'button.mm-dock.is-found' : 'div.mm-dock', {
+        type: found ? 'button' : undefined,
+        dataset: { dock: d.id },
+        'aria-label': found ? label : undefined,
+        style: { left: `${x.toFixed(1)}px`, top: `${y.toFixed(1)}px` },
+        onpointerenter: () => showTip(d, x, y, found),
+        onpointerleave: () => { if (hoveredId === d.id) hideTip(); },
+        onfocus: found ? () => showTip(d, x, y, true) : undefined,
+        onblur: found ? () => { if (hoveredId === d.id) hideTip(); } : undefined,
+        onclick: (e) => { e.stopPropagation(); triggerDock(d, x, y); },
+      });
+      nodes.push(pin);
+    }
+    docksLayer.replaceChildren(...nodes);
+    if (focused) docksLayer.querySelector(`button.mm-dock[data-dock="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
+  }
 
   const drawn = { x: NaN, z: NaN, h: NaN, mpp: 1 };
   /** Has the player moved on the map by what one could see since it was drawn? (a fifth of a pixel, half a degree) */
@@ -103,18 +201,10 @@ export function createMinimap(ctx, { getDocks, getLandmarks, getGoal, isVisited,
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.fillStyle = PAPER;
     g.fillRect(0, 0, cw, ch);
-    // View: metres → css px.
-    let cx, cz, mpp; // centre + metres per css pixel
-    if (large) {
-      mpp = Math.max((rect.x1 - rect.x0) / cw, (rect.z1 - rect.z0) / ch);
-      cx = (rect.x0 + rect.x1) / 2; cz = (rect.z0 + rect.z1) / 2;
-    } else {
-      mpp = SMALL_SPAN / Math.max(cw, ch);
-      cx = state ? state.x : 0; cz = state ? state.z : 0;
-    }
+    const view = mapTransform(rect, cw, ch, large, state);
+    const { cx, cz, mpp, sx, sz } = view;
+    lastView = view;
     if (state) { drawn.x = state.x; drawn.z = state.z; drawn.h = state.heading; drawn.mpp = mpp; }
-    const sx = (x) => cw / 2 + (x - cx) / mpp;
-    const sz = (z) => ch / 2 + (z - cz) / mpp;
     if (base) {
       g.imageSmoothingEnabled = true;
       g.imageSmoothingQuality = 'high';
@@ -154,33 +244,37 @@ export function createMinimap(ctx, { getDocks, getLandmarks, getGoal, isVisited,
         g.lineWidth = 2.5; g.strokeStyle = RED; g.stroke();
       }
     }
-    // Docks: ink squares with a paper edge (visited: red).
+
+    // Collect visible bike stations before placing labels so no label obscures a clickable station.
+    const dockPts = [];
     for (const d of getDocks()) {
       const x = sx(d.x), y = sz(d.z);
       if (!inView(x, y)) continue;
-      const s = large ? 9 : 10;
-      g.fillStyle = PAPER; g.fillRect(x - s / 2 - 2, y - s / 2 - 2, s + 4, s + 4);
-      g.fillStyle = isVisited(d) ? RED : INK; g.fillRect(x - s / 2, y - s / 2, s, s);
+      dockPts.push({ d, x, y, found: isVisited(d) });
     }
+
     if (labels.length) {
-      // Greedy placement: right of the symbol, else left; skip labels that would collide.
       g.font = '700 11px "Helvetica Neue", Helvetica, Arial, sans-serif';
-      const placed = [];
-      const hit = (r) => placed.some((q) => r.x0 < q.x1 && r.x1 > q.x0 && r.y0 < q.y1 && r.y1 > q.y0);
-      labels.sort((a, b) => (b.done - a.done) || (a.y - b.y));
-      for (const l of labels) {
-        const w = g.measureText(l.text).width + 6;
-        const tries = [[l.x + 9, l.y - 7], [l.x - 9 - w, l.y - 7], [l.x - w / 2, l.y + 9], [l.x - w / 2, l.y - 23]];
-        for (const [x0, y0] of tries) {
-          const r = { x0, y0, x1: x0 + w, y1: y0 + 14 };
-          if (x0 < 2 || r.x1 > cw - 2 || y0 < 2 || r.y1 > ch - 30 || hit(r)) continue;
-          placed.push(r);
-          g.fillStyle = PAPER; g.fillRect(r.x0, r.y0, w, 14);
-          g.fillStyle = INK; g.fillText(l.text, r.x0 + 3, r.y0 + 11);
-          break;
-        }
+      const obstacles = dockPts.map(({ x, y }) => ({ x0: x - DOCK_PAD, y0: y - DOCK_PAD, x1: x + DOCK_PAD, y1: y + DOCK_PAD }));
+      const sized = labels.map((l) => ({ ...l, w: g.measureText(l.text).width + 6 }));
+      for (const r of placeLabels(sized, obstacles, cw, ch, { top: 32, bottom: 30 })) {
+        g.fillStyle = PAPER; g.fillRect(r.x0, r.y0, r.w, 14);
+        g.fillStyle = INK; g.fillText(r.text, r.x0 + 3, r.y0 + 11);
       }
     }
+
+    // Docks: drawn after labels so stations always stay visible; discovered (red) stations on top.
+    for (const pass of [false, true]) {
+      for (const { x, y, found } of dockPts) {
+        if (found !== pass) continue;
+        const s = large ? (found ? 10 : 8) : 10;
+        const pad = large && found ? 2.5 : 2;
+        g.fillStyle = PAPER; g.fillRect(x - s / 2 - pad, y - s / 2 - pad, s + pad * 2, s + pad * 2);
+        g.fillStyle = found ? RED : INK; g.fillRect(x - s / 2, y - s / 2, s, s);
+      }
+    }
+    syncPins(dockPts);
+
     // Player arrow.
     if (state) {
       const x = sx(state.x), y = sz(state.z);
@@ -202,16 +296,25 @@ export function createMinimap(ctx, { getDocks, getLandmarks, getGoal, isVisited,
     dirty = false;
   }
 
-  return {
+  const api = {
     el,
     get large() { return large; },
-    setLarge(v) { large = !!v; el.classList.toggle('is-large', large); dirty = true; requestAnimationFrame(resize); },
+    setLarge(v) {
+      const next = !!v;
+      if (next !== large) hideTip();
+      large = next;
+      el.classList.toggle('is-large', large);
+      dirty = true;
+      requestAnimationFrame(resize);
+    },
     toggle() { this.setLarge(!large); },
+    clearHover: hideTip,
     draw,
     get dirty() { return dirty; },
     stale,
-    dispose() { ro?.disconnect(); },
+    dispose() { ro?.disconnect(); stopLang(); stopHintLabel(); },
   };
+  return api;
 }
 
 function shortName(n) {

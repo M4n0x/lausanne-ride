@@ -72,11 +72,27 @@ export function createHud(ctx) {
   const lmCount = h('div.ct.ct-lm', h('span.ui-eyebrow', tr('stories')), h('div.ct-val', lmNum, lmOf));
   const counters = h('div.hud-counters', lmCount);
 
+  function teleportToDock(d) {
+    if (!d || d.visited !== true) return;
+    const s = d.spawn || d;
+    const g = window.__game;
+    if (g?.teleport) g.teleport(s.x, s.z, s.heading ?? d.heading ?? 0);
+    else { ctx.player?.teleport?.(s.x, s.z, s.heading ?? 0); ctx.setState('ride'); }
+    tracker?.reset?.();
+    dirtyText = true; mapAcc = 1;
+    toast(d.name, 2200);
+  }
+
   const minimap = createMinimap(ctx, {
     getDocks, getLandmarks,
     getGoal: () => ctx.layers?.noelie?.target?.() ?? null,
     isVisited: (d) => d.visited === true,
     isDiscovered: (l) => discovered.has(idOf(l)),
+    canAct: () => ctx.state === 'ride',
+    onTeleport: (d) => {
+      teleportToDock(d);
+      minimap.setLarge(false);
+    },
   });
   minimap.el.classList.add('hud-map');
 
@@ -102,14 +118,7 @@ export function createHud(ctx) {
     onListen: (l) => { ctx.setState('ride'); ctx.layers.noelie.tell(l.id); }, // she talks while the ride goes on
     onNew: () => { try { forgetRide(window.localStorage); } catch { /* blocked */ } location.reload(); }, // the opening and everybody's memory start afresh
     stats: () => { const n = lmTotal ?? getLandmarks().length; return n ? t('menu.count', { n: lmFound, total: n }) : ''; },
-    onTeleport: (d) => {
-      const s = d.spawn || d;
-      const g = window.__game;
-      if (g?.teleport) g.teleport(s.x, s.z, s.heading ?? d.heading ?? 0);
-      else { ctx.player?.teleport?.(s.x, s.z, s.heading ?? 0); ctx.setState('ride'); }
-      tracker?.reset?.();
-      toast(d.name, 2200);
-    },
+    onTeleport: teleportToDock,
   });
 
   const root = h('div.ui-root.hud', { id: 'hud' }, ride, intro, toasts, card, splash, help.el, menu.el);
@@ -212,6 +221,7 @@ export function createHud(ctx) {
     root.dataset.state = s || '';
     menu.set(s === 'paused');
     if (s === 'paused') help.set(false);
+    if (s !== 'ride') minimap.clearHover?.();
     if (s === 'ride') {
       if (ctx.ride?.begun) goalShown = true; // they know
       keysHintUntil = ctx.time + 12;

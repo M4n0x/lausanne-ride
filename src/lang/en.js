@@ -17,7 +17,7 @@ export default {
   'air.up': 'V: take off', 'air.move': 'Fly', 'air.height': 'Up, down', 'air.fast': 'Fast', 'air.land': 'Back on the bike', 'air.nowhere': 'No street near here', // src/ui/fly/index.js
 
   'hud.altitude': 'Altitude', 'hud.grade': 'Grade', 'hud.assist': 'Assist', 'hud.help': 'Help', 'hud.map': 'Map', 'hud.menu': 'Menu',
-  'hud.nofull': 'Fullscreen not available here', 'map.you': 'You', 'map.dock': 'Bike station', 'story': 'Story', 'stories': 'Stories', 'near': 'Near {name}',
+  'hud.nofull': 'Fullscreen not available here', 'map.you': 'You', 'map.dock': 'Bike station', 'map.go': 'Click a red station to go there', 'map.locked': 'Ride past to discover', 'story': 'Story', 'stories': 'Stories', 'near': 'Near {name}',
   'docks.found': 'Station discovered: {name}', 'post.again': 'Listen again:',
   'sound.on': 'Sound on', 'sound.off': 'Sound off',
   'first': 'Ride anywhere.', 'first.her': 'Ride anywhere. Noélie has {n} stories for you.', 'first.alone': 'Ride anywhere. {n} stories to discover.',
@@ -34,7 +34,7 @@ export default {
   'help.or': 'or', 'help.close': 'to close',
   'help.1': 'Ride anywhere, in any order, from Ouchy on the lake up to the cathedral.',
   'help.2': 'Circles on the map are stories. Ride close and Noélie tells you one; press T and she points to the nearest.',
-  'help.3': 'Squares are bike stations. Ride past to discover them: then the pause menu (Esc) lets you start again from there. Hold Shift when the street gets steep.',
+  'help.3': 'Squares are bike stations. Ride past to discover them: then click one on the large map (M) or choose it in the pause menu (Esc) to go there. Hold Shift when the street gets steep.',
   'help.credits': 'Full credits in the pause menu (Esc).',
 
   'menu.paused': 'Paused', 'menu.resume': 'Resume', 'menu.quality': 'Quality', 'menu.docks': 'Stations', 'menu.new': 'New ride', 'menu.credits': 'Credits',
@@ -44,7 +44,7 @@ export default {
   'st.lead': '{n} of {total} found. No order, no hurry.', 'st.all': 'All {total} found.', 'st.again': 'Listen again whenever you like.',
   'st.found': 'Found', 'st.found.listen': 'Found: listen again', 'st.open': 'Still out there, nearest first', 'st.listen': 'Listen',
   'her.lead': 'Your guide, on the radio from the cathedral’s tower. Ring with B and she answers. Press T and she points to the nearest story.',
-  'her.voice': 'Voice', 'her.subtitles': 'Subtitles', 'her.up': 'Click and drag up to look up', 'her.look': 'Look this way: click and drag', 'docks.lead': 'Ride past a station to discover it. After that you can start again from there.', 'docks.all': 'You have discovered them all. Start again from wherever you like.',
+  'her.voice': 'Voice', 'her.subtitles': 'Subtitles', 'her.up': 'Click and drag up to look up', 'her.look': 'Look this way: click and drag', 'docks.lead': 'Ride past a station to discover it. After that you can start again from here or click it on the map (M).', 'docks.all': 'You have discovered them all. Start again from wherever you like.',
   'docks.open': 'Discovered', 'docks.go': 'Go there',
   'new.lead': 'Start again with the opening flight and all {n} stories still to discover. What you have found is forgotten. Your settings stay.', 'new.go': 'Start again',
 

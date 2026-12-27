@@ -29,5 +29,44 @@ m = await open(); check('menu: names on one line', await p.evaluate(() => [...do
 check('menu: now two', String(m.go) === 'musee-olympique,navigation' && m.closed === 19, JSON.stringify(m)); await shot('menu-two');
 await p.click('[data-dock=navigation]'); await p.waitForTimeout(700); const back = await at(); check('and one starts again from there', back.state === 'ride' && Math.hypot(back.x + 392, back.z - 807) < 12, JSON.stringify(back));
 await boot(); m = await open(); check('the next visit knows them', String([...m.go].sort()) === 'musee-olympique,navigation', String(m.go));
+await p.keyboard.press('Escape'); await p.keyboard.press('Escape'); await p.waitForFunction(() => window.__game.ctx.state === 'ride');
+// Map teleport: clicking small minimap opens the large map; discovered stations teleport, undiscovered do not.
+await p.click('.mm'); await p.waitForSelector('.mm.is-large'); await p.waitForTimeout(450);
+const goHint = await p.textContent('.mm-go');
+check('map: opens by clicking small minimap with hint', goHint.includes(t('map.go')), goHint);
+await p.hover('.mm-dock[data-dock=riponne]'); await p.waitForTimeout(150);
+const lockedTip = await p.evaluate(() => ({ hidden: document.querySelector('.mm-tip').hidden, found: document.querySelector('.mm-tip').classList.contains('is-found'), text: document.querySelector('.mm-tip').textContent }));
+check('map: undiscovered hover shows locked tooltip', !lockedTip.hidden && !lockedTip.found && lockedTip.text.includes('Riponne') && lockedTip.text.includes(t('map.locked')), JSON.stringify(lockedTip));
+await shot('map-locked');
+const beforeLocked = await at(); await p.click('.mm-dock[data-dock=riponne]'); await p.waitForTimeout(200);
+const afterLocked = await at(); const stillLarge = await p.evaluate(() => document.querySelector('.mm').classList.contains('is-large'));
+check('map: clicking undiscovered does not teleport or close', stillLarge && Math.hypot(afterLocked.x - beforeLocked.x, afterLocked.z - beforeLocked.z) < 0.5, JSON.stringify({ stillLarge, afterLocked }));
+await p.hover('button.mm-dock[data-dock=musee-olympique]'); await p.waitForTimeout(150);
+const foundTip = await p.evaluate(() => ({ hidden: document.querySelector('.mm-tip').hidden, found: document.querySelector('.mm-tip').classList.contains('is-found'), text: document.querySelector('.mm-tip').textContent }));
+check('map: discovered hover shows go tooltip', !foundTip.hidden && foundTip.found && foundTip.text.includes('Musée Olympique') && foundTip.text.includes(t('docks.go')), JSON.stringify(foundTip));
+await shot('map-hover');
+await p.click('button.mm-dock[data-dock=musee-olympique]'); await p.waitForTimeout(600);
+const atMuseum = await at();
+const mapClosed = await p.evaluate(() => !document.querySelector('.mm').classList.contains('is-large'));
+const cleanFocus = await p.evaluate(() => document.activeElement === document.body);
+const mapToasts = await toasts();
+check('map: clicking discovered station teleports, closes map, shows toast, clears focus',
+  atMuseum.state === 'ride' && Math.hypot(atMuseum.x + 27, atMuseum.z - 772) < 12 && mapClosed && cleanFocus && mapToasts.some((s) => s.includes('Musée Olympique')),
+  JSON.stringify({ atMuseum, mapClosed, cleanFocus, mapToasts }));
+await shot('map-arrived');
+await p.click('.mm-hint'); await p.waitForSelector('.mm.is-large'); await p.waitForTimeout(350);
+await p.click('.mm-hint'); await p.waitForTimeout(350);
+check('map: M button toggles open and closed', await p.evaluate(() => !document.querySelector('.mm').classList.contains('is-large')));
+const yaw0 = await p.evaluate(() => window.__game.ctx.player.cameraRig.look.yaw);
+await p.mouse.move(400, 360); await p.mouse.down(); await p.mouse.move(560, 360, { steps: 6 }); await p.mouse.up(); await p.waitForTimeout(80);
+const yaw1 = await p.evaluate(() => window.__game.ctx.player.cameraRig.look.yaw);
+check('map: mouse look outside map still works', Math.abs(yaw1 - yaw0) > 0.1, `${yaw0.toFixed(2)} -> ${yaw1.toFixed(2)}`);
 await p.evaluate(() => localStorage.setItem('camonte:docks:visited', JSON.stringify(window.__game.ctx.docks.map((d) => d.id)))); await boot(); m = await open(); check('all of them', m.go.length === 21 && m.closed === 0, `${m.go.length}`); await shot('menu-all');
+await p.keyboard.press('Escape'); await p.keyboard.press('Escape'); await p.waitForFunction(() => window.__game.ctx.state === 'ride');
+await p.keyboard.press('KeyM'); await p.waitForSelector('.mm.is-large'); await p.waitForTimeout(450);
+check('map: all 21 stations clickable', (await p.locator('button.mm-dock.is-found').count()) === 21, String(await p.locator('button.mm-dock.is-found').count()));
+await p.hover('button.mm-dock[data-dock=nord]'); await p.waitForTimeout(150);
+const nordTip = await p.evaluate(() => { const m = document.querySelector('.mm').getBoundingClientRect(), t = document.querySelector('.mm-tip').getBoundingClientRect(); return { topOk: t.top >= m.top + 30, leftOk: t.left >= m.left, rightOk: t.right <= m.right, bottomOk: t.bottom <= m.bottom }; });
+check('map: northernmost station tooltip stays inside map below top bar', Object.values(nordTip).every(Boolean), JSON.stringify(nordTip));
+await shot('map-all');
 console.log(bad ? `${bad} wrong` : 'all ok'); await browser.close(); process.exit(bad ? 1 : 0);
