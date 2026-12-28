@@ -7,7 +7,8 @@ import { BOOK, ZONE, outlook } from './spot.js';
 
 const W = 0.34, HEIGHT = 1.45, D = 0.07, BAND = 0.13, PLATE = 0.42; // m
 const REACH = 320;            // m: further away nothing of a post can be seen
-const COLS = 5, ROWS = 4, TW = 192, TH = 256; // the plaques in one texture; the first tile is the book, white on black
+const COLS = 5, TW = 192, TH = 256; // the plaques in one texture; the first tile is the book, white on black
+const rowsFor = (n) => Math.ceil((n + 1) / COLS); // as many as the stories need
 const FADE = 1.6;             // s from lit to quiet
 const RED = '#e3262f', PAPER = '#f6f3ee', INK = '#111111';
 
@@ -19,7 +20,7 @@ function lines(g, name, width) {
 }
 
 function makeAtlas(THREE, landmarks, renderer) {
-  const c = document.createElement('canvas'); c.width = COLS * TW; c.height = ROWS * TH;
+  const c = document.createElement('canvas'); c.width = COLS * TW; c.height = rowsFor(landmarks.length) * TH;
   const g = c.getContext('2d');
   g.fillStyle = '#000'; g.fillRect(0, 0, TW, TH);
   g.save(); g.translate(TW / 2, TH / 2); g.scale(1.6, 1.6); g.translate(-20, -20); g.fillStyle = '#fff'; g.fill(new Path2D(BOOK)); g.restore();
@@ -58,7 +59,7 @@ function postGeometry(THREE) {
   return mergeGeometries(out);
 }
 
-function postMaterial(THREE, map) {
+function postMaterial(THREE, map, rows) {
   const m = new THREE.MeshStandardMaterial({ map, roughness: 0.55, metalness: 0.15 });
   m.onBeforeCompile = (sh) => {
     sh.vertexShader = sh.vertexShader
@@ -66,7 +67,7 @@ function postMaterial(THREE, map) {
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         vPost = vec2(aKind, aPost.z);
         vec2 tile = aKind > 1.5 ? vec2(0.0) : aPost.xy;
-        vTile = vec2((tile.x + uv.x) / ${COLS}.0, 1.0 - (tile.y + 1.0 - uv.y) / ${ROWS}.0);`);
+        vTile = vec2((tile.x + uv.x) / ${COLS}.0, 1.0 - (tile.y + 1.0 - uv.y) / ${rows}.0);`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', 'varying vec2 vTile;\nvarying vec2 vPost;\n#include <common>')
       .replace('#include <map_fragment>', `
@@ -101,6 +102,7 @@ function lightGeometry(THREE, landmarks, ground) {
 }
 
 function lightMaterial(THREE, map, n) {
+  const rows = rowsFor(n);
   return new THREE.ShaderMaterial({
     uniforms: { map: { value: map }, uLit: { value: new Float32Array(n) }, uTime: { value: 0 }, uMove: { value: 1 } },
     vertexShader: `
@@ -132,7 +134,7 @@ function lightMaterial(THREE, map, n) {
         } else {
           vec2 q = vPart.xy; float d = abs(q.x) + abs(q.y), w = max(fwidth(d), 0.004);
           float body = 1.0 - smoothstep(0.58 - w, 0.58, d), rim = body * smoothstep(0.5 - w, 0.5, d);
-          float book = body * step(abs(q.x), 0.36) * step(abs(q.y), 0.36) * texture2D(map, vec2(0.5 + q.x * 0.62, 0.5 + q.y * 0.62 * ${(TW / TH).toFixed(4)}) / vec2(${COLS}.0, ${ROWS}.0) + vec2(0.0, ${((ROWS - 1) / ROWS).toFixed(4)})).r;
+          float book = body * step(abs(q.x), 0.36) * step(abs(q.y), 0.36) * texture2D(map, vec2(0.5 + q.x * 0.62, 0.5 + q.y * 0.62 * ${(TW / TH).toFixed(4)}) / vec2(${COLS}.0, ${rows}.0) + vec2(0.0, ${((rows - 1) / rows).toFixed(4)})).r;
           vec3 solid = mix(mix(red * 1.05, warm * 1.25, rim * 0.8), vec3(1.0, 0.97, 0.93), book);
           float halo = exp(-max(d - 0.58, 0.0) * 7.5) * (1.0 - body) * smoothstep(1.0, 0.72, length(q));
           float thread = exp(-q.x * q.x * 3200.0) * (1.0 - body) * step(q.y, 0.0); // down to the post
@@ -154,7 +156,7 @@ export function createPosts(ctx, landmarks, lit) {
   const root = new THREE.Group(); root.name = 'story-posts';
   const map = makeAtlas(THREE, landmarks, renderer);
   const geometry = postGeometry(THREE), state = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
-  const posts = new THREE.InstancedMesh(geometry, postMaterial(THREE, map), n), m = new THREE.Matrix4();
+  const posts = new THREE.InstancedMesh(geometry, postMaterial(THREE, map, rowsFor(n)), n), m = new THREE.Matrix4();
   const on = Float32Array.from(landmarks, (l) => +lit(l));
   landmarks.forEach((l, i) => {
     posts.setMatrixAt(i, m.makeRotationY(-outlook(l)).setPosition(...l.post));
