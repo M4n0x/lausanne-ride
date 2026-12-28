@@ -427,6 +427,7 @@ a tilting horizon makes people sick, a tilting bar brings the outer sleeve up in
   never said. A story's id is the id of its landmark; a landmark without a story stays silent. Off for the robot, `?cam`, `?orbit` and automation
   (`navigator.webdriver`) unless `?noelie` is given; `?noelie=off|fr|de|en`. She speaks the language of the game. Emits `voice {on}`.
   A story starts at its post (below), at once: small talk makes way, another story does not, then the ring waits (`telling()`). `heard(id)` = told, or it can't be.
+  A last sentence that sends the rider on to another sight (`SENDS_TO` in `brain.js`: Parc de Milan → Montriond) is left out when that story was told before.
   Found = in `ctx.layers.landmarks.discovered` (saved). Now and then she hints at a sight not found yet that the rider is about to pass (`HINT` in
   `brain.js`), and key T points to the nearest one; once all are found, to the cathedral. `brain.pointer` is that sight: `way.js` gives distance and
   angle, `box.js` decides what the dialog shows (a tile on the right: red = arrow and distance, ink with a book = a story, ink with a bell = ring), the mini-map rings the same sight.

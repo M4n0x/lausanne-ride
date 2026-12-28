@@ -49,9 +49,10 @@ export function createVoice({ load, volume = 0.9, createContext }) {
     /** She has got to the last sentence of the line. */
     get last() { return !!now?.src && heard() >= now.line.c.at(-1)[0] - SOON; },
     get share() { return now ? Math.min(1, heard() / now.line.d) : 0; },
-    say(id, { delay = 0 } = {}) {
+    /** short: without its last sentence. */
+    say(id, { delay = 0, short = false } = {}) {
       if (!lines[id]) return;
-      now = { id, line: lines[id], wait: delay, data: load(id), buffer: null, src: null };
+      now = { id, line: lines[id], wait: delay, data: load(id), buffer: null, src: null, end: short ? lines[id].c.at(-1)[0] : 0 };
       now.data.catch(() => {}); // handled in decode()
       decode();
     },
@@ -106,7 +107,7 @@ export function createVoice({ load, volume = 0.9, createContext }) {
       if (!now?.src) return '';
       const t = heard();
       let text = '';
-      for (const [s, c] of now.line.c) if (t >= s - SOON) text = c; else break;
+      for (const [s, c] of now.line.c) if (t >= s - SOON && !(now.end && s >= now.end)) text = c; else break;
       return text;
     },
     /** How a line ends: its last caption, or '' */

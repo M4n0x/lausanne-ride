@@ -2,8 +2,8 @@
 //   const brain = createBrain({ voice, landmarks, places, random });
 //   brain.update(dt, me)          every frame of the ride; me = { x, y, z, heading, speed, pitch, hits, lastHit }
 //   brain.event(type, payload)    'bell' | 'ask' | 'landmark:near' | 'player:splash' | 'player:respawn' | 'dock:found'
-// voice: { has(id), say(id, { delay }), stop(), finish(), busy, id, share, last }  (one line at a time; finish = this sentence, not the rest;
-//   share = how much of it was heard, 0..1; last = she has got to its last sentence)
+// voice: { has(id), say(id, { delay, short }), stop(), finish(), busy, id, share, last }  (one line at a time; finish = this sentence, not the rest;
+//   share = how much of it was heard, 0..1; last = she has got to its last sentence; short = without its last sentence)
 // hold: the rider stands at the start. A first ride (nothing found) then begins with the bell: `holding` until it rings. It counts once she
 //   has asked for it (`asking`); a ring before that is just a ring.
 // begun: they come back to their ride. Then she only says one of WELCOME, the one heard longest ago: greeted = ids, the latest last; greet(id) = said now.
@@ -16,6 +16,8 @@ export const STORIES = new Set(['port-ouchy', 'chateau-ouchy', 'denantou', 'muse
   'grand-pont', 'tour-bel-air', 'saint-francois', 'mon-repos', 'tribunal-federal', 'palud', 'escaliers-du-marche', 'rumine', 'chateau-saint-maire', 'cathedrale',
   'parc-de-milan', 'montriond']);
 
+/** The last sentence of this story sends the rider on to that sight: nothing for somebody who has heard what there is to hear there. */
+const SENDS_TO = { 'parc-de-milan': 'montriond' };
 const TOWN = new Set(['romans', 'great-fire', 'hammer', 'first-woman', 'women-vote', 'hidden-colours', 'wine']);
 const CALM = ['bell-1', 'bell-2', 'bell-3'];
 const WELCOME = ['hello-back-1', 'hello-back-2', 'bell-10'], WELCOME_ALL = 'hello-back-all'; // …once every story is found
@@ -44,7 +46,7 @@ export const HINT = { reach: 150, side: 1.1, late: 40, quiet: 10, rest: 180, sam
 
 export function createBrain({ voice, landmarks: all = [], places = {}, discovered = new Set(), hold = false, begun = false, greeted = [], greet = () => {}, random = Math.random }) {
   const landmarks = all.map((l) => (l.post ? { ...l, ...foot(l), radius: ZONE } : l)); // she thinks of the posts: there one hears and sees
-  const told = new Set(), said = new Set(), last = new Map();
+  const told = new Set(), said = new Set(), last = new Map(), before = new Set(discovered); // before: found on an earlier ride
   const waiting = [];                       // sights whose story has not had its turn
   const sights = new Map(landmarks.map((l) => [l.id, l]));
   const open = () => landmarks.filter((l) => !discovered.has(l.id));
@@ -73,7 +75,8 @@ export function createBrain({ voice, landmarks: all = [], places = {}, discovere
       ended(voice.share);
       voice.stop();
     }
-    voice.say(id, { delay });
+    const next = SENDS_TO[id];
+    voice.say(id, { delay, short: !!next && (told.has(next) || before.has(next)) });
     current = id; wasBusy = true;
     last.set(id, t); said.add(id);
     return true;

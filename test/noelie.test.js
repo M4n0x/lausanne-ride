@@ -17,14 +17,14 @@ const seconds = (id) => LINES[id]?.d ?? 4; // the rules hold for a line that is 
 /** A ride with a voice that takes as long as the real recordings. */
 function ride({ missing = [], landmarks = LANDMARKS, at = { x: 1100, z: 1100 }, found = [], hold = false, deaf = false, begun = found.length > 0, greeted = [] } = {}) {
   const discovered = new Set(found);
-  const log = [], greets = [];
+  const log = [], shorts = [], greets = []; // shorts: which of them went without their last sentence
   let now = null;
   const voice = {
     has: (id) => !missing.includes(id),
     get busy() { return !!now; }, get id() { return now?.id ?? null; },
     get share() { return now ? Math.max(0, now.t) / now.d : 0; },
     get last() { return !!now && now.t >= (LINES[now.id]?.c.at(-1)[0] ?? 0); },
-    say(id, { delay = 0 } = {}) { assert.equal(now, null, 'never two lines at once'); now = { id, t: -delay, d: seconds(id) }; log.push(id); },
+    say(id, { delay = 0, short = false } = {}) { assert.equal(now, null, 'never two lines at once'); now = { id, t: -delay, d: short ? LINES[id].c.at(-1)[0] : seconds(id) }; log.push(id); shorts.push(short); },
     stop() { now = null; },
     finish() { if (now) now.d = Math.min(now.d, (LINES[now.id]?.c ?? []).map(([s]) => s).find((s) => s > now.t) ?? now.t); }, // the sentence, not the line
   };
@@ -38,7 +38,7 @@ function ride({ missing = [], landmarks = LANDMARKS, at = { x: 1100, z: 1100 }, 
   const met = () => { go(3); quiet(); if (brain.asking) brain.event('bell'); quiet(); go(0.2); log.length = 0; }; // the greeting is over
   const near = (id) => { const l = foot(landmarks.find((k) => k.id === id)); Object.assign(me, { x: l.x, z: l.z }); discovered.add(id); brain.event('landmark:near', { landmark: landmarks.find((k) => k.id === id) }); };
   const hit = (speed, angle = 1.4, id = null) => { me.hits++; me.lastHit = { speed, angle, id }; go(0.1); };
-  return { discovered, log, greets, me, brain, voice, go, quiet, met, near, hit };
+  return { discovered, log, shorts, greets, me, brain, voice, go, quiet, met, near, hit };
 }
 
 test('greeting: with the bell, too early, and without', () => {
@@ -348,6 +348,24 @@ test('listen again: cuts in, and counts as told', () => {
   assert.ok(r.brain.stats().told.includes('gare'));
 });
 
+test('Parc de Milan: "extra time is up on the hill" only for those who have not heard the story up there', () => {
+  const hears = (o, before = () => {}) => { const r = ride(o); r.met(); before(r); r.near('parc-de-milan'); r.go(2); assert.equal(r.voice.id, 'parc-de-milan'); const short = r.shorts.at(-1); r.quiet(); r.go(0.2); assert.ok(r.brain.heard('parc-de-milan'), 'told, with or without it'); return short; };
+  const up = (r, s) => { r.near('montriond'); r.go(s); if (s < 9) r.brain.event('ask'); r.quiet(); r.go(2); };
+  assert.equal(hears(), false, 'the park first: she sends them up');
+  assert.equal(hears({}, (r) => up(r, 30)), true, 'the hill first');
+  assert.equal(hears({ found: ['montriond'] }), true, 'the hill on an earlier day');
+  assert.equal(hears({}, (r) => up(r, 3)), false, 'cut off early up there: that story is still to be heard');
+  const r = ride(); r.met(); r.near('montriond'); r.go(2); assert.equal(r.shorts.at(-1), false, 'the story of the hill is always whole'); r.quiet(); r.go(1);
+  r.brain.event('tell', { id: 'parc-de-milan' }); assert.equal(r.shorts.at(-1), true, 'the same with the key E');
+});
+
+test('Parc de Milan: its last sentence is the one about the hill, and nothing before it is, in every language', () => {
+  for (const [lang, hill] of [['fr', /colline/i], ['de', /hügel/i], ['en', /hill/i]]) {
+    const words = json(`noelie/${lang}.json`)['parc-de-milan'].c.map(([, w]) => w);
+    assert.match(words.at(-1), hill, lang); assert.doesNotMatch(words.slice(0, -1).join(' '), hill, lang); assert.equal(words.at(-1).match(/[.!?](\s|$)/g).length, 1, `${lang}: one sentence, no more`);
+  }
+});
+
 const box = (o) => boxState({ line: null, caption: '', target: null, named: false, landmarks: LANDMARKS, ...o });
 const GARE = LANDMARKS.find((l) => l.id === 'gare');
 
@@ -443,6 +461,8 @@ test('voice: waits for the first key, pauses, one line, never stuck on a broken 
   v.say('a'); await tick(); ac.currentTime += 0.4; v.finish(); v.finish(); const cut = sources.pop(); assert.ok(v.busy, 'she finishes her sentence');
   assert.ok(Math.abs(cut.stopped - (cut.started + 1)) < 0.01, `${cut.stopped - cut.started}`); cut.onended(); assert.ok(!v.busy);
   v.say('a'); await tick(); ac.currentTime += 1.5; v.finish(); assert.ok(!v.busy, 'the last sentence: at once'); sources.pop(); v.finish();
+  v.say('a', { short: true }); await tick(); const short = sources.pop(); assert.ok(Math.abs(short.stopped - (short.started + 1)) < 0.01, 'without its last sentence');
+  ac.currentTime = short.started + 0.98; assert.equal(v.caption(), 'One', 'which is not written either'); short.onended(); assert.ok(!v.busy);
   v.say('a', { delay: 0.5 }); await tick(); v.update(0.3); assert.equal(sources.length, 1); v.update(0.3); assert.equal(sources.length, 2);
   sources[0].onended?.(); assert.ok(v.busy, 'the end of an old line does not end this one');
   sources[1].onended(); assert.ok(!v.busy);
