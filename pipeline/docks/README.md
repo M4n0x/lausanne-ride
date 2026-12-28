@@ -6,6 +6,7 @@ main squares.
 ```sh
 node pipeline/docks/build.mjs                 # full placement (~15 min) → public/data/docks/docks.json, reports/docks/pipeline.json
 node pipeline/docks/build.mjs --spawns-only  # keep dock positions, re-pick spawns only (fast) after new obstacles
+node pipeline/docks/build.mjs --only milan    # (re)place one square of SQUARES, all other docks stay as they are (seconds, no raw data)
 node --test test/docks.test.js
 ```
 

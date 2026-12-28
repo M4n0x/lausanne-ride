@@ -1,5 +1,6 @@
 // Bike-dock placement pipeline. Owner: docks agent.
 //   node pipeline/docks/build.mjs          → public/data/docks/docks.json + reports/docks/pipeline.json
+//   node pipeline/docks/build.mjs --only milan   one square of SQUARES, the other docks untouched
 //
 // Seeds: former bike-share station sites from OpenStreetMap history (Overpass attic queries cached in
 // data-raw/docks/osm_<date>.json), the current OSM / Overture leftovers, and main squares that the old
@@ -57,10 +58,12 @@ const SQUARES = [
   { id: 'saugettes', name: 'Sous-Gare', x: -308, z: -208, src: 'square:Place des Saugettes' },
   { id: 'schnegg', name: 'Georgette', x: 206, z: -510, src: 'square:Promenade Lucienne-Schnegg' },
   { id: 'nord', name: 'Place du Nord', x: 252, z: -1297, src: 'square:Place du Nord' },
+  { id: 'milan', name: 'Milan', x: -846, z: -184, src: 'park:Parc de Milan' },   // its entrance at the Avenue de Milan: the lawn on one side, the way up the Montriond on the other
 ];
 // Start dock: by the lake at Ouchy — first frame = quay, lake and Alps; then the ride goes up ("Ça monte").
 const SPAWN_ID = 'navigation';
 const SPAWNS_ONLY = process.argv.includes('--spawns-only');
+const ONLY = process.argv.includes('--only') ? process.argv[process.argv.indexOf('--only') + 1] : null; // (re)place this one, leave all others as they are
 const START = {
   // run along the quay promenade (east or west), lake on one side — never straight at the water
   headingRanges: [[60, 120], [240, 300]].map(([a, b]) => [(a * Math.PI) / 180, (b * Math.PI) / 180]),
@@ -438,13 +441,14 @@ function corridors(dock, sp, isStart) {
   ].map((c) => c.map(r1));
 }
 
-const docks = [], rejected = [];
+const docks = ONLY ? Object.values(PREV_DOCK).filter((d) => d.id !== ONLY) : [], rejected = [];
+if (ONLY && !SQUARES.some((s) => s.id === ONLY)) throw new Error(`--only ${ONLY}: not in SQUARES`);
 const PREV_CAPACITY = {};
 try {
   for (const d of JSON.parse(readFileSync(`${ROOT}/public/data/docks/docks.json`, 'utf8')).docks) PREV_CAPACITY[d.id] = d.capacity;
 } catch { /* first build */ }
 let hash = 7;
-for (const s of seeds) {
+for (const s of ONLY ? SQUARES.filter((q) => q.id === ONLY) : seeds) {
   hash = (hash * 31 + s.id.length * 17 + Math.round(s.x)) % 997;
   // keep capacities stable across rebuilds (layout, empty slots and colliders depend on them)
   const capacity = PREV_CAPACITY[s.id] ?? (s.history?.history?.capacity ? Math.min(12, Math.max(8, Math.round(s.history.history.capacity / 2)))
@@ -488,13 +492,13 @@ const out = {
   docks: docks.map(({ _diag, ...d }) => d),
 };
 mkdirSync(`${ROOT}/public/data/docks`, { recursive: true });
-mkdirSync(`${ROOT}/reports/docks`, { recursive: true });
 writeFileSync(`${ROOT}/public/data/docks/docks.json`, JSON.stringify(out, null, 1) + '\n');
-writeFileSync(`${ROOT}/reports/docks/pipeline.json`, JSON.stringify({
+if (!ONLY) mkdirSync(`${ROOT}/reports/docks`, { recursive: true });
+if (!ONLY) writeFileSync(`${ROOT}/reports/docks/pipeline.json`, JSON.stringify({
   historyFiles: files, colliders: loaded, seeds: seeds.length, placed: docks.length,
   docks: docks.map((d) => ({ id: d.id, name: d.name, source: d.source, ...d._diag, street: d.street })), rejected,
 }, null, 1));
 console.log(`docks: ${docks.length} placed, ${rejected.length} rejected; history files: ${files.join(', ')}`);
-for (const d of docks) console.log(`  ${d.id.padEnd(16)} ${d.name.padEnd(16)} (${d.x}, ${d.z}) cap ${d.capacity} moved ${d._diag.moved} m  Δh ${d._diag.heightRange}  ahead ${d._diag.clearAhead} m  ${d.source}`);
+for (const d of docks) if (d._diag) console.log(`  ${d.id.padEnd(16)} ${d.name.padEnd(16)} (${d.x}, ${d.z}) cap ${d.capacity} moved ${d._diag.moved} m  Δh ${d._diag.heightRange}  ahead ${d._diag.clearAhead} m  ${d.source}`);
 for (const r of rejected) console.log(`  REJECTED ${r.id}: ${r.reason}`);
 

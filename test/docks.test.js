@@ -70,6 +70,14 @@ test('docks: spread out over the core area', () => {
   }
 });
 
+test('docks: the Parc de Milan and the Montriond have a station (nearest before: 620 m)', async () => {
+  const { landmarks } = await assets.loadJSON('landmarks/landmarks.json');
+  for (const [id, r] of [['parc-de-milan', 120], ['montriond', 220]]) {
+    const [x, , z] = landmarks.find((l) => l.id === id).post, away = Math.min(...data.docks.map((d) => Math.hypot(d.x - x, d.z - z)));
+    assert.ok(away < r, `${id}: ${away.toFixed(0)} m to the next station`);
+  }
+});
+
 test('docks: footprint on open, dry, solid-free ground', () => {
   for (const d of data.docks) {
     const L = dockLayout(d);

@@ -91,7 +91,7 @@ comes from open data or is drawn by us.
 - **Game:** ride anywhere and discover 21 stories in any order, told by Noélie, the guide on the radio. Each has a post with a glowing
   ring and a red diamond: ride in, and she tells you about what you see. Once told, the post goes quiet.
   Look up at the cathedral tower: she stands there and waves.
-  Ride past any of the 21 generic bike-share stations and you can start again from there.
+  Ride past any of the 22 generic bike-share stations and you can start again from there.
 - **Languages:** French, German and English, texts and voice. Switch on the loading screen or in the pause menu.
 
 The bike-share docks are generic. They aren't affiliated with any operator: Lausanne's former

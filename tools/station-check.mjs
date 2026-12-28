@@ -17,7 +17,8 @@ const open = async () => { await p.keyboard.press('Escape'); await p.waitForSele
   return p.evaluate(() => ({ label: document.querySelector('[data-menu=teleport] .pm-label').textContent, title: document.querySelector('.pm-ptitle').textContent, go: [...document.querySelectorAll('.pm-panel button[data-dock]')].map((b) => b.dataset.dock), closed: document.querySelectorAll('.pm-panel .sl-open li').length })); };
 await boot();
 check('start: no message, no key', !(await toasts()).some((s) => s.includes('Navigation')) && !(await p.evaluate(() => document.querySelector('.hud-prompt').classList.contains('is-in'))), (await toasts()).join(' | '));
-let m = await open(); check('menu: its name', m.label === t('menu.docks') && m.title === m.label, m.label); check('menu: only the start', String(m.go) === 'navigation' && m.closed === 20, JSON.stringify(m)); await shot('menu-start');
+const count = await p.evaluate(() => window.__game.ctx.docks.length);
+let m = await open(); check('menu: its name', m.label === t('menu.docks') && m.title === m.label, m.label); check('menu: only the start', String(m.go) === 'navigation' && m.closed === count - 1, JSON.stringify(m)); await shot('menu-start');
 const was = await at(); await p.click('.sl-open li:first-child .tp-item'); const still = await at(); check('menu: the others are no buttons', still.state === 'paused' && still.x === was.x, still.state);
 await p.keyboard.press('Escape'); await p.keyboard.press('Escape'); await p.waitForFunction(() => window.__game.ctx.state === 'ride');
 await p.evaluate(() => window.__game.teleport(-86, 764.6, 1.856)); await p.waitForTimeout(500); // Quai d'Ouchy, 60 m before the Musée Olympique
@@ -26,7 +27,7 @@ const seen = await p.waitForFunction((s) => [...document.querySelectorAll('.hud-
 const on = await at(); await p.waitForTimeout(350); await shot('found'); await p.keyboard.up('w'); check('riding past discovers it', seen && on.v > 2, `${(await toasts()).join(' | ')} at ${(on.v * 3.6).toFixed(0)} km/h, ${Math.hypot(on.x + 26, on.z - 767).toFixed(0)} m from it`);
 await p.keyboard.down('Space'); await p.waitForTimeout(1500); await p.keyboard.up('Space');
 m = await open(); check('menu: names on one line', await p.evaluate(() => [...document.querySelectorAll('.sl-item .sl-name')].every((e) => e.getClientRects().length === 1 && e.offsetHeight < 30)));
-check('menu: now two', String(m.go) === 'musee-olympique,navigation' && m.closed === 19, JSON.stringify(m)); await shot('menu-two');
+check('menu: now two', String(m.go) === 'musee-olympique,navigation' && m.closed === count - 2, JSON.stringify(m)); await shot('menu-two');
 await p.click('[data-dock=navigation]'); await p.waitForTimeout(700); const back = await at(); check('and one starts again from there', back.state === 'ride' && Math.hypot(back.x + 392, back.z - 807) < 12, JSON.stringify(back));
 await boot(); m = await open(); check('the next visit knows them', String([...m.go].sort()) === 'musee-olympique,navigation', String(m.go));
 await p.keyboard.press('Escape'); await p.keyboard.press('Escape'); await p.waitForFunction(() => window.__game.ctx.state === 'ride');
@@ -61,10 +62,10 @@ const yaw0 = await p.evaluate(() => window.__game.ctx.player.cameraRig.look.yaw)
 await p.mouse.move(400, 360); await p.mouse.down(); await p.mouse.move(560, 360, { steps: 6 }); await p.mouse.up(); await p.waitForTimeout(80);
 const yaw1 = await p.evaluate(() => window.__game.ctx.player.cameraRig.look.yaw);
 check('map: mouse look outside map still works', Math.abs(yaw1 - yaw0) > 0.1, `${yaw0.toFixed(2)} -> ${yaw1.toFixed(2)}`);
-await p.evaluate(() => localStorage.setItem('camonte:docks:visited', JSON.stringify(window.__game.ctx.docks.map((d) => d.id)))); await boot(); m = await open(); check('all of them', m.go.length === 21 && m.closed === 0, `${m.go.length}`); await shot('menu-all');
+await p.evaluate(() => localStorage.setItem('camonte:docks:visited', JSON.stringify(window.__game.ctx.docks.map((d) => d.id)))); await boot(); m = await open(); check('all of them', m.go.length === count && m.closed === 0, `${m.go.length}`); await shot('menu-all');
 await p.keyboard.press('Escape'); await p.keyboard.press('Escape'); await p.waitForFunction(() => window.__game.ctx.state === 'ride');
 await p.keyboard.press('KeyM'); await p.waitForSelector('.mm.is-large'); await p.waitForTimeout(450);
-check('map: all 21 stations clickable', (await p.locator('button.mm-dock.is-found').count()) === 21, String(await p.locator('button.mm-dock.is-found').count()));
+check(`map: all ${count} stations clickable`, (await p.locator('button.mm-dock.is-found').count()) === count, String(await p.locator('button.mm-dock.is-found').count()));
 await p.hover('button.mm-dock[data-dock=nord]'); await p.waitForTimeout(150);
 const nordTip = await p.evaluate(() => { const m = document.querySelector('.mm').getBoundingClientRect(), t = document.querySelector('.mm-tip').getBoundingClientRect(); return { topOk: t.top >= m.top + 30, leftOk: t.left >= m.left, rightOk: t.right <= m.right, bottomOk: t.bottom <= m.bottom }; });
 check('map: northernmost station tooltip stays inside map below top bar', Object.values(nordTip).every(Boolean), JSON.stringify(nordTip));
