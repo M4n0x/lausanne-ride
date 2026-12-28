@@ -5,6 +5,7 @@ import { chromium } from 'playwright';
 import { setLang, t } from '../src/lang/index.js';
 import { RIDE } from '../src/world/ride.js';
 import { STORAGE_KEY as STORIES } from '../src/world/landmarks/logic.js';
+import { TOTAL } from './total.mjs';
 const opt = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i < 0 ? d : process.argv[i + 1]; };
 const base = opt('base', 'http://127.0.0.1:4390'), lang = opt('lang', 'fr'); setLang(lang);
 const browser = await chromium.launch({ headless: true, args: ['--ignore-gpu-blocklist', '--enable-gpu', '--use-angle=metal', '--enable-webgl'] });
@@ -33,14 +34,14 @@ const CASES = {
     await open(null, p); await ride(p); await p.waitForTimeout(500); const a = await at(p); check('bridge: back under it, not on it', near(a, [spot.x, spot.z], 1.5) && Math.abs(a.y - spot.y) < 0.6, JSON.stringify(a));
   },
   async old() {
-    const { p, go, was } = await open({ [STORIES]: ['gare', 'palud'] }); check('old save: it goes on', go === t('ld.goon') && was.startsWith(`${t('ld.was', { n: 2, total: 19 })} · `), `${go} | ${was}`);
+    const { p, go, was } = await open({ [STORIES]: ['gare', 'palud'] }); check('old save: it goes on', go === t('ld.goon') && was.startsWith(`${t('ld.was', { n: 2, total: TOTAL })} · `), `${go} | ${was}`);
     await ride(p); check('old save: from the start', near(await at(p), OUCHY, 3), JSON.stringify(await at(p)));
   },
   async bell() {
     let { p, go, was } = await open({}); check('first ride: new', go === t('ld.go') && was === null, `${go} | ${was}`);
     await ride(p); await p.waitForTimeout(2500); ({ go, was } = await open(null, p)); check('left before the bell: still new', go === t('ld.go') && was === null, `${go} | ${was}`);
     await ride(p); await until(p, () => document.querySelector('.noelie').matches('.is-in.has-bell'), null, 20000); await p.keyboard.press('KeyB'); await p.waitForTimeout(2500);
-    ({ go, was } = await open(null, p)); check('left after the bell: it goes on', go === t('ld.goon') && was.startsWith(`${t('ld.was', { n: 0, total: 19 })} · `), `${go} | ${was}`);
+    ({ go, was } = await open(null, p)); check('left after the bell: it goes on', go === t('ld.goon') && was.startsWith(`${t('ld.was', { n: 0, total: TOTAL })} · `), `${go} | ${was}`);
     await ride(p); check('left after the bell: free to go', await until(p, () => !window.__game.ctx.player.held() && /^(hello-back-|bell-10)/.test(window.__game.ctx.layers.noelie.stats().playing), null, 10000));
   },
   async gone() { // in the lake; in the air

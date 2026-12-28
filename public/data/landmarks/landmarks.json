@@ -494,6 +494,58 @@
     893.4
    ],
    "open": 5
+  },
+  {
+   "id": "parc-de-milan",
+   "name": "Parc de Milan",
+   "x": -905.0,
+   "z": -90.0,
+   "y": 415.02,
+   "anchor": [
+    -905.0,
+    427.0,
+    -90.0
+   ],
+   "clear": 15,
+   "blurb": "A wide lawn with a round pool at the foot of Montriond, named after the city of Milan.",
+   "source": "by hand",
+   "post": [
+    -925,
+    415.61,
+    -131
+   ],
+   "look": [
+    -895,
+    419,
+    -104
+   ],
+   "open": 5
+  },
+  {
+   "id": "montriond",
+   "name": "Montriond",
+   "x": -771.6,
+   "z": 8.8,
+   "y": 447.33,
+   "anchor": [
+    -771.6,
+    459.3,
+    8.8
+   ],
+   "clear": 15,
+   "blurb": "A wooded hill with an open-air stage at the top and a wide view over the lake to the Alps.",
+   "source": "osm:node/2004390879",
+   "post": [
+    -767.5,
+    447.4,
+    7.5
+   ],
+   "look": [
+    -773,
+    446,
+    67
+   ],
+   "open": 6
   }
  ]
 }

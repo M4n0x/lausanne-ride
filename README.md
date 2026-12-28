@@ -88,7 +88,7 @@ comes from open data or is drawn by us.
   tyres as cars pass. Wind and freewheeling follow the bike, and a wall answers with a knock. Background
   voices recede when Noélie speaks, and the tyres rumble less on cobbles.
   The game mixes generated audio clips with procedural sounds such as fountains and church bells.
-- **Game:** ride anywhere and discover 19 stories in any order, told by Noélie, the guide on the radio. Each has a post with a glowing
+- **Game:** ride anywhere and discover 21 stories in any order, told by Noélie, the guide on the radio. Each has a post with a glowing
   ring and a red diamond: ride in, and she tells you about what you see. Once told, the post goes quiet.
   Look up at the cathedral tower: she stands there and waves.
   Ride past any of the 21 generic bike-share stations and you can start again from there.

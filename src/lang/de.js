@@ -84,4 +84,6 @@ export default {
   'blurb.chateau-ouchy': 'Ein Hotel am See im Stil einer Burg, gebaut um einen alten Turm aus dem Mittelalter.',
   'blurb.port-ouchy': 'Der Hafen von Ouchy. Hier legen die Schiffe an, und hier geht Lausanne am Wasser spazieren.',
   'blurb.denantou': 'Ein Park am See, östlich von Ouchy, mit einem reich verzierten thailändischen Pavillon.',
+  'blurb.parc-de-milan': 'Eine grosse Wiese mit einem runden Wasserbecken, am Fuss des Hügels Montriond. Benannt ist sie nach der Stadt Mailand.',
+  'blurb.montriond': 'Ein bewaldeter Hügel mit einer Freilichtbühne ganz oben und weitem Blick über den See auf die Alpen.',
 };

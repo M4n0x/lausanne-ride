@@ -15,7 +15,7 @@ const list = data.landmarks;
 
 test('landmarks.json: schema, count, inside the core area', () => {
   assert.equal(data.version, 1);
-  assert.ok(list.length >= 15 && list.length <= 20);
+  assert.ok(list.length >= 15 && list.length <= 30);
   assert.equal(new Set(list.map((l) => l.id)).size, list.length);
   const b = CONFIG.bounds;
   for (const l of list) {
@@ -127,8 +127,16 @@ test('here: the post beside the rider, for the key E', () => {
   const c = city(); assert.equal(c.go(0.1, 0, 2), A); assert.equal(c.go(0.1, 0, 20), null); assert.equal(c.go(0.1, 61, 1).id, 'b');
 });
 
-test('19 sights; the pool is none, not even in saved progress', () => {
-  assert.equal(list.length, 19);
+test('Parc de Milan is told on the lawn, Montriond at the very top of the hill beside it, with the lake before it', async () => {
+  const hf = await Heightfield.load(), get = (id) => list.find((l) => l.id === id), lawn = get('parc-de-milan'), hill = get('montriond'), [x, y, z] = hill.post;
+  let top = 0; for (let a = x - 90; a <= x + 90; a += 3) for (let b = z - 90; b <= z + 90; b += 3) top = Math.max(top, hf.getHeight(a, b));
+  assert.ok(top - y < 1.5, `"You did": ${(top - y).toFixed(1)} m below the top`);
+  assert.ok(y - lawn.post[1] > 25 && Math.hypot(x - lawn.post[0], z - lawn.post[2]) < 260, 'extra time is up on the hill');
+  assert.ok(hill.look[2] - z > 0.9 * Math.hypot(hill.look[0] - x, hill.look[2] - z), 'the view is to the south'); assert.ok(hill.look[1] - hf.getHeight(hill.look[0], hill.look[2]) > 10, 'over the slope, not at it');
+});
+
+test('21 sights; the pool is none, not even in saved progress', () => {
+  assert.equal(list.length, 21);
   const storage = { getItem: () => '["piscine-mon-repos","gare"]', setItem() {} };
   assert.deepEqual([...createTracker(list, { storage }).discovered], ['gare']);
 });

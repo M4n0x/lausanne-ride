@@ -57,6 +57,10 @@ L = [
      'The harbour at Ouchy, where lake boats call and Lausanne comes to stroll by the water.'),
     ('denantou', 'Parc du Denantou', ('osm', 26619551), 24,
      'A lakeside park east of Ouchy, home to an ornate Thai pavilion.'),
+    ('parc-de-milan', 'Parc de Milan', ('at', (-905.0, -90.0)), 24,
+     'A wide lawn with a round pool at the foot of Montriond, named after the city of Milan.'),
+    ('montriond', 'Montriond', ('osm', 2004390879), 24,
+     'A wooded hill with an open-air stage at the top and a wide view over the lake to the Alps.'),
 ]
 
 

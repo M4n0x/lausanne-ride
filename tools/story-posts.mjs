@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// The 19 story posts in the real game. For each: standing anywhere in its ring and looking at the sight, nothing hides it; looking away, no story starts
+// The story posts in the real game. For each: standing anywhere in its ring and looking at the sight, nothing hides it; looking away, no story starts
 // and the arrow comes; riding in, the story starts by itself and the post stays lit until it was told; its ring is really drawn over the street.
 // The last one is listened to until the end: the light goes out, and E tells it again.
 //   node tools/story-posts.mjs --base http://127.0.0.1:4390 [--lang fr] [--part 0/2] [--shots <dir>] [--only palud,gare]

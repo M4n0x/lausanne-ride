@@ -262,7 +262,7 @@ a tilting horizon makes people sick, a tilting bar brings the outer sleeve up in
   `landmark:near {landmark, discovered, total}` (a story starts), `post {landmark | null}` (at a post whose story can be heard again), `player:splash {x,z}`,
   `player:respawn {x,z,reason}`, `toast {text, ms}`, `caption {title, subtitle, ms}` (flyover titles), `bell`,
   `quality {shadows, pixelRatio, preset}` (emitted by the HUD menu when settings change).
-- Game theme: land by the lake at Ouchy (372 m), ride anywhere, discover the 19 stories in any order: no goal, no score, no
+- Game theme: land by the lake at Ouchy (372 m), ride anywhere, discover the 21 stories in any order: no goal, no score, no
   timer, no marked route. The climb to the Cathédrale (528 m) gave the tagline: "Ça monte". Docks ("stations") are discovered by riding past (25 m, `src/world/docks/logic.js`); the pause menu starts again from the discovered ones only. They are not counted. Check: `node tools/station-check.mjs`. UI copy is English; place names stay French.
 - URL: `?nohud` hides all HUD UI (clean screenshots); `?noreverse` disables the reversed depth buffer.
 - `ctx.flyover` = the running flyover instance (null after landing) — tools may call `seek(t)` if provided.
@@ -417,9 +417,9 @@ a tilting horizon makes people sick, a tilting bar brings the outer sleeve up in
   3.5 m) is the ring that counts, there is no other circle. `logic.js` (pure, `test/landmarks.test.js`): a story starts by itself when the rider is in the ring, on its
   level, and `sees` its sight: in the picture (`inPicture`) and not hidden by a house, a wall, the hill or a tree's crown (`src/world/sight.js`, shared with the
   figure on the tower). In the ring without seeing it for 0.9 s: `blind`, and the dialog shows an arrow with "Look this way". `posts.js` draws them: 3 draw calls for
-  all 19. `lit(l)` = still to be heard: a glowing band, the ring, and a diamond that stays above the rider's head and keeps its size on the screen; it fades once the
+  all 21. `lit(l)` = still to be heard: a glowing band, the ring, and a diamond that stays above the rider's head and keeps its size on the screen; it fades once the
   story is told, and E tells it again. No lights with `?nohud`, in the opening flight and while loading. The posts are solid (`colliders.js`). Positions are set by hand
-  in `pipeline/landmarks/posts.json`; `build.py` puts them into the data. After a change there, or to houses and trees near one, all 19 in the real game:
+  in `pipeline/landmarks/posts.json`; `build.py` puts them into the data. After a change there, or to houses and trees near one, all 21 in the real game:
   `node tools/story-posts.mjs --base <url> [--part 0/3] [--shots <dir>]` (seen from everywhere in the ring, silent without seeing, ring drawn, starts by itself).
 - Noélie, the guide on the radio (layer `noelie`): `brain.js` decides what she says and when (pure, `test/noelie.test.js`), `voice.js` plays the
   recordings (plain `<audio>`, one at a time, streamed on demand), `index.js` connects events, key T, subtitles and settings. Data:

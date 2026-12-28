@@ -4,6 +4,7 @@
 import { chromium } from 'playwright';
 import fs from 'node:fs';
 import { setLang, t } from '../src/lang/index.js';
+import { TOTAL } from './total.mjs';
 const opt = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i < 0 ? d : process.argv[i + 1]; };
 const base = opt('base', 'http://127.0.0.1:4390'), lang = opt('lang', 'fr'), out = opt('outdir', 'reports/noelie');
 fs.mkdirSync(out, { recursive: true });
@@ -74,7 +75,7 @@ async function newcomer() {
     window.addEventListener('keydown', () => { t = performance.now(); look(); }, { once: true, capture: true }); setTimeout(() => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyB', key: 'b', bubbles: true })), 50);
   })); check('rang: the bar leaves at once', gone < 300, `${gone} ms`);
   await p.waitForTimeout(1200); const free = await bike(); check('newcomer: the bell frees the bike', free.speed > 1.5, JSON.stringify(free)); await until((x) => x.playing === 'hello-bell' && x.caption, 5000, p); await expect('newcomer: she answers while they ride', { words: true, prompt: false }, p);
-  await p.keyboard.up('KeyW'); await p.waitForTimeout(800); check('newcomer: first message', (await toast(p)).includes(t('first.her', { n: 19 })), await toast(p)); await until((x) => !x.playing, 20000, p);
+  await p.keyboard.up('KeyW'); await p.waitForTimeout(800); check('newcomer: first message', (await toast(p)).includes(t('first.her', { n: TOTAL })), await toast(p)); await until((x) => !x.playing, 20000, p);
   await p.keyboard.down('KeyW'); await until((x) => x.playing === 'hint-ahead' && x.caption, 15000, p);
   await expect('newcomer: the first story', { target: 'chateau-ouchy', way: /m$/, words: true, name: '' }, p); await p.keyboard.up('KeyW'); await shot('first', p); await p.close();
 }
@@ -128,7 +129,7 @@ await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await 
 v = await until((x) => x.playing === 'palud' && x.caption);
 await page.keyboard.press('Escape'); await page.click('[data-menu=stories]'); await page.waitForTimeout(400); await shot('stories');
 const list = () => page.evaluate(() => ({ lead: document.querySelector('.pm-panel .pm-lead').textContent, listen: [...document.querySelectorAll('[data-story]')].map((e) => e.dataset.story), open: document.querySelectorAll('.sl-open li').length, state: window.__game.ctx.state }));
-v = await list(); check('the list', v.listen.includes('palud') && v.lead === t('st.lead', { n: 19 - v.open, total: 19 }), JSON.stringify(v));
+v = await list(); check('the list', v.listen.includes('palud') && v.lead === t('st.lead', { n: TOTAL - v.open, total: TOTAL }), JSON.stringify(v));
 await page.click('[data-story=palud]'); await until((x) => x.playing === 'palud' && x.caption); await expect('listen again', { story: true, name: /Palud/ }); check('riding on', (await list().catch(() => ({ state: 'ride' }))).state === 'ride');
 // another language in the pause menu, while she is talking: she stops, and goes on in that one
 const other = lang === 'de' ? 'fr' : 'de', theirs = JSON.parse(fs.readFileSync(new URL(`../public/data/noelie/${other}.json`, import.meta.url)));
@@ -136,11 +137,11 @@ await page.keyboard.press('Escape'); await page.click(`.pm [data-lang=${other}]`
 await page.keyboard.press('Escape'); await page.waitForTimeout(300); await page.keyboard.press('KeyT'); await until((x) => /^hint-/.test(x.playing) && x.caption); await page.keyboard.press('KeyB'); await quiet(); await page.waitForTimeout(300);
 await page.keyboard.press('KeyB'); v = await until((x) => /^bell-/.test(x.playing) && x.caption); check(`she speaks ${other} now`, theirs[v.playing].c.some((c) => c[1] === v.caption), v.caption); await quiet();
 await set({ voice: false }); await page.waitForTimeout(400); await expect('voice off', { target: null, words: false, way: false, story: false });
-await page.keyboard.press('Escape'); await page.click('[data-menu=stories]'); v = await list(); check('voice off: nothing to listen to', !v.listen.length && v.open < 19, JSON.stringify(v));
+await page.keyboard.press('Escape'); await page.click('[data-menu=stories]'); v = await list(); check('voice off: nothing to listen to', !v.listen.length && v.open < TOTAL, JSON.stringify(v));
 await fresh;
 const alone = await browser.newPage({ viewport: { width: 1280, height: 720 } }); alone.on('pageerror', (e) => log.push(`pageerror: ${e.message}`));
-await alone.goto(`${base}/?skipIntro&noelie=off&lang=${lang}`, { waitUntil: 'domcontentloaded' }); await alone.waitForSelector('.toast', { timeout: 60000 }); const second = await toast(alone); check('without her', second === t('first.alone', { n: 19 }), second);
-await alone.keyboard.press('Escape'); await alone.click('[data-menu=stories]'); check('without her: the list', await alone.evaluate(() => document.querySelectorAll('.sl-open li').length === 19 && !document.querySelector('[data-story]')));
+await alone.goto(`${base}/?skipIntro&noelie=off&lang=${lang}`, { waitUntil: 'domcontentloaded' }); await alone.waitForSelector('.toast', { timeout: 60000 }); const second = await toast(alone); check('without her', second === t('first.alone', { n: TOTAL }), second);
+await alone.keyboard.press('Escape'); await alone.click('[data-menu=stories]'); check('without her: the list', await alone.evaluate((n) => document.querySelectorAll('.sl-open li').length === n && !document.querySelector('[data-story]'), TOTAL));
 const timing = await page.evaluate(() => window.__game.timings.layers.noelie);
 console.log('layer ms', timing, '| errors', JSON.stringify([...log, ...(await page.evaluate(() => window.__game.errors))]));
 await browser.close();

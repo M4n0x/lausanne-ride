@@ -5,6 +5,7 @@ import { chromium } from 'playwright';
 import fs from 'node:fs';
 import en from '../src/lang/en.js';
 import { LANGUAGES, setLang, t } from '../src/lang/index.js';
+import { TOTAL } from './total.mjs';
 const opt = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i < 0 ? d : process.argv[i + 1]; };
 const base = opt('base', 'http://127.0.0.1:4390'), lang = opt('lang', 'fr'), out = opt('outdir', 'reports/lang');
 fs.mkdirSync(out, { recursive: true });
@@ -49,7 +50,7 @@ release(); await page.waitForFunction(() => window.__game?.state === 'flyover', 
   const labels = [...new Set((await page.evaluate(() => window.__labels)).slice(from))]; check(`loading: names what it loads (${labels.length})`, labels.length > 1 && labels.every((s) => names.has(s)), labels.filter((s) => !names.has(s)).join(' | ')); }
 await page.waitForFunction(() => document.querySelector('.hud-caption.is-in .cap-title')?.textContent === 'Ouchy', null, { timeout: 30000, polling: 100 }); await look('flight', 900);
 await page.keyboard.press('Space'); await page.waitForFunction(() => window.__game.ctx.state === 'ride', null, { timeout: 30000, polling: 100 });
-const land = await look('landing', 2300); check('landing: first message', land.some((s) => s === t('first.alone', { n: 19 })), land.join(' | ')); // no Noélie under automation
+const land = await look('landing', 2300); check('landing: first message', land.some((s) => s === t('first.alone', { n: TOTAL })), land.join(' | ')); // no Noélie under automation
 await page.evaluate(() => { const d = window.__game.ctx.docks.find((k) => k.id === 'musee-olympique'); window.__game.teleport(d.spawn.x, d.spawn.z, d.spawn.heading); }); const dock = await look('station', 900); check('station discovered', dock.includes(t('docks.found', { name: 'Musée Olympique' })), dock.join(' | '));
 await page.keyboard.press('KeyN'); await look('sound', 300); await page.keyboard.press('KeyN');
 await page.evaluate(() => { const l = window.__game.ctx.landmarks.find((k) => k.id === 'palud'); window.__game.teleport(l.post[0] + 1.2, l.post[2] + 1.5, Math.atan2(l.look[0] - l.post[0], -(l.look[2] - l.post[2]))); }); await page.waitForSelector('.hud-card.is-in', { timeout: 15000 }); await look('card', 900);
@@ -58,7 +59,7 @@ await page.keyboard.press('Escape'); await page.waitForSelector('.pm:not([hidden
 for (const id of ['stories', 'controls', 'quality', 'teleport', 'new', 'credits']) { await page.click(`[data-menu=${id}]`); await look(`menu ${id}`, id === 'credits' ? 900 : 300); if (id !== 'credits') await page.click(`[data-menu=${id}]`); }
 await page.click('[data-menu=credits]'); await page.click('[data-menu=stories]');
 await page.click(`.pm [data-lang=${other}]`); await page.waitForTimeout(200); setLang(other); let now = (await read()).seen;
-check('switched in the pause menu, with a panel open', now.includes(t('menu.resume')) && now.includes(t('st.lead', { n: 1, total: 19 })) && now.includes(t('hud.grade')) && now.includes(t('menu.count', { n: 1, total: 19 })), now.join(' | '));
+check('switched in the pause menu, with a panel open', now.includes(t('menu.resume')) && now.includes(t('st.lead', { n: 1, total: TOTAL })) && now.includes(t('hud.grade')) && now.includes(t('menu.count', { n: 1, total: TOTAL })), now.join(' | '));
 check('the button keeps the focus', await page.evaluate((l) => document.activeElement?.dataset.lang === l, other)); check('html lang', (await page.getAttribute('html', 'lang')) === other);
 await page.setViewportSize({ width: 910, height: 640 }); await page.click(`.pm [data-lang=${lang}]`); setLang(lang); await look('pause small'); await page.click('[data-menu=quality]'); await look('quality small');
 await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await look('ride small', 500);

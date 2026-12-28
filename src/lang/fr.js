@@ -84,4 +84,6 @@ export default {
   'blurb.chateau-ouchy': 'Un hôtel au bord du lac, en forme de château, construit autour d’une vieille tour médiévale.',
   'blurb.port-ouchy': 'Le port d’Ouchy, où accostent les bateaux du lac et où Lausanne vient se promener au bord de l’eau.',
   'blurb.denantou': 'Un parc au bord du lac, à l’est d’Ouchy, avec un pavillon thaïlandais richement décoré.',
+  'blurb.parc-de-milan': 'Une grande pelouse avec un bassin rond, au pied de la colline de Montriond. Elle doit son nom à la ville de Milan.',
+  'blurb.montriond': 'Une colline boisée, avec une scène en plein air au sommet et une large vue sur le lac et les Alpes.',
 };

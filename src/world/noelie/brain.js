@@ -13,7 +13,8 @@ import { wayTo, side } from './way.js';
 import { foot, ZONE } from '../landmarks/spot.js';
 
 export const STORIES = new Set(['port-ouchy', 'chateau-ouchy', 'denantou', 'musee-olympique', 'gare', 'plateforme-10', 'montbenon', 'flon', 'pont-chauderon',
-  'grand-pont', 'tour-bel-air', 'saint-francois', 'mon-repos', 'tribunal-federal', 'palud', 'escaliers-du-marche', 'rumine', 'chateau-saint-maire', 'cathedrale']);
+  'grand-pont', 'tour-bel-air', 'saint-francois', 'mon-repos', 'tribunal-federal', 'palud', 'escaliers-du-marche', 'rumine', 'chateau-saint-maire', 'cathedrale',
+  'parc-de-milan', 'montriond']);
 
 const TOWN = new Set(['romans', 'great-fire', 'hammer', 'first-woman', 'women-vote', 'hidden-colours', 'wine']);
 const CALM = ['bell-1', 'bell-2', 'bell-3'];
