@@ -112,11 +112,11 @@
    "z": -1038.3,
    "y": 510.7,
    "anchor": [
-    -23.0,
+    -2.2,
     545.0,
-    -1018.1
+    -1042.7
    ],
-   "clear": 52,
+   "clear": 77,
    "blurb": "A grand Italian Renaissance-style palace on Place de la Riponne, home to museums and a library.",
    "source": "osm:way/53013854",
    "post": [
@@ -354,9 +354,9 @@
    "blurb": "Switzerland's supreme court, seated behind a tall portico above the park of Mon-Repos since 1927.",
    "source": "osm:way/46787956",
    "post": [
-    739.8,
-    523.41,
-    -575.9
+    739.75,
+    523.32,
+    -572.7
    ],
    "look": [
     783.8,
@@ -398,11 +398,11 @@
    "z": 614.0,
    "y": 402.32,
    "anchor": [
-    -7.5,
+    -5.7,
     411.2,
-    622.8
+    622.6
    ],
-   "clear": 57,
+   "clear": 55,
    "blurb": "The museum of the Olympic Games, set in a sculpture park that slopes down to the lake.",
    "source": "osm:way/44784574",
    "post": [

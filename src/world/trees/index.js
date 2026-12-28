@@ -7,11 +7,11 @@ import * as THREE from 'three';
 import { loadPbrSet } from '../../core/pbr.js';
 import { slice } from '../../core/slice.js';
 import { parseTrees, SPECIES_COUNT, TREES_FILE } from './format.js';
-import { createModels, leafBottom, sideOf, viewOrders, SIDES, VARIANTS } from './geometry.js';
+import { createModels, sideOf, viewOrders, SIDES, VARIANTS } from './geometry.js';
 import { castUpTo } from '../sky/casters.js';
 import { createPits, parsePits, PITS_FILE, PIT_DIST } from './pits.js';
 import { loadBark } from './bark.js';
-import { bakeImpostors, makeImpostorMaterial, makeLeafMaterial } from './materials.js';
+import { bakeImpostors, makeImpostorMaterial, makeLeafDepth, makeLeafMaterial } from './materials.js';
 
 const CHUNK = 125;
 const NEAR = 60, MID = 220;
@@ -37,7 +37,7 @@ function prepare(trees) {
     // (w19) copper beeches and purple plums are red in the photo: they take its colour in full
     const red = t.rgb[0] > t.rgb[1], full = red ? 1.1 : 0.6;
     for (let k = 0; k < 3; k++) color[i * 3 + k] = jitter * Math.min(1.45, Math.max(red ? 0.35 : 0.65, 1 + (t.rgb[k] / MEAN_RGB[k] - 1) * full));
-    data.set([w, t.height, t.type + 16 * t.lift, t.seed & 1], i * 4);
+    data.set([w, t.height, t.type, (t.seed & 1) + t.low], i * 4);
     const key = `${Math.floor(t.x / CHUNK)},${Math.floor(t.z / CHUNK)}`;
     let ch = chunks.get(key);
     if (!ch) chunks.set(key, (ch = { ids: [], box: new THREE.Box3(), dist: 0 }));
@@ -47,13 +47,13 @@ function prepare(trees) {
   return { matrix, color, data, chunks: [...chunks.values()] };
 }
 
-function batched(models, cap, material, name, shadows, orders = 1) {
+function batched(models, cap, material, depth, name, shadows, orders = 1) {
   const verts = models.reduce((n, g) => n + g.attributes.position.count, 0);
   const indices = models.reduce((n, g) => n + g.index.count, 0);
   const mesh = new THREE.BatchedMesh(cap, verts, indices * orders, material);
   mesh.name = name;
   const geometryIds = models.map((g) => mesh.addGeometry(g, -1, g.index.count * orders));
-  const white = new THREE.Color(1, 1, 1), identity = new THREE.Matrix4();
+  const white = new THREE.Vector4(1, 1, 1, 0), identity = new THREE.Matrix4();
   for (let i = 0; i < cap; i++) {
     const id = mesh.addInstance(geometryIds[0]);
     mesh.setMatrixAt(id, identity);
@@ -62,6 +62,7 @@ function batched(models, cap, material, name, shadows, orders = 1) {
   }
   mesh.frustumCulled = false; // per-instance culling stays on
   mesh.castShadow = shadows;
+  mesh.customDepthMaterial = depth;
   mesh.receiveShadow = shadows;
   return { mesh, geometryIds, cap, used: 0, shown: 0 };
 }
@@ -71,7 +72,7 @@ function batched(models, cap, material, name, shadows, orders = 1) {
  * put in after `ready`, a model at a time; until then a tree is drawn in the order it was built.
  */
 async function nearSideFirst(l, models, gone) {
-  const { mesh, geometryIds } = l, index = mesh.geometry.index, own = SPECIES_COUNT * VARIANTS, sorted = new Uint8Array(geometryIds.length ? Math.max(...geometryIds) + 1 : 0);
+  const { mesh, geometryIds } = l, index = mesh.geometry.index, sorted = new Uint8Array(geometryIds.length ? Math.max(...geometryIds) + 1 : 0);
   const m = new THREE.Matrix4(), byDepth = (a, b) => a.z - b.z, infos = new Map(geometryIds.map((id) => [mesh.getGeometryRangeAt(id).start, id]));
   mesh.customSort = function (list, camera) {
     list.sort(byDepth);
@@ -83,16 +84,14 @@ async function nearSideFirst(l, models, gone) {
       item.start += item.count * sideOf((x * e[0] + z * e[2]) / Math.hypot(e[0], e[2]), (x * e[8] + z * e[10]) / Math.hypot(e[8], e[10]));
     }
   };
-  for (let i = 0; i < own; i++) {
+  for (let i = 0; i < models.length; i++) {
     await slice();
     if (gone()) return;
     const order = viewOrders(models[i]);
-    for (let k = i; k < geometryIds.length; k += own) {   // the lifted ones (LIFT) have the same triangles
-      const { start, vertexStart } = mesh.getGeometryRangeAt(geometryIds[k]);
-      for (let q = 0; q < order.length; q++) index.array[start + q] = order[q] + vertexStart;
-      index.addUpdateRange(start, order.length);
-      sorted[geometryIds[k]] = 1;
-    }
+    const { start, vertexStart } = mesh.getGeometryRangeAt(geometryIds[i]);
+    for (let q = 0; q < order.length; q++) index.array[start + q] = order[q] + vertexStart;
+    index.addUpdateRange(start, order.length);
+    sorted[geometryIds[i]] = 1;
     index.needsUpdate = true;
   }
 }
@@ -111,13 +110,13 @@ export default {
     const root = new THREE.Group();
     root.name = 'layer:trees';
     const shadows = !!ctx.quality?.shadows;
-    const leafMaterial = makeLeafMaterial(uniforms);
+    const leafMaterial = makeLeafMaterial(uniforms), leafDepth = makeLeafDepth(leafMaterial);
     const models = [createModels(0), createModels(1)];
-    // where the crown starts on the baked pictures (poplar boughs reach the ground: keep some trunk, as raise() does)
-    uniforms.uLowest = { value: Array.from({ length: SPECIES_COUNT }, (_, k) => Math.max(0.08, leafBottom(models[0][k * VARIANTS]))) };
+    // where the crown starts on the baked pictures (geometry.js setRise)
+    uniforms.uLowest = { value: Array.from({ length: SPECIES_COUNT }, (_, k) => models[0][k * VARIANTS].userData.low) };
     const lods = [
-      batched(models[0], NEAR_CAP, leafMaterial, 'trees:near', shadows, SIDES),
-      batched(models[1], MID_CAP, leafMaterial, 'trees:mid', shadows),
+      batched(models[0], NEAR_CAP, leafMaterial, leafDepth, 'trees:near', shadows, SIDES),
+      batched(models[1], MID_CAP, leafMaterial, leafDepth, 'trees:mid', shadows),
     ];
     for (const l of lods) { l.mesh.visible = false; l.mesh.userData.soon = true; root.add(l.mesh); } // soon: see core/warm.js
 
@@ -142,7 +141,7 @@ export default {
     root.add(pits.mesh);
     ctx.scene.add(root);
 
-    const frustum = new THREE.Frustum(), pv = new THREE.Matrix4(), tmp = new THREE.Matrix4(), tint = new THREE.Color();
+    const frustum = new THREE.Frustum(), pv = new THREE.Matrix4(), tmp = new THREE.Matrix4(), tint = new THREE.Vector4();
     const lastPos = new THREE.Vector3(Infinity, 0, 0), lastQuat = new THREE.Quaternion();
     let lastFov = 0, lastAspect = 0, textured = false, requested = false, disposed = false, bake = null, baking = null, pending = null;
 
@@ -171,9 +170,9 @@ export default {
           while (lod < 2 && lods[lod].used >= lods[lod].cap) lod++;
           if (lod < 2) {
             const l = lods[lod], k = l.used++;
-            l.mesh.setGeometryIdAt(k, l.geometryIds[(t.lift * SPECIES_COUNT + t.type) * VARIANTS + ((t.seed >> 1) % VARIANTS)]);
+            l.mesh.setGeometryIdAt(k, l.geometryIds[t.type * VARIANTS + ((t.seed >> 1) % VARIANTS)]);
             l.mesh.setMatrixAt(k, tmp.fromArray(matrix, i * 16));
-            l.mesh.setColorAt(k, tint.fromArray(color, i * 3));
+            l.mesh.setColorAt(k, tint.set(color[i * 3], color[i * 3 + 1], color[i * 3 + 2], t.low));
           } else {
             for (let e = 0; e < 16; e++) fm[nFar * 16 + e] = matrix[i * 16 + e];
             for (let e = 0; e < 3; e++) fc[nFar * 3 + e] = color[i * 3 + e];
@@ -252,6 +251,7 @@ export default {
         pits.dispose();
         far.dispose();
         leafMaterial.dispose();
+        leafDepth.dispose();
         uniforms.uBark.value.dispose();
         impostorMaterial.dispose();
         bake?.albedo.dispose();

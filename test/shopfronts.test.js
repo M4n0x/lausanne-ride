@@ -52,3 +52,14 @@ test('churches: the walls carry windows (they were blank concrete)', async () =>
     assert.ok(n > 0, `building ${id}: no church windows`);
   }
 });
+
+test('shopfronts: a café puts its tables before its own front, not before the door of the shop next to it', async () => {
+  const { parseProps } = await import('../src/world/props/format.js'), fronts = JSON.parse(read('signs/shopfronts.json')).shopfronts, bad = [];
+  const { tables } = parseProps(JSON.parse(read('props/props.json')));
+  const off = (t, s) => { const X = s.x1 - s.x0, Z = s.z1 - s.z0, u = Math.min(1, Math.max(0, ((t.x - s.x0) * X + (t.z - s.z0) * Z) / (X * X + Z * Z || 1))); return Math.hypot(s.x0 + u * X - t.x, s.z0 + u * Z - t.z); };
+  for (const t of tables) {
+    const [d, s] = fronts.map((q) => [off(t, q), q]).reduce((a, b) => (b[0] < a[0] ? b : a));
+    if (d < 2.5 && !['restaurant', 'cafe', 'bar'].includes(s.kind)) bad.push(`${s.name} (${t.x}, ${t.z})`);        // (five of 77 before, w20)
+  }
+  assert.ok(tables.length > 60, `${tables.length} tables`); assert.deepEqual(bad, []);
+});

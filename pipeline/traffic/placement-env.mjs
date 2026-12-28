@@ -11,7 +11,7 @@ import assets from '../../src/core/assets.js';
 import { Heightfield } from '../../src/core/heightfield.js';
 import { CollisionWorld } from '../../src/physics/collision.js';
 import { COLLIDERS } from '../../src/world/layers.js';
-import { parseNetwork, TYPES } from '../../src/world/traffic/format.js';
+import { parseNetwork, TYPES, segRectDistance } from '../../src/world/traffic/format.js';
 import { parseProps } from '../../src/world/props/format.js';
 import { parseMask, parseHedges, densityAt } from '../../src/world/grass/format.js';
 import { parseWires } from '../../src/world/traffic/wires.js';
@@ -21,14 +21,34 @@ import { pieces, edgeGap } from '../../src/world/roads/edges.js';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 /** Paint nobody parks on (pipeline/roads/street_survey.json): the middle of the cycle lanes, the zigzags at the bus stops, the pedestrian strips. */
-export function paintedKeepOut(survey) {
-  const out = [];
-  for (const [kind, , side, along, , xz] of survey.lines) {
+export function paintedKeepOut(survey, roads = null) {
+  const out = [], byId = new Map((roads?.ways ?? []).map((w) => [w.id, w.pts]));
+  // does a line run the way its street does? (drawn from either end: half of the strips lay on the wrong side of their line, in the road, w20u)
+  const along1 = (way, x, z, dx, dz) => {
+    const p = byId.get(way); let best = [Infinity, 1]; if (!p) return 0;
+    for (let i = 0; i + 3 < p.length; i += 2) {
+      const ux = p[i + 2] - p[i], uz = p[i + 3] - p[i + 1], f = Math.max(0, Math.min(1, ((x - p[i]) * ux + (z - p[i + 1]) * uz) / (ux * ux + uz * uz || 1))), d = Math.hypot(x - p[i] - ux * f, z - p[i + 1] - uz * f);
+      if (d < best[0]) best = [d, ux * dx + uz * dz < 0 ? -1 : 1];
+    }
+    return best[1];
+  };
+  /** how far behind a line the edges of the parking bays along it lie, m */
+  const behind = (xz, sg) => {
+    const out = [];
+    for (const [, , , wide, ...q] of survey.stalls ?? []) for (let k = 0; k < q.length; k += 3) for (let i = 0; i + 3 < xz.length; i += 2) {
+      const dx = xz[i + 2] - xz[i], dz = xz[i + 3] - xz[i + 1], l = Math.hypot(dx, dz) || 1, x = q[k] - xz[i], z = q[k + 1] - xz[i + 1], s = (x * dx + z * dz) / l, t = ((z * dx - x * dz) / l) * sg, a = (q[k + 2] * Math.PI) / 180;
+      if (s >= 0 && s <= l && t > 0 && t < 3 && Math.abs(Math.sin(a) * dx - Math.cos(a) * dz) / l > 0.95) out.push(t - wide / 2);
+    }
+    return out;
+  };
+  for (const [kind, , side, along, way, xz] of survey.lines) {
     if (kind !== 'cycle') continue;
-    const pts = [], n = xz.length / 2, sg = side * along;      // (the lane lies 1.5 m wide on this side of its line)
+    const pts = [], n = xz.length / 2, m = 2 * Math.max(0, (n >> 1) - 1);
+    const sg = side * (along1(way, (xz[m] + xz[m + 2]) / 2, (xz[m + 1] + xz[m + 3]) / 2, xz[m + 2] - xz[m], xz[m + 3] - xz[m + 1]) || along);      // (the lane lies 1.5 m wide on this side of its line)
+    const gaps = behind(xz, sg).sort((p, q) => p - q), half = gaps.length > 2 ? Math.min(1.5, Math.max(0.9, gaps[gaps.length >> 1])) / 2 : 0.75;      // (narrower where the measured parking bays begin sooner)
     for (let i = 0; i < n; i++) {
       const a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1), dx = xz[2 * b] - xz[2 * a], dz = xz[2 * b + 1] - xz[2 * a + 1], l = Math.hypot(dx, dz) || 1;
-      pts.push(xz[2 * i] - (dz / l) * 0.75 * sg, xz[2 * i + 1] + (dx / l) * 0.75 * sg);
+      pts.push(xz[2 * i] - (dz / l) * half * sg, xz[2 * i + 1] + (dx / l) * half * sg);
     }
     out.push({ pts, clear: 0.45 });
   }
@@ -68,10 +88,14 @@ export async function loadPlacementEnv({ obstacles: withObstacles = true, slack 
   const gz = (f) => zlib.gunzipSync(fs.readFileSync(path.join(ROOT, 'public/data/grass', f)));
   const mask = parseMask(gz(gmeta.mask), gmeta);
   const hedges = parseHedges(gz(gmeta.hedges));
-  const rules = buildRules({ net, roads, docks, poles, graph: buildGraph(roads, {}), props, hedges, painted: paintedKeepOut(readJSON('pipeline/roads/street_survey.json')) });
+  const survey = readJSON('pipeline/roads/street_survey.json');
+  const rules = buildRules({ net, roads, docks, poles, graph: buildGraph(roads, {}), props, hedges, painted: paintedKeepOut(survey, roads) });
   const heightAt = (x, z) => heightfield.getHeight(x, z);
   const lake = heightfield.lakeLevel ?? 372.13;
   const b = CONFIG.bounds;
+  const across = baysAstride(survey, roads), astride = (c) => c.bay && across.some((p) => Math.hypot(p[0] - c.x, p[1] - c.z) < 1.2);
+  // bays that lie on a steeper slope in reality (`steep` of the street survey, off the laser): as steep as measured there, and 2 % for the 2 m grid of the ground
+  const slopeOf = (c) => { const q = (survey.steep ?? []).find((p) => Math.hypot(p[0] - c.x, p[1] - c.z) < 1.2); return q ? { cross: Math.max(BAY_SURFACE.cross, q[2] / 100 + 0.02), along: Math.max(BAY_SURFACE.along, q[3] / 100 + 0.02) } : {}; };
   const lim = slack ? { cross: 0.06, along: 0.15, clear: 0.25, grass: 0.3 } : {};
   // kerbs (the roads layer's curb lines, from the same plan) and OSM lawns / parking areas
   const areasBuf = zlib.gunzipSync(fs.readFileSync(path.join(ROOT, 'public/data/roads/areas.bin.gz')));
@@ -87,18 +111,19 @@ export async function loadPlacementEnv({ obstacles: withObstacles = true, slack 
   const check = createChecker(rules, obstacles, heightAt, (c) => {
     if (c.x < b.xMin + 10 || c.x > b.xMax - 10 || c.z < b.zMin + 10 || c.z > b.zMax - 10) return 'bounds';
     const inPark = c.bay || (land ? land.inParking(c.x, c.z) : false);          // (bay: a painted one of the street survey)
-    // never across a kerb; wholly behind one only in an OSM parking area (the layer draws its bay: needsBay)
-    const k = kerbHit(c, kerb);
-    if (k === 'straddle' || (k === 'behind' && !inPark)) return 'kerb';
+    // across a kerb only where the bay is painted across it (`astride` of the street survey); wholly behind one only in an OSM parking area (the layer draws its bay: needsBay)
+    const k = c.bay ? null : kerbHit(c, kerb);
+    if (c.bay ? !astride(c) && wheelsHit(c, kerb) : (k === 'straddle' || (k === 'behind' && !inPark))) return 'kerb';
     if (!inPark && offAsphalt(c, onRoad, pavedLot) > (slack ? 0.25 : 0.15)) return 'pavement';
     if (land && !inPark && lawnFraction(c, land) > (slack ? 0.3 : 0.2)) return 'lawn';
-    return surfaceCheck(c, heightAt, mask, lake, c.bay ? { ...lim, ...BAY_SURFACE } : lim);
+    return surfaceCheck(c, heightAt, mask, lake, c.bay ? { ...lim, ...BAY_SURFACE, ...slopeOf(c) } : lim);
   });
   /** a parked car off the drawn asphalt (in an OSM parking area): the traffic layer paves a bay under it */
   const needsBay = (c) => !c.bay && offAsphalt(c, onRoad, pavedLot) > 0.05;
   return { net, roads, docks, poles, props, heightfield, rules, obstacles, check, layers, needsBay };
 }
 
+const KERB = 0.13, TYRE = 0.09;      // height of a kerb stone (roads/build.js CURB_H); half a tyre
 export const MAX_CROSS_SLOPE = 0.04, MAX_ALONG_SLOPE = 0.12, MAX_GRASS = 0.2, BODY_CLEAR = 0.1;
 /** A car in a painted, measured bay stands as steep as the bay is (many are, in this city); no wheel may hang or sink by more than `warp` m. */
 export const BAY_SURFACE = { cross: 0.1, along: 0.18, warp: 0.05 };
@@ -134,6 +159,28 @@ export function surfaceCheck(c, heightAt, mask, lake, { cross = MAX_CROSS_SLOPE,
   }
   if (grass / n > maxGrass) return 'grass';
   return null;
+}
+
+/** The bays painted across the kerb, [x, z, m their middle lies behind the kerb, along the street?]: the cars there stand with two wheels on the pavement (w20: `astride` of the street survey,
+ * [way, side 1 right / -1 left, from, to in dm]) or with all four (w20u: a middle 1 m behind the kerb or more) */
+export function baysAstride(survey, roads) {
+  const out = [];
+  for (const [way, side, from, to] of survey.astride || []) {
+    const W = roads.ways.find((w) => w.id === way) ?? {}, P = W.pts || [];
+    for (const [w, , , , ...q] of survey.stalls) if (w === way) for (let k = 0; k < q.length; k += 3) {
+      let best = [Infinity, 0, 0, 0], s = 0; const a = (q[k + 2] * Math.PI) / 180;
+      for (let i = 0; i + 3 < P.length; i += 2) {
+        const dx = P[i + 2] - P[i], dz = P[i + 3] - P[i + 1], L = Math.hypot(dx, dz), f = Math.min(L, Math.max(0, ((q[k] - P[i]) * dx + (q[k + 1] - P[i + 1]) * dz) / L)), d = Math.hypot(q[k] - P[i] - (dx * f) / L, q[k + 1] - P[i + 1] - (dz * f) / L);
+        if (d < best[0]) best = [d, s + f, (q[k + 1] - P[i + 1]) * dx - (q[k] - P[i]) * dz, Math.abs(Math.sin(a) * dx - Math.cos(a) * dz) / L]; s += L;
+      }
+      if (best[1] >= from / 10 && best[1] <= to / 10 && best[2] * side > 0) {
+        const e = W.e, at = best[1] * 10, j = side > 0 ? 2 : 1; let i = 0; while (e && i + 9 < e.length && e[i + 5] < at) i += 5;
+        const f = e && i + 5 < e.length ? Math.min(1, Math.max(0, (at - e[i]) / (e[i + 5] - e[i] || 1))) : 0, kerb = e ? (e[i + j] + (i + 5 < e.length ? f * (e[i + 5 + j] - e[i + j]) : 0)) / 100 : W.width / 2;
+        out.push([q[k], q[k + 1], best[0] - kerb, best[3] > 0.95]);
+      }
+    }
+  }
+  return out;
 }
 
 /** curb segments (consecutive samples of planCurbs runs) in an 8 m grid: [ax, az, bx, bz, ox, oz] */
@@ -181,6 +228,18 @@ export function kerbHit(c, { grid, key }) {
   }
   if (hi === -Infinity) return null;
   return lo > 0.15 ? 'behind' : 'straddle';
+}
+
+/**
+ * Does a kerb run through or between the wheels of a car in a painted bay? Its nose may hang over the pavement, its side stands at the kerb: bays are painted up to it, 4.2 m long
+ * where one drives in forwards, 1.8 m wide along a street (w20). Wheels wholly behind a kerb (a yard, a car park the kerb runs round) are no matter.
+ */
+export function wheelsHit(c, { grid, key }) {
+  const T = TYPES[c.type] ?? TYPES[0], mid = T.L / 2 - T.FO - T.WB / 2, x = c.x + Math.sin(c.heading) * mid, z = c.z - Math.cos(c.heading) * mid;
+  const hl = T.WB / 2 + Math.sqrt(T.R * T.R - (T.R - KERB) ** 2), hw = T.T / 2 + TYRE;       // (as far as a wheel reaches where it touches a stone as high as a kerb)
+  for (let i = Math.floor((c.x - 8) / 8); i <= Math.floor((c.x + 8) / 8); i++) for (let j = Math.floor((c.z - 8) / 8); j <= Math.floor((c.z + 8) / 8); j++)
+    for (const [ax, az, bx, bz] of grid.get(key(i, j)) || []) if (segRectDistance(ax, az, bx, bz, x, z, c.heading, hl - 0.02, hw - 0.02) < 1e-6) return true;
+  return false;
 }
 
 /** point-in-triangle index over decoded roads areas groups ({ xz: int16 ×20, idx }) */

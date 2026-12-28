@@ -41,6 +41,7 @@ export const LAYERS = [
   { name: 'galerie', load: () => import('./galerie/index.js') },
   { name: 'riponne', load: () => import('./riponne/index.js') },
   { name: 'sagrave', load: () => import('./sagrave/index.js') },
+  { name: 'europe', load: () => import('./europe/index.js') },
   { name: 'audio', load: () => import('./audio/index.js') },
   { name: 'noelie', load: () => import('./noelie/index.js') },
 ];
@@ -75,4 +76,5 @@ export const COLLIDERS = [
   { name: 'galerie', load: () => import('./galerie/colliders.js') },
   { name: 'riponne', load: () => import('./riponne/colliders.js') },
   { name: 'sagrave', load: () => import('./sagrave/colliders.js') },
+  { name: 'europe', load: () => import('./europe/colliders.js') },
 ];

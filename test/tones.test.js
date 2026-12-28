@@ -52,10 +52,10 @@ test('the picture lies on the map, and until it is there every street has the us
 test('no path is drawn as a band across a yard of one surface', async () => {
   const yards = Object.entries(render.yards ?? {}), by = new Map(roads.ways.map((w) => [String(w.id), w]));
   assert.ok(yards.length > 400, `${yards.length} paths`);
-  for (const [id, runs] of yards) { const w = by.get(id), L = polyline(w.pts).L; assert.ok(['footway', 'path', 'cycleway', 'pedestrian'].includes(w.kind) && runs.every(([a, b]) => a >= 0 && b <= L + 0.6 && b - a > 2), `${id}: ${JSON.stringify(runs)} of ${L}`); }
+  for (const [id, runs] of yards) { const w = by.get(id), L = polyline(w.pts).L; assert.ok((['footway', 'path', 'cycleway', 'pedestrian'].includes(w.kind) || (w.kind === 'service' && w.e)) && runs.every(([a, b]) => a >= 0 && b <= L + 0.6 && b - a > 2), `${id}: ${JSON.stringify(runs)} of ${L}`); }
   const some = yards.filter(([id]) => ['asphalt', null, undefined].includes(by.get(id).surface)).slice(0, 60).map(([id]) => by.get(id)), q = {};
-  const drawn = async (hints) => {
-    const { geos } = await buildRoads({ roads: { ...roads, ways: some }, render: hints, bridges: null, areaData: null, hf, markings: null }), out = [];
+  const drawn = async (hints) => {      // (without the islands of the streets: one stands where a path ends at the Place du Tunnel)
+    const { geos } = await buildRoads({ roads: { ...roads, ways: some }, render: { ...hints, islands: [], rings: [], domes: [] }, bridges: null, areaData: null, hf, markings: null }), out = [];
     for (const g of [geos.asphalt, geos.sidewalk]) { const { position: P, index: I } = g.arrays(); for (let i = 0; i < I.length; i += 3) out.push([I[i], I[i + 1], I[i + 2]].reduce((c, v) => [c[0] + P[3 * v] / 3, c[1] + P[3 * v + 2] / 3], [0, 0])); }
     let n = 0;
     for (const w of some) { const pl = polyline(w.pts); for (const [a, b] of render.yards[w.id]) { if (b - a < 5) continue; pl.at((a + b) / 2, q); if (out.some(([x, z]) => Math.hypot(x - q.x, z - q.z) < Math.min(1.2, w.width / 2))) n++; } }

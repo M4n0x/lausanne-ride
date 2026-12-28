@@ -12,21 +12,30 @@
 //     dock keep-outs, bus-stop zones (11 m around the stop pole), hedges, and every piece of street furniture
 //     in props.json (lamp posts, sign poles, meters, benches, bins, racks, tables, …) with 0.3 m to spare;
 //   - off the painted cycle lanes, bus-stop zigzags and pedestrian strips (`painted`, from the street survey);
-//   A car in a painted bay of the street survey (`bay`: parked.json `inBays`) may be moved within it (BAY_END, BAY_SIDE), stands at the angle of its bay, on the pavement where the bay
-//   is painted there, and beside a footway whose line is mapped near by; all other rules hold for it too;
+//   A car in a painted bay of the street survey (`bay`: parked.json `inBays`) stands where one stands in reality, and the rules made for guessed places give way to that (BAY): it may be
+//   moved within its bay (BAY_END, BAY_SIDE), stands at the angle of the bay, on the pavement where the bay is painted there, up to its wheels at the kerb (placement-env.mjs wheelsHit), near
+//   a corner or a bus stop, beside a narrow pavement; traffic passes it more closely, and the robot rides round it (robot/graph.js aside). All other rules hold for it too;
 //   - out of solid obstacles: building footprints and walls, tree trunks, props, hero colliders (validate.mjs
 //     builds them from the collider modules) — only what overlaps the car's height band counts.
 import { TYPES, segRectDistance, dockKeepOut, carInKeepOut, footprintRing } from './format.js';
-import { buildLanes, connector } from './sim.js';
+import { buildLanes, connector, tooSharp } from './sim.js';
 
 export const GAP_CARS = 0.5;
 export const MIRROR = 0.1;          // mirrors stick out of the body width (TYPES W excludes them)
 export const LANE_MARGIN = 0.3;     // free space between a moving vehicle's mirror and a parked car
-export const MOVING_HALF = 0.95;    // widest moving car (van) / 2
+export const MOVING_HALF = 0.99;    // widest moving car (delivery van) / 2
 export const BUS_HALF = 1.28;       // tl bus / 2
 export const JUNCTION_MOUTH = 4;    // m beyond the widest arm's half width
 export const CROSSING_CLEAR = 3;
-export const BAY_FOOT = 0.8;        // between a car in a painted bay and the line of a footway beside it
+/**
+ * A car in a painted bay (w20: 4,468 bays are measured, two in three of them stood empty because of rules made for cars parked by guess). By rule: how much less than the others it
+ * must keep clear (m), or the clearance itself; null: the rule does not hold for it.
+ *   lane: moving mirror to parked mirror 0.1 m; foot: room for a body between it and the middle of a pavement (people keep off it: people/obstacles.mjs)
+ */
+export const BAY = { lane: { less: 0.2 }, foot: { is: 0.35 }, 'robot on foot': { is: 0.6 }, robot: null, junction: null, busstop: null };
+const clearOf = (c, s) => { const b = c.bay ? BAY[s[5]] : undefined; return b === undefined ? s[4] : b === null ? -1 : b.is === undefined ? s[4] - b.less : Math.min(s[4], b.is); };
+/** between two cars that both stand in painted bays (body to body) */
+export const GAP_BAYS = 0.3;
 const FOOT_KINDS = new Set(['footway', 'path', 'cycleway', 'pedestrian', 'track', 'bridleway', 'living_street', 'platform']);
 
 /** clearance a parked car must keep from the centreline of a lane (half the vehicle + mirror + margin) */
@@ -119,10 +128,21 @@ export function buildRules({ net, roads, docks = null, poles = [], graph = null,
     for (let i = 0; i + stride < pts.length; i += stride) put(pts[i], pts[i + 1], pts[i + stride], pts[i + stride + 1], clear, reason);
   };
   for (const { pts, clear } of painted) putLine(pts, clear, 'paint');
+  // a vehicle is a straight thing: where its way has a corner its nose goes on as it came for half its length, and its tail still points where it came from
+  const putWay = (el) => {
+    const p = el.pts, clear = laneClearance(el), half = el.bus ? 3 : 2.8;       // (the delivery van; a long bus bends, and takes the corner wide)
+    putLine(p, clear, 'lane');
+    for (let i = 2; i + 3 < p.length; i += 2) {
+      const ax = p[i] - p[i - 2], az = p[i + 1] - p[i - 1], bx = p[i + 2] - p[i], bz = p[i + 3] - p[i + 1], a = Math.hypot(ax, az), b = Math.hypot(bx, bz);
+      if (a < 1e-6 || b < 1e-6 || (ax * bx + az * bz) / (a * b) > 0.995) continue;
+      put(p[i], p[i + 1], p[i] + (ax / a) * half, p[i + 1] + (az / a) * half, clear, 'lane');
+      put(p[i], p[i + 1], p[i] - (bx / b) * half, p[i + 1] - (bz / b) * half, clear, 'lane');
+    }
+  };
   // driving lanes + every connector the simulation may build across a junction
   if (net) {
     const { lanes, junctions } = buildLanes(net);
-    for (const el of lanes) putLine(el.pts, laneClearance(el), 'lane');
+    for (const el of lanes) putWay(el);
     const p = {}, q = {};
     const elPt = (el, s, o) => { // tangent at either end
       const n = el.cum.length;
@@ -138,9 +158,9 @@ export function buildRules({ net, roads, docks = null, poles = [], graph = null,
           const B = lanes[b];
           if (B.link === A.link && B.dir !== A.dir) continue;
           elPt(B, 0, q);
-          if (p.dx * q.dx + p.dz * q.dz < -0.6) continue;
+          if (tooSharp(j, p.dx * q.dx + p.dz * q.dz)) continue;
           const c = connector(net, A, B);
-          putLine(c.pts, laneClearance(A.bus && B.bus ? A : B), 'lane');
+          putWay({ pts: c.pts, bus: A.bus && B.bus ? A.bus : B.bus });
         }
       }
       // junction mouth (3+ arms): no parking around it
@@ -231,8 +251,7 @@ export function createChecker(rules, obstacles = null, heightAt = null, surface 
     let why = null;
     rules.segs.near(c.x, c.z, R + 12, (s) => {
       const d = segBox(s, b);
-      if (c.bay && (s[5] === 'foot' || s[5] === 'robot on foot') && d > BAY_FOOT) return true;
-      if (d < s[4]) { why = s[5]; return false; }
+      if (d < clearOf(c, s)) { why = s[5]; return false; }
       // next to a lane: the car's axis must follow the kerb (parallel, 45° or perpendicular to the lane)
       if (!c.bay && s[5] === 'lane' && d < s[4] + 1.6 && (s[6] || s[7])) {
         const cos = Math.abs(b.dx * s[6] + b.dz * s[7]);
@@ -277,6 +296,11 @@ export function createCarIndex() {
       grid.near(c.x, c.z, 4, (o) => { if (o.car !== skip) d = Math.min(d, boxGap(b, o)); });
       return d;
     },
+    /** is a car too near to another one? */
+    tight(c, skip = null, slack = 0) {
+      const b = carBox(c, 0, false);
+      return !grid.near(c.x, c.z, 4, (o) => o.car === skip || boxGap(b, o) >= (c.bay && o.car.bay ? GAP_BAYS : GAP_CARS) - slack);
+    },
   };
 }
 
@@ -288,6 +312,8 @@ for (const da of [0, 0.25, -0.25, 0.5, -0.5, 0.8, -0.8, 1.2, -1.2, 1.6, -1.6]) {
 MOVES.sort((p, q) => Math.hypot(p[0], p[1]) - Math.hypot(q[0], q[1]));
 /** ... but not a car in a painted bay (`bay`): it stays between its lines or not at all */
 const BAY_MOVES = [[0, 0]];
+/** ... and a smaller one stands there where the first does not fit: hatch, supermini, city car */
+const SMALLER = [0, 9, 8];
 /** How far a car may stick out of its painted bay (`room`: the place of the street survey), m: at the ends (most bays are painted 4.2 to 4.5 m long, up to the kerb), at the sides */
 export const BAY_END = 0.3, BAY_SIDE = 0.2;
 /** [along, across] of a car from the middle of its bay, and how far it may be from there */
@@ -307,22 +333,24 @@ function roomMoves(c, type) {
 /**
  * Validate a list of parked cars: keep every car that passes, try to move each violator (≤ 1.6 m along,
  * ≤ 1.4 m across, or the smaller hatch in place), drop it otherwise. Earlier cars win pairwise conflicts.
+ * snap(c): the car as the file will hold it (validate.mjs), so that what passes here passes there too.
  * Returns { cars (kept, possibly moved), moved, dropped: { reason: n } }.
  */
-export function validateParked(cars, check) {
+export function validateParked(cars, check, snap = (c) => c) {
   const index = createCarIndex();
   const out = [];
   const dropped = {};
   let moved = 0, retyped = 0;
-  const fails = (c) => check(c) || (strays(c) ? 'bay' : index.gap(c) < GAP_CARS ? 'cars' : null);
-  for (const c0 of cars) {
+  const fails = (c) => check(c) || (strays(c) ? 'bay' : index.tight(c) ? 'cars' : null);
+  for (const c00 of cars) {
+    const c0 = snap(c00);
     const first = fails(c0);
     if (!first) { index.add(c0); out.push(c0); continue; }
     let ok = null;
     const dx = Math.sin(c0.heading), dz = -Math.cos(c0.heading);
-    for (const type of c0.type === 0 ? [0] : [c0.type, 0]) {
+    for (const type of new Set(c0.bay ? [c0.type, ...SMALLER] : [c0.type, 0])) {
       for (const [da, db] of c0.room ? roomMoves(c0, type) : c0.bay ? BAY_MOVES : MOVES) {
-        const c = { ...c0, type, x: c0.x + dx * da - dz * db, z: c0.z + dz * da + dx * db };
+        const c = snap({ ...c0, type, x: c0.x + dx * da - dz * db, z: c0.z + dz * da + dx * db });
         if (!fails(c)) { ok = c; break; }
       }
       if (ok) break;
@@ -344,8 +372,7 @@ export function violations(cars, check) {
   cars.forEach((c, i) => {
     const r = check(c);
     if (r) { out.push({ i, reason: r, x: c.x, z: c.z }); return; }
-    const g = index.gap(c, c);
-    if (g < GAP_CARS - 0.02) out.push({ i, reason: 'cars', gap: g, x: c.x, z: c.z });
+    if (index.tight(c, c, 0.02)) out.push({ i, reason: 'cars', gap: index.gap(c, c), x: c.x, z: c.z });
   });
   return out;
 }

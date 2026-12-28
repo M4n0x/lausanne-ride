@@ -739,6 +739,40 @@
    "ring": [[72.37, -278.37], [61.69, -284.48], [64.47, -289.34], [75.15, -283.24]],
    "over": 461.8,
    "why": "report 124: the drive passes under the lobby of the Tour Edipresse to the yard behind it (street photo 2018, laser 2025: 458.4 on both sides)"
+  },
+  {
+   "op": "cut",
+   "building": 894,
+   "ring": [[311.42, -761.71], [310.68, -761.46], [307.82, -760.13], [306.41, -759.27], [310.06, -751.92], [314.95, -754.31]],
+   "over": 520.66,
+   "why": "report 142: the mouth of the car park Coop Caroline is open, its first metres can be ridden: src/world/hero-palud/caroline8.js c8Open()"
+  },
+  {
+   "op": "cut",
+   "building": 973,
+   "ring": [[-278.68, -643.02], [-272.4, -641.6], [-271.44, -645.84], [-277.72, -647.26]],
+   "over": 499.5,
+   "why": "(w20) the filling station at Saint-François is a roof on four posts: one rides under it; pumps, pay point and posts are in src/world/hero-palud/car-parks.js"
+  },
+  {
+   "op": "cut",
+   "building": 3308,
+   "ring": [[-278.68, -643.02], [-272.4, -641.6], [-271.44, -645.84], [-277.72, -647.26]],
+   "why": "(w20) the same roof once more, as OpenStreetMap has it, with or without the shop behind it in one outline: that of house 973 stays"
+  },
+  {
+   "op": "cut",
+   "building": 901,
+   "ring": [[-271.51, -720.07], [-273.48, -714.09], [-276.24, -715.0], [-274.26, -720.98]],
+   "under": 492.5,
+   "why": "(w20) Passerelle Lucy-Dutoit: the hall before the lift is open to the bridge; its louvres and the lift's doors are solids of the deck record 44385864"
+  },
+  {
+   "op": "cut",
+   "building": 716,
+   "ring": [[-73.1, -956.02], [-99.15, -949.42], [-108.96, -954.59], [-110.99, -950.74], [-99.7, -944.79], [-72.03, -951.81]],
+   "over": 503.56,
+   "why": "(w20) Place de la Riponne 4: the walk behind the arches is open, one rides through it; piers, low walls and shop fronts are solids of src/world/hero-palud/arcade.js acOpen()"
   }
  ]
 }

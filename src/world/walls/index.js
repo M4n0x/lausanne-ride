@@ -10,7 +10,7 @@
 import { run } from '../../core/slice.js';
 import { cellSteps } from '../../core/cells.js';
 import { CONFIG } from '../../core/config.js';
-import { parseWalls, vaulted, WALLS_FILE, THICK, COPING } from './format.js';
+import { parseWalls, asMeasured, vaulted, WALLS_FILE, THICK, COPING } from './format.js';
 import { pbrMaps } from '../../core/pbr.js';
 import { weather, BLOCKS, CONCRETE, RUBBLE } from './material.js';
 import { neighbours, outside, inside } from './junction.js';
@@ -20,6 +20,18 @@ import { withFront, drawFront } from '../riponne/parking.js';
 /** Walls photos show without ivy (-1) or green from end to end (1); all others as chance has it (material.js) */
 const IVY = { 'cathedrale-sud': -1, 'rumine-terrasse': -1, 'eveche-cour': 1, 'madeleine-efeu': 1, 'top-mudac-g.0': -1, 'mon-repos-fond': -1, 'mon-repos-cour-o': -1, 'mon-repos-porte-o': -1 };
 const TILE = [1.6, 2.6, 2.4]; // m per texture repeat, by what the wall is made of (concrete: two shutter boards, see material.js)
+// (w19) How light a wall is over asphalt: usual for its material, and the spread between walls (natural logarithm, from end to end); measured on 55 walls against
+// the road before them (pipeline/walls/looks.json). They were nearly twice as light, cut blocks four times. MEAN: colour of the maps (with the tint in load()), ASPHALT:
+// of the road's; WORN: what is left of it on average under the stains of material.js and towards the foot.
+const USUAL = [1.0, 1.4, 1.2], SPREAD = 0.8, HUE = [[1.01, 0.93], [1.0, 0.98], [1.01, 0.92]];
+const MEAN = [[0.501, 0.490, 0.471], [0.394, 0.381, 0.340], [0.208, 0.206, 0.200]], ASPHALT = 0.085, WORN = 0.76;
+/** Factors on a wall's map: { tone, tint }, from what was measured on it or else from its number `c`. */
+export function shadeOf(w, c) {
+  const h = hash(c + 0.13), h2 = hash(c * 3.1 + 0.07), m = w.mat;
+  const [t, r, b] = w.shade ? w.shade.map((v) => v / 100) : [USUAL[m] * Math.exp(SPREAD * (h - 0.5)), HUE[m][0] + 0.08 * (h2 - 0.5), HUE[m][1] - 0.12 * (h2 - 0.5)];
+  const g = (ASPHALT * t) / (MEAN[m][1] * WORN);
+  return { tone: g, tint: [(r * MEAN[m][1]) / MEAN[m][0], 1, (b * MEAN[m][1]) / MEAN[m][2]] };
+}
 const BURIED = 0.4; // m of the face under the ground at the foot (pipeline/walls/build.py)
 const BEHIND = 0.3; // m: a wall right behind a building's façade (`g`); its coping closes the gap between them
 // (w16) A second sheet inside each wall and around each tunnel, for the shadow map only. A thin shell shades what touches it no
@@ -216,17 +228,17 @@ export function buildWallArrays(walls, ground = null) {
     if (w.face) { core(w); return; }                                           // (w20) its front: src/world/roads/arched.js
     if (w.kind === 'front') { drawFront(quadN, (c) => { tint = c; }, soil ?? (() => 500.7)); return; }   // (w19, report 72: the car park of the Riponne)
     const ground = w.over ? null : soil;        // (w19: what is left over an opening does not reach down to the ground)
-    // blocks: between grey-green molasse and grey-beige limestone, darker than the raw scan; concrete: grey; rubble: grey, some of it beige or
-    // greenish. Walls that meet have the same number for it (w20, pipeline/walls/stone.py: from one wall to the next the stone went from green to beige)
-    const c = w.tone ?? wi, h = hash(c + 0.13), h2 = hash(c * 3.1 + 0.07);
-    const tone = w.mat === CONCRETE ? 0.5 + 0.12 * h : w.mat === RUBBLE ? 0.80 + 0.24 * h : 0.44 + 0.14 * h;
-    tint = w.mat === CONCRETE ? [1, 1, 0.98] : w.mat === RUBBLE ? (h2 < 0.55 ? [1, 1, 0.985] : h2 < 0.8 ? [1.06, 1, 0.91] : [0.95, 1, 0.92]) : (h2 < 0.55 ? [0.92, 0.97, 0.9] : [1.04, 1.0, 0.9]);
+    // tunnels as before; every other wall as light and as warm as photos show it (shadeOf). Walls that meet have the same number for it (w20, pipeline/walls/stone.py: from one wall to the next the stone went from green to beige)
+    const c = w.tone ?? wi, h = hash(c + 0.13), h2 = hash(c * 3.1 + 0.07), under = w.kind === 'portal' || w.kind === 'barrel', shade = under ? null : shadeOf(w, c);
+    const tone = shade ? shade.tone : w.mat === CONCRETE ? 0.5 + 0.12 * h : w.mat === RUBBLE ? 0.80 + 0.24 * h : 0.44 + 0.14 * h;
+    tint = shade ? shade.tint : w.mat === CONCRETE ? [1, 1, 0.98] : w.mat === RUBBLE ? (h2 < 0.55 ? [1, 1, 0.985] : h2 < 0.8 ? [1.06, 1, 0.91] : [0.95, 1, 0.92]) : (h2 < 0.55 ? [0.92, 0.97, 0.9] : [1.04, 1.0, 0.9]);
     const tile = TILE[w.mat];
     const T = w.kind === 'portal' && !w.railed ? 0.8 : THICK;
     const tunnel = w.kind === 'portal' && w.open && w.y0 != null;
-    seed = Math.round(hash(wi * 1.7 + 0.6) * 90) + (IVY[w.id] ?? 0) * 1000;
+    // (material.js wallCode: 100 more: under plaster; thousands: -1 no ivy, 1 all green, 2 + n: n tenths of the face)
+    seed = Math.round(hash(wi * 1.7 + 0.6) * 90) + (w.plaster ? 100 : 0) + (w.green == null ? IVY[w.id] ?? 0 : w.green >= 9 ? 1 : 2 + w.green) * 1000;
     if (w.kind === 'barrel') { barrel(w, tone); return; }
-    let s0 = 0;
+    let s0 = w.from ?? 0;
     for (let k = 0; k + 1 < w.pts.length; k++) {
       const a = w.pts[k], b = w.pts[k + 1];
       const len = Math.hypot(b.x - a.x, b.z - a.z);
@@ -361,7 +373,7 @@ export default {
     scene.add(root);
     let walls = [];
     try {
-      walls = parseWalls(await ctx.assets.loadJSON(WALLS_FILE));
+      walls = asMeasured(parseWalls(await ctx.assets.loadJSON(WALLS_FILE)));
     } catch (err) {
       console.warn('[walls] no data', err);
     }

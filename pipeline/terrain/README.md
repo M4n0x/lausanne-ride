@@ -98,6 +98,8 @@ step moved rather than vanished.
 - **Forecourts (w19)**: `forecourts.py` (last step of `condition_corridors.py`, or alone on the shipped grid): the grid under the flight, landings and
   terrace of the Palais de Rumine, which the model draws and carries (`src/world/hero-palud/perron.js`, same numbers). `CAPS`: planes the grid
   stays under, for the terraces and stairs of the Synagogue and the Palais de justice de Montbenon. `test/forecourts.test.js`.
+  w24: also the decks and basins of the Piscine de Montchoisi and the open-air pools of `src/world/water/pools-plan.js`. With `cells`, all corners of every
+  grid cell the outline touches go down, or the 2 m grid climbs through the water along the edge. `test/montchoisi.test.js`.
 - `repair()` (a guarded per-vertex fix for leftover steps) exists but is off (`REPAIR_PASSES = 0`). On the same data snapshot it gave 61 robot terrain spots against 59 without it.
 - Spots that aren't the terrain's fault:
   - Footway 363725083: it's on layer 1, on the Terrasse Jean-Monnet slab.
@@ -467,6 +469,12 @@ The laser took flower beds, low bushes and the stone ring at the Croix-d'Ouchy f
 asphalt went up and down with it (kinks of up to 23 cm). The last step of `condition_corridors.py`, also runnable alone on the shipped grid: a skin is stretched over each island
 from the corners of the street round it; within 2 m of the kerb the ground lies on it, further in the mound may rise as measured, at most 45 cm per metre. Under a model
 (`model` in `pipeline/roads/roundabouts.json`) the ground is the skin itself; islands that are only painted stay as they are. Test: `test/streets.test.js`.
+
+## The bed of the tram (`tram_bed.py`, w20)
+
+The laser flew over the Rue de Genève while the tram was being built: trenches and heaps lay where the slab with the rails lies today, and the rails went up and down with them (47 cm over
+16 m). Very last step of `condition_corridors.py`, also runnable alone: one bed under both tracks, level lengthwise as far as 50 m of street say (heaps and holes do not count), tilted by 2 % at
+most; from 2 m beyond its edge the ground runs into that of the lanes over 3 m. Where the tracks lie comes from the map (`metro.json`). Test: `test/tram-stops.test.js`.
 
 ## The ground in front of houses (`fronts.py`, w19)
 

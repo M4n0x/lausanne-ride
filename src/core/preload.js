@@ -34,7 +34,7 @@ const ASSET_FILES_1 = {
   // colliders that register at boot (the layers' own render data loads after `ready`)
   rail: ['rail/colliders.json'],
   metro: ['metro/metro.json'],
-  traffic: ['traffic/parked.json', 'traffic/wires.json'],
+  traffic: ['traffic/parked.json', 'traffic/wires.json'],   // (motos.json waits until the first picture is there)
   // landmark hero models (layer + colliders read the same file at boot)
   'hero-ouchy': ['hero-ouchy/ouchy.json'],
   'hero-gare': ['hero-gare/gare.json'],

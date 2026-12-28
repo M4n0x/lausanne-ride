@@ -10,6 +10,7 @@ import * as M from '../src/world/roads/markings.js';
 import { paintOverKerbs, trackStrokes } from '../pipeline/roads/paint_ends.mjs';
 import { parseNetwork } from '../src/world/traffic/format.js';
 import { buildLanes, connector, elPoint } from '../src/world/traffic/sim.js';
+import { Kerbs } from '../pipeline/traffic/clear_lanes.mjs';
 
 const json = (p) => JSON.parse(readFileSync(new URL(p, import.meta.url), 'utf8'));
 const [roads, render, bridges, packed, hf, area] = await Promise.all([
@@ -113,4 +114,52 @@ test('where a street goes on, its lanes lead over without a jump to the side', a
   }
   assert.ok(n > 1200, `${n} joins`);
   assert.ok(bad.length < 0.08 * n, `${bad.length} of ${n}: ${bad.slice(0, 6).join('; ')}`);
+});
+
+test('a kerb that stops in the open road is let down at that end, one that stops at a pavement is not', () => {
+  const at = { z: 0, tx: 1, tz: 0, ox: 0, oz: 1, y: 0 }, samples = [...Array(16)].map((_, k) => ({ ...at, x: 2 * k, t: 2 * k })), plan = { way: { id: 1 }, runs: [{ side: 1, samples }], strips: { 1: [[-10, 100]], '-1': [] } };
+  B.tidyKerbs(Object.assign(new Map([[1, plan]]), { road: (x) => x > 20 }), [], () => true);
+  const [r] = plan.runs, h = B.runHeight(r, () => B.CURB_H);
+  assert.deepEqual(r.tips, [{ x: 30, z: 0 }]);
+  assert.ok(h(30, 0) < 0.04 && h(29.5, 0) < 0.04, `${h(30, 0)} m at the end`);
+  assert.equal(h(28, 0), B.CURB_H); assert.equal(h(0, 0), B.CURB_H);
+});
+
+/** Ends of drawn kerbs with no other kerb within 1.2 m and carriageway beyond and on both sides: [{ x, z, way, high: m the stone stands up there }] */
+function freeEnds() {
+  const K = new Kerbs(roads, survey, render.corners), W = { w: { id: 0, nodes: [], bridge: false, tunnel: false } }, cells = new Map(), out = [], key = (x, z) => `${Math.floor(x / 2)},${Math.floor(z / 2)}`;
+  const all = built.curbs.filter((c) => c.pts.length > 3), put = (map, x, z, v) => { const k = key(x, z); map.get(k)?.push(v) ?? map.set(k, [v]); }, round = (map, x, z) => [-2, 0, 2].flatMap((i) => [-2, 0, 2].flatMap((j) => map.get(key(x + i, z + j)) ?? []));
+  for (const c of all) for (let i = 2; i < c.pts.length; i += 2) {
+    const [ax, az, bx, bz] = c.pts.slice(i - 2, i + 2), n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 0.4));
+    for (let k = 0; k <= n; k++) put(cells, ax + ((bx - ax) * k) / n, az + ((bz - az) * k) / n, [ax + ((bx - ax) * k) / n, az + ((bz - az) * k) / n, c]);
+  }
+  const { position: P } = built.geos.curb.arrays(), stone = new Map();
+  for (let i = 0; i < P.length; i += 3) put(stone, P[i], P[i + 2], [P[i], P[i + 2], P[i + 1]]);
+  for (const c of kerbs) {
+    const p = c.pts, n = p.length;
+    for (const [x, z, bx, bz] of [[p[0], p[1], p[2], p[3]], [p[n - 2], p[n - 1], p[n - 4], p[n - 3]]]) {
+      if (round(cells, x, z).some(([a, b, o]) => o !== c && Math.hypot(a - x, b - z) < 1.2)) continue;
+      const l = Math.hypot(x - bx, z - bz) || 1, ux = (x - bx) / l, uz = (z - bz) / l;
+      if (![[0.5, 0], [1.2, 0], [0.3, 0.7], [0.3, -0.7], [0.3, 1.4], [0.3, -1.4]].every(([a, t]) => K.paved(x + ux * a - uz * t, z + uz * a + ux * t, W))) continue;
+      out.push({ x, z, way: c.way, high: Math.max(0, ...round(stone, x, z).filter(([a, b]) => Math.hypot(a - x, b - z) < 0.3).map(([a, b, y]) => y - hf.getHeight(a, b))) });
+    }
+  }
+  return out;
+}
+
+test('kerbs that end in the open road go down to it (w20: 47 of 128 stood up square, 13 of 41 north of the Rue Caroline)', () => {
+  const ends = freeEnds(), north = ends.filter((e) => e.z < -620), blunt = ends.filter((e) => e.high > 0.09), tell = (l) => l.slice(0, 8).map((e) => `${place(e.x, e.z)} (${e.way}, ${e.high.toFixed(2)} m)`).join('; ');
+  assert.ok(north.length <= 28, `${north.length} ends north of z = -620 (41 before): ${tell(north)}`);
+  // (the rest go down to the road, but for seven the rule does not catch: the number may only fall)
+  assert.ok(blunt.length <= 7 && blunt.filter((e) => e.z < -620).length <= 3, `${blunt.length} stand up square: ${tell(blunt)}`);
+});
+
+test('ten places of the north where the kerb lay up to 4 m off or a pavement was missing (w20)', () => {
+  for (const [name, road, walk] of [['Rue de Genève, tram', [-899.7, -1020.7], [-899.5, -1021.8]], ['Rue de Genève, Flon', [-501.3, -887.7], [-500.9, -888.7]],
+    ['Avenue de Béthusy', [918.6, -798.3], [918.1, -799.3]], ['Avenue Pierre-Decker', [629.5, -1396.5], [629.6, -1397.5]], ['Place de la Riponne', [-113.7, -1027.1], [-114.7, -1027.5]],
+    ['Chemin des Rosiers', [-851.0, -1258.4], [-850.1, -1257.7]], ['Chemin de Verdonnet', [887.4, -1289.7], [888.2, -1289.0]], ['Chemin de Mont-Paisible', [796.6, -1313.3], [796.5, -1314.4]],
+    ['Avenue de Beaumont', [874.2, -1207.5], [873.1, -1207.3]], ['Rue Louis-Auguste-Curtat', [148.4, -851.7], [147.4, -852.1]]]) {
+    assert.equal(ground(...road), 'asphalt', `${name}: roadway at ${road}`);
+    assert.ok(['sidewalk', 'slabs'].includes(ground(...walk)), `${name}: pavement at ${walk}, not ${ground(...walk)}`);
+  }
 });

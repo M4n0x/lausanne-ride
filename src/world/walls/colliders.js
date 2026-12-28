@@ -2,7 +2,7 @@
 // One wall segment per wall piece. Through-tunnel portals (w13) are open over the road; barrels give a
 // tunnel floor and side walls (CollisionWorld.addTunnel). Bank / OSM walls stop just under their coping, so a rider on the high
 // ground rolls over the edge (and drops); drop walls carry a parapet and block from both sides.
-import { parseWalls, WALLS_FILE } from './format.js';
+import { parseWalls, asMeasured, WALLS_FILE } from './format.js';
 import { neighbours, outside } from './junction.js';
 import { loadWallRooms, withOpenings } from '../subways/openings.js';
 import { withFront, frontColliders } from '../riponne/parking.js';
@@ -10,7 +10,7 @@ import { withFront, frontColliders } from '../riponne/parking.js';
 export async function registerColliders(world, { assets }) {
   let walls;
   try {
-    walls = parseWalls(await assets.loadJSON(WALLS_FILE));
+    walls = asMeasured(parseWalls(await assets.loadJSON(WALLS_FILE)));
   } catch {
     return { walls: 0 };
   }
@@ -27,7 +27,7 @@ export async function registerColliders(world, { assets }) {
       }
       continue;
     }
-    const lip = w.kind === 'drop' || w.kind === 'portal' ? 0 : 0.25;
+    const lip = w.lip ?? (w.kind === 'drop' || w.kind === 'portal' ? 0 : 0.25);
     // it is drawn down to the ground before it (index.js skirts): it holds back there, too
     const foot = (p) => (w.spans || w.over || !world.hf ? p.yb : Math.min(p.yb, world.hf.getHeight(p.x + p.nx * 0.1, p.z + p.nz * 0.1)));
     if (w.kind === 'portal' && w.thru && w.open && w.y0 != null) { n += portalPieces(world, w); continue; }

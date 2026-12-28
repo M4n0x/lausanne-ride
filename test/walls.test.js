@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
-import { parseWalls, THICK, unpackWalls, WALLS_FILE } from '../src/world/walls/format.js';
+import { asMeasured, parseWalls, THICK, unpackWalls, WALLS_FILE } from '../src/world/walls/format.js';
 import { buildWallArrays, stepped } from '../src/world/walls/index.js';
 import { registerColliders } from '../src/world/walls/colliders.js';
 import { Heightfield } from '../src/core/heightfield.js';
@@ -14,10 +14,12 @@ import { pieces, edgeGap } from './spans.js';
 const data = (rel) => fileURLToPath(new URL(`../public/data/${rel}`, import.meta.url));
 const json = JSON.parse(zlib.gunzipSync(fs.readFileSync(data('walls/walls.json.gz'))));
 const walls = parseWalls(json);
+/** (w20) A stone parapet, measured: the wall's own top stands 0.6 m or more over the ground it holds. */
+const parapet = (w) => (w.t ?? []).some(([a, b, up]) => b - a > 3 && up >= 0.6);
 
 test('walls: data parses, heights sane, small', async () => {
   assert.ok(walls.length > 500, `${walls.length} walls`);
-  assert.ok(fs.statSync(data(WALLS_FILE)).size < 150_000);   // (what the game loads; w19: 3600 walls, 1000 of them measured point by point)
+  assert.ok(fs.statSync(data(WALLS_FILE)).size < 160_000);   // (what the game loads; w19: 3600 walls, 1000 of them measured point by point; w20: with the edges as measured, 8 kB)
   const hf = await Heightfield.load();
   for (const w of walls) for (const p of w.pts) {
     assert.ok(p.yt > p.yb + 0.5 && p.yt - p.yb < 26.6, `wall height ${p.yt - p.yb}`);
@@ -438,8 +440,8 @@ test('walls: one that drops more than a metre beside a path or a square keeps pe
   const raw = JSON.parse(zlib.gunzipSync(fs.readFileSync(data('walls/walls.json.gz')))).walls;
   const metres = raw.filter((w) => w.r).reduce((m, w) => { if (Array.isArray(w.r)) return w.r.reduce((q, [a, b]) => q + b - a, m); for (let k = 4; k < w.p.length; k += 4) m += Math.hypot(w.p[k] - w.p[k - 4], w.p[k + 1] - w.p[k - 3]); return m; }, 0);
   assert.ok(metres > 800, `${metres.toFixed(0)} m of railing on walls`);
-  const near = raw.filter((w) => (w.r || w.k === 'drop') && w.p.some((v, k) => k % 4 === 0 && Math.hypot(v + 551, w.p[k + 1] + 984) < 6));
-  assert.ok(near.length, 'Rue des Terreaux: a wall 2 m high without a railing');
+  const near = raw.filter((w) => (w.r || w.k === 'drop' || parapet(w)) && w.p.some((v, k) => k % 4 === 0 && Math.hypot(v + 551, w.p[k + 1] + 984) < 6));
+  assert.ok(near.length, 'Rue des Terreaux: a wall 2 m high without a railing or a parapet');
 });
 
 test('walls: the cut in the ground stops where a way leads past the end of a wall (w19)', () => {
@@ -562,7 +564,7 @@ test('walls: on both sides of the stairs up from the Place de l\'Europe the wall
   for (const [id, L] of [['europe-terrasse', [[-289.98, -794.58, 479.73, 487.39], [-285.24, -790.04, 479.74, 487], [-281.41, -786.07, 479.77, 486.5], [-277.24, -781.75, 479.8, 486.07], [-273.6, -777.67, 479.83, 485.67], [-269.48, -773.14, 479.86, 485.1]]],
     ['europe-sentier', [[-263.7, -766.65, 479.94, 484.7], [-258.15, -760, 480.06, 484.12], [-254.4, -755.1, 480.16, 483.68], [-250.2, -749.35, 480.24, 483.19], [-246.1, -744.1, 480.4, 482.69]]]]) {
     const W = walls.filter((w) => w.id === id), S = W.flatMap((w) => w.pts.slice(1).map((q, k) => [w.pts[k], q])); assert.ok(W.length, id);
-    if (id === 'europe-sentier') assert.ok(W.every((w) => w.rail), 'a railing along the lane');
+    if (id === 'europe-sentier') assert.ok(json.walls.filter((w) => w.id === id).every((w) => w.r || parapet(w)), 'a railing or a parapet along the lane');
     for (let k = 0; k + 1 < L.length; k++) {
       const [a, b] = [L[k], L[k + 1]], l = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / l, uz = (b[1] - a[1]) / l;
       for (let s = 0.4; s < l; s += 0.8) {
@@ -781,4 +783,36 @@ test('the drive west of the Chemin de Pierraz-Portay runs smooth between its two
   // no other wall within 4 m behind the north one: that was the misplaced one
   const near = walls.filter((w) => w.id === 'cliff' && w.pts.some((p) => p.x > 743 && p.x < 757 && p.z > 460 && p.z < 471));
   assert.equal(near.length, 0);
+});
+
+test('walls: a parapet of stone stands only where the laser shows one, as high as it is; elsewhere a railing (w20: 3 km of them were steel in reality, Avenue Benjamin-Constant)', async () => {
+  const { railPieces } = await import('../src/world/walls/format.js');
+  const len = (P) => P.reduce((s, p, k) => (k ? s + Math.hypot(p.x - P[k - 1].x, p.z - P[k - 1].z) : 0), 0);
+  let n = 0;
+  for (const w of walls.filter((q) => q.tops)) {
+    const L = len(w.pts), parts = asMeasured([w]); n += w.tops.length;
+    // (a top that slopes, four numbers, was given by hand: a garden wall may rise higher over the lane behind it than any parapet)
+    w.tops.forEach(([a, b, dy, to], k) => assert.ok(a >= 0 && b <= L + 0.1 && b > a && (!k || a >= w.tops[k - 1][1] - 0.01) && (to === undefined ? Math.abs(dy) < 1.6 : Math.max(dy, to) < 3 && Math.min(dy, to) > 0), `${w.id}: ${w.tops[k]} of ${L.toFixed(1)} m`));
+    assert.ok(Math.abs(parts.reduce((s, q) => s + len(q.pts), 0) - L) < 0.2, `${w.id}: its pieces are not the whole wall`);
+    for (const q of parts) for (const p of q.pts) assert.ok(p.yt > p.yb && Math.abs(Math.hypot(p.nx, p.nz) - 1) < 1e-3, `${w.id} at ${p.x}, ${p.z}`);
+  }
+  assert.ok(n > 1000, `${n} stretches`);
+  // over the ground behind (yt of the wall as the ground has it, less its parapet or coping): [name, height of the stone, railing on it]
+  for (const [id, high, railed] of [['benjamin-constant-rampe-o', 0.1, true], ['benjamin-constant-avenue', 0.1, true], ['p10-rue', 0.1, true], ['cathedrale-sud', 1, false], ['boston-echallens', 1.05, false], ['echallens', 1.2, false]]) {
+    const w = walls.find((q) => q.id === id), L = len(w.pts), base = w.kind === 'drop' ? 1 : 0.15, mid = asMeasured([w]).map((q) => [len(q.pts), base + ((w.tops ?? []).find(([a]) => Math.abs(a - (q.from ?? 0)) < 0.06)?.[2] ?? 0)]).sort((a, b) => b[0] - a[0])[0];
+    assert.ok(Math.abs(mid[1] - high) < 0.16, `${id}: ${mid[1].toFixed(2)} m of stone, not ${high}`);
+    assert.equal(railPieces(w).reduce((s, q) => s + Math.hypot(q[2] - q[0], q[3] - q[1]), 0) > 0.8 * L, railed, `${id}: railing`);
+  }
+});
+
+test('a garden wall keeps a level top while the lane behind it falls (w20, Avenue du Mont-d\'Or)', () => {
+  const p = [0, 0, 420, 424, 6, 0, 420, 423, 10, 0, 420, 422];
+  const [w, ...rest] = asMeasured(parseWalls({ walls: [{ k: 'osm', s: 1, id: 'x', p, t: [[0, 6, 1, 2], [6, 10, 2, 3]] }] })).filter((q) => q.from < 6);
+  assert.equal(rest.length, 0);
+  for (const q of asMeasured(parseWalls({ walls: [{ k: 'osm', s: 1, id: 'x', p, t: [[0, 6, 1, 2], [6, 10, 2, 3]] }] })).flatMap((o) => o.pts)) assert.ok(Math.abs(q.yt - 425) < 1e-6, `${q.yt} at ${q.x}`);
+  assert.equal(w.lip, 0);
+  // the wall itself: the ground on top is that of the lane, its stone 1 to 2.6 m higher
+  const mur = parseWalls(json).find((q) => q.id === 'mont-dor-ecke'), tops = asMeasured([mur]).flatMap((q) => q.pts);
+  assert.ok(mur.pts.every((q) => q.yt < 425.3) && mur.pts.at(-1).yt < 423.6, mur.pts.map((q) => q.yt).join(' '));
+  assert.ok(tops.every((q) => q.yt > 425.2 && q.yt < 426), tops.map((q) => q.yt.toFixed(2)).join(' '));
 });

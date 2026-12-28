@@ -15,7 +15,8 @@ FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'buildings
 CLEAR = 0.75        # m from the wall to the line: the bike is 0.45 m to either side
 DEEP = 2.7          # m a line may be moved out of a house; what lies deeper goes through it
 NODE = 9_300_000_000_000
-KEEP = {1376744348,   # inside the station Ouchy-Olympique, up to its door
+KEEP = {130073027,     # the covered walk of the arcade house on the Place de la Riponne: it runs behind the arches (src/world/hero-palud/arcade.js); moved out, it went through a pier and round the corner
+        1376744348,   # inside the station Ouchy-Olympique, up to its door
         363725084,    # Terrasse Jean-Monnet: a deck with a railing, the front below is not its edge
         1493604426}   # 0.75 m between the railing of the Escaliers du Marché and the corner of a house: by hand (build_roads.RESHAPE)
 

@@ -5,7 +5,7 @@
 // aWall = (m above the ground at the foot, m below the top, the wall's seed); y < 0: a coping (x = 1), a cap or a tunnel (x = 0).
 import { ShaderChunk } from 'three';
 
-export const WALL_KEY = 'walls-weather-5';
+export const WALL_KEY = 'walls-weather-6';
 /** What a wall is made of, `m` in walls.json.gz (pipeline/walls/stone.py): cut blocks, concrete, squared rubble in courses. */
 export const BLOCKS = 0, CONCRETE = 1, RUBBLE = 2;
 
@@ -41,6 +41,7 @@ float wTuft(vec2 p, float pw) {
   float c = mix(0.5, wN(mat2(0.6, -0.8, 0.8, 0.6) * p * 7.7 + b * 1.3), 1.0 - smoothstep(0.05, 0.16, pw));
   return smoothstep(0.14, 0.86, a * 0.40 + b * 0.34 + c * 0.26);
 }
+float gSeed = 0.0, gCode = 0.0; bool gPlaster = false; // of vWall.z: the wall's own number, how green it is, under plaster (index.js seed)
 float gWallIvy = 0.0, gWallBump = 0.0, gWallDamp = 0.0;
 vec2 gWallUv, gWallDx, gWallDy;
 `;
@@ -48,10 +49,12 @@ vec2 gWallUv, gWallDx, gWallDy;
 // The stones of a repeat end at its upper and lower edge: every repeat is pushed sideways by a length of its own, so that no stone comes back
 // right above itself (w20). A coping is a row of plain slabs: the map's mean colour, far down its mip levels.
 const MAP = /* glsl */ `
+gCode = floor((vWall.z + 2.0) / 1000.0); gSeed = vWall.z - 1000.0 * gCode; gPlaster = uKind == 1 && gSeed > 98.0;
 gWallUv = vMapUv; gWallDx = dFdx(vMapUv); gWallDy = dFdy(vMapUv);
 bool wallSlab = uKind != 1 && vWall.y < -0.5 && vWall.x > 0.5;
 if (uKind != 1) gWallUv.x += wH(vec2(floor(vMapUv.y), floor(vWall.z + 0.5) + 17.0));
 if (wallSlab) { gWallDx = vec2(1.0, 0.0); gWallDy = vec2(0.0, 1.0); }
+if (gPlaster) { gWallDx = vec2(0.2, 0.0); gWallDy = vec2(0.0, 0.2); } // no shutter boards under plaster (w19)
 diffuseColor *= textureGrad(map, gWallUv, gWallDx, gWallDy);
 `;
 const sampled = (chunk, map, uv) => {
@@ -67,7 +70,7 @@ if (wallSlab) { // slabs of 1.25 m, a joint between them, grey with dirt and lic
   diffuseColor.rgb *= (0.98 + 0.26 * one) * (0.78 + 0.32 * wN(sp * vec2(2.3, 5.0)) + 0.22 * wN(sp * 17.0) * (1.0 - smoothstep(0.03, 0.09, pw)));
   diffuseColor.rgb *= 1.0 - 0.5 * (1.0 - smoothstep(0.003, 0.008 + pw, jx)) * (1.0 - smoothstep(0.02, 0.12, pw));
 } else if (vWall.y > -0.5) {
-  vec2 wp = vec2(vMapUv.x * uTile + vWall.z, vWall.x);
+  vec2 wp = vec2(vMapUv.x * uTile + gSeed, vWall.x);
   float up = vWall.x, dn = vWall.y, pw = length(fwidth(wp)) * 0.7;
   float n1 = wN(wp * vec2(0.21, 0.27)), n2 = wN(wp * vec2(1.9, 0.16) + 7.0), n3 = wN(wp * vec2(7.0, 0.45) + 3.0), n4 = wN(wp * 2.7);
   vec3 c = diffuseColor.rgb;
@@ -76,7 +79,8 @@ if (wallSlab) { // slabs of 1.25 m, a joint between them, grey with dirt and lic
   float run = smoothstep(0.42, 0.80, n2 * 0.62 + n3 * 0.38);
   float damp = run * (0.30 + 0.70 * exp(-dn * 0.4)) * 0.62;
   damp = max(damp, 0.55 * (1.0 - smoothstep(0.0, 0.9 + n1 * 0.9, up)) * (0.55 + 0.45 * n4));
-  if (uKind == 1) { // pours of 5.2 m, a joint between them; a drain hole with its stain in every half of one
+  if (gPlaster) c *= 0.93 + 0.14 * wN(wp * 31.0) * (1.0 - smoothstep(0.015, 0.05, pw)) + 0.07 * smoothstep(0.015, 0.05, pw); // the grain of roughcast
+  else if (uKind == 1) { // pours of 5.2 m, a joint between them; a drain hole with its stain in every half of one
     float jx = abs(fract(wp.x / 5.2) - 0.5) * 5.2, near = 1.0 - smoothstep(0.02, 0.09, pw);
     float line = 1.0 - smoothstep(0.012, 0.022 + pw, jx);
     float lift = 1.0 - smoothstep(0.008, 0.016 + pw, abs(fract(dn / 2.6 + 0.02) - 0.02) * 2.6);
@@ -99,13 +103,13 @@ if (wallSlab) { // slabs of 1.25 m, a joint between them, grey with dirt and lic
   float moss = smoothstep(0.52, 0.80, n4 * 0.5 + n1 * 0.35 + damp * 0.75) * (0.35 + 0.65 * (1.0 - smoothstep(0.0, 1.6, min(up, dn))));
   c = mix(c, vec3(0.085, 0.105, 0.045) * (0.7 + 0.6 * n4), moss * 0.55);
   // ivy: whole stretches of some walls, hanging over the top or grown up from the foot, with a ragged edge
-  float grow = wN(vec2(wp.x * 0.075, vWall.z)), hang = wN(vec2(wp.x * 0.42, 11.0 + vWall.z)), H = up + dn;
-  float reach = vWall.z < -500.0 ? 0.0 : vWall.z > 500.0 ? 1.1 : max(0.0, grow - 0.60) * 5.0 * (0.45 + hang);     // share of the wall's height (index.js IVY)
-  float edge = wN(vec2(vWall.z, 5.0)) > 0.4 ? 1.0 - dn / max(H, 0.5) : 1.0 - up / max(H, 0.5);
+  float grow = wN(vec2(wp.x * 0.075, gSeed)), hang = wN(vec2(wp.x * 0.42, 11.0 + gSeed)), H = up + dn;
+  float reach = gCode < -0.5 ? 0.0 : gCode > 1.5 ? (gCode - 2.0) * 0.1 * (0.55 + 0.9 * hang) : gCode > 0.5 ? 1.1 : max(0.0, grow - 0.60) * 5.0 * (0.45 + hang);     // share of the wall's height (index.js IVY)
+  float edge = gCode > 1.5 || wN(vec2(gSeed, 5.0)) > 0.4 ? 1.0 - dn / max(H, 0.5) : 1.0 - up / max(H, 0.5);
   float cover = edge - (1.0 - reach) + (n4 - 0.5) * 0.34 + (n3 - 0.5) * 0.10 + (wN(wp * 9.0) - 0.5) * 0.07;
   float ivy = reach > 0.0 ? smoothstep(0.0, 0.03 + pw * 0.2, cover) : 0.0, tuftIn = 0.0;
   // small plants in the joints of old stone (toadflax, ferns), hanging a little: on some stretches up to one in 1.5 x 1.3 m (w20)
-  if (uKind != 1 && vWall.z > -500.0 && ivy < 1.0) {
+  if (uKind != 1 && gCode > -0.5 && ivy < 1.0) {
     vec2 tc = floor(wp / vec2(1.5, 1.3)), tp = wp - (tc + 0.5) * vec2(1.5, 1.3);
     if (wH(tc + vec2(3.0, 71.0)) < 0.5 * smoothstep(0.42, 0.72, wN(wp * vec2(0.055, 0.10) + 31.0)) + 0.03) {
       float w = mix(0.05, 0.17, pow(wH(tc + vec2(13.0, 7.0)), 1.6));

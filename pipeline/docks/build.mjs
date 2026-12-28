@@ -50,7 +50,7 @@ const SQUARES = [
   { id: 'montbenon', name: 'Montbenon', x: -614, z: -669, src: 'square:Esplanade de Montbenon' },
   { id: 'musee-olympique', name: 'Musée Olympique', x: -26, z: 767, src: 'square:Espace Jacques Rogge' },
   { id: 'navigation', name: 'Navigation', x: -392, z: 806, src: 'square:Place de la Navigation' },
-  { id: 'tunnel', name: 'Tunnel', x: 65, z: -1266, src: 'square:Place du Tunnel' },
+  { id: 'tunnel', name: 'Tunnel', x: 63, z: -1283, within: 8, src: 'square:Place du Tunnel' },   // (beside the pavilion: planters and wood chips since 2024 where it stood)
   { id: 'pepinet', name: 'Pépinet', x: -111, z: -761, src: 'square:Place Pépinet' },
   { id: 'esplanade-flon', name: 'Les Halles', x: -506, z: -809, src: 'square:Esplanade du Flon' },
   { id: 'mon-repos', name: 'Mon-Repos', x: 600, z: -600, src: 'park:Parc de Mon-Repos' },
@@ -452,7 +452,7 @@ for (const s of seeds) {
   // --spawns-only: keep each dock where it is (if its footprint is still valid), re-pick only the spawn
   let p = null;
   const prev = PREV_DOCK[s.id];
-  if (SPAWNS_ONLY && prev) {
+  if (SPAWNS_ONLY && prev && !(Math.hypot(prev.x - s.x, prev.z - s.z) > s.within)) {      // within: a square that was laid out anew, the dock has to leave its old place
     const dock = { x: prev.x, z: prev.z, heading: prev.heading, capacity };
     const fp = checkFootprint(dock);
     const spawn = fp && findSpawn(dock, s.id === SPAWN_ID);

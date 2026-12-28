@@ -16,6 +16,7 @@
 // Trees are crowns (crown base .. top, radius), not discs from the ground: the camera may pass UNDER a
 // crown but never through one. The final approach (azimuth + elevation) is searched so that neither
 // the camera path nor its line of sight to the rider crosses foliage, and it keeps off walls.
+import { crownBase } from '../world/trees/format.js';
 
 export const MIN_CLEARANCE = 40;   // m above terrain, buildings and tree tops until the descent
 const PLAN_CLEARANCE = 48;         // what the planner aims for (margin for the spline between samples)
@@ -26,10 +27,8 @@ const CRUISE = 150;                // m/s outbound (lake → Flon)
 const SWOOP = 165;                 // m/s from the cathedral down to a far landing
 const ORBIT_SPEED = 0.6;           // rad/s around the spire
 const SETTLE = 3.4;                // s from the approach point A onto the chase pose
+const TURN = 1.05;                 // rad/s: how fast the camera may swing round on the way down
 const WALL_GAP = 2.0;              // m: horizontal distance the descending camera keeps from walls
-
-// crown bottom as a fraction of tree height, per species (src/world/trees/geometry.js SPECIES[].base)
-export const CROWN_BASE = [0.3, 0.2, 0.22, 0.24, 0.3, 0.08, 0.1, 0.52, 0.18];
 
 const CORE = { xMin: -1240, xMax: 1240, zMin: -1490, zMax: 1490 }; // the bike can't leave this
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -51,8 +50,7 @@ export function crownsFromColliders(collision) {
 export function crownsFromTrees(trees, heightfield) {
   return trees.map((t) => {
     const y = heightfield ? heightfield.getHeight(t.x, t.z) : t.y || 0;
-    const f = CROWN_BASE[t.type] ?? 0.25;
-    return { x: t.x, z: t.z, base: y + t.height * f, top: y + t.height, r: t.radius };
+    return { x: t.x, z: t.z, base: y + crownBase(t), top: y + t.height, r: t.radius };
   });
 }
 
@@ -280,17 +278,19 @@ export function buildFlyoverPath({ heightfield, collision, crowns, places = {}, 
     }
   }
   // last resorts before the vertical drop: a low, level approach that slips in under the crowns
-  for (const off of [0, 30, -30, 60, -60, 90, -90, 135, -135, 180]) {
-    for (const [d, h] of [[40, 5], [25, 3], [40, 0.2], [25, 0.2]]) {
+  // (w23: every 15 degrees and from nearer too: crowns hang as low as the laser saw them now, and the gaps between them are smaller)
+  for (let k = 0; k < 24; k++) {
+    const off = (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 15;
+    for (const [d, h] of [[40, 5], [25, 3], [40, 0.2], [25, 0.2], [18, 1.5], [18, 0.2]]) {
       const az = backAz + (off * Math.PI) / 180;
       const A = [F.px + Math.cos(az) * d, F.py + h, F.pz + Math.sin(az) * d];
-      cands.push({ A, dir: [Math.cos(az), Math.sin(az)], cost: 500 + Math.abs(off) + h, low: true });
+      for (const run of [30, 18, 45]) cands.push({ A, dir: [Math.cos(az), Math.sin(az)], cost: 500 + Math.abs(off) + h + Math.abs(run - 30), low: true, run });
     }
   }
   cands.sort((p, q) => p.cost - q.cost);
   cands.push({ A: [F.px, F.py + 130, F.pz], dir: [-fwd[0], -fwd[1]], cost: 1e9, last: true });
 
-  let plan = null, tries = 0, fallback = null;
+  let plan = null, tries = 0, fallback = null, calm = null;     // calm: the clean approach that turns the least, if all turn faster than TURN
   const planLog = [];
   for (const c of cands) {
     if (!c.last) {
@@ -301,12 +301,15 @@ export function buildFlyoverPath({ heightfield, collision, crowns, places = {}, 
     const p = assemble(c);
     tries++;
     if (!fallback) fallback = p;
-    if (p.verify() || c.last) { plan = p; break; }
-    if (tries >= 24) break;
+    const turn = c.last ? 0 : p.verify();          // false: into a wall or a crown
+    if (c.last && calm) break;
+    if (c.last || (turn !== false && turn < TURN)) { plan = p; break; }
+    if (turn !== false && !(calm?.turn <= turn)) calm = { turn, p };
+    if (tries >= 160) break;
   }
-  plan = plan || fallback;
+  plan = plan || calm?.p || fallback;
 
-  function assemble({ A, dir: aDir, low = false }) {
+  function assemble({ A, dir: aDir, low = false, run = 30 }) {     // run: how far before A the camera comes down
     // keyframes get times from distances and speeds (then the whole timeline is fitted into MAX_DURATION)
     const keys = [];
     let t = 0;
@@ -390,16 +393,16 @@ export function buildFlyoverPath({ heightfield, collision, crowns, places = {}, 
         first = false;
       }
       descentKey = keys.length - 1;
-      key(Pp, [lx + fwd[0] * 40, by + 4, lz + fwd[1] * 40], SWOOP, 2.0);
+      key(Pp, [lx + fwd[0] * 40, by + 4, lz + fwd[1] * 40], SWOOP, low ? 4.0 : 2.0);   // (low: time to turn from the lake to the rider)
     }
     const descentStart = keys[descentKey].t;
 
     // 7. swoop down to A (looking past the rider along the heading) and settle on the chase pose
     if (low) {
       // level run-in under the crowns: come down outside them, then slide in at rider height
-      const B = [A[0] + aDir[0] * 30, 0, A[2] + aDir[1] * 30];
+      const B = [A[0] + aDir[0] * run, 0, A[2] + aDir[1] * run];
       B[1] = Math.max(A[1] + 4, solidNear(B[0], B[2], WALL_GAP) + 2);
-      key(B, [lx, by + 1, lz], 40, 1.8);
+      key(B, [lx, by + 1, lz], 40, 2.4);
     }
     key(A, [lx + fwd[0] * 30, by + 3, lz + fwd[1] * 30], low ? 25 : 50, 2.6);
     const tLastFree = t;
@@ -449,8 +452,12 @@ export function buildFlyoverPath({ heightfield, collision, crowns, places = {}, 
       const t0 = unwarp(tDescent, D), q = {};
       const tSight = riderCovered ? tA : D - 8;
       const fail = (why, tt, p) => { planLog.push(`${low ? 'low' : 'high'} A=${A.map((v) => v.toFixed(0))} ${why} t=${tt.toFixed(2)} p=${p.map((v) => v.toFixed(1))}`); return false; };
+      let was = null, turn = 0;
       for (let tt = t0; tt <= D; tt += 0.05) {
         pose(tt, q);
+        const l = [q.lx - q.px, q.ly - q.py, q.lz - q.pz], n = Math.hypot(...l) || 1, is = l.map((v) => v / n);
+        if (was) turn = Math.max(turn, Math.acos(Math.min(1, is[0] * was[0] + is[1] * was[1] + is[2] * was[2])) / 0.05);
+        was = is;
         const p = [q.px, q.py, q.pz];
         const rem = dist3(p, Fp);
         if (rem < 0.05) break;
@@ -459,7 +466,7 @@ export function buildFlyoverPath({ heightfield, collision, crowns, places = {}, 
         if (crownAt(p[0], p[1], p[2], low ? 0 : clamp((rem - 3) * 0.5, 0, 2.5))) return fail('crown', tt, p);
         if (tt > tSight && rem > 4 && !sightClear(p, rider)) return fail('sight', tt, p);
       }
-      return true;
+      return turn;                                 // rad/s: how fast the camera swings round
     };
     return { keys, tags, tDescent, D, pose, verify, A, tA };
   }

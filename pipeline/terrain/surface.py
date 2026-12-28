@@ -47,6 +47,8 @@ REBUILT = [
     # shafts of the 2021 survey, level ground in 2025: beside the tower south of the station, and the yard north of the Place de l'Europe
     dict(name='shaft-246', poly=[(-249.5, 239.5), (-242, 239.5), (-242, 250.5), (-249.5, 250.5)], line=[(-246, 239.5, 418.2), (-246, 250.5, 418.15)]),
     dict(name='europe-yard', poly=[(-286.5, -763.5), (-275, -763.5), (-275, -745), (-286.5, -745)], line=[(-280, -763.5, 479.9), (-280, -745, 479.8)]),
+    # Place de l'Europe: the sunken stair under its glass roof and the bank beside it, filled in for the terminus of the tram (w20)
+    dict(name='europe-stair', poly=[(-296.5, -766.0), (-285.0, -766.0), (-285.0, -750.3), (-296.5, -750.3)], line=[(-297, -758.0, 479.56), (-285, -758.0, 479.85)]),
     # Rue du Maupas: the roof of the garages beside the pavement was taken for the ground; their floor is level with the yard (w19, report 38)
     dict(name='maupas-garages', poly=[(-555.5, -1115.2), (-558.0, -1119.7), (-563.7, -1127.9), (-565.6, -1129.5), (-568.5, -1130.4), (-571.4, -1129.9),
                                       (-572.7, -1129.1), (-574.0, -1127.6), (-576.8, -1123.0), (-573.0, -1121.0)],

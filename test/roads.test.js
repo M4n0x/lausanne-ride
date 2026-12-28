@@ -215,7 +215,9 @@ test('render geometry fits the budget', async () => {   // (its time: street-wor
   // kerbs, steps and markings, a third of it, are the detail tier: drawn up to 350 m. w19: so are the railings of the stairs,
   // a mesh of their own that is not drawn from afar (index.js, RAIL_DIST): they no longer count as drawn always, but have a limit too)
   const { curb, steps, markings: paint, rails, total } = stats.triangles;
-  assert.ok(total <= 1_100_000 && total - curb - steps - paint - rails <= 620_000 && rails <= 75_000, `triangles ${JSON.stringify(stats.triangles)}`);
+  // (w20: 1,100,000 until then; 1,098,000 with every kerb and pavement in the place the laser and the photo show, plus the Place du Tunnel, the setts with
+  // their pavements and the drives of the car parks; 1,110,000 until 29 refuges with their kerbs and the paths beside the hedges came, 4,100 triangles)
+  assert.ok(total <= 1_115_000 && total - curb - steps - paint - rails <= 620_000 && rails <= 75_000, `triangles ${JSON.stringify(stats.triangles)}`);
   assert.ok(stats.ribbons > 3000 && stats.structures > 10, JSON.stringify(stats));
   // (w19) every surveyed flight of stairs.json is drawn, and with the ways that still get plain steps no stairs of the town are lost: 449 + 100
   const { flights } = await assets.loadJSON('stairs/stairs.json');
@@ -576,4 +578,25 @@ test('where a street of stone runs through, the asphalt of a street that only en
   const real = stoneThrough(roads, hints);
   for (const id of [25422188, 25874688, 229151145]) assert.ok(Math.max(...(real.cut.get(id) ?? [0])) > 2.4, `${id}`);
   assert.ok(real.nodes.size < 15, `${real.nodes.size}`);
+});
+
+test('a line on the road is painted once where two streets merge (w20: 377 m of cycle lanes and edge lines lay twice, a hand apart)', async () => {
+  const { lines } = await assets.loadJSON('roads/markings.json.gz');
+  const long = lines.filter((l) => l[0] < 2 && l[1] > 0.14 && l[1] < 0.25 && l[4]), grid = new Map(), at = (x, z) => `${Math.floor(x)},${Math.floor(z)}`;
+  const steps = long.flatMap((l) => {
+    const out = [];
+    for (let k = 7; k < l.length; k += 2) {
+      const dx = l[k] - l[k - 2], dz = l[k + 1] - l[k - 1], L = Math.hypot(dx, dz);
+      for (let s = 0.25; s < L; s += 0.5) out.push({ l, x: l[k - 2] + dx / L * s, z: l[k - 1] + dz / L * s, u: dx / L, w: dz / L });
+    }
+    return out;
+  });
+  assert.ok(steps.length > 60000, `${steps.length} half metres of line`);
+  for (const p of steps) { const k = at(p.x, p.z); (grid.get(k) ?? grid.set(k, []).get(k)).push(p); }
+  const twice = steps.filter((p) => {
+    for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const q of grid.get(at(p.x + i, p.z + j)) ?? [])
+      if (q.l !== p.l && q.l[0] === p.l[0] && q.l[4] !== p.l[4] && Math.hypot(q.x - p.x, q.z - p.z) < 0.5 && Math.abs(q.u * p.u + q.w * p.w) > 0.94) return true;
+    return false;
+  });
+  assert.ok(twice.length / 4 < 40, `${Math.round(twice.length / 4)} m of line painted twice, e.g. at ${twice.slice(0, 1).map((p) => [p.x, p.z].map(Math.round))}`);
 });

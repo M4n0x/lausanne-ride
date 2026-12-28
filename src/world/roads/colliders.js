@@ -17,6 +17,8 @@ import { bridgeLayout } from './bridges.js';
 import { roomFloors } from './grandpont.js';
 import { archedColliders } from './arched.js';
 import { vaultColliders } from './vault.js';
+import { OWN } from '../europe/bridge-plan.js';
+import { domeOf } from '../../physics/domes.js';
 
 const WAY_DECK_MIN = 3.5;   // m, collider width floor of the railing-less way decks (see registerColliders)
 
@@ -44,6 +46,8 @@ function addJoints(world, P, id) {
 }
 
 export async function registerColliders(world, { assets, heightfield }) {
+  // the low domes of the small roundabouts: ground that one rides over
+  for (const q of (await assets.loadJSON('roads/render.json').catch(() => null))?.domes || []) world.addDome(domeOf(q));
   let data;
   try {
     data = await assets.loadJSON('roads/bridges.json');
@@ -133,7 +137,7 @@ export async function registerColliders(world, { assets, heightfield }) {
       world.addCircle(o.x, o.z, o.r, { yMin: o.y0, yMax: o.y1, kind: 'wall', id: `${s.id}/obelisk` });
       piers++;
     }
-    for (const p of lay ? lay.piers.filter((q) => q.y1 - q.y0 > 1.6) : s.piers || []) {
+    for (const p of lay ? lay.piers.filter((q) => q.y1 - q.y0 > 1.6) : OWN(s.id) ? [] : s.piers || []) {     // (the tubes of the Passerelle Lucy-Dutoit: src/world/europe)
       const nx = -p.tz, nz = p.tx, h = p.t / 2;
       const opts = { yMin: p.y0, yMax: p.y1, kind: 'wall', id: `${s.id}/pier` };
       const across = p.u1 - p.u0;

@@ -6,7 +6,7 @@
 //   g.areas[i]  pedestrian squares / area polygons { idx, id, name, kind, ring, cx, cz, junctions }
 //   dijkstra(g, src, isTarget) -> { target, edges } | null      (multi-target, stops at the first)
 //   routeFromEdges(g, src, edges) -> route points [{ x, z, y, way, seg, dir, area }]
-//   wayRoute(g, wayIdx, dir), offroad(a, b), densify(points, step), nearestNode, nearestWay
+//   wayRoute(g, wayIdx, dir), offroad(a, b), densify(points, step), aside(points, world), nearestNode, nearestWay
 //
 // Every way a cyclist could use is in: streets, service roads, footways, paths, cycleways, pedestrian
 // ways, steps, the short through-tunnels (w13), the subways that are built (w19). Not ridden: other tunnels / indoor ways, elevators, corridors,
@@ -14,6 +14,7 @@
 // the ways that touch them; dead ends within LINK_DIST of another way get an off-road "link" edge.
 import { CLOSED_WAYS } from '../world/props/parks.js';
 import { around } from '../world/roads/grandpont.js';
+import { beforeBeds } from '../world/europe/square-plan.js';
 
 export const SKIP_KINDS = new Set(['elevator', 'corridor', 'bus_stop', 'platform']);
 export const LINK_DIST = 12;
@@ -140,7 +141,7 @@ export function buildGraph(roads, opts = {}) {
   };
   const areaWays = [];
   for (const mapped of roads.ways || []) {
-    const way = around(mapped);
+    const way = beforeBeds(around(mapped));
     const w = (way.tunnel && inSubway(way)) || way;
     if (exclude && exclude.has(Number(w.id))) { skipped.excluded++; excludedIds.push(w.id); continue; }
     if (SKIP_KINDS.has(w.kind)) { skipped.kind++; continue; }
@@ -493,6 +494,57 @@ export function densify(points, step = 2) {
     out[i].s = s;
   }
   return out;
+}
+
+const parkedAt = new WeakMap();
+/** The outlines of the parked cars and motorbikes of a world by 8 m cells */
+function parkedCells(world) {
+  let c = parkedAt.get(world);
+  if (c && c.n === world.polys.length) return c.cells;
+  // (w20u) and the posts on the refuges: small squares, passed on the right with room for the refuge itself
+  const cells = new Map();
+  for (const p of world.polys) if (p.id === 'car' || p.id === 'moto') {
+    for (let i = Math.floor(p.minX / 8); i <= Math.floor(p.maxX / 8); i++) for (let j = Math.floor(p.minZ / 8); j <= Math.floor(p.maxZ / 8); j++) { const k = `${i},${j}`; (cells.get(k) ?? cells.set(k, []).get(k)).push(p); }
+  }
+  for (const [x, z] of world.refugeposts ?? []) { const p = { ring: [x - 0.1, z - 0.1, x + 0.1, z - 0.1, x + 0.1, z + 0.1, x - 0.1, z + 0.1], post: true }, k = `${Math.floor(x / 8)},${Math.floor(z / 8)}`; (cells.get(k) ?? cells.set(k, []).get(k)).push(p); }
+  parkedAt.set(world, c = { n: world.polys.length, cells });
+  return cells;
+}
+
+/**
+ * A dense route led past the cars parked beside it: the map's line runs down the middle of a street, between two kerbs, and where cars stand on one side only a rider keeps to the middle
+ * of what is left. Each point gives way (also to a post on a refuge, w20u) as little as leaves `room` m to a car on either side (half the gap where two stand nearer), at most `far`, and the points before and after it follow.
+ */
+export function aside(points, world, room = 0.95, far = 2.2) {
+  const cells = parkedCells(world), n = points.length;
+  if (!cells.size || n < 3) return points;
+  const lo = new Float64Array(n).fill(-Infinity), hi = new Float64Array(n).fill(Infinity), N = new Array(n);
+  let any = false;
+  for (let i = 0; i < n; i++) {
+    const p = points[i], a = points[Math.max(0, i - 1)], b = points[Math.min(n - 1, i + 1)], l = Math.hypot(b.x - a.x, b.z - a.z);
+    if (l < 1e-3) { N[i] = N[i - 1] ?? [0, 0]; continue; }           // (where it turns back)
+    const dx = (b.x - a.x) / l, dz = (b.z - a.z) / l, seen = new Set();
+    N[i] = [-dz, dx];
+    for (let u = Math.floor((p.x - 4) / 8); u <= Math.floor((p.x + 4) / 8); u++) for (let v = Math.floor((p.z - 4) / 8); v <= Math.floor((p.z + 4) / 8); v++) for (const c of cells.get(`${u},${v}`) ?? []) {
+      if (seen.has(c)) continue; seen.add(c);
+      // the part of it within 1.4 m before or behind the point: from where to where it stands beside the line
+      let from = Infinity, to = -Infinity;
+      for (let k = 0, m = c.ring.length - 2; k < c.ring.length; m = k, k += 2) {
+        const s0 = (c.ring[m] - p.x) * dx + (c.ring[m + 1] - p.z) * dz, s1 = (c.ring[k] - p.x) * dx + (c.ring[k + 1] - p.z) * dz, t0 = (c.ring[m + 1] - p.z) * dx - (c.ring[m] - p.x) * dz, t1 = (c.ring[k + 1] - p.z) * dx - (c.ring[k] - p.x) * dz;
+        for (const s of [s0, -1.4, 1.4]) { if (s < Math.min(s0, s1) - 1e-9 || s > Math.max(s0, s1) + 1e-9 || Math.abs(s) > 1.4 + 1e-9) continue; const f = Math.abs(s1 - s0) < 1e-9 ? 0 : (s - s0) / (s1 - s0), t = t0 + (t1 - t0) * f; from = Math.min(from, t); to = Math.max(to, t); }
+      }
+      if (to < from) continue;
+      if (c.post && Math.abs(from + to) < 1) lo[i] = Math.max(lo[i], to + 1.4);
+      else if (from + to > 0) hi[i] = Math.min(hi[i], from - room); else lo[i] = Math.max(lo[i], to + room);
+    }
+    if (lo[i] > hi[i]) lo[i] = hi[i] = (lo[i] + hi[i]) / 2;
+    lo[i] = Math.min(lo[i], far); hi[i] = Math.max(hi[i], -far);
+    if (lo[i] > 0 || hi[i] < 0) any = true;
+  }
+  if (!any) return points;
+  let d = Array.from({ length: n }, (_, i) => Math.min(Math.max(0, lo[i]), hi[i]));
+  for (let k = 0; k < 12; k++) d = d.map((v, i) => (i === 0 || i === n - 1 ? v : Math.min(Math.max((d[i - 1] + 2 * v + d[i + 1]) / 4, lo[i]), hi[i])));
+  return points.map((p, i) => (Math.abs(d[i]) < 0.02 ? p : { ...p, x: p.x + N[i][0] * d[i], z: p.z + N[i][1] * d[i] }));
 }
 
 /** Off-road straight segment (way −1). */

@@ -178,7 +178,8 @@ defect in the raw mesh (~11 s). Run it on the mesh before and after any change h
   The build log lists the closed ones as `GRAZE {building, ring}`. The shipped colliders are open there, so every ring
   >= 0.52 m2 needs an `add` entry in `collider_patches.json` (`{op: "add", building, ring, why}`). After changing
   these rules replace the `add` entries with the ones of the new log, then run `node tools/robot.mjs --quick`.
-- **Colours.** `ERA_PALETTE` is mostly off-white, grey and pale beige, with single pink, ochre and salmon houses. One
+- **Colours.** `ERA_PALETTE`: for Belle Époque to today the walls that street photos show, one entry per house (`looks.json` `mixture`, see "Fronts after street photos");
+  for the old town a list by eye, mostly off-white, grey and pale beige, with single pink, ochre and salmon houses. One
   colour per real house (nearest GWR entry). In the old town `facade.js` splits long walls into houses; the first keeps
   the pipeline's colour. `HOUSE_LOOKS` gives single houses their own colour, ground floor band and balconies: one front (`line`) or all walls (`at`, a place in the house).
 - **Shops.** A shop goes to the nearest outside wall (planes inside a block do not count). A facade is a shop only if it faces a way (within 9 m, or within 20 m without a bank above 0.8 m).
@@ -223,9 +224,30 @@ Three measured files, used by `build.py` (walls) and `shopfronts.mjs` (gates, do
   (`gap`), the gate stands at the back. `shopfronts.mjs` puts the gates on the drawn wall (a shop's window goes first), after the mouths
   in `shopfronts.bin.gz`; `src/world/buildings/portals.js` draws them.
 - **`ground_hand.json`**: fronts with a plain ground floor, doors, and shops without a shop window, by hand, each with its reason.
+  `no_gate` (w24): points of `gates.json` where `shopfronts.mjs` sets no gate, because a model draws the doors there.
 
 Both measuring scripts need the classified laser points (`LASER=<folder>`, as `overhangs.py`) and run only when the houses change; about 30 s each.
 Tests: `test/ground-floors.test.js`, `test/gates.test.js`.
+
+## Fronts after street photos (w25, `looks.py`, `looks.json`)
+
+Open street photos (Panoramax, CC BY-SA 4.0, autumn 2024; three fronts on the Avenue Général-Guisan: September 2023) say what no register knows: the colour of a wall, its shutters, how many windows lie side by side. `looks.json` has one
+record per front that a photo shows well. The photos themselves are not part of the project.
+
+- **Record**: `line` (left to right as seen from the street), `wall`, `ground` (ground floor, where it differs), `era` (the look of the shader that comes closest), `bays`, `storeys`,
+  `shutters`, `balcony` [pattern, floors], `stone` (joints), `blind` (no windows), `low` (the colour of the ground floor reaches so many storeys higher), `cut` (one house of a row that
+  is a single wall in the survey: the wall is cut there), `family`, `photo` (date), `address`.
+- **`build.py`** reads them in `house_looks()` after `HOUSE_LOOKS` and `podiums.json`, which win. The other walls of such a house take its colours, storeys and shutters (`same_house`). Flag 2048 together
+  with 4096 in `ext.y` tells the shader: the six bits of the seed are then storey height (3) and shutters (3), and the wall is one house from end to end. No new stream, no new texture.
+- **How the photos were matched**: a street photo has a rough place and direction. Each was fitted to the houses, kerbs and road paint of the model (lens 1.17 x the width of the
+  picture, camera 2.24 m over the road). Correction: median 1.9 m and 1.0 degree. Two photos in a row agree within 0.6 to 1.4 m. What did not fit was left out.
+- **What is measured**: the tint of the wall between the windows, over up to all photos of a front, against the asphalt (one front in different photos: median deviation 1.8 in Lab a, b).
+  **What is read by eye**: the family (cream, beige, pink ...), shutters, bays, balconies. The lightness is the middle of the family, moved by the measurement inside narrow limits:
+  shade and the camera's tone curve do not allow more.
+- **Not there**: the old town, the lake front, Avenue de Cour and Avenue Louis-Ruchonnet have no photo, or none that could be matched. Houses with a model have no record.
+- **`mixture`**: the colours per age, one per house. The photos follow the main streets of the east and north, so quiet quarters are represented by them.
+
+Test: `test/looks.test.js`. After a change: `build.py`, `encode.mjs` and the steps after them, then the signs.
 
 ## Fronts under a terrace (wave 19, `podiums.py`)
 
@@ -323,6 +345,10 @@ LOD2 is from 2020, the laser survey from spring 2025. `laser.py` compares every 
 - `new[]`: building points of at least 25 m2 outside every footprint and canopy, or outlines of the map with building points.
   Not taken: points level with the ground, scaffolds, eaves and canopies along the front of a house, roofs a way runs through.
 - `laser_hand.json` holds the few decisions made by hand, with their reason. A record of `new` with `gone` was none (the terrace corner behind the Palais de Rumine, w19): it keeps its number, with nothing behind it.
+  Built since the flight (w24; outline and floors from the map and the register, heights, roofs and fronts GUESSED, each named in `why`): the classrooms of the Collège de l'Elysée (one
+  floor in 2026; the tender adds one in 2027 and one in 2028: raise the roof plane then) and the Collège Champittet in `new`. The pavilion of the Collège de Béthusy (2901, on the map already)
+  and Chemin des Allières 5bis (477, on the outline of a house pulled down) keep their numbers: `decide`, the roof in `laser_2025.json` by hand. All four are in `roofs_off_laser.json`,
+  so that `laser_roofs.bin.gz` (written by `tools/roofs-off-laser.py --samples`) does not hold a survey of before against them.
 - **No number moves.** A gone building keeps its slot; the wings keep the order of `wings.json`, whatever the ground makes of them (a missing one leaves its slot empty, a new one goes behind `new[]`); new ones are appended after the wings, in the order of `new[]`.
   `build.py` stops if a listed building is no longer at its place. When `laser.py` is run again, the entries of
   `collider_patches.json` with an id from the first new building on must be checked.

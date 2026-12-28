@@ -4,6 +4,7 @@
     node pipeline/trees/drawn.mjs drawn.json && GREENS_RAW=<folder of rasters.py> .venv/bin/python pipeline/trees/audit.py drawn.json [list.json]
 
 Crowns: green points more than 3 m over the ground. Bushes: 0.4 to 3 m, dense. Not counted: houses (and half a metre round them), and for bushes drawn ways.
+(w20) Thin hedges count too: until then what is less than a metre and a half wide was taken for noise, and every one drawn for one too many.
 With a second name it writes the table of the test (cells.json): the laser's cover per square of 100 m."""
 import json, os, pathlib, sys
 import numpy as np
@@ -36,10 +37,11 @@ def ways(D, extra=0., kinds=None):
     for w in D['ways']:
         if kinds and w['kind'] not in kinds: continue
         if w['area']: fill(d, w['area'])
-        for x0, z0, x1, z1, h in w['p']:
+        for k, (x0, z0, x1, z1, h) in enumerate(w['p']):
             r = h + extra; L = np.hypot(x1 - x0, z1 - z0) or 1; nx, nz = -(z1 - z0) / L * r, (x1 - x0) / L * r
             fill(d, [x0 + nx, z0 + nz, x1 + nx, z1 + nz, x1 - nx, z1 - nz, x0 - nx, z0 - nz])
-            u, v = px(x1, z1); d.ellipse([u - r / RES, v - r / RES, u + r / RES, v + r / RES], fill=1)
+            if k + 1 < len(w['p']):                              # (round at its bends, not at its end: a car park's aisle took the hedges behind it with it, w20t)
+                u, v = px(x1, z1); d.ellipse([u - r / RES, v - r / RES, u + r / RES, v + r / RES], fill=1)
     return np.asarray(im)
 
 
@@ -75,6 +77,16 @@ def laser():
     return c, b
 
 
+def strips(crown, taken, off):
+    """Growth under a metre and a half wide, which the opening above takes away (w20: 19 km of thin hedges): 0.7 to 4.2 m high, in the open, a metre from every crown and half a metre from
+    what is taken already, in strips of 3 m and longer. off: cells it may not stand on."""
+    T, nlo = (np.load(RAW / f'{k}.npy') for k in ('T', 'nlo')); off = off | ndi.binary_dilation(taken, iterations=1)
+    m = ndi.binary_closing((nlo >= 1) & (T > .7) & (T < 4.2) & ~off & ~ndi.binary_dilation(crown, iterations=2), structure=np.ones((3, 3))) & ~off
+    lab, n = ndi.label(m, np.ones((3, 3))); size = np.bincount(lab.ravel()); far = np.zeros(n + 1)
+    for k, q in enumerate(ndi.find_objects(lab)): far[k + 1] = np.hypot(q[0].stop - q[0].start, q[1].stop - q[1].start)
+    return ((size >= 10) & (far >= 6))[lab] & m
+
+
 def zones(D):
     """0 parks and woods, 1 gardens, 2 streets and squares"""
     sys.path.insert(0, str(ROOT / 'pipeline/grass'))
@@ -93,7 +105,7 @@ def coarse(a, n=4):
 
 def main():
     D = json.load(open(sys.argv[1])); hs = ndi.binary_dilation(houses(D), iterations=1); wy = ways(D, .2)
-    lc, lb = laser(); lc &= ~hs; lb = lb & ~hs & ~wy; gc = crowns(D) & ~hs; gb = plants(D) & ~hs & ~wy
+    lc, lb = laser(); lb = (lb | strips(lc, lb, hs | wy)) & ~hs & ~wy; lc &= ~hs; gc = crowns(D) & ~hs; gb = plants(D) & ~hs & ~wy
     Z = zones(D)[2::4, 2::4]; A = [coarse(v) >= t for v, t in ((lc, .4), (gc, .4), (lb, .25), (gb, .25))]
     print(f"trees {len(D['trees'])} hedges {len(D['hedges'])} garden plants {len(D['gardens'])} shrubs of beds {len(D['shrubs'])} bushes {len(D['bushes'])}")
     for name, L, G in (('crowns', *A[:2]), ('bushes', *A[2:])):

@@ -5,7 +5,8 @@
 // - portico: four fluted columns, entablature LEX · IVSTITIA · PAX, pediment with Justice, three doors under reliefs, stone attic behind, flag
 // - wings of nine bays and end wings of four, stone attic, tiled roofs with copper gutters; behind them the library with its apse, two courts
 //   and the two grey wings of the extension
-// - in front: stairs between two pedestals with lamps. The wide flights down to the avenue belong to the stairs layer (pipeline/stairs/by_hand.json).
+// - in front: stairs between two pedestals with lamps. The wide flights down to the avenue belong to the stairs layer (pipeline/stairs/by_hand.json);
+//   their stepped sides with the piers, the walls of the two paved courts beside them and the parapets of the terrace stand here (report 148)
 import { box, rectOutline, wallWithHoles, moulding, revolve, planeFan, subFrame, makeFrame, inscription, rgb, hash } from './geom.js';
 
 const A = (35.245 * Math.PI) / 180;
@@ -19,6 +20,14 @@ export const TF = {
   tent: { u: 6.75, c0: -5.0, c1: 1.2, eave: 554.85, ridge: 556.12, c: -1.9, hip: 2.9 },
   stairs: { half: 7.15, out: 9.75, c0: 6.95, c1: 14.15, n: 18, foot: 527.8, cheek: 12.1, cheekY: 530.78 },
   pole: { c: 1.35, top: 566.0 },
+  // stone beside the wide flights, every piece as [u0, u1, c0, c1, foot, top]; `both` stands on either side, the courts lie a little differently
+  lower: {
+    both: [[20.35, 21.88, 31.05, 33.75, 522.8, 525.88], [20.35, 21.88, 28.2, 31.05, 522.8, 526.79], [20.35, 21.88, 25.3, 28.2, 523.5, 527.69], [19.95, 22.3, 23.05, 25.3, 524.5, 529.79], [22.3, 61.2, 24.5, 25.07, 525.9, 528.53], [59.8, 62.1, 22.25, 24.5, 525.9, 529.77]],
+    west: [[21.88, 30.25, 33.05, 33.8, 522.8, 525.44], [29.5, 30.25, 33.8, 37.85, 522.8, 524.97], [29.5, 30.25, 37.85, 40.9, 522.8, 524.5], [61.9, 62.5, 19.4, 22.25, 526.2, 528.46]],
+    east: [[21.88, 30.15, 33.05, 33.8, 522.8, 525.45], [29.4, 30.15, 33.8, 37.9, 522.8, 525.0]],
+    plinth: { u0: 20.35, u1: 22.05, c0: 33.75, c1: 35.13, foot: 522.8, west: 523.8, east: 523.95 },
+    cubes: { u: [10.1, 12.2, 14.3, 16.4], c: 21.12, half: 0.23, foot: 527.4, top: 528.09 },
+  },
   library: { half: 21.95, eaveHalf: 22.35, c0: -29.0, c1: -47.35, e0: -28.6, e1: -48.35, eave: 546.95, ridge: 552.95, rc: -38.45, ru: 12.95 },
   spine: { half: 7.2, eaveHalf: 7.95, ridge: 551.72, c1: -36.45, low: 542.2, lowHalf: 12.2, cross: 17.5, crossTop: 550.05 },
   apse: { c: -45.9, r: 7.6 },
@@ -358,6 +367,20 @@ function forecourt(B, F, near) {
   }
   B.F = null;
 }
+/** The stone beside the wide flights: [left, right, ...] pieces of both sides in the frame. */
+const lowerPieces = () => [-1, 1].flatMap((s) => [...TF.lower.both, ...(s < 0 ? TF.lower.west : TF.lower.east)].map(([a, b, ...q]) => (s < 0 ? [-b, -a, ...q] : [a, b, ...q])));
+const plinths = () => { const p = TF.lower.plinth; return [[-p.u1, -p.u0, p.west], [p.u0, p.u1, p.east]].map(([a, b, y]) => [a, b, p.c0, p.c1, p.foot, y]); };
+/** Walls of ashlar under cap stones that stand 6 cm out, plain plinths beside the first step, four stone cubes on either side of the landing. */
+function lower(B, F, near) {
+  const o = 0.06, h = 0.16, L = TF.lower.cubes; B.F = F; B.use('stone');
+  for (const [a, b, c, d, y0, y1] of lowerPieces()) {
+    if (!near) { box(B, F, a, b, y0, y1, c, d, K.granite, 'fblrt', K.light); continue; }
+    B.pat = ASHLAR; box(B, F, a, b, y0, y1 - h, c, d, K.granite, 'fblr'); B.pat = 0; box(B, F, a - o, b + o, y1 - h, y1, c - o, d + o, K.light, 'fblrtd');
+  }
+  for (const [a, b, c, d, y0, y1] of plinths()) box(B, F, a, b, y0, y1, c, d, K.light, 'flrt');
+  if (near) for (const s of [-1, 1]) for (const u of L.u) box(B, F, s * u - L.half, s * u + L.half, L.foot, L.top, L.c - L.half, L.c + L.half, K.relief, 'fblrt');
+  B.F = null;
+}
 /** Bronze lamp post with five glass lanterns on a pedestal of the stairs. */
 function lantern(B, F, u, c, y, near) {
   const [x, , z] = F(u, 0, c); B.use('paint');
@@ -372,7 +395,7 @@ function lantern(B, F, u, c, y, near) {
 
 export function buildTribunal(B, { lod = 'near' } = {}) {
   const near = lod === 'near', F = tfFrame();
-  old(B, F, near); portico(B, F, near); attic(B, F, near); roofs(B, F, near); library(B, F, near); annex(B, F, near); forecourt(B, F, near);
+  old(B, F, near); portico(B, F, near); attic(B, F, near); roofs(B, F, near); library(B, F, near); annex(B, F, near); forecourt(B, F, near); lower(B, F, near);
   B.F = null; B.pat = 0;
   return B;
 }
@@ -382,8 +405,9 @@ export function tfColliders() {
   const F = tfFrame(), S = TF.stairs, P = TF.portico, xz = (u, c) => { const p = F(u, 0, c); return [p[0], p[2]]; }, at = (u, c, y) => { const [x, z] = xz(u, c); return { x, z, y }; };
   const rect = (a, b, c, d) => [xz(a, c), xz(b, c), xz(b, d), xz(a, d)];
   return {
-    decks: [{ pts: [at(0, S.c1, S.foot), at(0, S.c0, P.floor), at(0, TF.block.c, P.floor)], width: 2 * S.half + 0.1 }],
-    circles: P.cols.map((u) => ({ p: xz(u, P.c), r: P.r + 0.1, y0: P.floor - 3, y1: P.soffit })),
-    solids: [...[-1, 1].map((s) => ({ ring: rect(s * S.half, s * S.out, TF.block.c, S.cheek), y0: TF.base, y1: S.cheekY + 0.9 })), { ring: rect(-TF.block.half, TF.block.half, TF.wall - 1, TF.block.c), y0: TF.base, y1: TF.eave }],
+    decks: [{ pts: [at(0, S.c1, S.foot), at(0, S.c0, P.floor), at(0, TF.block.c, P.floor)], width: 2 * S.half + 0.1 }, ...plinths().map(([a, b, c, d, , y]) => ({ pts: [at((a + b) / 2, d, y), at((a + b) / 2, c, y)], width: b - a }))],
+    circles: [...P.cols.map((u) => ({ p: xz(u, P.c), r: P.r + 0.1, y0: P.floor - 3, y1: P.soffit })), ...[-1, 1].flatMap((s) => TF.lower.cubes.u.map((u) => ({ p: xz(s * u, TF.lower.cubes.c), r: 0.27, y0: 527, y1: 528.9 })))],
+    solids: [...[-1, 1].map((s) => ({ ring: rect(s * S.half, s * S.out, TF.block.c, S.cheek), y0: TF.base, y1: S.cheekY + 0.9 })), { ring: rect(-TF.block.half, TF.block.half, TF.wall - 1, TF.block.c), y0: TF.base, y1: TF.eave },
+      ...lowerPieces().map(([a, b, c, d, y0, y1]) => ({ ring: rect(a, b, c, d), y0, y1: y1 + 0.9, kind: 'wall' }))],
   };
 }

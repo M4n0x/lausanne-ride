@@ -3,12 +3,19 @@
 
 Of 1,209 places where one wall meets another, 237 went from stone to concrete and 488 from greenish to beige stone, wall by wall as a rule or
 chance had it. Walls that meet are one wall in the street, so now they share it: `m` = 0 cut blocks, 1 concrete, 2 squared rubble in courses (most
-old retaining walls of the city, going by photos of the Tunnel de la Barre, the Riponne and the Rue du Simplon), and `c`, the number their tone is picked by
-(numberOf() in src/world/walls/format.js of one of them; the wall it belongs to has none).
+old retaining walls of the city), and `c`, the number their tone is picked by (numberOf() in src/world/walls/format.js of one of them; the wall it
+belongs to has none).
 
-By name: CONCRETE and LOOK. The rest is a guess: concrete along roads outside the old town, stone elsewhere; what the larger part of
-joined walls would be, all of them are. build.py calls finish(); by hand on the finished file (nothing but `m` and `c` changes):
-  .venv/bin/python pipeline/walls/stone.py [--put]"""
+What is known, the surest first:
+  looks.json  walls judged by eye on open street photos (w19 stones): what it is, tone and colour over those of the asphalt before it, how green
+  CONCRETE, LOOK  by name
+The rest follows the nearest wall of looks.json within NEAR m (stone or concrete), and is stone where there is none: of the walls seen, four in five are.
+README.md says how often that is right. From looks.json come three more keys:
+  q  [tone, red, blue], hundredths: how light the wall is over asphalt, its red and blue over its green; shared by walls that meet
+  v  1: concrete under plaster or roughcast: no joints between pours, no drain holes
+  i  tenths of the face under ivy or creeper (9: all of it); without it, chance has it
+build.py calls finish(); by hand on the finished file (nothing but these keys, `m` and `c` changes):
+  .venv/bin/python pipeline/walls/stone.py [--put | --check]     --check: how often the rule is right on walls left out"""
 import collections
 import gzip
 import json
@@ -30,8 +37,15 @@ LOOK = {**{n: BLOCKS for n in ('cathedrale-sud', 'cathedrale-ouest', 'eveche-cou
                                'bessieres-culee-n', 'bessieres-culee-s', 'bessieres-ne', 'bessieres-no', 'bessieres-se', 'bessieres-so', 'chauderon-culee', 'chauderon-pont',
                                'beau-rivage-west', 'beau-rivage-east')},
         **{n: RUBBLE for n in (*vaults.WALLS, *vaults.DROPS, *simplon.STONE, 'grandes-roches', 'grandes-roches-cour', 'riponne-escalier', 'madeleine-garten', 'madeleine-spielplatz', 'madeleine-rand-n', 'madeleine-rand-s', 'valentin-rampe')}}
-ROADS = {'primary', 'secondary', 'tertiary', 'residential', 'service', 'unclassified', 'living_street', 'busway', 'primary_link', 'secondary_link', 'tertiary_link'}
-OLD_TOWN = (-450, 350, -1250, -550)             # x0, x1, z0, z1
+LOOKS = json.load(open(os.path.join(HERE, 'looks.json')))
+WHAT = {'rubble': RUBBLE, 'blocks': BLOCKS, 'concrete': PLAIN, 'render': PLAIN}     # (the others say nothing about the stone: 'green' all over, 'none': no wall on the photo)
+NEAR = 100                                      # m
+IN_BLOCKS = 14                                  # per cent of the stone walls seen are of cut blocks
+# lightness over that of the asphalt (what is usual, by material) and how far a measured one is believed: stone walls differ by 24 % (sd of the logarithm), two photos of one
+# by 29 %; concrete and painted plaster, from white to black, by more (a guess: few were measured)
+USUAL, WITHIN = {BLOCKS: 1.0, PLAIN: 1.4, RUBBLE: 1.2}, 0.29 ** 2
+BETWEEN = {'rubble': 0.24 ** 2, 'blocks': 0.24 ** 2, 'concrete': 0.4 ** 2, 'render': 0.6 ** 2}
+HUE = {BLOCKS: (1.01, 0.93), PLAIN: (1.0, 0.98), RUBBLE: (1.01, 0.92)}
 REACH, OVERLAP = 0.8, 0.3                       # m: an end this near to another wall meets it, where both stand at the same height for so much
 
 
@@ -45,19 +59,38 @@ def number(w):
     return h % 9973
 
 
-def known(w):
+def named(w):
     if w['k'] in ('portal', 'barrel'):
         return BLOCKS if w.get('a') or w.get('id') in vaults.STONE else PLAIN
     return PLAIN if w.get('id') in CONCRETE else LOOK.get(w.get('id'))
 
 
-def by_rule(w):
-    """Concrete or stone, of a wall nothing is known about."""
-    p = w['p']
-    k = len(p) // 8 * 4
-    x0, x1, z0, z1 = OLD_TOWN
-    old = x0 <= p[k] <= x1 and z0 <= p[k + 1] <= z1
-    return PLAIN if (w['k'] in ('bank', 'drop') or w.get('id') == 'cliff') and w.get('w') in ROADS and not old else RUBBLE
+def off(w, x, z):
+    """m from a place to the nearest point of a wall's line."""
+    p, best = w['p'], 1e9
+    for i in range(0, len(p) - 4, 4):
+        dx, dz = p[i + 4] - p[i], p[i + 5] - p[i + 1]
+        t = max(0, min(1, ((x - p[i]) * dx + (z - p[i + 1]) * dz) / (dx * dx + dz * dz or 1)))
+        best = min(best, math.hypot(x - p[i] - dx * t, z - p[i + 1] - dz * t))
+    return best
+
+
+def seen(walls, looks=None):
+    """{wall: its record of looks.json}: found by its place (the numbers and even the names of walls change from build to build)."""
+    out = {}
+    for r in LOOKS if looks is None else looks:
+        x, z = r['at']
+        near = [(off(w, x, z), i) for i, w in enumerate(walls) if abs(w['p'][0] - x) < 250 and abs(w['p'][1] - z) < 250 and w['k'] not in ('portal', 'barrel') and not w.get('g')]
+        same = [q for q in near if r.get('id') is not None and str(walls[q[1]].get('id')) == str(r['id']) and q[0] < 6]
+        d, i = min(same or near, default=(1e9, -1))
+        if (same or d < 1.2) and (i not in out or r['sure'] > out[i]['sure']):
+            out[i] = r
+    return out
+
+
+def middle(w):
+    k = len(w['p']) // 8 * 4
+    return w['p'][k:k + 2] if len(w['p']) > 8 else [(w['p'][0] + w['p'][4]) / 2, (w['p'][1] + w['p'][5]) / 2]
 
 
 def area(w):
@@ -112,44 +145,90 @@ def groups(n, pairs):
     return list(g.values())
 
 
-def finish(walls):
-    """Sets `m` and `c` of every wall, from everything else about them."""
-    fix, J = [known(w) for w in walls], joints(walls)
+def finish(walls, looks=None):
+    """Sets `m`, `c`, `q`, `v` and `i` of every wall, from everything else about them."""
+    S, J = seen(walls, looks), joints(walls)
+    photo = {i: WHAT[r['what']] for i, r in S.items() if r['sure'] and r['what'] in WHAT}
+    fix = [photo.get(i, named(w)) for i, w in enumerate(walls)]
     m = list(fix)
-    beside = collections.defaultdict(list)       # of a wall unknown: the known ones it runs straight on from
+    beside, corner = collections.defaultdict(list), collections.defaultdict(list)       # of a wall unknown: the known ones it runs straight on from, and those it meets at a corner
     for i, j, straight in J:
         for a, b in ((i, j), (j, i)):
-            if straight and fix[a] is None and fix[b] is not None:
-                beside[a].append(b)
+            if fix[a] is None and fix[b] is not None:
+                (beside if straight else corner)[a].append(b)
+    spots = [(*middle(walls[i]), v) for i, v in sorted(photo.items())]
     for g in groups(len(walls), [(i, j) for i, j, _ in J if fix[i] is None and fix[j] is None]):
         if fix[g[0]] is not None:
             continue
         votes = collections.Counter()
-        for i in g:
-            for b in beside[i]:
-                votes[fix[b]] += area(walls[b])
-        if not votes:
+        for by in (beside, corner):
+            for i in g if not votes else ():
+                for b in by[i]:
+                    votes[fix[b]] += area(walls[b])
+        if not votes:                            # judged, but not for sure: better than a guess
             for i in g:
-                votes[by_rule(walls[i])] += area(walls[i])
-        best = min(votes, key=lambda k: (-votes[k], k))
-        if best == RUBBLE and not any(beside[i] for i in g):       # one in five of the unknown ones, two in five in the old town, is of cut blocks
-            c, (x0, x1, z0, z1), p = min(number(walls[i]) for i in g), OLD_TOWN, walls[g[0]]['p']
-            best = BLOCKS if c * 7 % 100 < (40 if x0 <= p[0] <= x1 and z0 <= p[1] <= z1 else 20) else RUBBLE
+                if i in S and S[i]['what'] in WHAT:
+                    votes[WHAT[S[i]['what']]] += area(walls[i])
+        if votes:
+            best = min(votes, key=lambda k: (-votes[k], k))
+        else:
+            for i in g:
+                x, z = middle(walls[i])
+                d, v = min(((math.hypot(x - a, z - b), v) for a, b, v in spots), default=(1e9, RUBBLE))
+                votes[PLAIN if d < NEAR and v == PLAIN else RUBBLE] += area(walls[i])
+            best = min(votes, key=lambda k: (-votes[k], -k))
+            if best == RUBBLE and min(number(walls[i]) for i in g) * 7 % 100 < IN_BLOCKS:
+                best = BLOCKS
         for i in g:
             m[i] = best
     for g in groups(len(walls), [(i, j) for i, j, _ in J if m[i] == m[j]]):
-        c = min(number(walls[i]) for i in g)
+        c, q = min(number(walls[i]) for i in g), shade(m[g[0]], [S[i] for i in g if i in S and S[i]['sure'] and 'tone' in S[i]])
         for i in g:
+            for k in 'cqvi':
+                walls[i].pop(k, None)
             walls[i]['m'] = m[i]
-            walls[i].pop('c', None)
             if number(walls[i]) != c:            # (a wall that stands alone has its own number: the game knows it)
                 walls[i]['c'] = c
+            if q:
+                walls[i]['q'] = q
+    for i, r in S.items():
+        if r['sure'] and r['what'] == 'render':
+            walls[i]['v'] = 1
+        if r['sure'] and r['what'] != 'none':
+            walls[i]['i'] = round(r['green'] * 10)
     return walls
+
+
+def shade(m, seen):
+    """[tone, red, blue] of joined walls in hundredths, from what was measured on them: the fewer photos, the nearer to what is usual."""
+    n = sum(r['n'] for r in seen)
+    if not n:
+        return None
+    between = max(BETWEEN[r['what']] for r in seen)
+    w = n * between / (n * between + WITHIN)
+    return [round(100 * math.exp((1 - w) * math.log(u) + w * sum(r['n'] * math.log(r[k]) for r in seen) / n)) for k, u in (('tone', USUAL[m]), ('red', HUE[m][0]), ('blue', HUE[m][1]))]
+
+
+def check(walls):
+    """How often the rule finds stone or concrete right, on every wall of looks.json that is sure, its own record and those of the walls joined to it left out."""
+    S = {i: r for i, r in seen(walls).items() if r['sure'] and r['what'] in WHAT}
+    G = groups(len(walls), [(i, j) for i, j, _ in joints(walls)])
+    n = collections.Counter()
+    for g in G:
+        mine = [i for i in g if i in S]
+        if not mine:
+            continue
+        out = finish([dict(w, id=None) if i in g and named(w) is not None and w['k'] not in ('portal', 'barrel') else dict(w) for i, w in enumerate(walls)], [r for r in LOOKS if not any(r is S[i] for i in mine)])
+        for i in mine:
+            n[WHAT[S[i]['what']] == PLAIN, out[i]['m'] == PLAIN] += 1
+    print(f"left out one after the other: {sum(n.values())} walls, right {(n[False, False] + n[True, True]) / sum(n.values()):.0%}; stone {n[False, False]} of {n[False, False] + n[False, True]}, concrete {n[True, True]} of {n[True, True] + n[True, False]}")
 
 
 def main():
     d = json.loads(gzip.decompress(wall_pack.FILE.read_bytes()))
     J = joints(d['walls'])
+    if '--check' in sys.argv:
+        return check(d['walls'])
     before = sum(d['walls'][i]['m'] != d['walls'][j]['m'] for i, j, _ in J)
     finish(d['walls'])
     n = collections.Counter(w['m'] for w in d['walls'])
@@ -157,7 +236,8 @@ def main():
     for w in d['walls']:
         a[w['m']] += area(w)
     print(f"{len(J)} joints, of two materials: {before} -> {sum(d['walls'][i]['m'] != d['walls'][j]['m'] for i, j, _ in J)}; "
-          + ', '.join(f'{k}: {n[m]} walls, {a[m]:.0f} m2' for k, m in (('blocks', BLOCKS), ('concrete', PLAIN), ('rubble', RUBBLE))))
+          + ', '.join(f'{k}: {n[m]} walls, {a[m]:.0f} m2' for k, m in (('blocks', BLOCKS), ('concrete', PLAIN), ('rubble', RUBBLE)))
+          + f"; seen {len(seen(d['walls']))} of {len(LOOKS)}, toned {sum('q' in w for w in d['walls'])}, rendered {sum('v' in w for w in d['walls'])}")
     if '--put' in sys.argv:
         wall_pack.write(d)
 

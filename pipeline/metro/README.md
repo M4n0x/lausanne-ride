@@ -12,6 +12,9 @@ in the browser, by the colliders; the robot loads it at boot).
      visible (25 m in tunnels). Flags: 1 open air, 2 bridge, 4 covered, 8 inside the core.
      The tram 5 relations carry no ways yet: one way per direction (1265864958 / 1265864957) + the
      `tram_stop` nodes on it. `masts` = [m along the track, m to the right of it]: the nearest place clear of every carriageway.
+   - tram line only (w19): `bed` = [[x, z, north, south, kind], ...] every 4 m along the middle between its tracks: how far the carriageway on each side
+     is (0 none), kind 0 a bed of its own, 1 a street of concrete from kerb to kerb, 2 asphalt crosses the tracks; `cross` = m along the bed where a painted
+     crossing of the survey leads over it; `platforms` = middle of the platforms, where the trams stop (`STOP_AT`; the props keep clear of bed and platforms).
    - Heights: open ground = DTM (min over ±1.2 m, median-filtered); bridges = linear between their ends,
      except the Bessières deck (500.2–500.6 m, under the road deck at 509.5) and the deck over the Avenue
      Edouard-Dapples (422.3 → 421.2 m, from the parallel footbridge's deck); approaches ramp up at ≤ 10 %.
@@ -74,3 +77,19 @@ in the browser, by the colliders; the robot loads it at boot).
 Tram 5 (Lausanne-Flon – Renens-Gare, planned as "t1") entered passenger service on 13 December 2026
 (Canton de Vaud / Ville de Lausanne press releases; transphoto.org: unit 1001 in service 14.12.2026), so it
 is included: Stadler Tramlink, 45 m, 2.65 m, ultramarine cab ends, light-grey body, every 10 min.
+
+### Bed and stops of the tram (w19)
+
+`src/world/metro/bed.js` draws the bed, `stops-plan.js` holds the stops in numbers (Node-safe: model, colliders and test read it), `stops.js` the models,
+`stops-atlas.js` the pictures. Source: photographs of the first days in service on Wikimedia Commons (`Tram_Lausanne-20261217-12…27`,
+`Tram_Lausanne-Renens_tests-01…15`); for comparison only, not in the repository.
+
+| place | known from | guessed |
+|---|---|---|
+| bed: washed concrete, cross joints, pale edge stones | photos 13, 15 (Port-Franc), 19, 20 (EPSIC), tests-08…12 (a little west of the crossing at x -1110) | the same between those places |
+| concrete from kerb to kerb, x -574 to -282 | photos 12, 13, 15, the map's `surface` | |
+| asphalt over the tracks at x -594 to -576, -683 to -675, -891 to -875, -1124 to -1101 | the map: a carriageway crosses there | that it is asphalt there |
+| gravel beside the slab at EPSIC | photo 19 | its width further west |
+| Port-Franc: platforms 43.8 m, x -530.5 to -571.5 (the map has 30 m) | photo 15 solved from rails, kerbs and the cinema's corner, photo 13 for the scale | things on them to 1-2 m |
+| EPSIC: platforms with slopes 45.4 m | the map, photos 19, 20 | places of masts and furniture to 3 m, the slopes' length |
+| masts of the stops, lamps at EPSIC | photos 13, 15, 19, 20: always on the outer sides | |

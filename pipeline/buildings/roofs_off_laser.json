@@ -46,6 +46,9 @@
   {"at": [-679, -679], "r": 6, "why": "parasols on the terrace of the casino"}
  ],
  "gone": [
-
+  {"at": [991, -1172.5], "r": 5, "why": "Chemin des Allieres 5bis: built since the laser flew (register of buildings; laser_hand.json)"},
+  {"at": [664, -798], "r": 12, "why": "College de Bethusy: built since the laser flew (register of buildings; laser_hand.json)"},
+  {"at": [-219, 572], "r": 15, "why": "College de l'Elysee: built since the laser flew (register of buildings; laser_hand.json)"},
+  {"at": [624.5, 667.8], "r": 10, "why": "College Champittet: built since the laser flew (register of buildings; laser_hand.json)"}
  ]
 }

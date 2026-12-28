@@ -1,6 +1,7 @@
 // Subways, drawn (w19). Two meshes per subway: the inside, whose light is baked into its colours (lamps in a row on the ceiling, daylight at the
 // mouths; no sun, no shadow pass), and what stands outside (floor in front of a mouth, the wall over an opening). Pure geometry. Owner: subways.
 import { wallsOf, lampsOf, apronOf, mouthAt } from './layout.js';
+import { POSTERS, sheets } from './posters.js';
 
 // what a surface is made of: attribute `m` = [kind, m along it, m up or across]
 export const TILE = 0, CONCRETE = 1, FLOOR = 2, LAMP = 3, STEEL = 4, DRAIN = 5;
@@ -68,6 +69,11 @@ export function buildSubway(s, hf) {
         face(kit, [at(p.s0, -h, lo), at(p.s0, h, lo), at(p.s0, h, hi), at(p.s0, -h, hi)], [q.tx * d, 0, q.tz * d], L.floor, CONCRETE, [[-h, lo], [h, lo], [h, hi], [-h, hi]], 0.8);
       }
       last = p.y1;
+    }
+    const P = li ? null : POSTERS[s.id];
+    for (const q of P ? sheets(P) : []) {
+      const t = P.side * (h - q.out), y = l.height((q.s0 + q.s1) / 2), d = l.at(q.s0, 0, {});
+      face(kit, [at(q.s0, t, y + q.y0), at(q.s1, t, y + q.y0), at(q.s1, t, y + q.y1), at(q.s0, t, y + q.y1)], [d.tz * P.side, 0, -d.tx * P.side], q.c, STEEL, [[0, 0], [1, 0], [1, 1], [0, 1]]);
     }
     // the ceiling follows the floor's line, over steps as a slope
     const K = []; for (let k = 0; k < l.y.length; k += 2) K.push(Math.min(l.L, l.y[k])); for (const p of l.P) K.push(p.s);

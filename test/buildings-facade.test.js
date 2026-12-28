@@ -48,7 +48,7 @@ test('facade: windowed walls carry bay width + v, and windows snap to whole bays
       win++;
       const seed = col[4 * i + 3] & 63;
       const { era } = decodeFacadeExtZ(ext[4 * i + 2]);
-      const { module } = facadeDims(seed, f.tall, era);
+      const { module } = facadeDims(seed, f.tall, era, false, f.look);
       // facets of a rounded facade carry one bay each, from 1.9 m; old civic houses have bays 1.45 x as wide
       if (f.bay < module - 0.011) { if (f.bay >= 1.89) facet++; else badBay++; }
       else if (f.bay >= 2 * module + 0.011) { if (f.bay < 2 * 1.45 * module + 0.011) civic++; else badBay++; }

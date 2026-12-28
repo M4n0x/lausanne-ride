@@ -3,7 +3,7 @@
 //   mad        MAD club, former entrepôt: pink-white render with murals, low hipped roof on deep eaves
 //   entrepot   Les Jumeaux (Port-Franc warehouses): cream render, stone pilasters and cornices, hipped roof,
 //              pedimented dormer; MAD steel canopy + loading dock on the west twin, glass roof between the twins
-//   pathe      Pathé Flon: teal channel-glass box on a recessed glazed ground floor with round columns
+//   pathe      Pathé Flon: box of milky glass on dark ribbed stone with poster cases (Rue de Genève), on a glazed hall behind round columns (the lanes)
 //   lace       Flon Pépinières: aluminium lace screen with hexagonal windows over a dark glazed building
 //   cushion    Esplanade east: white membrane cushions and glass triangles in a black steel X lattice
 //   greenglass Rue du Port-Franc 17: pale green enamelled glass grid ("Quartier du Flon")
@@ -20,7 +20,7 @@ const C = {
   frameWhite: hex('#ecebe6'), glass: hex('#3b4248'), glassDark: hex('#2a2f34'), shopGlass: hex('#30363b'),
   cream: hex('#d9d0b8'), trim: hex('#b3ab98'), plinth: hex('#8d887d'), woodDoor: hex('#5a3a26'), woodFrame: hex('#6b4a33'),
   roofDark: hex('#4b4643'), roofTerra: hex('#a7735d'), panel: hex('#20283a'), panelFrame: hex('#9a9ea3'),
-  steel: hex('#2b2c2e'), alu: hex('#b8bbbd'), concrete: hex('#a19d95'), teal: hex('#7aa49d'), tealTop: hex('#93b8b1'),
+  steel: hex('#2b2c2e'), alu: hex('#b8bbbd'), concrete: hex('#a19d95'), milk: hex('#9ca79f'), milkTop: hex('#bec7be'),
   laceWall: hex('#5e5f60'), lace: hex('#dcdcd8'), membrane: hex('#ecebe6'), celadon: hex('#b4c0a3'), celadonDark: hex('#7f8a78'),
   greenRoof: hex('#7d7a58'), gravel: hex('#9c968a'), zinc: hex('#8e9296'),
 };
@@ -452,45 +452,100 @@ function buildTwinRoof(near, far, w792, w797, level, info) {
 }
 
 // ------------------------------------------------------------------ Pathé Flon
-function buildPathe(near, far, b, y0) {
-  const ring = b.rings[0];
-  const H = wallsTo(b, y0), GF = 4.6, REC = 1.8;
-  const fs = facades(ring);
-  for (const f of fs) {
-    const [Fn, Ff] = frames(near, far, f, y0), L = f.len;
-    // glass box: channel glass in 1.25 m panels, transoms every 4.5 m (flon-1)
-    const n = Math.round(L / 1.25);
-    for (const [F, k] of [[Fn, near], [Ff, far]]) {
-      for (let j = 0; j < 3; j++) {
-        const ya = GF + j * ((H - GF) / 3), yb = GF + (j + 1) * ((H - GF) / 3);
-        const c0 = mix(C.teal, C.tealTop, j / 2);
-        if (k === far) { F.rect('glass', 0, L, ya, yb, 0, c0); continue; }
-        for (let i = 0; i < n; i++) {
-          const ua = (L * i) / n, ub = (L * (i + 1)) / n;
-          const v = 0.93 + 0.12 * rnd(b.id, i, j);
-          F.rect('glass', ua, ub, ya, yb, 0, mul(c0, v));
-        }
-      }
-      // soffit of the overhang and the recessed ground floor
-      k.quad('paint', F.P(0, GF, 0), F.P(L, GF, 0), F.P(L, GF, -REC), F.P(0, GF, -REC), hex('#d9d8d3'), [0, -1, 0]);
-      shopOn([k], SHOP.cinema, F.y0); F.rect('glass', REC, L - REC, 0, GF - 0.6, -REC, C.shopGlass); shopOff([k]);
-      F.rect('paint', REC, L - REC, GF - 0.6, GF, -REC, hex('#3a3b3d'));
-      F.rect('paint', REC, L - REC, -2.5, 0, -REC, hex('#8f8d87')); // plinth: the street falls 1.8 m along the west side
+/** What the photos of December 2026 show on the Rue de Genève (w19, a camera fitted to each): m along the wall from the corner at the roundabout, m over the street. */
+export const PATHE = {
+  street: 479.57, base: 3.6, panel: 1.466, rows: 4,       // glass from 3.6 m up in four rows, 34 panels along the street
+  open: 8.8, stone: 41,                                   // the dark stone runs from here to there; both corners stand open: the counter of a coffee shop at the roundabout, the pub at the lane
+  cases: [[11.8, 14.5, 0.74, 2.22], [17.45, 21.4, 1.05, 2.93], [22.2, 24.95, 0.78, 2.23], [34.85, 36.95, 0.8, 2.27]], // lit cases for posters (no picture of a real one)
+  door: [15.6, 16.65, 0, 2.24],
+  blade: [15, 0.7, 6.7, 13.6],                            // CINEMAS, across the wall: at, how far out, from, to
+  ledge: [0, 14.9, 11.6], name: [2.6, 11.9, 2.1],         // the dark ledge that carries the letters; from, foot, height
+};
+/** Strokes of GLYPHS on a wall: foot at (u, y), letters h high, thick strokes. */
+function wallText(k, F, text, u, y, h, w, col, step = 0.8, bold = 0.1, mat = 'paint') {
+  [...text].forEach((ch, i) => {
+    for (const [a, b, c, d] of GLYPHS[ch] ?? []) {
+      const p = [u + i * step * h + a * h * 0.8, y + b * h], q = [u + i * step * h + c * h * 0.8, y + d * h], l = Math.hypot(q[0] - p[0], q[1] - p[1]), e = [((q[0] - p[0]) / l) * h * bold, ((q[1] - p[1]) / l) * h * bold];
+      k.quad(mat, F.P(p[0] - e[0] - e[1], p[1] - e[1] + e[0], w), F.P(q[0] + e[0] - e[1], q[1] + e[1] + e[0], w), F.P(q[0] + e[0] + e[1], q[1] + e[1] - e[0], w), F.P(p[0] - e[0] + e[1], p[1] - e[1] - e[0], w), col, F.n);
     }
-    // mullions / transoms (aluminium)
-    for (let i = 0; i <= n; i++) { const u = (L * i) / n; Fn.box('metal', u - 0.035, u + 0.035, GF, H, 0, 0.09, C.alu); }
-    for (let j = 0; j <= 3; j++) { const y = GF + j * ((H - GF) / 3); Fn.box('metal', -0.02, L + 0.02, y - 0.07, y + 0.07, 0, 0.14, C.alu); }
-    // ground floor: black mullions of the recessed glazing, round columns on the façade line
-    for (let u = 1.5; u < L; u += 2.4) Fn.box('metal', u - 0.04, u + 0.04, 0, GF - 0.6, -REC, -REC + 0.1, C.black);
-    if (L > 6) shopDoors(Fn, REC, L - REC, 0, -REC, 2.4, 5.1);
-    const nc = Math.max(2, Math.round(L / 7.5));
-    for (let i = 0; i <= nc; i++) {
-      const u = Math.min(L - 0.45, Math.max(0.45, (L * i) / nc));
-      column(near, Fn.P(u, 0, -0.45), 0.36, y0 - 2.5, y0 + GF, hex('#a9a7a2'), 16);
-      column(far, Ff.P(u, 0, -0.45), 0.36, y0 - 2.5, y0 + GF, hex('#a9a7a2'), 6);
+  });
+}
+const PA = { stone: hex('#5a5855'), groove: hex('#403f3c'), joint: hex('#32312f'), yellow: hex('#f2c200'), letter: hex('#1f1d1a'), sheet: ['#8c3a3c', '#2f4763', '#c9b89a', '#584a72'].map(hex), glow: hex('#efe9dc'), concrete: hex('#b3aea4') };
+/** A wall of dark stone in fine level ribs, u0..u1, from under the ground up to the glass. */
+function ribbed(Fn, Ff, u0, u1, lo, st, top, w) {
+  Ff.rect('paint', u0, u1, lo, top, w, mix(PA.stone, PA.groove, 0.35));
+  Fn.rect('paint', u0, u1, lo, top, w, PA.groove);
+  for (let y = st + 0.02; y + 0.06 < top; y += 0.09) Fn.box('paint', u0, u1, y, y + 0.06, w, w + 0.015, PA.stone);
+  Fn.box('paint', u0, u1, st + 1.84, st + 1.87, w, w + 0.022, PA.joint);
+}
+function posterCase(Fn, Ff, u0, u1, ya, yb, k) { // black frame, lit sheet: plain fields of colour
+  Fn.box('metal', u0, u1, ya, yb, 0, 0.12, C.black); Fn.rect('paint', u0 + 0.09, u1 - 0.09, ya + 0.09, yb - 0.09, 0.125, PA.sheet[k % 4]);
+  Fn.rect('paint', u0 + 0.2, u1 - 0.2, ya + 0.16, ya + 0.34, 0.128, PA.glow); Fn.rect('paint', u0 + (u1 - u0) * 0.3, u0 + (u1 - u0) * 0.62, ya + 0.5, yb - 0.2, 0.128, mix(PA.sheet[k % 4], PA.glow, 0.45));
+  Ff.rect('paint', u0, u1, ya, yb, 0.05, mul(PA.sheet[k % 4], 0.8));
+}
+function buildPathe(near, far, b, y0) {
+  const ring = b.rings[0], H = wallsTo(b, y0), st = PATHE.street - y0, GF = st + PATHE.base, REC = 1.8, lo = -2.5, rows = PATHE.rows;
+  for (const f of facades(ring)) {
+    const [Fn, Ff] = frames(near, far, f, y0), L = f.len, s = side(f), n = Math.round(L / PATHE.panel);
+    // glass box: milky glass between slim uprights, four rows
+    for (const [F, k] of [[Fn, near], [Ff, far]]) for (let j = 0; j < rows; j++) {
+      const ya = GF + (j * (H - GF)) / rows, yb = GF + ((j + 1) * (H - GF)) / rows, c0 = mix(C.milk, C.milkTop, j / (rows - 1));
+      if (k === far) { F.rect('paint', 0, L, ya, yb, 0, c0); continue; }
+      for (let i = 0; i < n; i++) F.rect('paint', (L * i) / n, (L * (i + 1)) / n, ya, yb, 0, mul(c0, 0.96 + 0.07 * rnd(b.id, i, j)));
+    }
+    for (let i = 0; i <= n; i++) { const u = (L * i) / n; Fn.box('metal', u - 0.03, u + 0.03, GF, H, 0, 0.09, C.alu); }
+    for (let j = 0; j <= rows; j++) { const y = GF + (j * (H - GF)) / rows; Fn.box('metal', -0.02, L + 0.02, y - 0.025, y + 0.025, 0, 0.05, C.steel); }
+    // the glazed hall (lane to the south) and the pub (east) stand back behind round columns; so does the open corner on the Rue de Genève
+    const recess = (u0, u1, kind, glass) => {
+      const ends = [Math.max(u0, REC), Math.min(u1, L - REC)];
+      for (const [F, k] of [[Fn, near], [Ff, far]]) {
+        k.quad('paint', F.P(u0, GF, 0), F.P(u1, GF, 0), F.P(u1, GF, -REC), F.P(u0, GF, -REC), hex('#b9b7b1'), [0, -1, 0]);
+        shopOn([k], kind, y0 + st); F.rect('glass', ...ends, st, GF - 0.5, -REC, glass); shopOff([k]);
+        F.rect('paint', ...ends, GF - 0.5, GF, -REC, hex('#3a3b3d')); F.rect('paint', ...ends, lo, st, -REC, hex('#8f8d87'));
+      }
+      for (let u = ends[0] + 0.6; u < ends[1]; u += 2.4) Fn.box('metal', u - 0.03, u + 0.03, st, GF - 0.5, -REC, -REC + 0.1, C.alu);
+      Fn.box('metal', ...ends, st + 2.42, st + 2.48, -REC, -REC + 0.08, C.alu);
+    };
+    if (s === 'S' || s === 'E') {
+      recess(0, L, s === 'S' ? SHOP.mixed : SHOP.cafe, C.glassDark);
+      shopDoors(Fn, REC, L - REC, st, -REC, 2.4, 6.0);
+      const nc = Math.max(2, Math.round(L / 7.5));
+      for (let i = 0; i <= nc; i++) {
+        const u = Math.min(L - 0.45, Math.max(0.45, (L * i) / nc));
+        column(near, Fn.P(u, 0, -0.45), 0.36, y0 + lo, y0 + GF, PA.concrete, 16); column(far, Ff.P(u, 0, -0.45), 0.36, y0 + lo, y0 + GF, PA.concrete, 6);
+      }
+    } else if (s === 'W') ribbed(Fn, Ff, 0, L, lo, st, GF, 0);         // (the ramp of the car park runs along it; no photo shows its foot: as on the street)
+    else {
+      const U = (u) => L - u, box = (F, m, a, c, ya, yb, w0, w1, col) => F.box(m, U(c), U(a), ya, yb, w0, w1, col); // (u of PATHE runs from the west, u of the frame from the east)
+      ribbed(Fn, Ff, U(PATHE.stone), U(PATHE.open), lo, st, GF, 0);
+      recess(U(PATHE.open), L, SHOP.cafe, C.glassDark); recess(0, U(PATHE.stone), SHOP.cafe, C.glassDark);
+      for (const F of [Fn, Ff]) { // the cheek of the opening, the dark band over the counter
+        const k = F === Fn ? near : far;
+        for (const [u, t] of [[U(PATHE.open), F.t], [U(PATHE.stone), F.t.map((v) => -v)]]) k.quad('paint', F.P(u, lo, 0), F.P(u, GF, 0), F.P(u, GF, -REC), F.P(u, lo, -REC), PA.stone, t);
+        box(F, 'paint', 0.1, PATHE.open - 0.1, GF - 0.62, GF - 0.04, -0.35, -0.2, C.black);
+        column(k, F.P(L - 0.45, 0, -0.45), 0.3, y0 + lo, y0 + GF, PA.stone, k === near ? 16 : 6);
+      }
+      PATHE.cases.forEach(([a, c, ya, yb], i) => posterCase(Fn, Ff, U(c), U(a), st + ya, st + yb, i));
+      const [da, dc, , dt] = PATHE.door;
+      for (const [a, c, ya, yb] of [[da - 0.03, da, 0, dt], [dc, dc + 0.03, 0, dt], [da - 0.03, dc + 0.03, dt, dt + 0.03]]) box(Fn, 'paint', a, c, st + ya, st + yb, 0, 0.026, PA.joint);
+      box(Fn, 'paint', da + 0.3, da + 0.7, st + 1.35, st + 1.9, 0, 0.035, C.frameWhite);
+      // CINEMAS on a yellow blade across the wall, read from both ways along the street
+      const [bu, , y1, y2] = PATHE.blade, at = (w, d) => { const p = Fn.P(U(bu) + d, 0, w); return [p[0], p[2]]; };
+      for (const k of [near, far]) for (const d of [-1, 1]) {
+        const out = k === near ? PATHE.blade[1] : 0.33, ends = d < 0 ? [at(0.1, -0.11), at(out, -0.11)] : [at(out, 0.11), at(0.1, 0.11)], B = k.frame(...ends, [Fn.t[0] * d, Fn.t[2] * d], y0), W = out - 0.1;
+        B.rect('metal', 0, W, st + y1, st + y2, 0, PA.yellow);
+        if (k === near) [...'CINEMAS'].forEach((ch, i) => wallText(k, B, ch, ch === 'I' ? W / 2 - 0.05 : W / 2 - (ch === 'M' ? 0.18 : 0.15), st + y2 - 0.85 - i * 0.8, 0.56, 0.012, PA.letter, 1, 0.09, 'metal'));
+      }
+      for (const [F, out] of [[Fn, PATHE.blade[1]], [Ff, 0.33]]) { F.box('metal', U(bu) - 0.11, U(bu) + 0.11, st + y1, st + y2, out - 0.01, out, PA.yellow); F.box('metal', U(bu) - 0.11, U(bu) + 0.11, st + y1, st + y1 + 0.02, 0.1, out, PA.yellow); }
+      for (const y of [y1 + 0.6, y2 - 0.6]) Fn.box('metal', U(bu) - 0.04, U(bu) + 0.04, st + y - 0.04, st + y + 0.04, 0, 0.12, C.steel);
+      // the name on its ledge
+      const [la, lc, ly] = PATHE.ledge, [nu, ny, nh] = PATHE.name;
+      box(Fn, 'metal', la, lc, st + ly - 0.07, st + ly + 0.07, 0, 0.35, C.steel); box(Ff, 'metal', la, lc, st + ly - 0.07, st + ly + 0.07, 0, 0.35, C.steel);
+      wallText(near, Fn, 'PATHE', U(nu + nh * 0.8 * 5), st + ny, nh, 0.3, PA.yellow, 0.8, 0.085);
+      box(Fn, 'paint', nu + 0.6, nu + 3.6, st + ly - 0.95, st + ly - 0.15, 0.1, 0.25, PA.yellow);
+      wallText(near, Fn, 'FLON', U(nu + 3.3), st + ly - 0.8, 0.5, 0.262, PA.letter, 1.3, 0.09);
     }
   }
-  // the recess side walls at the corners are hidden by the columns; flat green roof with an aluminium coping
   flatRoof(near, far, ring, y0 + H, C.greenRoof, C.alu, 0.45, 0.35, b.roof);
 }
 

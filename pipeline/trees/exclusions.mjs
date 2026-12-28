@@ -7,12 +7,13 @@ import { decodePoly } from '../../src/world/rail/format.js';
 import { parseProps } from '../../src/world/props/format.js';
 import { parkSolids } from '../../src/world/props/parks.js';
 import { footprint as olympicFountain } from '../../src/world/shore/olympic-plan.js';
+import { POOLS } from '../../src/world/water/pools-plan.js';
 
 const CELL = 16;
 
-/** → (x, z) => 'metro' | 'viaduct' | 'stairwell' | 'tram' | 'rail' | 'platform' | 'shelter' | 'stop' | 'signal' | 'park' | 'deck' | 'hero' | null */
+/** → (x, z) => 'metro' | 'viaduct' | 'stairwell' | 'tram' | 'rail' | 'platform' | 'shelter' | 'stop' | 'signal' | 'park' | 'bed' | 'deck' | 'pool' | 'hero' | null */
 export async function loadExclusions({ stems = false } = {}) {     // stems: of trees, which reach up past a deck; a bush may grow under its edge
-  const grid = new Map(), rings = [];
+  const grid = new Map(), rings = [], blocks = [], beds = [];
   const add = (kind, x0, z0, x1, z1, r) => {
     for (let i = Math.floor((Math.min(x0, x1) - r) / CELL); i <= Math.floor((Math.max(x0, x1) + r) / CELL); i++)
       for (let j = Math.floor((Math.min(z0, z1) - r) / CELL); j <= Math.floor((Math.max(z0, z1) + r) / CELL); j++) {
@@ -51,8 +52,13 @@ export async function loadExclusions({ stems = false } = {}) {     // stems: of 
   for (const [kind, list, r] of [['shelter', props.shelters, 2.4], ['stop', props.stops, 1.5], ['signal', props.signals, 1.2]])
     for (const p of list) add(kind, p.x, p.z, p.x, p.z, r);
   // play equipment, tables and sculptures (w19): the trees come after them, a slide stood in a trunk
-  for (const it of props.park) for (const { circle, ring } of parkSolids(it)) {
+  for (const it of props.park) for (const { circle, ring, outline, bed } of parkSolids(it)) {
     if (circle) { add('park', circle[0], circle[1], circle[0], circle[1], circle[2] + 0.6); continue; }
+    if (outline) {      // a planter: its planks all round, and what is inside but for the soil
+      ring.forEach((a, i) => { const b = ring[(i + 1) % ring.length]; add('park', a[0], a[1], b[0], b[1], 0.35); });
+      blocks.push(ring.flat()); if (bed) beds.push(bed.flat());
+      continue;
+    }
     const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], l = Math.hypot(ring[1][0] - ring[0][0], ring[1][1] - ring[0][1]), w = Math.hypot(ring[2][0] - ring[1][0], ring[2][1] - ring[1][1]);
     const [a, b] = l > w ? [mid(ring[3], ring[0]), mid(ring[1], ring[2])] : [mid(ring[0], ring[1]), mid(ring[2], ring[3])];
     add('park', a[0], a[1], b[0], b[1], Math.min(l, w) / 2 + 0.6);
@@ -78,15 +84,18 @@ export async function loadExclusions({ stems = false } = {}) {     // stems: of 
   if (terrace) solids.push(terrace.outline.flat());
   // the fountain of the Olympic Museum: the crowns behind it hang over its basins, the trunks stand behind its wall
   solids.push(olympicFountain(0.4).flat());
+  // the open-air pools (w24) and their edge stones
+  for (const { ring } of POOLS) { solids.push(ring.flat()); ring.forEach(([x, z], i) => { const [x1, z1] = ring[(i + 1) % ring.length]; add('pool', x, z, x1, z1, 0.6); }); }
   // each ring with its extent: most points are far from all of them
   const boxed = (list) => list.map((ring) => { const b = [Infinity, Infinity, -Infinity, -Infinity]; for (let i = 0; i < ring.length; i += 2) { b[0] = Math.min(b[0], ring[i]); b[1] = Math.min(b[1], ring[i + 1]); b[2] = Math.max(b[2], ring[i]); b[3] = Math.max(b[3], ring[i + 1]); } return { ring, b }; });
-  const inside = (list, x, z) => list.some(({ ring, b }) => x >= b[0] && z >= b[1] && x <= b[2] && z <= b[3] && pointInRing(x, z, ring)), platforms = boxed(rings), solid = boxed(solids);
+  const inside = (list, x, z) => list.some(({ ring, b }) => x >= b[0] && z >= b[1] && x <= b[2] && z <= b[3] && pointInRing(x, z, ring)), platforms = boxed(rings), solid = boxed(solids), block = boxed(blocks), soil = boxed(beds);
   return (x, z) => {
     for (const s of grid.get(`${Math.floor(x / CELL)},${Math.floor(z / CELL)}`) || []) {
       const dx = s.x1 - s.x0, dz = s.z1 - s.z0, l2 = dx * dx + dz * dz;
       const u = l2 ? Math.max(0, Math.min(1, ((x - s.x0) * dx + (z - s.z0) * dz) / l2)) : 0;
       if (Math.hypot(x - s.x0 - dx * u, z - s.z0 - dz * u) < s.r) return s.kind;
     }
+    if (inside(block, x, z)) { if (!inside(soil, x, z)) return 'park'; if (stems) return 'bed'; }      // the soil of a planter: for the small tree planted there, no other is pushed into it
     if (inside(platforms, x, z)) return 'platform';
     return inside(solid, x, z) ? 'hero' : null;
   };

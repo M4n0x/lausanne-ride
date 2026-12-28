@@ -100,9 +100,10 @@ DECKS = {
     46532124: dict(seed=[(0, 466.3), (1.0, 466.25), (3.4, 465.55), (14, 465.55)], path=[(-782.7, -572.4), (-779.0, -568.9), (-782.2, -561.4)],
                    w=2.0, ends=('', 'door'), why='its east arm'),
     # --- stairs and lifts that join a deck
-    44385864: dict(seed=[(0, 492.75), (2.8, 492.75)], w=5, ends=('', 'gate'), why='Passerelle Lucy-Dutoit, lift landing',
-                   # the red lift tower as src/world/hero-flon draws it (flon.json interface.tower)
-                   tower=[[[-278.7, -715.16], [-277.84, -721.16], [-271.78, -720.19], [-273.72, -714.68]], 479.0, 498.1]),
+    44385864: dict(seed=[(0, 492.75), (4.85, 492.75)], path=[(-270.2, -716.4), (-274.8, -717.85)], w=6.4, ends=('', 'gate'),
+                   why='Passerelle Lucy-Dutoit, hall before the lift: its floor up to the closed doors (laser 2025)',
+                   # the red lift tower as src/world/hero-flon draws it (flon.json interface.tower), without the hall
+                   tower=[[[-278.48, -715.05], [-277.36, -721.48], [-274.42, -720.66], [-275.44, -714.21]], 479.0, 498.1]),
     909930463: dict(seed=[(0, 492.5), (5.5, 492.5), (9.0, 490.5), (10.5, 490.5), (15.6, 487.4), (17.4, 487.4),
                           (23.6, 484.4), (32.8, 484.5)],
                     path=[(-252.5, -767.3), (-256.3, -765.0), (-259.9, -754.2), (-258.3, -753.7), (-256.5, -759.6), (-254.9, -768.9)],

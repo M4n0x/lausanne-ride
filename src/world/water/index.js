@@ -15,9 +15,10 @@
 // waves, calm in the harbours — boats bob with them).
 // Splash: 'player:splash' {x, z} → GPU particle burst (1 draw call while alive) + expanding ripple
 // rings drawn inside the water shader (0 extra draw calls). Quay walls along the urban shore
-// (quays.js, 1 draw call). Total: ≤ 3 draw calls.
+// (quays.js, 1 draw call), open-air pools (pools.js, 2 within 900 m of one). Total: ≤ 5 draw calls.
 import { loadWaterMask, WATER_EDGE, RING_EDGE, OPEN_SD } from './mask.js';
 import { createQuayWalls } from './quays.js';
+import { createPools } from './pools.js';
 import { SHORE_FILE, quayEdges } from '../shore/layout.js';
 import { createReflection } from './reflection.js';
 import { RIPPLE_SIZE, buildRipples, seaState } from './ripples.js';
@@ -174,6 +175,10 @@ export default {
         scene.add(quays.mesh); // own scene child: the reflection pass keeps it
       } catch (err) { console.warn('[water] quay walls', err); }
     }
+
+    // ------------------------------------------------------------------ open-air pools (w24): water and copings, 2 draw calls near one
+    const pools = createPools(ctx);
+    root.add(pools.root);
 
     // ------------------------------------------------------------------ splash particles
     const pos = new Float32Array(SPLASH_N * 3);
@@ -387,6 +392,7 @@ void main() {
         uniforms.uTime.value = time;
         syncSky();
         follow();
+        pools.update();
         if (splash.visible) {
           splashUniforms.uAge.value += dt;
           // point size scaled to the viewport (world size ≈ 0.35 m per unit)
@@ -397,6 +403,7 @@ void main() {
       dispose() {
         offUpdate?.();
         reflection?.dispose();
+        pools.dispose();
         if (typeof off === 'function') off();
         else events?.off?.('player:splash', onSplash);
         scene.remove(root);

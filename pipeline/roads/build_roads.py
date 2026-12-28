@@ -97,17 +97,19 @@ MIN_WIDTH = {'primary': 6.0, 'secondary': 6.0, 'tertiary': 5.0, 'unclassified': 
 
 
 # what lies there where the map names another stone (their tone: PATHS in pavements.py)
-SURFACES = {329819569: 'paving_stones', 329819570: 'paving_stones', 329819571: 'paving_stones', 329819572: 'paving_stones',      # to the four basins at the Rue du Bugnon (photo, w19)
+SURFACES = {44314699: 'sett',      # the drive up to the terrace of the Tribunal federal (photo of 2023, w20; the terrace itself: DRIVES in yard_paths.py)
+            329819569: 'paving_stones', 329819570: 'paving_stones', 329819571: 'paving_stones', 329819572: 'paving_stones',      # to the four basins at the Rue du Bugnon (photo, w19)
             339247313: 'paving_stones', 1024238811: 'paving_stones',      # Olympic park, the terrace of the kiosk and the canal: small pale pavers, no setts (photo, w19)
             614748454: 'asphalt',                                         # Place de la Madeleine: the way round the lawn, old asphalt with grit, no setts (photos of 2020, report 127)
             995955407: 'asphalt'}                                         # Plateforme 10, in front of the arcades: coarse asphalt, no cobbles (photos of 2019 to 2023, w20)
 # measured on the aerial photo, where one lane is squeezed between a wall and a sidewalk
 WIDTHS = {**LANES, 329819569: 1.1, 329819570: 1.1, 329819571: 1.1, 329819572: 1.1,   # the ways of rough slabs to the basins at the Rue du Bugnon (photo, w19)
           2140000001: 1.8, 1164427998: 1.2,   # the ledge between two walls over the Chemin des Clochetons (laser, w19)
+          1368643494: 1.6,   # Place Liliane-Bergier (photo, w20)
           46784988: 3.0,   # onto the car park over the tracks: 2.9 m between the tower and the wall at the edge of the deck (laser, w19)
           23406794: 3.8,   # Parking Riponne, the ramp between its two walls (laser, w19)
           126813524: 6.8, 61454011: 6.8,   # Rue des Deux-Marchés, the ramp between its two walls (laser, w19)
-          45838374: 4.2,
+          45838374: 4.2, 44389946: 4.2,     # (the second between two hedges, laser 2025, w20)
           44780635: 2.2,     # garage ramp between two walls, as wide as before it was cut at the gate (w19)
           1356399202: 1.2,   # Avenue des Alpes, between the parked cars and the edge of the wall over the yards (laser, w19)
           25507652: 1.6,     # the ramp at the Rue des Terreaux, 2.1 m between its walls (w19)
@@ -201,6 +203,9 @@ def load_overture():
 # Mapped centre lines that run through an open underpass stair or along the face of a wall: (after which node, x, z) puts a point in, (node, None,
 # x, z) moves that node (nodes of this way only); (node, x, z, id) puts in the point `id` of another way, so that the two meet there. Position of stair and street: swissALTI3D 0.5 m, SWISSIMAGE (w15).
 RESHAPE = {
+    # Chemin de Bellevue below the Avenue Charles-Secrétan: mapped up to 3.3 m beside its middle, on the garden above its wall (laser 2025, photo of 2023, w20)
+    465127090: [(1444880279, None, 881.9, -560.8), (155023321, None, 879.35, -544.1), (155023319, 882.1, -575.7), (1444880279, 880.85, -547.85), (1444880279, 881.9, -551.9),
+                (155023321, 860.7, -513.3), (155023321, 864.9, -520.1), (155023321, 869.1, -526.9), (155023321, 873.1, -533.9), (155023321, 875.3, -537.2), (155023321, 877.35, -540.6)],
     # reports 127 and 130: the level ends of two flights by hand (pipeline/stairs/by_hand.json); the way goes on from there over the ground
     164244499: [(561177095, -6.69, -958.29)],
     45269833: [(585125030, 137.52, -1142.02)],
@@ -514,6 +519,8 @@ ON_GROUND = {919950620,
 RESHAPE[330256802] = [(3372114795, None, 545.31, -526.04), (3372114800, None, 558.3, -532.5), (3372114800, 573.0, -532.7), (3372114800, 566.0, -533.05),
                       (1763035824, 624.0, -527.95), (1763035824, 612.0, -529.4), (1763035824, 600.0, -530.8), (1763035824, 588.0, -531.9)]
 RESHAPE[1329922322] = RESHAPE[330256800] = [(3372114795, None, 545.31, -526.04)]    # (they meet in the middle of the gate's opening)
+# the path along the north side of the Place Liliane-Bergier: 1.6 m between the lawn and the edge stone of the square (photo of 2023, w20)
+RESHAPE[1368643494] = [(12675779415, None, -836.7, -1396.5), (12675779415, -830.3, -1396.5), (12675779416, None, -823.5, -1397.5)]
 RESHAPE.update(parks_theatre.RESHAPE)
 # Mapped ways left out: from the loop at the foot of that wall to the delivery door in it (w15); on the roof of the hospital's
 # lower building, 5-10 m over the ground (w17: 592 m in the 2025 survey); inside its connecting wing over the yard; the lift in
@@ -823,6 +830,7 @@ def classify(w):
 # ----------------------------------------------------------------------------------------------
 # Bridge ends pinned to the real street level: way id -> (height at the first node, at the last node).
 # See bridge_heights() for the Pont Bessieres sources. bridge_structures() doesn't extend the deck past them.
+HOUSE_DECKS = {360123305}    # (w19, report 145) the path on the roof of the car park Mon-Repos: its piers would stand in the open hall below (hero-palud/parking-repos.js)
 DECK_ENDS = {5119055: (515.64, None), 1576963663: (None, 515.74),   # (w16) surveyed, see deck_survey.py
 
              # Pont Marc-Dufour (w14): the avenue climbs at an even 6.6 % from 453.4 m (raw swissALTI3D, 6 m before the
@@ -1231,6 +1239,8 @@ def bridge_structures(ways, groups, elements, hf, report):
                     k = int(np.clip(np.searchsorted(s, p), 0, len(s) - 1))
                     cx, cz = float(np.interp(p, s, x)), float(np.interp(p, s, z))
                     a, b = float(uL[k]), float(uR[k])
+                    if HOUSE_DECKS & {w['osm']['id'] for w in members}:
+                        continue
                     if not (deck and deck.get('piers') is not None) and style == 'foot' and in_house(
                             LineString([(cx + nx[k] * u, cz + nz[k] * u) for u in (a + 0.2, b - 0.2)]).buffer(pthick / 2, cap_style='flat')):
                         continue            # the house carries the deck there
@@ -1855,7 +1865,7 @@ def build_areas(ways, elements, hf, report):
     report['areaSources'] = dict(src)
 
     # lawns and beds inside these squares, as measured (pipeline/cover/trace.py; outline, then holes): leave them to the ground
-    lawns = None
+    lawns = garden = None
     lp = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'cover', 'lawns.json')
     if os.path.exists(lp):
         with open(lp) as f:
@@ -1867,7 +1877,14 @@ def build_areas(ways, elements, hf, report):
         with open(os.path.join(os.path.dirname(lp), 'riponne.json')) as f:
             rip = json.load(f)['pieces']
         lawns = lawns.difference(Polygon(rip[0]['p'])).union(unary_union([Polygon(p['p']) for p in rip if p['k'] in ('loose', 'bed')])).buffer(0)
-        lawns = lawns.union(unary_union([Polygon(list(zip(r[0::2], r[1::2]))).buffer(-.1) for r in street.kerb_rings()]))      # (w20) the islands of the roundabouts
+        with open(os.path.join(os.path.dirname(lp), 'tunnel.json')) as f:      # (w19) and the Place du Tunnel since 2024: gravel, chips and planters lie in its asphalt
+            lawns = lawns.union(unary_union([Polygon(p['p']) for p in json.load(f)['pieces'] if p['k'] in ('loose', 'bed')])).buffer(0)
+        for name in ('vallon.json', 'bergier.json', 'greens.json'):      # (w20t: and the lawns and hedges that car parks and squares of the map reach over) (w20) Place du Vallon: beds and the pale concrete round them; Place Liliane-Bergier: treads of the steps and the earth between them
+            with open(os.path.join(os.path.dirname(lp), name)) as f:
+                lawns = lawns.union(unary_union([Polygon(p['p']) for p in json.load(f)['pieces'] if not p.get('under')])).buffer(0)
+        with open(os.path.join(os.path.dirname(lp), 'cite.json')) as f:      # (w20) a kitchen garden in the Cité: the car park of the map reaches over it (`cut`)
+            garden = unary_union([Polygon(p['p']) for p in json.load(f)['pieces'] if p.get('cut')])
+        lawns = lawns.union(unary_union([Polygon(list(zip(r[0::2], r[1::2]))).buffer(-.1) for r in street.kerb_rings()]))      # (w20) the islands of the roundabouts, those in a square
         report['lawnsCut'] = {'polygons': len(rings), 'm2': round(lawns.area)}
 
     # one surface per spot (QA w9 flon-06, oldtown-06, ouchy-05): the ribbons are draped at their own
@@ -1918,6 +1935,8 @@ def build_areas(ways, elements, hf, report):
             U = U.difference(lawns).buffer(0)
         if parking[mat]:
             U = unary_union([U] + parking[mat]).buffer(0)
+        if garden is not None:
+            U = U.difference(garden).buffer(0)
         if taken is not None:
             U = U.difference(taken).buffer(0)
         taken = U if taken is None else unary_union([taken, U])
@@ -2273,6 +2292,7 @@ def main():
     street.unjog(ways, report, drawn_walls(), drawn_houses(hf))
     street.landings(ways, report, drawn_walls())
     street.stop_at_walls(ways, report, drawn_walls())
+    street.bend_paths(ways, report)                # and beside the hedges, not through them (path_bends.json)
     street.thin(ways, report)
     wids = {w['osm']['id'] for w in ways}
     oc['overture road segments (whole extract)'] = n_ovt
@@ -2454,7 +2474,12 @@ def main():
     write_areas(os.path.join(OUT, 'areas.bin.gz'), areas)
     ids = {str(w['osm']['id']) for w in ways}
     with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'yard_paths.json')) as f:         # (yard_paths.py)
-        yards = {k: v for k, v in json.load(f).items() if k in ids}
+        far = {str(w['osm']['id']): round(float(np.hypot(np.diff(w['x']), np.diff(w['z'])).sum()), 1) for w in ways}      # (a path may have become shorter since the photo was read: straightened, or cut at a wall)
+        yards = {k: [[a, min(b, far[k])] for a, b in v if min(b, far[k]) - a > 2] for k, v in json.load(f).items() if k in ids}
+        yards = {k: v for k, v in yards.items() if v}
+    for w, runs in street.on_strips(ways):      # (a walking strip painted on the roadway is no surface of its own)
+        k = str(w['osm']['id'])
+        yards[k] = [list(r) for r in street.joined(yards.get(k, []) + runs)]
     yards.update({str(w['osm']['id']): [[0.0, math.ceil(10 * float(np.hypot(np.diff(w['x']), np.diff(w['z'])).sum())) / 10]] for w in ways if w['osm']['id'] in NO_FILL})     # (the ground round it is drawn piece by piece: its own asphalt lies there already)
     sizes['render.json'] = write_json(os.path.join(OUT, 'render.json'), {
         'version': 1, 'inSquare': report.get('inSquare', []), 'inSlabs': report.get('inSlabs', []),
@@ -2468,6 +2493,7 @@ def main():
         'islands': [q[1:] for q in street.survey()['islands'] if q[0] not in {w['osm']['id'] for w in ways if w['bridge']}]
                    + [[*q['at'], 1, 0, 2 * q['r'], 2 * q['r'], 1] for q in street.roundabouts() if 'paved' in q],
         'rings': street.kerb_rings(),
+        'domes': [[*q['at'], q['dome'], q['bands']] for q in street.domes()],
         'pavements': pavements.packed(out_ways)})
     # squares off the steep banks, and only the triangles the ground needs
     subprocess.run(['node', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fit_areas.mjs')], check=True)

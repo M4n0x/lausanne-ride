@@ -151,6 +151,12 @@ def measure(folder):
     pits = shapely.STRtree(flights)
     at = lambda x, z: G[((z + 1510) / .5).astype(int), ((x + 1260) / .5).astype(int)]
     r, x0, z0, lake = meta['res'], meta['x0'], meta['z0'], meta['lakeLevel']
+    from ground25 import SITES                          # (a trench of a building site is no path's level)
+    for site in SITES:
+        (a, b), (c, d) = np.min(site, 0), np.max(site, 0)
+        j, i = np.mgrid[max(0, int((b + 1510) / .5)):int((d + 1510) / .5) + 1, max(0, int((a + 1260) / .5)):int((c + 1260) / .5) + 1]
+        k = shapely.contains_xy(shapely.Polygon(site), i * .5 - 1259.75, j * .5 - 1509.75)
+        G[j[k], i[k]] = np.nan
     kept = {}
     for loose in (False, True):                         # (the second round looks at the steps the first one left)
         far, want, before = FAR_LOOSE if loose else FAR, {}, ride(H, meta)

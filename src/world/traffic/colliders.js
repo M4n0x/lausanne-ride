@@ -1,7 +1,8 @@
-// Traffic colliders: one box per parked car, one circle per trolleybus pole (moving cars: sim.js bodies()). Owner: traffic agent.
+// Traffic colliders: one box per parked car, one outline per few parked motorbikes, one circle per trolleybus pole (moving cars: sim.js bodies()). Owner: traffic agent.
 // Node-safe: no three.js, no DOM. In the browser the data is fetched after `__game.ready` (new downloads
 // load after ready); the headless robot (Node) awaits it so it rides with the cars in place.
 import { PARKED_FILE, TYPES, parseParked, dressParked, footprintRing } from './format.js';
+import { MOTOS_FILE, parseMotos, addMotoColliders } from './motos.js';
 import { WIRES_FILE, parseWires, addPoleColliders } from './wires.js';
 
 const IS_NODE = typeof window === 'undefined';
@@ -26,6 +27,9 @@ export async function registerColliders(world, { assets, heightfield }) {
     } catch { /* no data */ }
     try {
       out.poles = addPoleColliders(world, parseWires(await assets.loadJSON(WIRES_FILE)).poles);
+    } catch { /* no data */ }
+    try {
+      out.motos = addMotoColliders(world, parseMotos(await assets.loadJSON(MOTOS_FILE)), heightfield);
     } catch { /* no data */ }
     return out;
   };

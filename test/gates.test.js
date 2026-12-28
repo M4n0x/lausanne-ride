@@ -86,3 +86,9 @@ test('ground floors set by hand: Pyxis and Vieux-Lausanne (reports 7 and 11)', (
   for (let i = 0; i < panels.n; i++) for (const h of none) assert.ok(Math.hypot(panels.f[7 * i] - h.at[0], panels.f[7 * i + 1] - h.at[1]) > 6, h.name);
 });
 
+
+test('no gate in front of the doors a model draws (`no_gate`: the entrance hall of the Piscine de Montchoisi)', () => {
+  const { no_gate: list } = json('pipeline/buildings/ground_hand.json');
+  assert.ok(list.some((g) => /Montchoisi/.test(g.why)));
+  for (const { at: [x, z], why } of list) assert.equal(near(x, z, 3).length, 0, why);
+});

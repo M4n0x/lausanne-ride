@@ -896,6 +896,7 @@ NOT_WALLS = [('musee-olympique', [(-18.0, 761.6), (-15.6, 763.6)], 1.3),   # w19
              ('menthon', [(217.9, -992.6), (218.0, -983.0)], 1.0),    # w19: the street runs level to the houses
              ('boveresses', [(1035.5, -647.5), (1040.5, -638.0)], 1.5),    # w19: an even slope
              ('enfants', [(629.0, -1296.5), (640.0, -1297.5), (659.2, -1296.0), (687.0, -1294.0), (704.0, -1291.0), (723.0, -1289.5)], 4.0),   # the building pit of 2025 before the children's hospital, filled since
+             ('verdeil', [(1083.5, -411.0), (1085.4, -408.2), (1087.2, -405.9)], 1.5),    # w20: a rockery with shrubs beside a garden path (photo 2023), the older survey took its stones for ground
              ('chemin-de-villard', [(-800.6, -595.0), (-802.7, -591.8)], 2.5)]   # the last flight of its stairs: the wall's end pulled it down
 # ...and their levels with them. In the 2 m ground the two sides of a narrow lane run into each other: the wall along the lane
 # round the terrace's corner (Riponne) got a foot 0.8 m too low, and the path beside it a hollow
@@ -1045,13 +1046,14 @@ southeast.join(SPOTS, SPOT_DROPS, EXACT, FINE, LEVELS)
 import ouchy  # noqa: E402  (the arch of the Avenue d'Ouchy under the railway)
 ouchy.join(SPOTS, EXACT, FINE, LEVELS)
 import railings  # noqa: E402  (railings on walls, measured on the laser of 2025)
+import crests  # noqa: E402  (their edges: a parapet of stone, how high, or a railing; the same laser)
 import yards  # noqa: E402  (terraces, yards and beds behind a pavement that no map had, on the laser of 2025)
 yards.join(SPOTS, EXACT, FINE, LEVELS)
 import gaps  # noqa: E402  (pieces missing between two walls, measured on the laser of 2025)
 import welds
 import grancy  # noqa: E402  (the m2's embankment, the Terrasse Alfred-Stucky, the shops at the Boulevard de Grancy 4)
 grancy.join(SPOTS, SPOT_DROPS, EXACT, FINE, LEVELS)
-BEHIND_FRONT |= grancy.BEHIND_FRONT
+BEHIND_FRONT |= grancy.BEHIND_FRONT | corner_walls.HIDDEN
 import simplon  # noqa: E402  (the railway along the Rue du Simplon, on the laser of 2025)
 simplon.join(SPOTS, EXACT, FINE, LEVELS)
 gardens.join(SPOTS, SPOT_DROPS, EXACT, FINE, LEVELS)
@@ -2373,6 +2375,22 @@ def guarded(walls):
     return out
 
 
+def led_over(P, at):
+    """Per point [x, z, top] of a wall, `at` m along it: does a way lead over it there (a gate, the head of a stair)? Its edge stays as low as it is."""
+    line, out = LineString(P[:, :2]), np.zeros(len(P), bool)
+    near = line.buffer(0.6)
+    for i in _all_tree.query(near, 'intersects'):
+        cut = _all_lines[i].intersection(near)
+        for g in getattr(cut, 'geoms', [cut]):
+            if g.length > 4.0:                      # (it runs along the wall)
+                continue
+            q = g.interpolate(0.5, normalized=True)
+            s = line.project(q)
+            if abs(float(hgt(q.x, q.y)) - float(np.interp(s, at, P[:, 2]))) < 1.5:
+                out |= np.abs(at - s) < _path_ways[i]['hw'] + 0.8
+    return out
+
+
 def walk_on_top(x, z, nx, nz):
     """Can people walk on the upper side of a wall (n points to the low side)? A way or square within railings.REACH on its level; or level
     open ground 5 m deep, with a way on that level within railings.AROUND (the terrace south of the Palais de Rumine has no mapped path)."""
@@ -3054,6 +3072,10 @@ def main():
     gaps.close(d['walls'], beside_edges, no_wall())         # the pieces missing between two walls, measured (after all that takes walls away)
     welds.weld(d['walls'], no_wall(), on_way)    # ...and the slits of a few decimetres between two that should meet
     railings.mark(d['walls'], walk_on_top)       # what the laser and the map show on the others: last, it must not move a wall
+    crests.mark(d['walls'], led_over)            # ...and how high its stone really stands there
+    for w in d['walls']:
+        if w.get('id') in yards.CREST:
+            crests.level(w, yards.CREST[w['id']])
     stone.finish(d['walls'])                     # what each is made of: walls that meet are of one stone
     wall_pack.write(d, OUT)
     print(f'{len(out)} walls {kinds}, {total:.0f} m -> {OUT} ({OUT.stat().st_size} B)')

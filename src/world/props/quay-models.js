@@ -5,8 +5,8 @@ import * as THREE from 'three';
 /** Materials, added to those of park-models.js: [hex, roughness, metalness, layer, emissive] */
 export const QUAY_MATERIALS = {
   castC: ['#ece7da', 0.88, 0, 2], slate: ['#5d6064', 0.95, 0, 3], slateD: ['#4c4f54', 0.95, 0, 3], brushed: ['#c3c7c8', 0.3, 0.9], poleG: ['#747e85', 0.45, 0.6],
-  tubeLit: ['#f4f3ec', 0.35, 0, 0, 0.18], logW: ['#a3b5c2', 0.85, 0, 1], beamW: ['#8294a1', 0.85, 0, 1], cladG: ['#94968f', 0.6, 0.15], joint: ['#5b5d58', 0.8, 0],
-  paneG: ['#a4bcc4', 0.08, 0.2, 0, 0.06], shadeG: ['#3f4242', 0.95, 0], poster: ['#8fb3c4', 0.35, 0], flagRd: ['#c23a35', 0.85, 0], flagBl: ['#2f6fa3', 0.85, 0], clothW: ['#f1efe8', 0.85, 0],
+  tubeLit: ['#f4f3ec', 0.35, 0, 0, 0.18], logW: ['#a19e99', 0.9, 0], trunkW: ['#6c6862', 0.95, 0], beamW: ['#a39c94', 0.9, 0], cladG: ['#94968f', 0.6, 0.15], joint: ['#5b5d58', 0.8, 0],
+  paneG: ['#a4bcc4', 0.08, 0.2, 0, 0.06], shadeG: ['#3f4242', 0.95, 0], posterBl: ['#8fb3c4', 0.35, 0], flagRd: ['#c23a35', 0.85, 0], flagBl: ['#2f6fa3', 0.85, 0], clothW: ['#f1efe8', 0.85, 0],
 };
 
 function portalBollard(k) { // cast stone with a slot right through it, along the street
@@ -86,7 +86,7 @@ function zoneSign(k) { // a board between two dark posts in a block of concrete
 function posterFrame(k) { // a blank poster in a glazed frame on a concrete foot
   k.box('concrete', 1.3, 0.65, 0.5, 0, 0.075, 0, { r: 0.02 });
   k.box('post', 1.3, 1.95, 0.14, 0, 1.36, 0, { r: 0.03 });
-  for (const s of [-1, 1]) { k.box('white', 1.12, 1.68, 0.006, 0, 1.38, s * 0.071); k.box('poster', 1.02, 0.98, 0.006, 0, 1.62, s * 0.075); }
+  for (const s of [-1, 1]) { k.box('white', 1.12, 1.68, 0.006, 0, 1.38, s * 0.071); k.box('posterBl', 1.02, 0.98, 0.006, 0, 1.62, s * 0.075); }
 }
 function whiteCabinet(k) {
   k.box('galv', 0.8, 0.3, 0.72, 0, 0, 0); k.box('white', 0.92, 2.0, 0.84, 0, 1.15, 0, { r: 0.015 }); k.box('white', 0.98, 0.05, 0.9, 0, 2.17, 0);
@@ -101,9 +101,9 @@ function arcBench(k) { // Place du Vieux-Port: a low wall on a curve with slats 
   }
 }
 function log(k, x0, z0, x1, z1, y, r) {
-  k.bar('logW', [x0, y, z0], [x1, y, z1], r, 14);
+  k.bar('trunkW', [x0, y, z0], [x1, y, z1], r, 14);
   const h = Math.atan2(x1 - x0, z1 - z0);
-  for (const [x, z, s] of [[x0, z0, 1], [x1, z1, 0]]) k.add(new THREE.CircleGeometry(r, k.hi ? 14 : 4).rotateY(h + s * Math.PI).translate(x, y, z), 'larch');
+  for (const [x, z, s] of [[x0, z0, 1], [x1, z1, 0]]) k.add(new THREE.CircleGeometry(r, k.hi ? 14 : 4).rotateY(h + s * Math.PI).translate(x, y, z), 'beamW');
 }
 function logBench(k) { log(k, -1.4, 0, 1.4, 0, 0.26, 0.27); if (k.hi) for (const x of [-1, 1]) k.box('stoneD', 0.3, 0.2, 0.34, x, -0.05, 0); }
 function longBench(k) { // Passage Vincent-Perdonnet: the long bench at the end of the street, over the stairs and the lake (length, height and back from the laser of 2025)
@@ -151,7 +151,7 @@ function avenueLampP(k) { // the same with a poster frame at its back, readable 
   avenueLamp(k);
   for (const y of [2.72, 4.18]) k.box('poleG', 0.1, 0.05, 1.12, 0, y, 0.66);
   k.box('poleG', 0.13, 1.5, 0.98, 0, 3.45, 0.7, { r: 0.03 });
-  for (const s of [-1, 1]) { k.box('white', 0.006, 1.34, 0.84, s * 0.066, 3.45, 0.7); k.box('poster', 0.006, 0.8, 0.76, s * 0.07, 3.66, 0.7); }
+  for (const s of [-1, 1]) { k.box('white', 0.006, 1.34, 0.84, s * 0.066, 3.45, 0.7); k.box('posterBl', 0.006, 0.8, 0.76, s * 0.07, 3.66, 0.7); }
 }
 function signTree(k) { // Quai de Belgique: four signs on one pole, an arrow to the parking of the bikes
   k.cyl('galv', 0.035, 0.035, 3.75, 0, 1.87, 0, 10, true);

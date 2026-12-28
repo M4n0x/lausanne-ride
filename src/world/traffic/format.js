@@ -114,6 +114,7 @@ export const COLOUR_WEIGHTS = [0.19, 0.05, 0.12, 0.17, 0.13, 0.15, 0.09, 0.05, 0
 export const TYPE_WEIGHTS = [0.17, 0.07, 0.12, 0.15, 0.06, 0, 0, 0, 0.07, 0.14, 0.11, 0.04, 0.03, 0.04];
 /** bodies that may stand in a parking place measured for a type (none longer or wider), with their weights */
 export const PARKED_BODIES = [[[0, 0.38], [9, 0.32], [8, 0.14], [10, 0.16]], [[1, 0.6], [13, 0.4]], [[2, 0.8], [13, 0.2]], [[3, 0.62], [10, 0.38]], [[4, 1]]];
+PARKED_BODIES[8] = [[8, 1]]; PARKED_BODIES[9] = [[9, 0.7], [8, 0.3]];       // (tight bays: placement.js SMALLER)
 /** gives the parked cars their bodies: the same car the same body every time; `slot` keeps the type its place was checked for */
 export function dressParked(cars) {
   for (const c of cars) {
@@ -158,6 +159,8 @@ export function parseNetwork(json) {
   const J = json?.junctions || [];
   const junctions = [];
   for (let i = 0; i + 1 < J.length; i += 2) junctions.push({ x: J[i], z: J[i + 1] });
+  // the small roundabouts: middle, edge of the dome, middle of the road round it, outer circle (sim.js roundWay)
+  for (const [j, x, z, r, ring, out] of json?.rounds || []) junctions[j].round = { x, z, r, ring, out };
   const kinds = json?.kinds || [];
   const links = (json?.links || []).map((l) => ({
     a: l[0], b: l[1], kind: kinds[l[2]] ?? 'residential', width: l[3], lf: l[4], lb: l[5],

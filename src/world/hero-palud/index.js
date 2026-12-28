@@ -31,6 +31,7 @@ import { coHide } from './croix.js';
 import { buildJustice } from './justice.js';
 import { buildTribunal } from './tribunal.js';
 import { buildPiscine, pmHide } from './piscine.js';
+import { buildMontchoisi } from './montchoisi.js';
 import { buildCasino } from './casino.js';
 import { buildAle } from './ale.js';
 import { buildEveche, evHide } from './eveche.js';
@@ -47,6 +48,10 @@ import { buildNestle, nsHide, nsDetails } from './nestle.js';
 import { buildInstituts, instHide, instDetails } from './instituts.js';
 import { buildCapitole, cpHide, cpCeiling } from './capitole.js';
 import { buildPaix, phHide, phCeiling } from './paix.js';
+import { rpCeiling } from './parking-repos.js';
+import { PARKS, goneShops } from './car-parks-plan.js';
+import { buildPark, parkCeiling } from './car-parks.js';
+import { acCeiling } from './arcade.js';
 import { buildHorloge, hlHide } from './horloge.js';
 import { createHorloge } from './horloge-show.js';
 import { KNOWN, knownParts } from './known.js';
@@ -265,6 +270,7 @@ const MODELS = {
   justice: (B, data, lod) => buildJustice(B, { lod }),
   tribunal: (B, data, lod) => buildTribunal(B, { lod }),
   piscine: (B, data, lod) => buildPiscine(B, { lod }),
+  montchoisi: (B, data, lod) => buildMontchoisi(B, { lod }),
   casino: (B, data, lod) => buildCasino(B, { lod }),
   capitole: (B, data, lod) => buildCapitole(B, { lod }),
   paix: (B, data, lod) => buildPaix(B, { lod }),
@@ -282,6 +288,7 @@ const MODELS = {
   nestle: (B, data, lod) => buildNestle(B, { lod }),
   instituts: (B, data, lod) => buildInstituts(B, { lod }),
   ...Object.fromEntries(Object.entries(KNOWN).map(([k, h]) => [k, (B, data, lod, o) => h.build(B, { lod, ground: o?.hf ? (x, z) => o.hf.getHeight(x, z) : undefined })])),
+  ...Object.fromEntries(Object.keys(PARKS).map((k) => [k, (B, data, lod) => buildPark(B, k, { lod })])),   // (mouths of car parks: no house of the survey, always there)
   ...Object.fromEntries(Object.keys(CH).map((k) => [k, (B, data, lod, o) => buildChurch(B, k, data[k], { lod, ground: o?.hf ? (x, z) => o.hf.getHeight(x, z) : undefined })])),
 };
 /** Hotels and dwellings: curtains behind their windows (glass.js). */
@@ -292,7 +299,7 @@ const buildOne = (key, data, lod, o) => { const B = new Builder(); B.home = HOME
 export function buildAll(data, hf, { deep = data.hdv.hide.length > 0 } = {}) {
   const out = {};
   for (const key of Object.keys(MODELS)) {
-    if (!data[key]) continue;
+    if (!data[key] && !PARKS[key]) continue;
     for (const lod of ['near', 'far']) (out[key] ??= {})[lod] = buildOne(key, data, lod, { deep, hf });
   }
   return out;
@@ -320,6 +327,7 @@ export function hiddenParts(data) {
   if (data.ouchy3?.block != null) myParts.push(...o3Details().map((ring) => ({ id: data.ouchy3.block, ring, details: true })));
   if (data.nestle?.block != null) myParts.push(...nsDetails().map((ring) => ({ id: data.nestle.block, ring, details: true })));
   for (const k of Object.keys(KNOWN)) if (data[k]) myParts.push(...knownParts(k, data[k].blocks));
+  myParts.push(...goneShops());   // shops of the data in the mouths of car parks
   return myParts;
 }
 
@@ -375,7 +383,7 @@ export default {
       if (k === farKeys) return;
       farKeys = k; pool.show((key) => far.includes(key));
     };
-    const buildings = Object.keys(MODELS).filter((k) => data[k]).map((key) => ({
+    const buildings = Object.keys(MODELS).filter((k) => data[k] || PARKS[k]).map((key) => ({
       key, build: (lod) => buildOne(key, data, lod, { deep: hdvDeep, hf }),
     }));
     /** Shadow proxy (layer 6) of the far model: the far cascade's caster while the near model is shown. */
@@ -452,7 +460,10 @@ export default {
     const ceiling = porticoCeiling(frameOf(data.rumine), data.rumine);
     const capitole = data.capitole ? cpCeiling() : () => null; // and the canopies of the Capitole
     const paix = data.paix ? phCeiling() : () => null; // and the terrace of the Hôtel de la Paix
-    (ctx.cameraCeilings ??= []).push(ceiling, capitole, paix);
+    const repos = data.parkingRepos ? rpCeiling() : () => null; // and the hall of the car park Mon-Repos
+    const parks = parkCeiling(); // and the mouths of the other car parks
+    const arcade = data.arcade ? acCeiling() : () => null; // and the walk behind the arches on the Place de la Riponne
+    (ctx.cameraCeilings ??= []).push(ceiling, capitole, paix, repos, parks, arcade);
 
     const offQuality = ctx.events?.on?.('quality', (q) => root.traverse((o) => { if (o.isMesh) o.castShadow = o.userData.shadow && !!q.shadows; }));
     stats.loadMs = Math.round(performance.now() - t0);
@@ -481,7 +492,7 @@ export default {
       dispose() {
         disposed = true;
         horloge?.dispose();
-        for (const f of [ceiling, capitole, paix]) { const k = ctx.cameraCeilings?.indexOf(f) ?? -1; if (k >= 0) ctx.cameraCeilings.splice(k, 1); }
+        for (const f of [ceiling, capitole, paix, repos, parks, arcade]) { const k = ctx.cameraCeilings?.indexOf(f) ?? -1; if (k >= 0) ctx.cameraCeilings.splice(k, 1); }
         if (typeof offQuality === 'function') offQuality();
         if (typeof offParts === 'function') offParts();
         if (myParts.length && ctx.hiddenBuildingParts) {

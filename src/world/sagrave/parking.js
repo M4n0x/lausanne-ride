@@ -1,4 +1,4 @@
-// What stands on the park and ride of Ouchy, and the mouth of the Parking du Port d'Ouchy beside the kebab bar (w19, report 110). Bays, arrows and cars come with the
+// What stands on the park and ride of Ouchy (w19, report 110); the mouth of the Parking du Port d'Ouchy beside it is in hero-palud/car-parks.js. Bays, arrows and cars come with the
 // streets (pipeline/roads/lots.json), hedges with the ground cover (pipeline/cover/rhodanie.json), walls with the walls (pipeline/walls/yards.json `lot-ouchy-…`).
 // Node-safe. Owner: sagrave.
 import { hex, mul } from '../hero-lakeside/kit.js';
@@ -13,8 +13,6 @@ export const SIGNS = [[3.6, -3.4, -1, 0], [3.6, -27.4, -1, 0], [219.5, -27.6, 1,
   [270.2, -69.0, -0.160, -0.987, 'P']];      // the board before the ramp of the Parking du Port d'Ouchy (place from the photo)
 /** Tables of the snack bar on the promenade (photo of 2023): [x, z, turn]. */
 export const TABLES = [[-834.3, 657.8, 0.4], [-835.2, 659.4, 0.5], [-831.8, 659.6, 0.3], [-832.9, 661, 0.45]];
-/** The mouth: the two ends of the opening in the wall `lot-ouchy-bouche`, seen from the ramp, and its top (laser: wall top 375.4, roadway 372.5). */
-export const MOUTH = { a: [-843.05, 662.3], b: [-845.0, 668.3], top: 374.75, out: [-0.951, -0.309] };
 
 /** Parapets on the walls beside the ramp and along the promenade, 1 to 1.2 m over the ground behind (laser of 2025): [x, z, top]; and the railing on the other side of the ramp, 0.8 m: [x, z, ground]. */
 export const PARAPETS = [
@@ -29,7 +27,7 @@ export const RAIL = [[-846.4, 669.6, 374.2], [-848.9, 668.0, 374.3], [-850.9, 66
 /** The same lines 0.12 m behind the face of the wall, where the parapet stands. */
 export const crest = (l, d = 0.12) => l.map((q, i) => { const a = l[Math.max(0, i - 1)], b = l[Math.min(l.length - 1, i + 1)], n = Math.hypot(b[0] - a[0], b[1] - a[1]); return [q[0] + ((b[1] - a[1]) / n) * d, q[1] - ((b[0] - a[0]) / n) * d, q[2]]; });
 
-const BLUE = hex('#1f56a5'), WHITE = hex('#eceeec'), POLE = hex('#8d9498'), LENS = hex('#d9dcd6'), DARK = hex('#0e0f10'), RIM = hex('#b3b0a6'), RED = hex('#a83a34');
+const BLUE = hex('#1f56a5'), WHITE = hex('#eceeec'), POLE = hex('#8d9498'), LENS = hex('#d9dcd6'), RIM = hex('#b3b0a6'), RED = hex('#a83a34');
 const P = (u, v, y) => { const [x, z] = pr(u, v); return [x, y, z]; };
 // strokes of the letters on a field 3 wide and 5 high: [x0, y0, x1, y1]
 const LETTER = {
@@ -68,8 +66,4 @@ export function parking(whole, fine, ground) {
     fine.strut('paint', [r[i][0], r[i][2] - 0.2, r[i][1]], [r[i][0], r[i][2] + RAIL_H, r[i][1]], 0.05, POLE);
     if (i) for (const y of [0.3, 0.55, RAIL_H]) fine.strut('paint', [r[i - 1][0], r[i - 1][2] + y, r[i - 1][1]], [r[i][0], r[i][2] + y, r[i][1]], 0.04, POLE);
   }
-  const { a, b, top, out } = MOUTH, m = (p, d, y) => [p[0] + out[0] * d, y, p[1] + out[1] * d], ya = ground(...m(a, 1.2, 0).filter((_, i) => i !== 1)) - 0.3, yb = ground(...m(b, 1.2, 0).filter((_, i) => i !== 1)) - 0.3;
-  const d = 0.32, n = [out[0], 0, out[1]];
-  whole.quad('paint', m(a, d, ya), m(b, d, yb), m(b, d, top), m(a, d, top), DARK, n);
-  whole.beam('concrete', [a[0] + out[0] * 0.3, a[1] + out[1] * 0.3], [b[0] + out[0] * 0.3, b[1] + out[1] * 0.3], 0.22, top, top + 0.4, RIM);
 }

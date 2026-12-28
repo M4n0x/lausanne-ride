@@ -79,6 +79,14 @@ class Section:
             return LineString(self.p).buffer(max(.1, self.v[0, 0] + grow), cap_style='flat')
         return self.band(lambda s: -self.kerb(s, -1) - grow, lambda s: self.kerb(s, 1) + grow)
 
+    def reach(self, x, z, heading, long, wide):
+        """how far a bay reaches across the street from its middle, m (half of its width beside the kerb, more where it lies at an angle)"""
+        s, a = self.locate(x, z)[0], math.radians(heading)
+        p, q = self.point(max(s - 1, 0), 0), self.point(min(s + 1, self.L), 0)
+        dx, dz = float(q[0] - p[0]), float(q[1] - p[1])
+        along = abs(math.sin(a) * dx - math.cos(a) * dz) / (math.hypot(dx, dz) or 1)
+        return (wide * along + long * math.sqrt(max(0, 1 - along * along))) / 2
+
     def locate(self, x, z):
         """(s, t) of a point: along the way and across it (right > 0)"""
         d = np.diff(self.p, axis=0)
@@ -430,6 +438,7 @@ def surveyed(way_id, length):
 
 # (w20) The islands of the roundabouts, one by one off the photo (roundabouts.json). Station by station the kerb round them had gaps and lay up to 1.2 m from the
 # island, with asphalt in the lawn and lawn on the asphalt: now the road ends at the island's circle, and build.js draws the kerb in one piece.
+MOTO_ROWS = os.path.join(os.path.dirname(SURVEY), '..', 'traffic', 'data', 'moto_rows.json')
 ROUND = os.path.join(os.path.dirname(SURVEY), 'roundabouts.json')
 _round = None
 
@@ -449,8 +458,18 @@ def island_shapes(q):
 
 
 def kerb_rings():
-    """render.json `rings`: the kerb of each island of a roundabout in one piece, [x, z, x, z ...]; in it lies what the ground cover has there"""
-    return [[round(float(v), 3) for p in s.exterior.coords[:-1] for v in p] for q in roundabouts() if 'ways' in q and not {'paint', 'paved', 'model'} & set(q) for s in island_shapes(q)]
+    """render.json `rings`: the kerb of each island of a roundabout in one piece, [x, z, x, z ...]; in it lies what the ground cover has there. And of the planted islands in a square (`isles`)"""
+    return [[round(float(v), 3) for p in s.exterior.coords[:-1] for v in p] for s in [s for q in roundabouts() if 'ways' in q and not {'paint', 'paved', 'model'} & set(q) for s in island_shapes(q)] + isles()]
+
+
+def isles():
+    """planted islands in a square, no roundabouts, to the outer edge of their kerbs (roundabouts.json `isles`)"""
+    return [orient(Polygon(q['p'])) for q in json.load(open(ROUND, encoding='utf-8'))['isles']]
+
+
+def domes():
+    """the low domes of the small roundabouts, which have no island (roundabouts.json `domes`)"""
+    return json.load(open(ROUND, encoding='utf-8'))['domes']
 
 
 def round_island(way_id, pts, width, e):
@@ -479,6 +498,25 @@ def round_island(way_id, pts, width, e):
     return out
 
 
+def past_isles(pts, width, e):
+    """the stations of a way; a pavement (or the roadway) that would run into a planted island in a square ends at its kerb"""
+    near = [q for q in isles() if len(pts) > 1 and LineString(pts).distance(q) < 9]
+    if not near or not e:
+        return e
+    isle, sec, line, out = union_all(near), Section(pts, width, e), LineString(pts), []
+    by = [s for s in np.arange(0, sec.L, 1.) if line.interpolate(s).distance(isle) < 9]
+    for s in np.unique(np.round(np.r_[sec.s, by], 1)):
+        v = list(sec.at(s))
+        for k, side in ((0, -1), (1, 1)):
+            a, b = sec.point(s, 0), sec.point(s, side * (v[k] + max(v[k + 2], 0) + .05))
+            hit = LineString([a, b]).intersection(isle)
+            if not hit.is_empty:
+                d = Point(a).distance(hit)
+                v[k], v[k + 2] = min(v[k], d), max(d - v[k], 0)
+        out += [round(s * 10)] + [round(100 * float(q)) for q in v]
+    return out
+
+
 def widths(ways, report):
     """kerb to kerb: the median of the survey becomes the way's width, its stations go along as w['e']"""
     n = collections.Counter()
@@ -494,6 +532,7 @@ def widths(ways, report):
         L = float(np.hypot(*np.diff(at, axis=0).T).sum()) if len(at) > 1 else 0
         e = surveyed(w['osm']['id'], L) if not w['hidden'] and not w['tunnel'] and not w['area'] else None
         e = round_island(w['osm']['id'], at, w['width'], e)
+        e = past_isles(at, w['width'], e)
         if not e:
             continue
         a = np.asarray(e, float).reshape(-1, 5)
@@ -544,6 +583,49 @@ def move_paths(ways, shifts, report):
             w['x'] = [x + float(moved[n][0]) if n in moved else x for n, x in zip(w['nodes'], w['x'])]
             w['z'] = [z + float(moved[n][1]) if n in moved else z for n, z in zip(w['nodes'], w['z'])]
     report['pathsMoved'] = {'nodes': len(moved), 'pointsAdded': made}
+
+
+BENDS = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'path_bends.json')
+BEND_NODE = 8_700_000_000_000                             # ids of the points added there
+
+
+def bend_paths(ways, report):
+    """(w20t) Footpaths go beside the hedge the map draws them through (path_bends.json: the line there, off the laser of 2025). Points of the way
+    go onto it, those of other paths with them; one on a road, a deck, a square or in a tunnel stays."""
+    bends = {int(k): v for k, v in json.load(open(BENDS, encoding='utf-8'))['ways'].items()}
+    fixed = {n for w in ways if w['kind'] in ROADS or w['bridge'] or w['tunnel'] or w['hidden'] or w['area'] for n in w['nodes']}
+    made, moved = 0, {}
+    for w in ways:
+        if w['kind'] in ROADS or w['bridge'] or w['tunnel'] or w['hidden'] or w['area'] or w.get('laser'):
+            continue
+        for bend in bends.get(w['osm']['id'], []):
+            line, new = LineString(list(zip(w['x'], w['z']))), LineString(bend)
+            a, b = (line.project(Point(p)) for p in (bend[0], bend[-1]))
+            if a > b:
+                a, b, new = b, a, LineString(bend[::-1])
+            s = np.r_[0, np.cumsum(np.hypot(np.diff(w['x']), np.diff(w['z'])))]
+            on = [k for k in range(len(s)) if a < s[k] < b]
+            rows = [(new.project(Point(p)), *p, None) for p in new.coords]
+            for k in on:
+                t = new.project(Point(w['x'][k], w['z'][k]))
+                p = (w['x'][k], w['z'][k]) if w['nodes'][k] in fixed else new.interpolate(t).coords[0]
+                rows = [r for r in rows if abs(r[0] - t) > .3 or r[3] is not None] + [(t, *p, w['nodes'][k])]
+                if w['nodes'][k] not in fixed:
+                    moved[w['nodes'][k]] = p
+            rows.sort(key=lambda r: r[0])
+            head, tail = [k for k in range(len(s)) if s[k] <= a], [k for k in range(len(s)) if s[k] >= b]
+            ids = []
+            for r in rows:
+                made += r[3] is None
+                ids.append(BEND_NODE + made if r[3] is None else r[3])
+            w['x'] = np.array([*(w['x'][k] for k in head), *(r[1] for r in rows), *(w['x'][k] for k in tail)], float)
+            w['z'] = np.array([*(w['z'][k] for k in head), *(r[2] for r in rows), *(w['z'][k] for k in tail)], float)
+            w['nodes'] = [*(w['nodes'][k] for k in head), *ids, *(w['nodes'][k] for k in tail)]
+    for w in ways:
+        for k, n in enumerate(w['nodes']):
+            if n in moved:
+                w['x'][k], w['z'][k] = moved[n]
+    report['pathsBent'] = {'ways': len(bends), 'pointsAdded': made, 'pointsMoved': len(moved)}
 
 
 BEYOND, LEFT, ALONG = .08, .35, .7      # m a pavement reaches past a wall's face; m that are left of it, else none; cosine between wall and street at least
@@ -597,6 +679,35 @@ STAY = {1368677924, 1394931032, 1394931033,   # (round a metro door and its tote
         1330192753, 45779956, 1394931027, 1358521172, 1364601681, 916821910, 1358627124, 1358627125}
 
 
+def joined(runs, gap=3.):
+    """stretches [from, to] that overlap or lie less than `gap` m apart, as one"""
+    out = []
+    for a, b in sorted(runs):
+        if out and a - out[-1][1] < gap:
+            out[-1][1] = max(out[-1][1], b)
+        else:
+            out.append([a, b])
+    return out
+
+
+def on_strips(ways):
+    """[(way, [[from, to] m, ...]), ...]: where a mapped sidewalk runs on a walking strip painted on the roadway (`foot`)"""
+    strips = [LineString(np.reshape(q, (-1, 2))).buffer(2.4 * side, single_sided=True) for _, side, q, *_ in survey().get('foot', [])]      # (right of the line: positive, z points down)
+    tree, out = STRtree(strips), []
+    for w in ways:
+        if w['tags'].get('footway') != 'sidewalk' or w['tunnel'] or w['bridge'] or len(w['x']) < 2:
+            continue
+        line = LineString(list(zip(w['x'], w['z'])))
+        near = [strips[i] for i in tree.query(line, predicate='intersects')]
+        if near:
+            at = np.arange(0, line.length + .01, .5)
+            on = [any(g.contains(line.interpolate(s)) for g in near) for s in at]
+            runs = [r for r in joined([[float(s), min(float(s) + .5, line.length)] for s, k in zip(at, on) if k], 1.) if r[1] - r[0] > 2]
+            if runs:
+                out.append((w, [[round(a, 1), round(b, 1)] for a, b in runs]))
+    return out
+
+
 def fit_sidewalks(ways, report, walls=(), houses=()):
     """Sidewalks are mapped by eye, often a metre or two off, some of them on the road. Their points move across the street onto the
     pavement as surveyed; where it steps aside for a bus bay or parked cars they get points of their own (node ids 8e12 + n). None
@@ -612,6 +723,34 @@ def fit_sidewalks(ways, report, walls=(), houses=()):
     sec = [(w, Section(list(zip(w['x'], w['z'])), w['width'], w['e'])) for w in ways if w.get('e') and not w['bridge']]
     tree = STRtree([LineString(c.p) for _, c in sec])
     fixed = {n for w in ways if w['tunnel'] or not w['hidden'] and (w['bridge'] or w['area'] or w['kind'] in ROADS or w['kind'] == 'steps') for n in w['nodes']}
+    parked = collections.defaultdict(list)                      # bays painted across the kerb (`astride`): people walk in what is left behind the cars, {way: [(side, from m, to m, m from the street's line to the back of the bays)]}
+    for w, c in sec:
+        for way, sd, a, b in survey().get('astride', []):
+            if way != w['osm']['id']:
+                continue
+            at = [(*c.locate(x, z), c.reach(x, z, h, L, W)) for y, _, L, W, *q in survey().get('stalls', []) if y == way for x, z, h in zip(q[::3], q[1::3], q[2::3])]
+            back = [abs(t) + r for s, t, r in at if a / 10 <= s <= b / 10 and t * sd > 0]
+            if back:
+                parked[way].append((sd, a / 10 - 3, b / 10 + 3, max(back)))
+    motos = collections.defaultdict(list)                       # motorbikes on the pavement (`beside`): people walk past them on the side with more room, {way: [(side, from m, to m, m from the street's line to their front, to their back)]}
+    if survey().get('beside'):
+        with open(MOTO_ROWS, encoding='utf-8') as f:
+            stand = [(x, z) for r in json.load(f)['rows'] for x, z in zip(r[3::3], r[4::3])]
+        for w, c in sec:
+            for way, sd, a, b in survey()['beside']:
+                if way != w['osm']['id']:
+                    continue
+                at = [abs(t) for s, t in (c.locate(x, z) for x, z in stand) if a / 10 <= s <= b / 10 and 0 < t * sd < 12]
+                if at:
+                    motos[way].append((sd, a / 10, b / 10, min(at) - 1, max(at) + 1))
+
+    at_bays = [Point(x, z) for _, _, _, _, *q in survey().get('stalls', []) for x, z in zip(q[::3], q[1::3])]      # beside parked cars every hand's breadth counts: the line keeps to its place there
+    bay_tree = STRtree(at_bays)
+    by_bay = lambda q: bool(len(bay_tree.query(q, predicate='dwithin', distance=3.6)))
+
+    strips = collections.defaultdict(list)                      # walking strips painted on the roadway (`foot`), mapped as a sidewalk: that is the place, {way: [line]}
+    for way, _, q, *_ in survey().get('foot', []):
+        strips[way].append(LineString(np.reshape(q, (-1, 2))))
 
     def target(x, z, tx, tz, half):
         """the same place on the pavement beside it, or None"""
@@ -629,13 +768,31 @@ def fit_sidewalks(ways, report, walls=(), houses=()):
                 continue
             k, p = float(c.kerb(s, sd)), float(c.pavement(s, sd))
             off = abs(t) - k                                    # m behind the kerb
+            if strips.get(sec[i][0]['osm']['id']) and off < 3:
+                x0, z0 = c.point(s, 0)
+                x1, z1 = c.point(s, sd * k)
+                hit = [d for d in (LineString([(x0, z0), (x1, z1)]).intersection(g) for g in strips[sec[i][0]['osm']['id']]) if not d.is_empty]
+                if hit and (p < .8 or k - hit[0].centroid.distance(Point(x0, z0)) > .8):      # the middle between the yellow line and the kerb (a line right at the kerb of a pavement is no strip)
+                    m = (hit[0].centroid.distance(Point(x0, z0)) + k) / 2
+                    if best is None or abs(abs(t) - m) < best[0]:
+                        best = (abs(abs(t) - m), *(float(v) for v in c.point(s, sd * m)), 1.2)
+                    continue
             if off < -3.2 or off > max(p, 1.5) + 1.2 or abs(t) < .4:
                 continue
+            cars = next((o - k for q, a_, b_, o in parked.get(sec[i][0]['osm']['id'], ()) if q == sd and a_ < s < b_), 0.) if p else 0.
+            for q, a_, b_, lo, hi in motos.get(sec[i][0]['osm']['id'], ()):
+                if q == sd and a_ < s < b_:
+                    if lo - k > max(.8, k + p - hi):
+                        p = lo - k
+                    else:
+                        cars, p = hi - k, max(p, hi - k + 1.2)
+            p = max(p - cars, 1.2) if cars else p               # (what the cars leave of it; behind a strip of bays people walk on, whatever the survey has there)
             m = min(1., p / 2) if p else .8
-            new = min(max(off, m), max(p - m, m)) if p else max(off, m)
+            by = max(m, min(.66, p - .28)) if p and not cars and by_bay(Point(x, z)) else m      # beside parked cars: as far from them as a narrow pavement allows
+            new = cars + min(max(off - cars, by), max(p - m, by)) if p else max(off, m)
             at = lambda d: tuple(float(v) for v in c.point(s, sd * (k + d)))
             if not free(at(new), half + .1):                    # a wall stands there: the nearest place on the pavement in front of it
-                new = next((d for d in sorted(np.arange(m, max(p - m, m) + .01, .1), key=lambda d: abs(d - new)) if free(at(d), half + .1)), None)
+                new = next((d for d in sorted(cars + np.arange(m, max(p - m, m) + .01, .1), key=lambda d: abs(d - new)) if free(at(d), half + .1)), None)
                 if new is None:
                     continue
             if best is None or abs(off - new) < best[0]:
@@ -680,7 +837,7 @@ def fit_sidewalks(ways, report, walls=(), houses=()):
             ax, az, bx, bz = *out[a][1:3], *out[b][1:3]
             l = math.hypot(bx - ax, bz - az) or 1e-9
             d = [(abs((out[k][1] - ax) * (bz - az) - (out[k][2] - az) * (bx - ax)) / l, k) for k in range(a + 1, b)]
-            if d and max(d)[0] > .15:
+            if d and max(d)[0] > (.05 if by_bay(LineString([(ax, az), (bx, bz)])) else .15):
                 k = max(d)[1]
                 keep.append(k)
                 stack += [(a, k), (k, b)]
@@ -703,10 +860,12 @@ def fit_sidewalks(ways, report, walls=(), houses=()):
     used, joint = collections.Counter(n for w in ways for n in set(w['nodes'])), {}
 
     def behind_kerbs(x, z):
+        at_bay = by_bay(Point(x, z))
         for i in tree.query(Point(x, z), predicate='dwithin', distance=14):
             c = sec[i][1]
             s, t = c.locate(x, z)
-            if .05 < s < c.L - .05 and abs(t) < float(c.kerb(s, 1 if t > 0 else -1)) + .35:
+            sd = 1 if t > 0 else -1
+            if .05 < s < c.L - .05 and abs(t) < float(c.kerb(s, sd)) + (min(.65, float(c.pavement(s, sd)) / 2) if at_bay and c.pavement(s, sd) > .7 else .35):
                 return False
         return True
 

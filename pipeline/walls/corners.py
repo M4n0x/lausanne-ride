@@ -106,6 +106,12 @@ WALLS = {
         (606.35, -1379.8, 579.08, 583.05), (600.3, -1380.25, 579.05, 583.07), (594.3, -1380.7, 579.03, 583.07), (588.1, -1381.2, 579.0, 583.07)],
     'chuv-terrasse-o': [
         (588.0, -1381.2, 579.0, 583.07), (587.7, -1377.8, 578.65, 583.07), (587.45, -1374.7, 578.65, 583.07), (587.3, -1371.8, 578.8, 583.07)],
+    # The two paved courts beside the wide steps of the Tribunal federal, the broad side walls of the steps and the edge of the terrace with the car parks (w19, report 148; laser 2025):
+    # only the step in the ground, hidden in the stone that src/world/hero-palud/tribunal.js draws
+    'tribunal-cour-o': [(735.91, -575.87, 523.45, 523.70), (737.18, -577.67, 523.45, 523.95), (737.93, -578.73, 523.45, 524.25), (738.86, -580.04, 523.45, 524.50), (740.11, -581.81, 523.45, 524.95), (743.68, -579.29, 523.50, 525.05), (747.27, -576.75, 523.55, 525.10), (747.63, -577.26, 524.29, 525.17), (748.67, -578.73, 524.96, 525.60), (749.45, -579.84, 525.56, 525.98), (750.38, -581.14, 525.63, 526.27), (751.33, -582.49, 526.30, 526.70), (752.25, -583.80, 526.90, 527.09)],
+    'tribunal-cour-e': [(786.72, -559.44, 526.90, 527.09), (785.79, -558.14, 526.30, 526.70), (784.75, -556.67, 525.63, 526.27), (784.06, -555.69, 525.56, 525.98), (783.31, -554.63, 524.96, 525.60), (782.21, -553.07, 524.29, 525.17), (781.74, -552.40, 524.00, 525.10), (785.33, -549.86, 523.95, 525.05), (788.84, -547.38, 523.95, 524.95), (787.82, -545.93, 523.90, 524.60), (786.81, -544.50, 523.90, 524.40), (786.32, -543.81, 523.85, 524.25)],
+    'tribunal-terrasse-o': [(719.20, -607.21, 526.70, 527.60), (728.43, -600.69, 526.75, 527.65), (737.17, -594.51, 526.75, 527.65), (744.19, -589.55, 526.75, 527.65), (752.28, -583.84, 526.80, 527.65), (752.77, -584.53, 527.20, 527.65), (753.23, -585.19, 527.45, 527.65)],
+    'tribunal-terrasse-e': [(787.70, -560.83, 527.45, 527.65), (787.24, -560.18, 527.20, 527.65), (786.74, -559.49, 526.80, 527.65), (794.83, -553.77, 526.75, 527.65), (802.43, -548.41, 526.75, 527.65), (810.59, -542.64, 526.75, 527.65), (819.82, -536.11, 526.70, 527.60)],
 }
 # Walls with a solid parapet on top, 1 m high
 DROPS = {
@@ -131,9 +137,11 @@ DROPS = {
         (14.4, -1113.0, 507.0, 513.4), (11.5, -1107.1, 506.2, 513.4)],
 }
 RAIL = {'rumine-terrasse', 'chuv-cour-est', 'chuv-terrasse-o', 'maupas-garages', 'maupas-mur'}            # a railing stands on them
-CONCRETE = {'mon-repos-fond', 'mon-repos-cour-o', 'mon-repos-porte-o', 'arlaud', 'chuv-cour-est', 'chuv-halle', 'chuv-terrasse-o', 'maupas-garages', 'maupas-mur', 'maupas-abri'}
+CONCRETE = {'mon-repos-fond', 'mon-repos-cour-o', 'mon-repos-porte-o', 'arlaud', 'chuv-cour-est', 'chuv-halle', 'chuv-terrasse-o', 'maupas-garages', 'maupas-mur', 'maupas-abri',
+            'benjamin-constant-rampe-o', 'benjamin-constant-rampe-e', 'benjamin-constant-avenue', 'benjamin-constant-escalier'}      # (these four: open street photo, 2024)
 FREE = {'rumine-rampe-s', 'rumine-rampe-n', 'rumine-nord-o', 'madeleine-efeu'}         # they hold up no ground
-MOVED = {1072581878, 342265169, 342265174, 342268986}                    # the mapped lines they replace
+HIDDEN = {'tribunal-cour-o', 'tribunal-cour-e', 'tribunal-terrasse-o', 'tribunal-terrasse-e'}      # only the ground's step: a model draws the stone
+MOVED = {1072581878, 342265169, 342265174, 342268986, 586628239, 586628240}                    # the mapped lines they replace
 
 
 def join(spots, drops, exact, fine, levels, moved):

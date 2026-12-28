@@ -34,9 +34,10 @@ in the repository. No browser may load the game while `ground` or `city` runs: i
 - **Traffic, wires, props, trees, grass, in this order:** the wires hang on façades and poles, street furniture keeps clear of parked
   cars and poles, trees of street furniture, grass of trees. The grass step also runs once before the props: they keep clear of its hedges.
 - **Lanes after everything that stands on the ground** (`traffic/clear_lanes.mjs`): where a lane of the network would run over a kerb or an island or through a pier,
-  a wall or a trunk, it leads aside in a gentle curve. `traffic/validate.mjs` after it: it moves the parked cars out of the lanes.
+  a wall or a trunk, it leads aside in a gentle curve, and past the painted bays of cars and motorbikes. `traffic/validate.mjs` after it: a car parked by guess moves out of the
+  lanes, one in a measured bay stays there (only what is solid, too steep or painted out keeps a bay empty).
 - **Docks with `--spawns-only`:** without it, the docks move to other places.
-- **People last:** they walk round everything above.
+- **People last:** they walk round everything above, parked cars too.
 - **Signs once more with the game running:** `signs/raycast.mjs` looks at every sign from the street and finds the wall it really hangs on.
 
 A change to one layer needs only that layer and those after it. A change to a wall, a bridge or a level in `terrain/survey_fixes.py`

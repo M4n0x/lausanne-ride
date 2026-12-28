@@ -128,7 +128,7 @@ test('parked cars wear the new bodies, none larger than the place that was check
 test('movement: indicators before and in a turn, on the side it goes; bus wheels steer and roll about their hubs', () => {
   const sim = createTraffic(parseNetwork(read('network.json')), { seed: 3, maxCars: 60, heightAt: () => 0 }), was = new Map();
   let right = 0, wrong = 0, before = 0, straight = 0, lit = 0;
-  for (let i = 0; i < 2400; i++) {
+  for (let i = 0; i < 3600; i++) {      // (two minutes: enough turns whatever way the cars take)
     sim.step(1 / 30, { x: 63, z: -640 });
     for (const c of sim.cars) {
       const el = c.els[c.ci], w = was.get(c.id), side = indicator(c);

@@ -12,7 +12,7 @@ Run: .venv/bin/python -I pipeline/traffic/build_traffic.py && .venv/bin/python -
        && node pipeline/traffic/validate.mjs   (placement validator: moves / drops violators)
 
 FORMAT (keep in sync with src/world/traffic/format.js)
-network.json: { version, kinds: [..], junctions: [x, z, ...],
+network.json: { version, kinds: [..], junctions: [x, z, ...], rounds: [[junction, x, z, m to the edge of its dome, to the middle of the road round it, to the outer circle], ...],
                 links: [[a, b, kindIdx, width, lanesFwd, lanesBwd, speedKmh, flags, [x, z, ...], [y, ...] | 0, [parked right, left],
                          [[lanes along], [lanes against]]], ...] }   (lanes: m right of the line in the direction of travel, rightmost first)
               a/b: junction indices at the first/last point. lanesFwd: lanes in drawing order, lanesBwd: against it.
@@ -443,6 +443,14 @@ def main():
             junctions.extend([r1(x), r1(z)])
         return jidx[nd]
 
+    # (w21) bollards, a block or a gate across the street: no link leads past them, the two sides are two dead ends
+    with open(os.path.join(ROOT, 'pipeline', 'traffic', 'data', 'barriers.json')) as f:
+        shut = {b['node'] for b in json.load(f)}
+
+    def end_of(w, i, side):
+        nd = w['nodes'][i]
+        return (nd, w['id'], side) if nd in shut else nd
+
     links = []
     link_nodes = {}
     stalls, driven = defaultdict(list), defaultdict(list)            # measured bays of a way, and the lanes past them
@@ -452,12 +460,12 @@ def main():
         n = len(w['nodes'])
         start = 0
         for i in range(1, n):
-            if i == n - 1 or deg[w['nodes'][i]] != 2:
+            if i == n - 1 or deg[w['nodes'][i]] != 2 or w['nodes'][i] in shut:
                 p = w['pts'][2 * start:2 * i + 2]
                 L = sum(math.hypot(p[2 * k + 2] - p[2 * k], p[2 * k + 3] - p[2 * k + 1]) for k in range(len(p) // 2 - 1))
                 if L > 0.5:
-                    a = jid(w['nodes'][start], p[0], p[1])
-                    b = jid(w['nodes'][i], p[-2], p[-1])
+                    a = jid(end_of(w, start, 'after'), p[0], p[1])
+                    b = jid(end_of(w, i, 'before'), p[-2], p[-1])
                     ys = [round(v, 2) for v in w['ys'][start:i + 1]] if w['ys'] else 0
                     # its real kerbs and lanes on this stretch (w18)
                     s0 = sum(math.hypot(w['pts'][2 * k + 2] - w['pts'][2 * k], w['pts'][2 * k + 3] - w['pts'][2 * k + 1]) for k in range(start))
@@ -503,7 +511,10 @@ def main():
     report['network']['links'] = len(keep)
     report['network']['junctions'] = len(used)
     report['network']['km'] = round(sum(comp_len[c] for c in set(find(i) for i in range(len(parent))) if comp_len[c] >= 150) / 1000, 1)
-    size = write_json(os.path.join(OUT, 'network.json'), {'version': 1, 'kinds': KINDS, 'junctions': jout, 'links': keep})
+    # the small roundabouts: a junction in one point, whose cars go round its middle (roads/roundabouts.json `domes`)
+    rounds = [[remap[jidx[q['node']]], *q['at'], q['dome'][-2], q['ring'], q['out']] for q in cross.domes() if jidx.get(q['node']) in remap]
+    report['network']['rounds'] = len(rounds)
+    size = write_json(os.path.join(OUT, 'network.json'), {'version': 1, 'kinds': KINDS, 'junctions': jout, 'links': keep, 'rounds': rounds})
     report['network']['bytes'] = size
     build_lines(route_seqs, route_nodes, keep, link_nodes, report)
 
@@ -693,7 +704,7 @@ def main():
                         dx, dz = k * math.sin(h), -k * math.cos(h)
                     n_ = math.hypot(dx, dz) or 1.
                     x, z = x + dx / n_ * v, z + dz / n_ * v
-            add(x + math.sin(h) * u, z - math.cos(h) * u, h + (0. if W_ < 2.15 else rng.gauss(0, .012)), 'bay', TYPE_W_STREET, .82, max(WIDTH[0], W_ - (.12 if W_ < 2.15 else .56)), max(LENGTH[0], L + .1))
+            add(x + math.sin(h) * u, z - math.cos(h) * u, h + (0. if W_ < 2.15 else rng.gauss(0, .012)), 'bay', TYPE_W_STREET, .82, max(WIDTH[0], W_ + (.06 if W_ < 2.15 else -.4)), max(LENGTH[0], L + (.1 if W_ < 2.15 else .35)))
     in_bays = len(cars) // 4
     bay_tree = STRtree(taken)
 

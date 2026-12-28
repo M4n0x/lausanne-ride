@@ -8,9 +8,9 @@ import { PARK } from './parks.js';
 const W = 2048, H = 4096;
 // cell sizes in the atlas; the drawing functions work at DRAW size and are scaled down
 const DRAW = { plate: [192, 88], flag: [96, 512], sign: [256, 256], band: [448, 72], times: [192, 296], banner: [96, 512], board: [192, 192], wide: [192, 80], tall: [192, 260] };
-const PLATE = [168, 77], FLAG = [64, 340], SIGN = 200;
+const PLATE = [168, 77], FLAG = [64, 340], SIGN = 186;
 const BAND = [252, 40], TIMES = [80, 124], BANNER = [32, 170], BOARD = { board: [96, 96], wide: [96, 40], tall: [128, 172] };
-export const SIGN_KINDS = 9; // one-way, no entry, pedestrian, zone 30, parking, give way, priority, stop, meeting zone
+export const SIGN_KINDS = 10; // one-way, no entry, pedestrian, zone 30, parking, give way, priority, stop, meeting zone, roundabout (with give way over it)
 
 const BLUE = '#1b4fb4', RED = '#c8101a', WHITE = '#f4f4f0';
 const SANS = "bold %px 'Helvetica Neue', Helvetica, Arial, sans-serif";
@@ -154,6 +154,14 @@ function drawSign(g, kind) {
   else if (kind === 7) {
     const oct = (r) => Array.from({ length: 8 }, (_, i) => [128 + r * Math.cos((i + 0.5) * Math.PI / 4), 128 + r * Math.sin((i + 0.5) * Math.PI / 4)]);
     poly(g, oct(132), WHITE); poly(g, oct(124), RED); text(g, 'STOP', 128, 132, 78, 200, WHITE);
+  } else if (kind === 9) {      // three white arrows round a ring, against the clock
+    disc(g, 124, WHITE); disc(g, 117, BLUE);
+    const at = (r, a) => [128 + r * Math.cos(a), 128 - r * Math.sin(a)];
+    for (let k = 0; k < 3; k++) {
+      const a = Math.PI / 2 + (k * 2 * Math.PI) / 3 - 0.75, bend = Array.from({ length: 9 }, (_, i) => a + (i / 8) * 1.05);
+      poly(g, [...bend.map((w) => at(84, w)), ...bend.reverse().map((w) => at(58, w))], WHITE);
+      poly(g, [at(105, a + 1.02), at(71, a + 1.62), at(37, a + 1.02)], WHITE);
+    }
   } else {
     g.fillStyle = BLUE; g.fillRect(12, 12, 232, 232);
     walker(g, 80, 120, 1.7, WHITE); walker(g, 140, 150, 1.1, WHITE);
@@ -244,6 +252,11 @@ export function createText(data, ground) {
     for (const [lz, yaw] of [[-0.1, 0], [0.1, Math.PI]]) quad(f, key, 0.6, 3.2, 0.44, 6.3, lz, yaw);
   });
   for (const s of data.roadsigns) {
+    if (s.kind === 9) {          // two on one pole
+      quad(s, 'sign:5', 0.64, 0.64, 0, 2.66, -0.045); quad(s, 'grey', 0.2, 0.2, 0, 2.76, -0.03, Math.PI);
+      quad(s, 'sign:9', 0.6, 0.6, 0, 2.03, -0.045); quad(s, 'grey', 0.42, 0.42, 0, 2.03, -0.03, Math.PI);
+      continue;
+    }
     const size = s.kind === 2 || s.kind === 3 ? 0.8 : 0.64;
     quad(s, `sign:${s.kind}`, size, size, 0, 2.42, -0.045);
     // unlettered grey back, inside the outline of the face

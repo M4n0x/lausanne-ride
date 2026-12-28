@@ -240,6 +240,7 @@ const gateFront = (x, y, z, nx, nz) => {
   return best;
 };
 for (const g of JSON.parse(fs.readFileSync(path.join(ROOT, 'pipeline', 'buildings', 'gates.json'), 'utf8')).gates) {
+  if (HAND.no_gate.some(({ at: [x, z] }) => Math.hypot((g.l[0] + g.l[2]) / 2 - x, (g.l[1] + g.l[3]) / 2 - z) < 1.5)) { stats.gatesOff++; continue; }
   let [x0, z0, x1, z1] = g.l;
   const L = Math.hypot(x1 - x0, z1 - z0), tx = (x1 - x0) / L, tz = (z1 - z0) / L;
   if (g.do === 'open') {

@@ -29,6 +29,9 @@ sys.path.insert(0, HERE)
 OUT = os.path.join(HERE, 'gates.json')
 # Gates nothing on the map leads to: the way into the lower deck of the station's car park, at the foot of its ramp (terrain/tops_places.json gare-rampe)
 OWN_FRONT = [(-670.29, -590.18), (-566.06, -556.27)]   # flat ground before the car park Montbenon: its front has a model with its own entrance level (hero-palud/parking-montbenon.js)
+OWN_FRONT.append((475.3, -576.69))      # the hall of the car park Mon-Repos is open (hero-palud/parking-repos.js)
+OWN_FRONT.append((301.55, -754.52))     # the mouth of the car park under Rue Caroline 8 is open (hero-palud/caroline8.js)
+OWN_FRONT.append((103.94, -739.63))     # the mouth of the car park Rôtillon is open (hero-palud/car-parks.js)
 BY_HAND = [{'do': 'gate', 'l': [45.0, -34.8, 41.3, -37.95], 'garden': 1, 'y': 450.3}]
 AHEAD = {'driveway': 6.0}      # m a way may end before the front
 AHEAD_ELSE = 3.0
@@ -288,7 +291,7 @@ def main():
                 add({'do': 'gate', 'l': np.round([*q0, *q1], 2).tolist(), 'garden': 1, 'y': round(float(np.median(zp[zc == 2, 2])), 2)}, LineString([q0, q1]), 'gate')
     out += BY_HAND
     out.sort(key=lambda r: (r['do'], r['l'][0], r['l'][1]))
-    out = [g for g in out if not any(g.get('garden') and abs(g['l'][0] - x) < 1 and abs(g['l'][1] - z) < 1 for x, z in OWN_FRONT)]
+    out = [g for g in out if not any(abs(g['l'][0] - x) < 1 and abs(g['l'][1] - z) < 1 for x, z in OWN_FRONT)]
     json.dump({'version': 1, 'source': 'OpenStreetMap; swissSURFACE3D 2025, classified points', 'gates': out}, open(OUT, 'w'), separators=(',', ':'))
     print(dict(log), {k: round(sum(math.hypot(r['l'][2] - r['l'][0], r['l'][3] - r['l'][1]) for r in out if r['do'] == k)) for k in ('gate', 'open')}, 'm', os.path.getsize(OUT), 'B')
 

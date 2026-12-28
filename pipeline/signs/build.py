@@ -1404,6 +1404,8 @@ def read_hidden():
     for q in d['parts']:
         P = Polygon(np.array(q['ring']).reshape(-1, 2))
         PARTS[q['id']].append((P if P.is_valid else P.buffer(0), [norm(o) for o in q['own']]))
+    if OPENINGS is not None:     # (w20: the open fronts of car parks are openings too)
+        OPENINGS.extend(Polygon(np.array(q).reshape(-1, 2)).buffer(0) for q in d.get('bare', []))
 
 
 def on_part(bid, x, z):
@@ -1686,7 +1688,8 @@ def main():
                 continue
             for j in ftree.query(Point(*m).buffer(0.6)):
                 f = facades[int(j)]
-                if f.bid == bid and abs(float(f.t @ (b - a))) > 0.95 * math.hypot(*(b - a)):
+                # (its outer face: where the front is thin the back of its wall is as near, w20: a sign on the terrace behind)
+                if f.bid == bid and float(f.t @ (b - a)) > 0.95 * math.hypot(*(b - a)):
                     lo, hi = sorted((float((a - f.a) @ f.t), float((b - f.a) @ f.t)))
                     return int(j), (lo + hi) / 2, max(lo, 0.05), min(hi, f.L - 0.05)
         return None
@@ -1735,10 +1738,11 @@ def main():
                 sc += 6.0                                     # or inside the house): the next wall that one sees
             if chain and f.L < 2.4:       # no room for a fascia on a wall stub: the wall next to it
                 sc += 8.0
-            if best is None or sc < best[0]:
-                best = (sc, j)
+            k = (round(sc, 2), -round(abs(side), 2), j)       # at a corner two walls are equally near: the one it stands more squarely before
+            if best is None or k < best[0]:
+                best = (k, j)
         if any(t in p['name'].lower() for t in TRACES):
-            print('TRACE', p['name'], p['cat'], round(p['x']), round(p['z']), 'best', best and (round(best[0], 1), facades[best[1]].road.get('name'), facades[best[1]].road['kind']))
+            print('TRACE', p['name'], p['cat'], round(p['x']), round(p['z']), 'best', best and (round(best[0][0], 1), facades[best[1]].road.get('name'), facades[best[1]].road['kind']))
         if best is None:
             skipped['no wall'] += 1
             if p['cat'] == 'kiosk':

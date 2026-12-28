@@ -181,6 +181,10 @@ function bollard(k) {
   k.lathe('post', [[0.075, 0], [0.065, 0.05], [0.06, 0.78], [0.072, 0.8], [0.072, 0.83], [0.055, 0.86], [0.062, 0.9], [0.04, 0.94], [0.001, 0.955]], 16);
   if (k.hi) k.cyl('galv', 0.062, 0.062, 0.035, 0, 0.72, 0, 16, true);
 }
+function refugePost(k) { // on a refuge: a black tube with four yellow bands, 1.05 m high (street photos of 2024)
+  k.lathe('black', [[0.115, 0], [0.115, 0.05], [0.09, 0.07], [0.09, 1.0], [0.07, 1.04], [0.001, 1.05]], k.hi ? 18 : 8);
+  for (const y of [0.24, 0.46, 0.68, 0.9]) k.cyl('yellow', 0.0925, 0.0925, 0.11, 0, y, 0, k.hi ? 18 : 8, true);
+}
 function planter(k) {
   k.box('terra', 0.75, 0.55, 0.45, 0, 0.275, 0, { r: 0.03 });
   k.box('terra', 0.8, 0.06, 0.5, 0, 0.56, 0, { r: 0.015 });
@@ -413,7 +417,7 @@ function signGiveWay(k) { // inverted triangle, red border
 }
 
 const MODELS = {
-  lampTall, lampStreet, lampHeritage, lampBowl, lanternWall, bench, bin, bollard, planter, trough, fountain, bigBasin, lowPool, poolTrough, pool8, pool48, poolLow,
+  lampTall, lampStreet, lampHeritage, lampBowl, lanternWall, bench, bin, bollard, refugePost, planter, trough, fountain, bigBasin, lowPool, poolTrough, pool8, pool48, poolLow,
   shelter, signal, signCrossing, signGiveWay, stopPole, pedHead, postbox, recycling, ticketMachine, meter, hydrant, mast, signOnly, graniteBlock,
   flagWhite: (k) => flagpole(k, 'white'), flagRed: (k) => flagpole(k, 'wine'),
   table0: (k) => terrace(k, 0), table1: (k) => terrace(k, 1), table2: (k) => terrace(k, 2), table3: (k) => terrace(k, 3),

@@ -421,7 +421,7 @@ def main():
 
     def pole_ok(x, z, road_y, footway_ok=False):
         pt = Point(x, z).buffer(0.2)
-        if any(m.intersects(pt) for m in mouth) or any(math.hypot(x - q['at'][0], z - q['at'][1]) < q['ring'] for q in cross.roundabouts()):      # (w20: nor in the middle of a roundabout)
+        if any(m.intersects(pt) for m in mouth) or any(math.hypot(x - q['at'][0], z - q['at'][1]) < q['ring'] for q in cross.roundabouts() + cross.domes()):      # (w20: nor in the middle of a roundabout)
             return None
         if footway_ok:  # last resort: at the edge of a pavement, still clear of carriageways and docks
             if any(keep_car[i].intersects(pt) for i in ktree_car.query(pt)):

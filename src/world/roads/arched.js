@@ -13,6 +13,7 @@
 //
 // Frame of a front: t = m along it from the middle of the opening, u = m out of its wall towards the street, y = height.
 import { quad, tint, steps, each } from './grandpont.js';
+import { drawMarks } from './arched-marks.js';
 
 const E = [0.99859, 0.05305], S = [-0.05305, 0.99859];                        // Tunnel de la Barre: along it to the east, to its south side
 const BARRE = { way: 23405137, r: S, half: 4.47, rise: 4.47, high: 10.85, thick: 1.13, bevel: 0.22, stones: 31, side: [-6.13, 6.13], pillar: [6.13, 7.95], course: 0.485 };
@@ -192,7 +193,7 @@ export function underStreet(w) {
 }
 
 /** All fronts. g: geometry groups of the bridges */
-export function drawArched(g) { FRONTS.forEach((F, i) => drawFront(g, F, i)); drawKerbs(g); drawCanopies(g); }
+export function drawArched(g) { FRONTS.forEach((F, i) => drawFront(g, F, i)); drawKerbs(g); drawCanopies(g); drawMarks(g, FRONTS, at); }
 
 /** What is solid of them besides the headwalls of the walls layer: the pillars, the parapets; the pavements in the underpass to ride on. ways: of roads.json */
 export function archedColliders(world, ways = []) {

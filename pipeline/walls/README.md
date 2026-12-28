@@ -7,8 +7,25 @@ plants, ivy) with colliders in `src/world/walls/colliders.js`. Concrete uses the
 2.6 m per repeat, two shutter boards; the rubble is our own (`textures.py` → `walls-rubble`, 2.4 m). `src/world/walls/cut.js` cuts the
 ground along every wall's face.
 
-`stone.py` (last step of `build.py`) says what each wall is made of: known from photos (`CONCRETE`, `LOOK`: add a name there when a photo
-shows another stone), else by rule, and the same for all walls that meet. By hand on the finished file: `stone.py --put`.
+`stone.py` (last step of `build.py`) says what each wall is made of, how light it is and how green; the same for all walls that meet. By hand on the
+finished file: `stone.py --put`. The surest source first:
+
+1. `looks.json`: walls judged by eye on open street photos (Panoramax and KartaView, CC BY-SA 4.0, 2016 to 2026; no photo is in the repository). One line
+   per wall: `at` (a place on it: it is found again by its name within 6 m, else by its place within 1.2 m), `what` (`rubble`, `blocks`, `concrete`,
+   `render` = plaster or roughcast, `green` = covered all over, `none` = no wall to be seen on the photo: a building, a fence, or a car before it), `tone`, `red`, `blue` (its lightness over that of
+   the road before it on the same photo, its red and blue over its green, `n` photos), `green` (share of the face), `date`, `sure`. New photo, new line.
+2. `CONCRETE` and `LOOK`, by name. Many of these are judgements nobody has checked.
+3. The nearest wall of `looks.json` within 100 m says stone or concrete; where there is none it is stone, 14 % of it cut blocks (19 of 138 seen).
+
+**How often the rule (3) is right** (`stone.py --check`: each wall seen is left out, with all walls joined to it, and guessed): 77 % of 151 walls; 105 of
+118 of stone, 11 of 33 of concrete. That is no better than calling every wall stone (78 %), but that would find no concrete at all. The old rule (concrete
+beside roads outside the old town) found 1 of 30. Kind, height, street and the age of the nearest house were tried and say less.
+The photos were taken from cars and bicycles on main streets: walls in gardens and on paths are hardly among them.
+
+**Tone.** Rubble is 1.1 times as light as asphalt (31 walls; the middle 80 %: 0.7 to 1.8), cut blocks 0.6 (6), concrete 1.9 (7), plaster anything. Walls
+nobody measured spread round `USUAL` in `src/world/walls/index.js` (1.2, 1.0, 1.4: drawn towards one another, because so few blocks and concrete walls were
+measured). Two photos of one wall differ by 29 %, so a measured tone counts by its number of photos (`shade()`).
+The three walls of ribbed concrete on the Avenue de Tivoli (-1110, -760) are drawn as plain concrete.
 
 Sources: OSM `barrier=retaining_wall` (low side read from the DTM), way-edge banks (`bank`, ground rises
 > 1.6 m beyond a rideable way) and drops (`drop`, falls > 1.8 m; carries a 1 m parapet), hand-placed
@@ -172,6 +189,11 @@ with the sky painted magenta.
 - **`railings.py`** (w19, report 70): railings on all other walls, measured. The laser of 2025 holds a railing as "not classified" points 0.6 to 1.3 m over the ground on
   top, in one line; mapped fences the game had dropped count too. `railings.json` keeps the lines, `mark` notes them on the finished walls (`r`: 1,
   or `[[from, to], ...]` in metres along the wall: it is never cut there, or the ground beside it would move) whose upper side people can reach (`walk_on_top`): a way or square within 4 m, or level open ground with a way on its level within 40 m. To measure again (after walls moved): `railings.py --laz <tiles>`, needs laspy. Then `rebuild.sh ground`, `city`.
+- **`crests.py`** (w20): what stands on the edge of every wall, measured on the same laser: stone, and how high, or nothing solid (a railing). By rule every wall under a street had
+  a stone parapet of 1 m and every one under a path a railing; 3.4 km of those parapets are railings in reality and 1.8 km of the railings are stone. `crests.json` keeps the
+  stretches; `mark` notes them on the finished walls: `t` = `[[from, to, dy], ...]` (the top stands dy m higher there) and `r`. Drawing and colliders take the wall in pieces
+  (`asMeasured` in src/world/walls/format.js); the ground is cut along the whole wall as before. Where a way leads over a wall (`led_over`) its edge stays low.
+  Measure again after the wall lines changed: `<python with laspy> pipeline/walls/crests.py --laz <folder of the copc.laz tiles>` (half a minute).
 
 ## Walls placed by hand in the west (w19)
 

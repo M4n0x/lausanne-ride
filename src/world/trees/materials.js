@@ -1,6 +1,6 @@
 // Leaf/bark material, impostor material and the impostor atlas baker.
 import * as THREE from 'three';
-import { LIFT, SPECIES_COUNT } from './format.js';
+import { RAISED, SPECIES_COUNT } from './format.js';
 import { VARIANTS } from './geometry.js';
 import { BARK_ALBEDO, BARK_FRAG_HEAD, BARK_MEAN, BARK_NORMAL, BARK_VERT, BARK_VERT_HEAD, plainBark } from './bark.js';
 
@@ -30,6 +30,12 @@ const TRANSMISSION = /* glsl */`
 }
 #endif`;
 
+// the height of each tree's lowest leaf comes with its colour (4th number)
+const ROSE = `#ifdef USE_BATCHING_COLOR
+            rose = raised(position.y, rise, getBatchingColor(getIndirectIndex(gl_DrawID)).a) - position.y;
+            transformed.y += rose;
+          #endif`;
+
 /** Near/mid models (BatchedMesh). */
 export function makeLeafMaterial(uniforms) {
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0, side: THREE.DoubleSide, alphaTest: 0.45, alphaToCoverage: true, map: plainLeaf() });
@@ -38,7 +44,7 @@ export function makeLeafMaterial(uniforms) {
     shader.uniforms.uTime = uniforms.uTime;
     shader.uniforms.uBark = uniforms.uBark;
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float leaf;\nvarying float vLeaf;\nuniform float uTime;\n' + BARK_VERT_HEAD)
+      .replace('#include <common>', '#include <common>\nattribute float leaf;\nattribute float rise;\nvarying float vLeaf;\nuniform float uTime;\n' + RAISED + BARK_VERT_HEAD)
       // crowns take the colour they have in the orthophoto, wood only a little light and dark
       .replace('#include <color_vertex>', `
         vColor = vec4(vec3(color.r), 1.0);
@@ -48,10 +54,11 @@ export function makeLeafMaterial(uniforms) {
         #endif`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         vLeaf = step(0.5, leaf);
-        float phase = 0.0;
+        float phase = 0.0, rose = 0.0;
         #ifdef USE_BATCHING
+          ${ROSE}
           phase = batchingMatrix[3].x * 0.071 + batchingMatrix[3].z * 0.053;
-          float sway = position.y * position.y;
+          float sway = transformed.y * transformed.y;
           transformed.x += sway * (sin(uTime * 1.3 + phase) * 0.011 + sin(uTime * 2.7 + phase * 2.1) * 0.004);
           transformed.z += sway * cos(uTime * 1.1 + phase * 1.4) * 0.009;
           float flutter = vLeaf * 0.006;
@@ -81,7 +88,19 @@ export function makeLeafMaterial(uniforms) {
       .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>\n#ifndef FLAT_SHADED\nnormal = normalize(vNormal);\n#endif\n${BARK_NORMAL}`)
       .replace('#include <lights_fragment_end>', TRANSMISSION);
   };
-  mat.customProgramCacheKey = () => 'ca-monte-leaf-2';
+  mat.customProgramCacheKey = () => 'ca-monte-leaf-3';
+  return mat;
+}
+
+/** The shadows of the same models: their crowns are raised too. Settings as core/warm.js gives them (depthFor). */
+export function makeLeafDepth(leaf) {
+  const mat = new THREE.MeshDepthMaterial({ map: leaf.map, alphaTest: 0.5, side: THREE.DoubleSide });
+  mat.name = 'shadow:trees';
+  mat.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute float rise;\n' + RAISED)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\nfloat rose = 0.0;\n#ifdef USE_BATCHING\n${ROSE}\n#endif`);
+  };
+  mat.customProgramCacheKey = () => 'ca-monte-leaf-depth';
   return mat;
 }
 
@@ -106,13 +125,12 @@ export function makeImpostorMaterial(uniforms) {
         float halfW = 0.5 * aTree.x * ${FRAME};
         float halfH = 0.5 * length(vec2(aTree.y * cos(elev), aTree.x * sin(elev))) * ${FRAME};
         vec3 wp = centre + right * position.x * halfW * 2.0 + up * position.y * halfH * 2.0;
-        // aTree.z = species + 16 x lift: the crown of a street tree is raised like its model (geometry.js raise), side views only
-        float lift = floor(aTree.z / 16.0), kind = aTree.z - lift * 16.0;
-        float low = uLowest[int(kind)];
-        vRaise = view < 1.5 ? vec2(low, max(low, lift < 0.5 ? 0.0 : lift < 1.5 ? ${LIFT[1]} : lift < 2.5 ? ${LIFT[2]} : ${LIFT[3]})) : vec2(low);
+        // aTree.w = mirrored (1) + height of the lowest leaf: the crown is raised like its model (format.js raised), side views only
+        float kind = aTree.z, low = uLowest[int(kind)], base = fract(aTree.w);
+        vRaise = view < 1.5 && base > 0.002 ? vec2(low, base) : vec2(low);
         float tile = kind * 4.0 + view;
         vTile = vec2(mod(tile, ${GRID}.0), floor(tile / ${GRID}.0));
-        vFlip = aTree.w;
+        vFlip = floor(aTree.w);
         vQuad = position.xy + 0.5;
         vec4 mvPosition = viewMatrix * vec4(wp, 1.0);
         gl_Position = projectionMatrix * mvPosition;`);
@@ -149,7 +167,7 @@ export function makeImpostorMaterial(uniforms) {
       // the models shade themselves and each other, a flat picture cannot: matched to them at the 220 m switch
       .replace('#include <lights_fragment_end>', `reflectedLight.directDiffuse *= 0.65;\n${TRANSMISSION}`);
   };
-  mat.customProgramCacheKey = () => 'ca-monte-impostor-2';
+  mat.customProgramCacheKey = () => 'ca-monte-impostor-3';
   return mat;
 }
 

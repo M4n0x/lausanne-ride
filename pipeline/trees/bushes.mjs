@@ -97,22 +97,22 @@ function clear(b) {
   }
   return best;
 }
-const out = [];
+const out = [], gone = [], drop = (reason, b) => { why[reason]++; gone.push([reason, b.x, b.z, +b.angle.toFixed(2), +b.length.toFixed(1), +b.width.toFixed(1), b.height, b.clipped]); };
 for (const [x, z, angle, length, width, height, clipped] of list) {
   // as the file keeps it: what is checked here is what the game draws
   const b = { x: (Math.floor(x * 4) + 0.5) / 4, z: (Math.floor(z * 4) + 0.5) / 4, angle: Math.round(angle / Math.PI * 256) * Math.PI / 256,
     length: Math.min(15, Math.round(length / 0.3)) * 0.3, width: 0.6 + 0.2 * Math.max(0, Math.min(15, Math.round((width - 0.6) / 0.2))), height, clipped };
-  if (byHand.some((r) => inRing(r, x, z))) { why.hand++; continue; }
-  if (docks.some((d) => Math.hypot(d.x - x, d.z - z) < 8)) { why.layer++; continue; }
+  if (byHand.some((r) => inRing(r, x, z))) { drop('hand', b); continue; }
+  if (docks.some((d) => Math.hypot(d.x - x, d.z - z) < 8)) { drop('layer', b); continue; }
   const kind = classAt(cover, x, z);
-  if (kind === KIND.asphalt) { why.hard++; continue; }                      // cars, and boughs over a car park
-  if (small.at(x, z).some((t) => Math.hypot(t.x - x, t.z - z) < width / 2 + length / 4)) { why.tree++; continue; }
+  if (kind === KIND.asphalt) { drop('hard', b); continue; }                      // cars, and boughs over a car park
+  if (small.at(x, z).some((t) => Math.hypot(t.x - x, t.z - z) < width / 2 + length / 4)) { drop('tree', b); continue; }
   const P = points(b, b.width);
-  if (P.filter(([u, v]) => green.at(u, v).some((h) => toSeg(u, v, h.x0, h.z0, h.x1, h.z1) < h.width / 2 + 0.2)).length > P.length * 0.4) { why.hedge++; continue; }
+  if (P.filter(([u, v]) => green.at(u, v).some((h) => toSeg(u, v, h.x0, h.z0, h.x1, h.z1) < h.width / 2 + 0.2)).length > P.length * 0.4) { drop('hedge', b); continue; }
   const no = bad(b, b.width);
   if (!no) { out.push(b); continue; }
   const c = clear(b);
-  if (!c) { why[no]++; continue; }
+  if (!c) { drop(no, b); continue; }
   if (c.width < b.width) why.narrower++;
   if (c.x !== b.x || c.z !== b.z) why.moved++;
   out.push(c);
@@ -129,6 +129,7 @@ for (const p of cover.tiles.values()) for (const s of shrubsOf(p, inRing)) {
   if (none) onBare++;
   if (none || street(x, z, 0.4) || [[0, 0], [0.4, 0], [-0.4, 0], [0, 0.4], [0, -0.4]].some(([u, v]) => on(x + u, z + v))) bare.push(shrubKey(x, z));
 }
+if (process.env.WHY) fs.writeFileSync(process.env.WHY, JSON.stringify(gone));       // (what was left out, and for which reason)
 const bin = gzipSync(encodeBushes(out, bare), { level: 9 });
 fs.writeFileSync(new URL(BUSHES, data), bin);
 console.log({ shrubs, bare: bare.length, onBare, onPaved: out.filter((b) => on(b.x, b.z)).length, measured: list.length, drawn: out.length, clipped: out.filter((b) => b.clipped).length, why, bytes: bin.length });

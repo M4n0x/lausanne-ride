@@ -69,7 +69,7 @@ test('Chemin du Treyblanc: strip along the street, yard and car park on their le
 });
 test('Avenue d\'Ouchy 3: the light court before the basement windows is closed all round, its floor flat 1.8 m under the lawn (report 104)', () => {
   const w = wallAt('ouchy3-cour'), a = w.q[0], b = w.q[w.q.length - 1];
-  assert.ok(Math.hypot(a[0] - b[0], a[1] - b[1]) < 0.2, 'closed'); assert.equal(w.r, 1, 'a railing on it');
+  assert.ok(Math.hypot(a[0] - b[0], a[1] - b[1]) < 0.2, 'closed'); const long = w.q.reduce((s, p, i) => s + (i ? Math.hypot(p[0] - w.q[i - 1][0], p[1] - w.q[i - 1][1]) : 0), 0), up = [...(Array.isArray(w.r) ? w.r : [[0, long]]), ...(w.t ?? []).filter((v) => v[2] >= 0.9)].reduce((s, [p, q]) => s + q - p, 0); assert.ok(w.r && up > long - 0.3, `a railing or a parapet all round it (${up.toFixed(1)} of ${long.toFixed(1)} m)`);
   for (const [x, z] of [[-25, -239], [-23, -239], [-25, -237], [-23, -237], [-21, -237], [-21, -235], [-19, -235], [-17, -235]]) assert.ok(Math.abs(hf.getHeight(x, z) - 451.1) < 0.1, `floor at ${x},${z}: ${hf.getHeight(x, z)}`);
 });
 

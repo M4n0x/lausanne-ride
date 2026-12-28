@@ -45,6 +45,7 @@ shells() { # houses with doors at street level, roofs, colliders
 models() { for h in hero-flon hero-gare hero-ouchy hero-palud hero-stfrancois hero-lakeside; do run $h node pipeline/$h/build.mjs & done; wait; }
 
 city() {
+  run pitches $PY pipeline/ground/build_pitches.py       # sports grounds: the map, with what pitch_fixes.py knows better
   run coverbase node pipeline/cover/install.mjs --base   # what is lawn and what is paved: a house door opens on to paved ground where it can
   for n in 1 2; do            # shopfronts follow the signs, signs hang on the houses: twice
     say "buildings $n"; shells; models; run signs$n $PY -I pipeline/signs/build.py   # (the signs read what the hand-made models hide)
@@ -72,6 +73,7 @@ city() {
   run guards node pipeline/props/guards.mjs    # railings along every edge over a drop that has none yet (after all that stands on the ground, before the people)
   run lanes node pipeline/traffic/clear_lanes.mjs
   run validate node pipeline/traffic/validate.mjs & run docks node pipeline/docks/build.mjs --spawns-only & wait
+  run motos node pipeline/traffic/motos.mjs    # scooters and motorbikes: clear of the cars, all props, trees and the docks; people walk round them
   run pits node pipeline/trees/pits.mjs        # the openings in the paving round the trunks: after all that stands beside them
   say "people"
   node pipeline/people/obstacles.mjs > data-raw/people/obstacles.json 2> "$LOG/obstacles.log" || { echo "FAILED obstacles"; echo obstacles >> "$LOG/failed"; }

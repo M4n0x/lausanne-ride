@@ -67,17 +67,19 @@ const srgbToLinear = (c) => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1
 /** Signs that hang on a building the hero layers hide (ARCHITECTURE §5.6), except those placed on the hero's own
  * walls (flag 2). hidden: Set of ids, parts: partsById() map, isHiddenAt: buildings/hide.js. The anchor is 0.5 m
  * behind the wall (inside the footprint) for wall signs, at the bracket for blades. -> Uint8Array (1 = drop).
+ * bare: partsById() map of the parts without shops (noShops, w20): there even those with flag 2 go.
  * blades: partsById() map of the parts that keep their shops but not the signs that stand out from the wall (noBlades). */
-export function hiddenSigns(s, hidden, parts, isHiddenAt, blades = null) {
+export function hiddenSigns(s, hidden, parts, isHiddenAt, blades = null, bare = null) {
   const drop = new Uint8Array(s.n);
-  if (!(hidden && hidden.size) && !parts && !blades) return drop;
+  if (!(hidden && hidden.size) && !parts && !blades && !bare) return drop;
   for (let i = 0; i < s.n; i++) {
     const id = s.building[i];
-    if (id < 0 || (s.flags[i] & 2)) continue;
+    const own = s.flags[i] & 2; if (id < 0 || (own && !bare?.has(id))) continue;
     const blade = KIND_NAMES[s.kind[i]] === 'blade' || KIND_NAMES[s.kind[i]] === 'cross';
     const hw = blade ? s.h[i] - Math.PI / 2 : s.h[i];        // wall normal
     const back = blade ? 1.0 : 0.5;
     const x = s.x[i] - Math.sin(hw) * back, z = s.z[i] + Math.cos(hw) * back;
+    if (own) { if (isHiddenAt(id, x, z, null, bare)) drop[i] = 1; continue; }
     if (isHiddenAt(id, x, z, hidden, parts) || (blade && blades && isHiddenAt(id, x, z, null, blades))) drop[i] = 1;
   }
   return drop;

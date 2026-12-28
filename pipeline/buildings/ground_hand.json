@@ -1,5 +1,5 @@
 {
-"about": "Ground floors set by hand (w19). plain: no windows, street doors or shop on this front below the floor line next to y (ground_floors.Fronts.low). doors: on the wall, outwards = (dz, -dx), y = foot where it is not the ground, h = height, look 8 red-brown wood, 9 glazed with a round handle (shopfronts.mjs, portals.js). no_window: a shop or restaurant without a shop window, by its name near a place.",
+"about": "Ground floors set by hand (w19). plain: no windows, street doors or shop on this front below the floor line next to y (ground_floors.Fronts.low). doors: on the wall, outwards = (dz, -dx), y = foot where it is not the ground, h = height, look 8 red-brown wood, 9 glazed with a round handle (shopfronts.mjs, portals.js). no_window: a shop or restaurant without a shop window, by its name near a place. no_gate: a drive of gates.json that ends at no garage.",
 "plain": [
 {"l": [118.24, -843.79, 99.73, -844.09], "y": 518.5, "why": "Pyxis, behind the double stairs: a high plain plinth, no windows on the street (seen on the place)"},
 {"l": [25.0, -906.0, 28.71, -915.85], "y": 515.7, "why": "Restaurant du Vieux-Lausanne: plaster, the round arch and two doors (street photo 2017)"}
@@ -9,5 +9,6 @@
 {"l": [27.12, -911.63, 27.46, -912.52], "h": 2.2, "look": 8, "why": "Restaurant du Vieux-Lausanne: house door (street photo 2017)"},
 {"l": [27.79, -913.41, 28.27, -914.67], "h": 2.2, "look": 8, "why": "Restaurant du Vieux-Lausanne: wide door (street photo 2017)"}
 ],
-"no_window": [{"name": "Vieux-Lausanne", "at": [31.1, -908.8]}]
+"no_window": [{"name": "Vieux-Lausanne", "at": [31.1, -908.8]}],
+"no_gate": [{"at": [-20.9, 347.4], "why": "Piscine de Montchoisi: the drive on the map ends at the entrance hall, whose doors the model draws (street photo 2025)"}]
 }

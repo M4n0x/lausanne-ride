@@ -259,6 +259,11 @@ export function createStaticMaterial(THREE, atlas, onRoad = false) {
           vec4 t = texture2D(uAtlas, vSUv);
           diffuseColor.rgb = t.rgb;
           signEmit = t.rgb * vRM.w;
+        } else if (${onRoad ? 'true' : 'false'}) {
+          // lying flat: washed concrete and gravel, grains of 2 to 5 cm that fade out before they flicker
+          float far = clamp(fwidth(vWPos.x) + fwidth(vWPos.z), 0.0, 1.0), k = vRM.z;
+          float fine = (sh(floor(mod(vWPos.xz * 45.0, 256.0))) - 0.5) * (1.0 - smoothstep(0.01, 0.04, far)), stone = (sn(mod(vWPos.xz * 21.0, 256.0)) - 0.5) * (1.0 - smoothstep(0.02, 0.09, far));
+          diffuseColor.rgb *= 1.0 + k * (0.75 * fine + 0.9 * stone * k) + min(k, 0.3) * (sn(vWPos.xz * 0.45) - 0.5) * 0.7;
         } else if (vRM.z > 0.0) {
           // weathering: blotches + vertical streaks (concrete, stone)
           vec2 q = vec2(vWPos.x + vWPos.z, vWPos.y);
@@ -272,7 +277,7 @@ export function createStaticMaterial(THREE, atlas, onRoad = false) {
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vRM.y;')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += signEmit + (vSUv.x < 0.0 ? diffuseColor.rgb * vRM.w : vec3(0.0));');
   };
-  mat.customProgramCacheKey = () => (onRoad ? 'metro-track-v1' : 'metro-static-v1');
+  mat.customProgramCacheKey = () => (onRoad ? 'metro-track-v2' : 'metro-static-v1');
   return mat;
 }
 

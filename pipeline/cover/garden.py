@@ -20,8 +20,8 @@ def beds(g):
 
 def theatre():
     """The bushes and hedges along the Avenue du Théâtre (theatre.json), in the garden below the cathedral (cite.json) and in the beds of the quay (quai.json), and the hedges along the
-    Chemin des Pêcheurs (rhodanie.json) and at the Royal Savoy (savoy.json), the flowers of the roundabouts (roundabouts.json) and the hedges round the basins at the Rue du Bugnon (basins.json) and on the Place de la Madeleine (madeleine.json), like plants()."""
-    return by_hand('theatre.json') + by_hand('cite.json') + by_hand('quai.json') + by_hand('rhodanie.json') + by_hand('savoy.json') + by_hand('roundabouts.json') + by_hand('basins.json') + by_hand('madeleine.json') + by_hand('viret.json')
+    Chemin des Pêcheurs (rhodanie.json), the Avenue Général-Guisan (lakefront.json) and at the Royal Savoy (savoy.json), the flowers of the roundabouts (roundabouts.json) and the hedges round the basins at the Rue du Bugnon (basins.json) and on the Place de la Madeleine (madeleine.json) and in the planters of the Place du Tunnel (tunnel.json), and the hedge of a terrace (greens.json), like plants()."""
+    return by_hand('theatre.json') + by_hand('cite.json') + by_hand('quai.json') + by_hand('rhodanie.json') + by_hand('lakefront.json') + by_hand('savoy.json') + by_hand('roundabouts.json') + by_hand('basins.json') + by_hand('madeleine.json') + by_hand('viret.json') + by_hand('tunnel.json') + by_hand('tribunal.json') + by_hand('greens.json')
 
 
 def by_hand(name):

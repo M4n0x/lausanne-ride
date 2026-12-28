@@ -214,3 +214,11 @@ test('every plant and hedge set by hand fits the packed file: up to 5.1 m high a
   assert.ok(n > 100, `${n} plants`);
   assert.deepEqual(off, []);
 });
+
+test('a mown bank stays a lawn up to 40 degrees, and its blades end where the ivy of the ground begins (w20: dark and pale squares of one 2 m cell in the bank at the Tribunal fédéral)', () => {
+  const src = (p) => fs.readFileSync(new URL(p, import.meta.url), 'utf8');
+  const [, a, b, c, d] = src('../src/world/terrain/ground-shader.js').match(/rockW = smoothstep\(mix\(([\d.]+), ([\d.]+), covLawn\), mix\(([\d.]+), ([\d.]+), covLawn\), N\.y\)/).map(Number);
+  assert.ok(b < Math.cos(40 * Math.PI / 180) && a > b && c > d, `ivy on a lawn from ${b} on, elsewhere from ${a}`);
+  const [, lo, hi] = src('../src/world/grass/material.js').match(/dens \* smoothstep\(([\d.]+), ([\d.]+), ny\)/).map(Number);
+  assert.ok(lo > d && hi <= b, `blades fade between ${lo} and ${hi}, the ivy comes between ${b} and ${d}`);
+});

@@ -7,8 +7,8 @@
 //   --every n   only every n-th place (one every 7 m along the ways; test/hollow-fronts.test.js takes a few of them)
 //   --add       puts the looks into pipeline/buildings/see_through.json: the next build of the houses closes those fronts (see_through.py)
 //
-// Left out: places under a roof, houses that a model draws (tools/leftovers.mjs), walls smaller than a man, and looks that come in
-// through no outline (a wall that stands free).
+// Left out: places under a roof or where nobody can stand (in a wall: squares are drawn along their outline, and that runs along the fronts),
+// houses that a model draws (tools/leftovers.mjs), walls smaller than a man, and looks that come in through no outline (a wall that stands free).
 import fs from 'node:fs';
 import path from 'node:path';
 import { gunzipSync } from 'node:zlib';
@@ -21,12 +21,13 @@ import { inRing, isHiddenAt, partsById } from '../src/world/buildings/hide.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), LIST = path.join(ROOT, 'pipeline/buildings/see_through.json');
 const EYE = 1.7, STEP = 7, FAR = 70;                 // m over the way; m between two places; m that one looks
+const BODY = 0.4;                                   // m: nobody stands closer to a wall
 const ROUND = 90, UP = [-0.02, 0.1, 0.24, 0.42, 0.65]; // directions round the eye, and how much they rise
 const TALL = 2, LEAST = 1.5;                         // m, m²: smaller faces are no walls of a hall one looks into
 const CELL = 4, W = 640, X0 = -1280, Z0 = -1520;     // grid of the triangles
 const read = (p) => { const b = fs.readFileSync(path.join(ROOT, 'public/data', p)); return b[0] === 0x1f && b[1] === 0x8b ? gunzipSync(b) : b; };
 
-/** The triangles of the houses as drawn: { F: 9 numbers each, ID: the house, or −1 − house where a model stands instead }. */
+/** The triangles of the houses as drawn: { F: 9 numbers each, ID: the house, or less than 0 where a model stands instead and in tunnels }. */
 async function houses(H) {
   await MeshoptDecoder.ready;
   const buf = read('buildings/buildings.bin.gz'), hl = buf.readUInt32LE(4), head = JSON.parse(buf.subarray(8, 8 + hl)), T = [], ID = [], parts = partsById(H.parts);
@@ -41,7 +42,31 @@ async function houses(H) {
       ID.push(isHiddenAt(id, (v[0] + v[3] + v[6]) / 3, (v[2] + v[5] + v[8]) / 3, H.hidden, parts) ? -1 - id : id);
     }
   }
+  const lined = tunnels();
+  T.push(...lined);
+  ID.push(...Array(lined.length / 9).fill(-1));
   return { F: new Float32Array(T), ID };
+}
+
+/** The tunnels that lead under houses, 9 numbers a triangle: the walls and the ceiling of each and its headwalls. They are drawn with the walls
+ *  (src/world/walls), not with the houses; without them one looked past the edge of their mouth into a house that is whole (house 492, 60 looks). */
+function tunnels() {
+  const T = [], quad = (a, b, c, d) => T.push(...a, ...b, ...c, ...a, ...c, ...d);
+  for (const w of JSON.parse(read('walls/walls.json.gz')).walls) {
+    if (!w.open || w.k !== 'barrel' && w.k !== 'portal') continue;
+    const at = (i) => w.p.slice(4 * i, 4 * i + 4), n = w.p.length / 4, wall = ([ax, az], [bx, bz], y0, y1) => quad([ax, y0, az], [bx, y0, bz], [bx, y1, bz], [ax, y1, az]);
+    if (w.k === 'barrel') for (let i = 0; i + 1 < n; i++) {
+      const [ax, az, a0, a1] = at(i), [bx, bz, b0, b1] = at(i + 1), l = Math.hypot(bx - ax, bz - az) || 1, h = w.open[0] / 2, sx = -(bz - az) / l * h, sz = (bx - ax) / l * h, y0 = Math.min(a0, b0) - 1, y1 = Math.max(a1, b1);
+      for (const s of [-1, 1]) wall([ax + s * sx, az + s * sz], [bx + s * sx, bz + s * sz], y0, y1);
+      quad([ax - sx, a1, az - sz], [bx - sx, b1, bz - sz], [bx + sx, b1, bz + sz], [ax + sx, a1, az + sz]);
+    } else {
+      const a = at(0), b = at(n - 1), l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, h = Math.min(0.5, w.open[0] / 2 / l), on = (t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], y0 = Math.min(a[2], b[2]), y1 = Math.min(a[3], b[3]);
+      wall(on(0), on(0.5 - h), y0, y1);
+      wall(on(0.5 + h), on(1), y0, y1);
+      wall(on(0.5 - h), on(0.5 + h), (w.y0 ?? y0) + w.open[1], y1);
+    }
+  }
+  return T;
 }
 
 /** cast(x, y, z, dx, dy, dz, far) → the first triangle on the way: [metres, triangle, seen from behind] or null. */
@@ -109,16 +134,27 @@ function comesIn(rings, ax, az, bx, bz) {
   return X.some((t) => !rings.some((r) => inRing(ax + dx * t, az + dz * t, r)));
 }
 
+/** Is the place in a wall, or closer to one than a rider gets? (R: the outlines with their boxes) */
+const inWall = (R, x, z) => R.some(({ r, x0, x1, z0, z1 }) => {
+  if (x < x0 || x > x1 || z < z0 || z > z1) return false;
+  for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) {
+    const ex = r[i] - r[j], ez = r[i + 1] - r[j + 1], t = Math.max(0, Math.min(1, ((x - r[j]) * ex + (z - r[j + 1]) * ez) / (ex * ex + ez * ez || 1)));
+    if (Math.hypot(x - r[j] - t * ex, z - r[j + 1] - t * ez) < BODY) return true;
+  }
+  return false;
+});
+
 /** Every look into a house: { places, houses: Map(id → [[eye x, y, z, wall seen from behind x, y, z], …]) }. */
 export async function looksIn({ every = 1, first = 0 } = {}) {
   const hf = await Heightfield.load(), { F, ID } = await houses(await heroes(hf)), cast = caster(F), ground = (x, z) => hf.getHeight(x, z), rings = new Map(), found = new Map(), P = places();
   const fp = read('buildings/footprints.bin.gz');
   for (const f of parseFootprints(fp.buffer.slice(fp.byteOffset, fp.byteOffset + fp.length))) (rings.get(f.id) ?? rings.set(f.id, []).get(f.id)).push(f.ring);
-  const under = (x, y, z) => cast(x, y, z, 1e-7, 1, 1e-7, 60);
+  const under = (x, y, z) => cast(x, y, z, 1e-7, 1, 1e-7, 60), box = (r, k, f) => f(...r.filter((_, i) => i % 2 === k)) + (f === Math.min ? -BODY : BODY);
+  const walls = [...rings.values()].flat().map((r) => ({ r, x0: box(r, 0, Math.min), x1: box(r, 0, Math.max), z0: box(r, 1, Math.min), z1: box(r, 1, Math.max) }));
   let n = 0;
   for (let e = first; e < P.length; e += every) {
     const [x, z, deck] = P[e], y = (deck ?? ground(x, z)) + EYE, off = (e * 0.61803) % 1;
-    if (under(x, y, z)) continue;
+    if (under(x, y, z) || deck == null && inWall(walls, x, z)) continue;
     n++;
     for (let a = 0; a < ROUND; a++) {
       const A = (a + off) / ROUND * 2 * Math.PI, dx = Math.cos(A), dz = Math.sin(A);

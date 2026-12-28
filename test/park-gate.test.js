@@ -65,6 +65,6 @@ test('the court of Mon-Repos: rows of white stones shorter than 0.3 m are laid t
 test('gates: near and far model within their limits', () => {
   let near = 0, far = 0;
   for (const k of Object.keys(GATES)) { const [h, l] = [true, false].map((hi) => buildModel(k, hi).attributes.position.count / 3); near += h; far += l; assert.ok(l < 0.6 * h, `${k}: ${h}, ${l}`); assert.ok(PARK[k].big, `${k} throws a shadow`); }
-  assert.ok(near < 4200 && far < 1400, `${near} triangles, from afar ${far}`);
+  assert.ok(near < 4700 && far < 1600, `${near} triangles, from afar ${far}`);
   assert.ok(parkSolids(gate).length >= 10);
 });

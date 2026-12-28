@@ -8,7 +8,8 @@
 //         facade; shed roofs: metres along the shed's long axis; other roofs: see roofs.js ORIGIN (with aExt.x)
 //   aExt  u16 × 4: x = (v + 100) × 100, v = metres above the facade's street level (walls) / across the shed;
 //         y = flags: bay width cm (bits 0-9) | 1024 shopfront | 2048 shed roof | 4096 facade | 8192 tall
-//         (neo-Gothic) | 16384 balconies | 32768 stone/molasse material;
+//         (neo-Gothic) | 16384 balconies | 32768 stone/molasse material; 2048 with 4096: a front after a street photo
+//         (w25, looks.json): its seed says pitch and shutters (LOOK_SHUTTERS), nothing of it is drawn by lot;
 //         (kinds 2 / 3 with a bay width: church windows, see the end of FRAG_COLOR)
 //         z = era << 13 | house door << 11 (1: these triangles are the bay of a house door, entrances.py; churches: portal, see FRAG_COLOR) | facade height × 20 (walls); w = roof height above the DTM × 2 (roofs) / balcony code (walls:
 //         bits 0-1 pattern + 1, bit 2 parity, bits 3-10 bay count (pattern 2) or bay of a house door + 1, bits 11-14 top balcony floor); without the balcony flag:
@@ -30,7 +31,7 @@
 //   far    windows box-filtered then averaged; details fade from 110 to 170 m; PBR detail mips to its mean.
 
 import { pbrArrays } from '../../core/pbr-arrays.js';
-export const FACADE_CACHE_KEY = 'buildings-facade-v26';
+export const FACADE_CACHE_KEY = 'buildings-facade-v27';
 export const PBR_SETS = ['facade-plaster', 'facade-molasse'];
 
 const VERT_HEAD = /* glsl */`
@@ -155,7 +156,8 @@ float bOpening(float x, float y, float hw, float hh, float wx, float wy, float t
   return m * (y < yr ? 1.0 : bBelow(length(vec2(x, y - yr)), hw, max(wx, wy)));
 }
 // floor pitch + ground-floor height by era (= pipeline facade_dims)
-vec2 bDims(float s, float tall, float era, float school) {
+vec2 bDims(float s, float tall, float era, float school, float look) {
+  if (look > 0.5) return vec2(2.6 + 0.15 * mod(s, 8.0), era < 0.5 ? 3.5 : era < 1.5 ? 3.2 : era < 2.5 ? 4.3 : era < 3.5 ? 3.6 : era < 4.5 ? 3.1 : 3.8);
   if (school > 0.5) return era > 3.5 ? vec2(3.5, 3.8) : vec2(4.0, 4.4);   // class rooms are high
   if (tall > 0.5) return vec2(3.8, 4.4);
   float s8 = floor(s / 8.0);
@@ -224,6 +226,8 @@ float bBay = mod(bFlags, 1024.0) * 0.01;
 float bShop = mod(floor(bFlags / 1024.0), 2.0);
 float bShed = mod(floor(bFlags / 2048.0), 2.0);
 float bFacade = mod(floor(bFlags / 4096.0), 2.0);
+float bLook = bShed * bFacade;   // a front after a street photo (a shed roof is no facade)
+bShed -= bLook;
 float bTall = mod(floor(bFlags / 8192.0), 2.0);
 float bBalc = mod(floor(bFlags / 16384.0), 2.0);
 float bStoneM = floor(bFlags / 32768.0);
@@ -333,7 +337,7 @@ if (bKind > 0.5 && bKind < 2.5 && bFacade > 0.5 && bEra > 5.5) {
   // a school (w19): the balcony word of a front without balconies: 1 | (bay of the entrance + 1) << 1
   float bSch = bKind < 1.5 && bBalc < 0.5 ? floor(vBB + 0.5) : 0.0, bSchool = mod(bSch, 2.0), bEnt = mod(floor(bSch / 2.0), 128.0) - 1.0, bEnt2 = floor(bSch / 256.0) - 1.0;
   if (bKind < 1.5 && bBalc > 0.5 && mod(vBB + 0.5, 4.0) < 3.0) bEnt = mod(floor((vBB + 0.5) / 8.0), 256.0) - 1.0;
-  vec2 bPP = bDims(bSeed, bTall, bEra, bSchool);
+  vec2 bPP = bDims(bSeed, bTall, bEra, bSchool, bLook);
   float pitch = bPP.x, plinthH = bPP.y;
   float hA = bHash(vec2(bSeed, 3.1));
   float hB = bHash(vec2(bSeed, 7.7));
@@ -341,7 +345,7 @@ if (bKind > 0.5 && bKind < 2.5 && bFacade > 0.5 && bEra > 5.5) {
   vec3 wall = bAlbedo * mix(vec3(1.0), bPDet, 0.85);
   // old town: a block of narrow houses (2-3 bays each), each in its own plaster colour, a downpipe between
   float houseEdge = 0.0, bHouse = 0.0;                     // bHouse: which house of the block (shutters)
-  if (eOld > 0.5 && bKind < 1.5 && bBay > 0.5 && bStoneM < 0.5) {
+  if (eOld > 0.5 && bKind < 1.5 && bBay > 0.5 && bStoneM < 0.5 && bLook < 0.5) {
     float hb = 2.0 + floor(bHash(vec2(bSeed, 21.0)) * 2.0);
     float hIdx = floor(floor(vBU) / hb);
     float hc = bHash(vec2(hIdx + floor(dot(bVtx, vec3(97.0, 61.0, 31.0)) + 0.37), bSeed + 31.0));
@@ -375,9 +379,10 @@ if (bKind > 0.5 && bKind < 2.5 && bFacade > 0.5 && bEra > 5.5) {
   // (old town: grey-green molasse with thin joints, six houses in ten plastered down to a low plinth; Belle Époque:
   // deep rustication; interwar, post-war and modern: plain darker base)
   vec3 stone = mix(wall * vec3(0.74, 0.74, 0.72), bLin(vec3(0.61, 0.605, 0.57)) * (0.9 + 0.2 * macro), eOld * 0.85);
+  stone = mix(stone, wall, bLook);   // (measured: the ground floor has a colour of its own in the mesh)
   float hG = bHash(vec2(bSeed + bHouse * 7.0, 5.3));
-  float plain = eOld * step(hG, 0.6);
-  float blocks = (1.0 - ePost - eMod - eInter) * (1.0 - plain) * (bEra < 0.5 ? step(0.6, hG) : 1.0) * bNear;
+  float plain = eOld * max(step(hG, 0.6), bLook);
+  float blocks = (1.0 - ePost - eMod - eInter) * (1.0 - plain) * (bEra < 0.5 ? step(0.6, hG) : 1.0) * bNear * max(1.0 - bLook, bStoneM);
   vec3 bl = mix(vec3(0.33 + 0.09 * hB, 0.8, 0.013), vec3(0.45, 1.2, 0.028), eBelle);   // course, block, joint (m)
   float bWm = bWu * ((bKind < 1.5 && bBay > 0.5) ? bBay : 1.0);                          // pixel footprint along the wall (m)
   float cRow = floor(bV / bl.x);
@@ -505,12 +510,14 @@ if (bKind > 0.5 && bKind < 2.5 && bFacade > 0.5 && bEra > 5.5) {
     if (ePost > 0.5) {
       float pier = (1.0 - bBox(xm, 0.5 * bBay - 0.15, wx)) * step(0.45, hB);
       float slab = bBelow(yFl, 0.24, bWv);
-      float frame = clamp(pier + slab, 0.0, 1.0) * up;
+      float frame = clamp(pier + slab, 0.0, 1.0) * up * (1.0 - bLook);
       col = mix(col, bLin(vec3(0.66, 0.65, 0.61)) * (0.88 + 0.18 * macro), frame);
       bHgt += 0.05 * frame;
     }
     float pShut = eOld > 0.5 ? 0.82 : eBelle > 0.5 ? 0.25 : (ePost + eMod) > 0.5 ? 0.0 : 0.45;
     float hasShut = step(1.0 - pShut, bHash(vec2(bSeed + bHouse, 11.3))) * (1.0 - bTall) * (1.0 - bStoneM);
+    float lk = floor(bSeed / 8.0);
+    hasShut = mix(hasShut, step(0.5, lk), bLook);
     float sw = min(hw, 0.5 * bBay - hw - 0.12);
     float shut = hasShut * step(0.28, sw) * bBox(abs(xm) - hw - 0.15 - 0.5 * sw, 0.5 * sw, wx) * bBox(ym, hh + 0.04, bWv) * up;
     float hs = bHash(vec2(bSeed + bHouse, 5.9));
@@ -519,6 +526,8 @@ if (bKind > 0.5 && bKind < 2.5 && bFacade > 0.5 && bEra > 5.5) {
     if (eOld > 0.5) shutCol = hs < 0.3 ? bLin(vec3(0.20, 0.36, 0.28)) : hs < 0.42 ? bLin(vec3(0.12, 0.31, 0.31))
                            : hs < 0.6 ? bLin(vec3(0.55, 0.58, 0.60)) : hs < 0.75 ? bLin(vec3(0.84, 0.84, 0.82))
                            : hs < 0.88 ? bLin(vec3(0.46, 0.17, 0.14)) : bLin(vec3(0.45, 0.32, 0.20));
+    if (bLook > 0.5) shutCol = bLin(lk < 1.5 ? vec3(0.88, 0.87, 0.85) : lk < 2.5 ? vec3(0.62, 0.63, 0.63) : lk < 3.5 ? vec3(0.27, 0.40, 0.32) : lk < 4.5 ? vec3(0.45, 0.33, 0.23)
+                                  : lk < 5.5 ? vec3(0.50, 0.21, 0.17) : lk < 6.5 ? vec3(0.45, 0.53, 0.60) : vec3(0.76, 0.69, 0.56));
     float louvre = 1.0 - 0.35 * (1.0 - bBox(fract(ym / 0.07) - 0.5, 0.33, bWv / 0.07)) * bNear;
     float rid = bayIdx * 13.0 + flIdx * 7.0 + bSeed * 1.37;
     vec3 surCol = mix(wall, bLin(vec3(0.68, 0.67, 0.635)) * (0.9 + 0.2 * macro), bStoneM > 0.5 ? 0.2 : 0.55);
@@ -1182,7 +1191,7 @@ export async function loadFacadePbr(ctx, shared, loadPbrImages) {
 /** Decode the ext flags word (shared with tests / tools). */
 export function decodeFacadeFlags(f) {
   return {
-    bay: (f & 1023) / 100, shop: !!(f & 1024), shed: !!(f & 2048), facade: !!(f & 4096), tall: !!(f & 8192),
+    bay: (f & 1023) / 100, shop: !!(f & 1024), shed: (f & 6144) === 2048, look: (f & 6144) === 6144, facade: !!(f & 4096), tall: !!(f & 8192),
     balcony: !!(f & 16384), stone: !!(f & 32768),
   };
 }
@@ -1195,8 +1204,12 @@ export function decodeFacadeExtZ(z) {
   return { era: z >> 13, doors: (z >> 11) & 3, height: (z & 2047) * 0.05 };
 }
 
+/** Shutters of a front after a photo (seed >> 3); 0 none. The colours stand in the shader too; pipeline/buildings/looks.py has the same names. */
+export const LOOK_SHUTTERS = ['none', 'white', 'grey', 'green', 'brown', 'red', 'blue', 'beige'];
+
 /** Same per-building dimensions as the shader (bDims) / pipeline facade_dims(), by era index. */
-export function facadeDims(seed6, tall = false, era = 0, school = false) {
+export function facadeDims(seed6, tall = false, era = 0, school = false, look = false) {
+  if (look) return { pitch: 2.6 + 0.15 * (seed6 % 8), plinth: [3.5, 3.2, 4.3, 3.6, 3.1, 3.8][era] ?? 3.5, module: 1.9 };
   if (school) return { ...facadeDims(seed6, tall, era), ...(era > 3 ? { pitch: 3.5, plinth: 3.8 } : { pitch: 4.0, plinth: 4.4 }) };
   if (tall) return { pitch: 3.8, plinth: 4.4, module: 2.9 };
   const s3 = seed6 >> 3, s1 = seed6 >> 1;

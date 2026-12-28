@@ -197,3 +197,15 @@ test('the numbers of laser_2025.json mean the houses they were given to (w19: wi
   }
   assert.ok(seen > 100, `${seen} houses looked at`);
 });
+
+test('built since the laser flight: four houses of the register stand, with walls to run into and a roof at the height written down', async () => {
+  const hand = JSON.parse(fs.readFileSync(new URL('../pipeline/buildings/laser_hand.json', import.meta.url), 'utf8')).new, known = [...hand, ...laser.buildings.filter((r) => r.do === 'model')];
+  const houses = [['Chemin des Allières 5bis', 991, -1172.5], ['Collège de Béthusy', 664, -798], ["Collège de l'Elysée", -219, 572], ['Collège Champittet', 624.5, 667.8]];
+  const tops = await roofs(houses.map(([, x, z]) => [x, z]));
+  houses.forEach(([name, x, z], i) => {
+    const r = known.find((h) => Math.hypot(h.at[0] - x, h.at[1] - z) < 1.5 && /GUESSED/.test(h.why));
+    assert.ok(r, `${name} is on the list, with what is guessed named`);
+    assert.equal(rings.filter((g) => pointInRing(x, z, g.ring)).length, 1, `${name}: one collider`);
+    assert.ok(Math.abs(tops[i] - r.parts[0].y) < 0.6, `${name}: roof ${tops[i]}, written down ${r.parts[0].y}`);
+  });
+});

@@ -137,20 +137,15 @@ out.terrace = { id: 800, name: 'Terrasse Jean-Monnet (roof of Rue de GenÃ¨ve 2â€
   });
   const area = (p) => Math.abs(p.reduce((s, a, i) => { const c = p[(i + 1) % p.length]; return s + a[0] * c[1] - c[0] * a[1]; }, 0) / 2);
   parts901.sort((a, b) => area(b.ring) - area(a.ring));
-  // the lift tower stands between the two footprint parts (no footprint of its own): convex hull of the LOD2 roof
-  // triangles above 490 m
+  // the lift tower stands between the two footprint parts (no footprint of its own); its height: the roof triangles above 490 m
   const hi = (await lod2ById([901])).get(901).filter((t) => Math.min(...t.v.map((p) => p[1])) > 490).flatMap((t) => t.v);
-  const pts = hi.map((p) => [p[0], p[2]]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-  const cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
-  const lo = [], up = [];
-  for (const p of pts) { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); }
-  for (const p of pts.slice().reverse()) { while (up.length >= 2 && cr(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p); }
-  const hull = simplify([...lo.slice(0, -1), ...up.slice(0, -1)], 0.3).map((p) => [+p[0].toFixed(2), +p[1].toFixed(2)]);
+  // the shaft itself as the laser of 2025 has it; the hull of the roof model took in the hall before its doors, 2.6 m too far out (w19)
+  const TOWER = [[-274.42, -720.66], [-275.44, -714.21], [-278.48, -715.05], [-277.36, -721.48]];
   const lowTop = 485.1; // both footprint parts: the low station block (LOD2 roof 485)
   out.interface = {
     id: 901, name: 'Interface Flon (Tschumi, 2001): low station block (two parts) + red-glass lift tower to the passerelle',
     blocks: parts901.map((p) => ({ ring: p.ring, top: lowTop })),
-    tower: { ring: hull, top: Math.max(...hi.map((p) => p[1])) },
+    tower: { ring: TOWER, top: Math.max(...hi.map((p) => p[1])) },
   };
   // One flat roof covers both parts and the way through between them (laser 2025, photo of 2023; report 146). On it, written to
   // be read from the footbridge: FLON and INTERFACE in red dots, DES TRANSPORTS PUBLICS in white (text, foot of the first letter,

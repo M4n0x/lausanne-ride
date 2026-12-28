@@ -93,10 +93,11 @@ vec3 grassN;
   keep = grassKeep(dist);
   // density thinning by an independent random, distance thinning by rank (prefix = even spread)
   float g1 = clamp((keep - aBlade.z) * 10.0, 0.0, 1.0);
-  // steep banks (> ~28°): the terrain draws earth / rock there, so the blades fade out with it
+  // steep banks: the ground draws a measured lawn as lawn up to some 42° (ground-shader.js, w20), so the blades fade out between 41° and 45°, not from 29° on:
+  // the normal is that of a whole 2 m cell, and a cell without blades was a pale square in the bank
   vec3 ortho = uHasOrtho > 0.5 ? grassOrtho(wp) : vec3(0.09, 0.16, 0.04);
   ortho = mix(ortho, pow(cov.rgb, vec3(2.2)), 0.82);        // as the ground shader: the lawn's own colour, no shadows of the photo
-  float g2 = clamp((dens * smoothstep(0.855, 0.875, ny) * 1.15 - h1) * 5.0, 0.0, 1.0);
+  float g2 = clamp((dens * smoothstep(0.70, 0.75, ny) * 1.15 - h1) * 5.0, 0.0, 1.0);
   float grow = g1 * g2;
   // large-scale patches: dry (straw), lush, clover
   float pDry = gN2(wp * 0.07 + 13.0) * 0.65 + gN2(wp * 0.31) * 0.35;
@@ -109,7 +110,7 @@ vec3 grassN;
   float flowerP = mix(0.012, 0.06, tall) * smoothstep(0.35, 0.8, fl) + clover * 0.05;
   float isFlower = step(gH2(wp * 29.0 + 11.0), flowerP);
   float L = lenM * (0.55 + 0.9 * h3 * h3) * mix(1.0, 1.25, isFlower) * (1.0 - 0.35 * clover);
-  L *= sqrt(grow) * mix(0.5, 1.0, smoothstep(0.86, 0.93, ny));
+  L *= sqrt(grow) * mix(0.5, 1.0, smoothstep(0.74, 0.93, ny));
   // blade frame: random facing, leaning out of its plane
   float phi = h4 * 6.2832;
   vec2 rightD = vec2(cos(phi), sin(phi));

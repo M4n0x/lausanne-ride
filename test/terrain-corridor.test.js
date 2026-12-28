@@ -166,7 +166,9 @@ test('corridor: ways with a ledge of 0.7 to 8 m until w19 (ledges) are even, or 
   // measured on the laser of 2025: way -> what was there. Most: a corner of the grid on the wrong level; the others ran up or down a sheer wall
   const was = { 44387757: 7.99, 862069089: 7.76, 53644679: 7.55, 1034154455: 6.4, 1119472506: 5.85, 304120824: 3.71, 333880803: 3.39, 435635576: 3.24, 342973172: 2.93, 46824929: 2.65,
     916821918: 1.74, 653899523: 1.64, 347619285: 1.46, 925586078: 1.28, 342145006: 1.27, 24813746: 1.14, 1161451512: 1.13,
-    1374864810: 0.99, 36846935: 0.9, 1161451511: 0.88, 706341382: 0.87, 542972938: 0.84, 240822321: 0.84, 304688830: 0.83, 643719039: 0.68, 672536643: 0.68, 329827199: 0.66, 1355620590: 0.62 };
+    1374864810: 0.99, 36846935: 0.9, 1161451511: 0.88, 706341382: 0.87, 542972938: 0.84, 240822321: 0.84, 304688830: 0.83, 643719039: 0.68, 672536643: 0.68, 329827199: 0.66, 1355620590: 0.62,
+    465127090: 0.67, 46770237: 1.11,   // (w20: a street mapped 3 m beside its course, up on the garden; the end of a wall in a garden gate)
+    45064466: 0.98, 302220654: 0.66 };   // (a wall that ended inside a bend; a rockery taken for a wall)
   const bad = [];
   for (const [id, before] of Object.entries(was)) {
     const w = roads.ways.find((q) => q.id === +id);

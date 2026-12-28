@@ -293,6 +293,8 @@ def node(key, x, z, y=0.0):
 # (w15) nobody walks across the open stairs of an underpass: the ground is cut away there
 WELLS = [Polygon(footprint(w, 0.3, covered=False)) for w in STAIRWELLS]
 WELL_WAYS = {i for w in UNDERPASSES for i in w.get('ways', [])}
+# (w19) nor across a small roundabout (roads/roundabouts.json): the map lets two pedestrian streets end in its middle
+ROUNDS = [Point(q['at']).buffer(q['out'] - 0.3) for q in cross.domes()]
 
 
 # (w19) nobody walks through a sculpture, a climbing frame or a long bench either: across a square they take another way, a path goes round it
@@ -320,7 +322,7 @@ def way_round(p, q, solid):
 
 def edge(a, b, kind, hw, busy):
     seg = LineString([nodes[a][:2], nodes[b][:2]])
-    if any(p.intersects(seg) for p in WELLS):
+    if any(p.intersects(seg) for p in WELLS + ROUNDS):
         return
     if a == b:
         return
@@ -874,6 +876,9 @@ for k, (a, b, p, kd, hw) in enumerate(edge_list):
     for i in otree.query(seg.buffer(hw + 1.4)):
         ox, oz, r = OBST[i]
         d = min(d, seg.distance(Point(ox, oz)) - r + 0.35 - 0.4)
+    # and whatever one walks round, parked cars first of all: a shoulder's width (0.3 m) from its side (w20)
+    if not (nodes2[a][2] and nodes2[b][2]):
+        d = min((d, *(SOLIDS[i].distance(seg) + 0.05 for i in SOLIDTREE.query(seg, predicate='dwithin', distance=hw + 0.3))))
     if d < hw + 0.35:
         edge_list[k] = (a, b, p, kd, max(0.0, d - 0.35))
         nclamp += 1

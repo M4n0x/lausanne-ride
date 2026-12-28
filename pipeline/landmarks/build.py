@@ -73,10 +73,10 @@ def footprints():
     b = gzip.decompress((ROOT / 'public/data/buildings/footprints.bin.gz').read_bytes())
     o = 8
     for _ in range(struct.unpack_from('<I', b, 4)[0]):
-        _, _, ymax, n = struct.unpack_from('<IffI', b, o)
+        house, _, ymax, n = struct.unpack_from('<IffI', b, o)
         v = struct.unpack_from(f'<{2 * n}f', b, o + 16)
         o += 16 + 8 * n
-        yield ymax, list(zip(v[::2], v[1::2]))
+        yield house, ymax, list(zip(v[::2], v[1::2]))
 
 
 def anchor(id_, x, z, y, height, rings, ways):
@@ -85,15 +85,17 @@ def anchor(id_, x, z, y, height, rings, ways):
         return TOWERS[id_]
     if id_ in BUILDINGS:
         near = []
-        for ymax, ring in rings:
+        for house, ymax, ring in rings:
             cx, cz = (sum(v) / len(ring) for v in zip(*ring))
             if math.hypot(cx - x, cz - z) < 40:
-                near.append((ymax, cx, cz, ring))
+                near.append((ymax, cx, cz, ring, house))
         if not near:  # no mapped building here (e.g. a museum set into the slope)
             return [x, round(y + height, 1), z], 25
         print(id_, 'footprints', len(near))
-        ymax, cx, cz, ring = max(near, key=lambda r: r[0])
-        clear = max(math.hypot(px - cx, pz - cz) for px, pz in ring) + 4
+        reach = lambda r: max(math.hypot(px - r[1], pz - r[2]) for px, pz in r[3])
+        top = max(near, key=lambda r: r[0])
+        ymax, cx, cz, *_ = best = max((r for r in near if r[4] == top[4]), key=reach)      # a house in several outlines: its largest one
+        clear = reach(best) + 4
         return [round(cx, 1), round(ymax + 2, 1), round(cz, 1)], round(clear)
     if id_ in BRIDGES:
         deck = [(math.hypot(w['pts'][2 * i] - x, w['pts'][2 * i + 1] - z), h)

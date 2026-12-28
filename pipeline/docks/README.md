@@ -9,6 +9,8 @@ node pipeline/docks/build.mjs --spawns-only  # keep dock positions, re-pick spaw
 node --test test/docks.test.js
 ```
 
+A square with `within` (m) in `SQUARES` was laid out anew: `--spawns-only` too looks for a new place when the dock stands further than that from the seed.
+
 Re-run when buildings, roads, trees or props colliders change (placement is checked against them).
 
 ## Inputs

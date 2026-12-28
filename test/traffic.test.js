@@ -4,9 +4,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { TYPES, CARS, COLOURS, BUS_SECTIONS, parseNetwork, parseParked, segRectDistance, footprintRing, dockKeepOut, carInKeepOut } from '../src/world/traffic/format.js';
+import { TYPES, CARS, COLOURS, BUS_SECTIONS, parseLines, parseNetwork, parseParked, segRectDistance, footprintRing, dockKeepOut, carInKeepOut } from '../src/world/traffic/format.js';
 import { vehicleMesh, busMesh, wheelMesh } from '../src/world/traffic/models.js';
 import { createTraffic, buildLanes, elPoint } from '../src/world/traffic/sim.js';
+import { BAY } from '../src/world/traffic/placement.js';
 import { addParkedColliders } from '../src/world/traffic/colliders.js';
 import { CollisionWorld } from '../src/physics/collision.js';
 import { slowness } from './yardstick.js';
@@ -15,6 +16,7 @@ import { pieces, edgeGap } from './spans.js';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const readJSON = (rel) => JSON.parse(fs.readFileSync(path.join(ROOT, rel), 'utf8'));
 const NET = parseNetwork(readJSON('public/data/traffic/network.json'));
+const LINES = parseLines(readJSON('public/data/traffic/lines.json')).lines;
 const PARKED = parseParked(readJSON('public/data/traffic/parked.json'));
 
 test('traffic data stays within the 1 MB budget', () => {
@@ -62,8 +64,18 @@ test('network: car carriageways only, right-hand lanes offset from the centrelin
     if (!onStreet(p.x, p.z)) outside++;
   }
   assert.ok(checked > 200 && right === checked, `right-hand lanes ${right}/${checked}`);
-  assert.ok(tight / checked < 0.05, `lanes in streets where only one car fits: ${tight}/${checked}`);
+  // (w20: since cars stand in three of four painted bays; that these streets are as narrow as that: test/lanes-clear.test.js)
+  assert.ok(tight / checked < 0.14, `lanes in streets where only one car fits: ${tight}/${checked}`);
   assert.ok(outside / checked < 0.01, `lanes off the carriageway ${outside}/${checked}`);
+});
+
+// (w20) lanes that lead aside round parked cars come near each other; a car drove from a short piece of street straight into such a place and met one there, head on
+test('one direction at a time: also where bent lanes come too near each other, and in the short piece before it', () => {
+  const J = [0, 0, 100, 0, 110, 0, 200, 0, 300, 0], link = (a, b, bend) => [a, b, 0, 7, 1, 1, 50, 0, [J[2 * a], 0, J[2 * b], 0], 0, [0, 0], [[1.5], [1.5]], ...(bend ? [bend] : [])];
+  const side = (cm) => [[0, 0, 300, 0, 400, cm, 500, cm, 600, 0, 900, 0]], at = (links) => { const { lanes } = buildLanes(parseNetwork({ version: 1, kinds: ['residential'], junctions: J, links })); return links.map((_, i) => lanes.filter((e) => e.link === i).every((e) => !!e.against)); };
+  assert.deepEqual(at([link(0, 1), link(1, 2), link(2, 3), link(3, 4)]), [false, false, false, false]);
+  assert.deepEqual(at([link(0, 1), link(1, 2), link(2, 3, [side(-140), [0]]), link(3, 4)]), [false, true, true, false], 'the narrow street and the 10 m before it');
+  assert.deepEqual(at([link(0, 1), link(1, 2), link(2, 3, [side(-60), [0]]), link(3, 4)]), [false, false, false, false], '2.4 m between the lanes: two cars pass each other');
 });
 
 // (w19) cars parked along a street, or a lane of three metres: two cars that met there stood nose to nose until one of them left the ring
@@ -101,14 +113,14 @@ test('parked cars: sensible count, off the carriageways, footways and dock spawn
   const CAR = new Set(['primary', 'secondary', 'tertiary', 'residential', 'unclassified', 'busway']);
   const FOOT = new Set(['footway', 'cycleway', 'path', 'steps']);
   const CELL = 32, grid = new Map();
-  const add = ([x0, z0, x1, z1], room) => {
+  const add = ([x0, z0, x1, z1], room, foot = false) => {
     const k = `${Math.floor(x0 / CELL)},${Math.floor(z0 / CELL)}`;
     if (!grid.has(k)) grid.set(k, []);
-    grid.get(k).push([x0, z0, x1, z1, room]);
+    grid.get(k).push([x0, z0, x1, z1, room, foot]);
   };
   for (const w of roads.ways) {
     if (w.tunnel || w.indoor || w.area || !(CAR.has(w.kind) || FOOT.has(w.kind))) continue;
-    if (!(CAR.has(w.kind) && w.e)) for (const p of pieces(w)) add([p.x0, p.z0, p.x1, p.z1], CAR.has(w.kind) ? p.half - 0.45 : 0.8);
+    if (!(CAR.has(w.kind) && w.e)) for (const p of pieces(w)) add([p.x0, p.z0, p.x1, p.z1], CAR.has(w.kind) ? p.half - 0.45 : 0.8, !CAR.has(w.kind));
   }
   // a surveyed kerb lies behind the parked cars: there the lanes stay free
   for (const el of buildLanes(NET).lanes) for (let i = 0; i + 3 < el.pts.length; i += 2) add(el.pts.slice(i, i + 4), 1);
@@ -117,7 +129,7 @@ test('parked cars: sensible count, off the carriageways, footways and dock spawn
     const T = TYPES[c.type];
     for (let ox = -1; ox <= 1; ox++) for (let oz = -1; oz <= 1; oz++) {
       for (const s of grid.get(`${Math.floor(c.x / CELL) + ox},${Math.floor(c.z / CELL) + oz}`) || []) {
-        if (segRectDistance(s[0], s[1], s[2], s[3], c.x, c.z, c.heading, T.L / 2, T.W / 2) < s[4]) { bad++; break; }
+        if (segRectDistance(s[0], s[1], s[2], s[3], c.x, c.z, c.heading, T.L / 2, T.W / 2) < (s[5] && c.bay ? BAY.foot.is - 0.02 : s[4])) { bad++; break; }
       }
     }
   }
@@ -204,7 +216,7 @@ test('vehicle meshes: LOD budgets, finite data, outward normals', () => {
 
 test('simulation: 150 cars, safe gaps, give way to the bike, < 1 ms per step', () => {
   const sim = createTraffic(NET, { seed: 5, maxCars: 150, heightAt: () => 0 });
-  const view = { x: -150, z: -250 };
+  const view = { x: 300, z: -760 };           // (Rue Caroline: main roads enough for all of them)
   sim.step(1 / 60, view);
   assert.ok(sim.cars.length >= 140, `${sim.cars.length} cars spawned`);
   assert.ok(sim.cars.some((c) => c.bus), 'a bus on a trolleybus line');
@@ -243,6 +255,31 @@ test('simulation: 150 cars, safe gaps, give way to the bike, < 1 ms per step', (
   if (sim.cars.includes(car)) {
     assert.ok(dMin > car.front + 0.8, `stopped ${dMin.toFixed(1)} m from the bike`);
     assert.ok(car.v < 0.5, `car speed ${car.v}`);
+  }
+});
+
+test('simulation: as many cars as the streets around hold, no jam in a quiet quarter (w20)', () => {
+  // before, 150 of them drove round the rider everywhere: by the edge of the map 43 % stood, and the others crept (6 km/h)
+  for (const [name, x, z, most] of [['Avenue des Collèges', 1225, 434, 35], ['Chemin de Fantaisie', 900, 300, 50], ['Ouchy', -300, 760, 80]]) {
+    const sim = createTraffic(NET, { seed: 5, maxCars: 150, heightAt: () => 0 }); let v = 0, n = 0, stand = 0;
+    for (let i = 0; i < 30 * 100; i++) { sim.step(1 / 30, { x, z }); if (i > 1200 && i % 30 === 0) for (const c of sim.cars) { n++; v += c.v; if (c.v < 0.3 && !(c.dwell > 0)) stand++; } }
+    assert.ok(sim.cars.length >= 12 && sim.cars.length <= most, `${name}: ${sim.cars.length} cars`);
+    assert.ok(3.6 * v / n > 15 && stand < 0.2 * n, `${name}: ${(3.6 * v / n).toFixed(0)} km/h, ${(100 * stand / n).toFixed(0)} % stand`);
+  }
+});
+
+test('simulation: narrow quarters: nobody waits for minutes before a street where only one car fits (w20)', () => {
+  // before, cars behind a waiting one had already taken the junction, one car held a whole row of such streets, and who came from the side never got its turn:
+  // at these five places somebody stood for 160 to 236 s of the first four minutes
+  for (const [name, x, z, seed] of [['Avenue des Mousquines', 905, -309, 2], ['Chemin des Faverges', 797, 50, 1], ['Avenue de Cour', -730, 199, 3], ['Chemin de Montmeillan', 304, -1373, 3], ['Rue Beau-Séjour', -8, -444, 2]]) {
+    const sim = createTraffic(NET, { seed, maxCars: 150, maxBuses: 24, lines: LINES, heightAt: () => 0 }), stands = new Map(); let longest = 0, who = null;
+    for (let i = 0; i < 30 * 240; i++) {
+      sim.step(1 / 30, { x, z });
+      if (i % 6 === 0) for (const c of sim.cars) {
+        if (c.v < 0.3 && !(c.dwell > 0) && Math.hypot(c.x - x, c.z - z) < 200) { const s = (stands.get(c.id) || 0) + 0.2; stands.set(c.id, s); if (s > longest) { longest = s; who = c; } } else stands.delete(c.id);
+      }
+    }
+    assert.ok(longest < 80, `${name}: one waited ${longest.toFixed(0)} s, at ${who?.x.toFixed(0)}, ${who?.z.toFixed(0)}`);
   }
 });
 

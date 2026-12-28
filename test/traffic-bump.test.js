@@ -82,7 +82,8 @@ test('chasing the traffic for minutes: the bike is never in a car', () => {
     const want = prey ? Math.atan2(prey.x - s.x, -(prey.z - s.z)) : 0, d = Math.atan2(Math.sin(want - s.heading), Math.cos(want - s.heading));
     const input = { throttle: i - since < 90 && met ? -1 : 1, steer: Math.max(-1, Math.min(1, d * 2)), boost: true };
     for (let k = 0; k < 2; k++) stepBike(s, input, STEP, w);
-    for (const b of w.moving) { const q = inside(b, s.x, s.z); deepest = Math.max(deepest, q); }
+    // (a car on a bridge carries the height of its deck: it may well drive over the bike in this flat street)
+    for (const b of w.moving) if (b.yMin < s.y + 1.5 && b.yMax > s.y + 0.3) deepest = Math.max(deepest, inside(b, s.x, s.z));
     if (s.lastHit?.id === 'car' && s.hits > met) met = s.hits;
   }
   assert.ok(met > 8, `${met} bumps`); assert.ok(deepest < -0.2, `${deepest.toFixed(2)} m: at the least beside its body`);

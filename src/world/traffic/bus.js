@@ -133,7 +133,7 @@ export function busMesh(type = BUS, idx = 0, lod = 0, { wheels = true, open = fa
       if (type !== BUS_SOLO && trolley) for (const s of [-1, 1]) box(s * POLE_BASE.x, 3.15, Z(POLE_BASE.fromFront), 0.26, POLE_BASE.y - 3.15 + 0.04, 0.5, MAT.trim);
     } else box(0, 3.15, Z(Ls / 2), 1.5, 0.16, Math.min(2.4, Ls - 2), MAT.paint, 0.05);
     // deep shade on the ground under the floor
-    quad([-W + 0.2, 0.012, Z(cab ? 0.45 : 0)], [-W + 0.2, 0.012, Z(Ls - 0.2)], [W - 0.2, 0.012, Z(Ls - 0.2)], [W - 0.2, 0.012, Z(cab ? 0.45 : 0)], [0, 1, 0], MAT.shade);
+    quad([-W + 0.2, 0.04, Z(cab ? 0.45 : 0)], [-W + 0.2, 0.04, Z(Ls - 0.2)], [W - 0.2, 0.04, Z(Ls - 0.2)], [W - 0.2, 0.04, Z(cab ? 0.45 : 0)], [0, 1, 0], MAT.shade);
   }
   if (cab && detail) mirrors(out, W, Z, lod);
   if (idx > 0) bellows(out, W, Z(0), lod);

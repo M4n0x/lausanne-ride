@@ -31,6 +31,7 @@ const MOTOR = new Set(['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 
 import { atFront, sticksOut } from '../riponne/parking.js';
 import { buildStairs } from '../stairs/mesh.js';
 import { buildNamedBridge, bridgeLayout } from './bridges.js';
+import { OWN as MODELLED } from '../europe/bridge-plan.js';
 import { drawArched, underStreet, UNDER as ARCHED } from './arched.js';
 import { buildMarkings, paintLine, maskGlyphs, PaintMask } from './markings.js';
 import { SurfaceGrid, paintField } from './surface.js';
@@ -38,9 +39,11 @@ import { Patch, streetGround } from './drape.js';
 import { pieceOf } from '../walls/cut.js';
 import { without } from '../stairs/pits.js';
 import { sectionOf, joints, Corner } from './edges.js';
-import { ASPHALT, pavements } from './pavement.js';
+import { ASPHALT, pavements, stretches } from './pavement.js';
+import { domeOf, liftAt } from '../../physics/domes.js';
 import { under, WAYS as ARCH, AVENUE } from '../underpass/plan.js';
 import { archGround } from '../underpass/ground.js';
+import { inMouth } from '../hero-palud/car-parks-plan.js';
 
 const STONE = new Set(['sett', 'paving_stones', 'cobblestone', 'unhewn_cobblestone', 'stone', 'grass_paver',
   'paving_stones:30', 'concrete:plates']);
@@ -776,6 +779,7 @@ const paved = (geo, a, b, c, low = 0) => {
   const vx = p[3 * c] - p[X], vy = p[3 * c + 1] - p[X + 1], vz = p[3 * c + 2] - p[X + 2];
   const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, l = nx * nx + ny * ny + nz * nz;
   if (l < 4e-12) return false;
+  if (inMouth(p, X, 3 * b, 3 * c)) return false;   // (w20: the ramp of a car park goes down under the square there)
   return ny * ny >= PAVED * PAVED * l || Math.max(0, uy, vy) - Math.min(0, uy, vy) < low;
 };
 
@@ -1265,9 +1269,9 @@ function edgeOf(pl, ends) {
 /**
  * The kerbs and pavements of a surveyed street: { runs: like planCurbs, strips: { 1: [[from, to], ...], -1: ... } } in m along the
  * way. `taken(x, z, w, room)`: does the point lie in another street's carriageway; `cut(x, z)`: is the kerb rounded off there;
- * `carry`: the pavements that run on across a side street (carriedPavements).
+ * `carry`: the pavements that run on across a side street (carriedPavements). `setts`: a lane of setts, a kerb only where a pavement lies behind it.
  */
-function surveyedKerbs(w, ends, taken, cut, carry) {
+function surveyedKerbs(w, ends, taken, cut, carry, setts = false) {
   const pl = polyline(w.pts, w.bridge && w.ys ? w.ys : null), sec = sectionOf(w), edge = edgeOf(pl, ends), runs = [], strips = { 1: [], [-1]: [] };
   const own = new Set(pl.s), at = [...pl.s, ...sec.s], through = carry?.of(w.id) || [];
   for (let t = 1; t < pl.L; t += 1) at.push(t);
@@ -1283,7 +1287,7 @@ function surveyedKerbs(w, ends, taken, cut, carry) {
     for (const t of S) {
       const e = edge(t), k = sec.kerb(t, side), p = sec.pavement(t, side), ox = e.mx * side, oz = e.mz * side, x = e.x + ox * k, z = e.z + oz * k;
       const on = through.some((c) => c.side === side && t > c.from - 0.05 && t < c.to + 0.05);
-      const ok = sec.kerbed(t, side) && (on || (!cut(x, z) && !carry?.over(x, z, w.id)));
+      const ok = (setts ? p > 0.3 : sec.kerbed(t, side)) && (on || (!cut(x, z) && !carry?.over(x, z, w.id)));
       if (ok && (on || !taken(x, z, w, 0.15))) (run ??= { side, samples: [] }).samples.push({ x, z, tx: e.tx, tz: e.tz, ox, oz, y: e.y, t });
       else if (run) { if (run.samples.length > 1) runs.push(run); run = null; }
       if (ok && p > 0.3 && (on || !taken(x + ox * p / 2, z + oz * p / 2, w, 0.3))) { from ??= t; to = t; } else if (from !== null) { if (to - from > 0.8) strips[side].push([from, to]); from = null; }
@@ -1558,6 +1562,16 @@ export function tidyKerbs(plan, corners, clear) {
   for (const p of plans) for (const r of p.runs) {
     r.low = long(r.samples, 0, r.samples.length - 1) < 6 && tips(r).every((s) => !(now.at(s.x, s.z) || []).some((e) => e.r !== r && Math.hypot(e.x - s.x, e.z - s.z) < 1.5));
     if (r.low) stats.low++;
+    // and a longer one that stops in the open road, asphalt beyond its end and on both sides, is let down there as at every drive: no stone stands up
+    // square in front of a wheel (w20: 47 did)
+    const S = r.samples, n = S.length - 1, ring = Math.hypot(S[0].x - S[n].x, S[0].z - S[n].z) < 1.2;
+    const free = (s, b) => {
+      const l = Math.hypot(s.x - b.x, s.z - b.z) || 1, ux = (s.x - b.x) / l, uz = (s.z - b.z) / l;
+      return !(now.at(s.x, s.z) || []).some((e) => e.r !== r && Math.hypot(e.x - s.x, e.z - s.z) < 1.2)
+        && [[0.5, 0], [1.2, 0], [0.3, 0.7], [0.3, -0.7], [0.3, 1.4], [0.3, -1.4]].every(([a, t]) => plan.road(s.x + ux * a - uz * t, s.z + uz * a + ux * t, p.way.layer || 0));
+    };
+    r.tips = r.low || ring || !plan.road ? [] : [[S[0], S[1]], [S[n], S[n - 1]]].filter(([s, b]) => free(s, b)).map(([{ x, z }]) => ({ x, z }));
+    stats.tips = (stats.tips || 0) + r.tips.length;
   }
   return stats;
 }
@@ -1637,7 +1651,7 @@ function linkKerbs(plans, corners, clear, taken) {
  */
 export async function planCurbs(roads, hints, areaData = null, tick = null, { corners = [], joins = new Map() } = {}) {
   const ped = new Grid(8), car = new Grid(8), bend = new Grid(8);
-  const cand = [];
+  const cand = [], setts = new Set();
   for (const c of corners) bend.add(c.x, c.z, c.x, c.z, c.T + 1, c);
   const cut = (x, z) => (bend.at(x, z) || []).some((c) => c.cuts(x, z)), carry = carriedPavements(roads, hints);
   for (const w of roads.ways) {
@@ -1657,7 +1671,9 @@ export async function planCurbs(roads, hints, areaData = null, tick = null, { co
         }
       }
     }
-    if (motor && (CURB_KINDS.has(w.kind) || sec.measured) && st.mat === 'asphalt' && !w.tunnel) cand.push(w);
+    if (!motor || w.tunnel) continue;
+    // (of setts, w20: the pavements measured beside them, but no stone at the foot of a wall: these lanes are level from house to house)
+    if (st.mat === 'asphalt' ? CURB_KINDS.has(w.kind) || sec.measured : sec.measured && [...sec.pl, ...sec.pr].some((v) => v > 0.3)) { cand.push(w); if (st.mat !== 'asphalt') setts.add(w.id); }
   }
   // (a driveway crosses the pavement, a street interrupts it)
   const taken = (x, z, w, room) => (car.at(x, z) || []).some((sg) => sg.id !== w.id && !sg.service && sg.layer === (w.layer || 0) && segDist(x, z, sg) < halfAt(x, z, sg) - room);
@@ -1672,7 +1688,7 @@ export async function planCurbs(roads, hints, areaData = null, tick = null, { co
   let nWay = 0;
   for (const w of cand) {
     if (tick && ++nWay % 40 === 0) await tick();
-    if (sectionOf(w).measured) { out.set(w.id, surveyedKerbs(w, joins.get(w.id), taken, cut, carry)); continue; }
+    if (sectionOf(w).measured) { out.set(w.id, surveyedKerbs(w, joins.get(w.id), taken, cut, carry, setts.has(w.id))); continue; }
     const pl = polyline(w.pts, w.bridge && w.ys ? w.ys : null);
     if (pl.L < 6) continue;
     const hw = w.width / 2;
@@ -1724,9 +1740,13 @@ export async function planCurbs(roads, hints, areaData = null, tick = null, { co
   joinCorners(new Map([...out].filter(([, p]) => p.strips)), corners);
   dropScraps(out, roads, corners);
   out.carry = carry; out.taken = taken;
+  // (on any carriageway, a driveway's and its own too)
+  out.road = (x, z, layer = 0) => (car.at(x, z) || []).some((sg) => sg.layer === layer && segDist(x, z, sg) < halfAt(x, z, sg));
   return out;
 }
 
+/** What is left of a piece { from, to } of a strip that begins at `s0` of its way, without the stretches [[from, to], …] of the way that lie on a yard of one surface (w20: a drive over a terrace) */
+const offYards = (piece, yards, s0) => yards.reduce((P, [a, b]) => P.flatMap((q) => [{ ...q, to: Math.min(q.to, a - s0) }, { ...q, from: Math.max(q.from, b - s0) }].filter((r) => r.to - r.from > 0.05)), [piece]);
 /**
  * The parts of a footway that are drawn: [pts, ...] (null: all of it). None where a pavement strip or paved corner lies already
  * (`paved(x, z, s)`; it may reach a metre under that), none on a carriageway (`road(x, z, tx, tz, hw)`): there the ribbon would lie a
@@ -1919,6 +1939,71 @@ export function ringKerb(geos, hf, ring) {
   return curbRun(geos.curb, hf, { samples }, 5, false);
 }
 
+const domeSides = (q) => (q.r > 3 ? 32 : 20), HOLE = 0.12, EVEN = 0.45;     // m from its edge: so far in the asphalt goes on under it; there it has come down from the asphalt to the ground
+const round = (q, d) => Array.from({ length: domeSides(q) }, (_, k) => { const a = (2 * Math.PI * k) / domeSides(q); return [q.x + d * Math.cos(a), q.z + d * Math.sin(a)]; });
+
+/**
+ * The low dome in the middle of a small roundabout (physics/domes.js): as high over the ground as one rides on it, and nowhere under the road drawn so far, top(x, z). Rings of corners at every bend
+ * of its profile and wherever its surface changes; there twice, one for each surface. Returns its outline.
+ */
+export function domeShape(geo, hf, top, q) {
+  const N = domeSides(q), n = {}, tag = geo.tag, radii = new Set(), bands = [];
+  radii.add(q.r - HOLE); if (q.r > 3) radii.add(q.r - EVEN);
+  for (let i = 2; i < q.rows.length; i += 2) radii.add(q.rows[i]);
+  for (let i = 0; i < q.bands.length; i += 2) { radii.add(q.bands[i]); bands.push([q.bands[i], stretches(q.bands[i + 1])[0][1]]); }
+  const R = [...radii].sort((a, b) => a - b), slope = (d) => (liftAt(q, Math.min(q.r - 1e-4, d + 0.15)) - liftAt(q, Math.max(0, d - 0.15))) / (Math.min(q.r, d + 0.15) - Math.max(0, d - 0.15));
+  const ring = (d, t) => {
+    geo.tag = t;
+    return Array.from({ length: d ? N : 1 }, (_, k) => {
+      const a = (2 * Math.PI * k) / N, ux = Math.cos(a), uz = Math.sin(a), x = q.x + ux * d, z = q.z + uz * d, s = d ? slope(d) : 0;
+      hf.getNormal(x, z, n);
+      const nx = n.x / n.y - ux * s, nz = n.z / n.y - uz * s, l = Math.hypot(nx, 1, nz);
+      return geo.v(x, Math.max(hf.getHeight(x, z) + liftAt(q, d), top(x, z) + LV), z, nx / l, 1 / l, nz / l, 0, 0, 5.4);
+    });
+  };
+  let b = 0, last = ring(0, bands[0][1]);
+  for (const [i, d] of R.entries()) {
+    const at = ring(d, bands[b][1]);
+    for (let k = 0; k < N; k++) {
+      const m = (k + 1) % N;
+      if (!i) geo.up(last[0], at[k], at[m]); else { geo.up(last[k], at[k], at[m]); geo.up(last[k], at[m], last[m]); }
+    }
+    last = d >= bands[b][0] - 1e-6 && b < bands.length - 1 ? ring(d, bands[++b][1]) : at;
+  }
+  geo.tag = tag;
+  return round(q, q.r).flat();
+}
+
+/** Takes what a surface has inside a convex ring [[x, z], …] out of it: the asphalt under a dome lies up to 7 cm over the ground and would stand out of it. */
+export function cutOut(geo, ring) {
+  const xs = ring.map((p) => p[0]), zs = ring.map((p) => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs);
+  let to = 0;
+  const parts = [];
+  for (let i = 0; i < geo.ni; i += 3) {
+    const I = [geo.idx[i], geo.idx[i + 1], geo.idx[i + 2]], X = I.map((v) => geo.pos[3 * v]), Z = I.map((v) => geo.pos[3 * v + 2]);
+    if (Math.max(...X) > x0 && Math.min(...X) < x1 && Math.max(...Z) > z0 && Math.min(...Z) < z1) {
+      const T = I.map((_, k) => [X[k], Z[k]]), left = without(T, ring);
+      if (!(left.length === 1 && left[0] === T)) { parts.push([I, T, left]); continue; }
+    }
+    for (let k = 0; k < 3; k++) geo.idx[to++] = I[k];
+  }
+  geo.ni = to;
+  for (const [I, T, left] of parts) {
+    const [[ax, az], [bx, bz], [cx, cz]] = T, D = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz);
+    if (Math.abs(D) < 1e-9) continue;
+    for (const P of left) {
+      const ids = P.map((p) => {
+        const k = T.indexOf(p); if (k >= 0) return I[k];
+        const u = ((bz - cz) * (p[0] - cx) + (cx - bx) * (p[1] - cz)) / D, v = ((cz - az) * (p[0] - cx) + (ax - cx) * (p[1] - cz)) / D, W = [u, v, 1 - u - v], id = geo.v(p[0], 0, p[1], 0, 1, 0, 0, 0);
+        for (const [f, w] of PER_VERTEX) if (geo[f] && f !== 'tags') for (let c = 0; c < w; c++) geo[f][id * w + c] = W.reduce((t, q, j) => t + q * geo[f][I[j] * w + c], 0);
+        if (geo.tags) geo.tags[id] = geo.tags[I[0]];
+        return id;
+      });
+      for (let k = 1; k + 1 < ids.length; k++) geo.up(ids[0], ids[k], ids[k + 1]);
+    }
+  }
+}
+
 /**
  * Where kerbs are lowered: → (x, z) => height of the kerb stone there. At the ends of a zebra, where a drive crosses and along a pavement that
  * runs on across a side street, and where the laser shows no step at a junction (render.json `flush`); back to full height within RAMP m.
@@ -1965,6 +2050,13 @@ export function loweredKerbs(roads, hints, markings, carry) {
     }
     return CURB_LOW + ((CURB_H - CURB_LOW) * far) / RAMP;
   };
+}
+/** The height of one kerb: as `drops` has it, and down to the road over the last TIP m before an end that stands free (tidyKerbs: `tips`). */
+const TIP = 0.9;
+export function runHeight(run, drops) {
+  if (run.low) return () => CURB_LOW;
+  if (!run.tips?.length) return drops;
+  return (x, z) => Math.min(drops(x, z), ...run.tips.map((p) => CURB_LOW + ((CURB_H - CURB_LOW) * Math.min(1, Math.max(0, Math.hypot(x - p.x, z - p.z) - TIP) / RAMP))));
 }
 /** A kerb's run with samples of its own where its height changes. */
 export function withDrops(run, height) {
@@ -2583,8 +2675,9 @@ export async function buildRoads({ roads, render, bridges, areaData, hf: ground,
   const curbs = [];       // ctx.roads.curbs: { way, side, pts: [x, z, ...] } (road-side kerb line)
   const decals = [];      // x, y, z, heading, type (0 drain grate, 1 manhole), nx, nz
   const inside = (x, z) => x > bounds.x0 + 1 && x < bounds.x1 - 1 && z > bounds.z0 + 1 && z < bounds.z1 - 1;
+  const domes = (render?.domes || []).map(domeOf);
   const decal = (x, z, heading, type, level) => {
-    if (!inside(x, z)) return;
+    if (!inside(x, z) || domes.some((q) => Math.hypot(x - q.x, z - q.z) < q.r + 0.4)) return;
     const nrm = { x: 0, y: 1, z: 0 };
     hf.getNormal(x, z, nrm);
     decals.push(x, hf.getHeight(x, z) + OFF + level * LV + 0.004, z, heading, type, nrm.x, nrm.z);
@@ -2657,7 +2750,7 @@ export async function buildRoads({ roads, render, bridges, areaData, hf: ground,
       const [low0, low1] = (!ys && clipped === true && pts === w.pts && stone.cut.get(w.id)) || [0, 0], L = low0 || low1 ? polyline(pts).L : Infinity;       // under the stone of the street it ends in
       const lay = [{ from: 0, to: low0, level: UNDER_STONE }, { from: low0, to: L - low1, level: st.level }, ...(low1 ? [{ from: L - low1, to: L, level: UNDER_STONE }] : [])].filter((p) => p.to - p.from > 0.05);
       if (sec.measured && !notch) {
-        for (const p of lay) ribbon(g, hf, pts, w.width, p.level, ys, { plain, ends, span: carriageSpan(sec, { s0, runs: plan?.runs, lanes: laneCode(w) }), from: p.from, to: p.to });
+        for (const p of render?.yards?.[w.id] ? lay.flatMap((q) => offYards(q, render.yards[w.id], s0)) : lay) ribbon(g, hf, pts, w.width, p.level, ys, { plain, ends, span: carriageSpan(sec, { s0, runs: plan?.runs, lanes: laneCode(w) }), from: p.from, to: p.to });
         // (not under a piece that is carried across the mouth of a side street, below: that one lies on it, as wide)
         const over = ys ? [] : curbPlan.carry.of(w.id).map((c) => ({ side: c.side, from: c.from - 1, to: c.to + 1 }));
         const bare = (side, a, b) => over.filter((c) => c.side === side && Math.min(b, c.to) - Math.max(a, c.from) >= 0.8)
@@ -2695,8 +2788,8 @@ export async function buildRoads({ roads, render, bridges, areaData, hf: ground,
       stats.ribbons++;
       if (plan) {
         for (const run of plan.runs) {
-          const height = run.low ? () => CURB_LOW : drops, line = curbRun(geos.curb, hf, ys ? run : withDrops(run, height), 5, !!ys, ys ? null : height);
-          curbs.push({ way: w.id, side: run.side, pts: line });
+          const height = runHeight(run, drops), line = curbRun(geos.curb, hf, ys ? run : withDrops(run, height), 5, !!ys, ys ? null : height);
+          if (line.length) curbs.push({ way: w.id, side: run.side, pts: line });      // (none: it stood in a wall all along)
           stats.curbs = (stats.curbs || 0) + 1;
           if (ys) continue;
           // drain grates in the gutter, every ~20 m
@@ -2828,8 +2921,18 @@ export async function buildRoads({ roads, render, bridges, areaData, hf: ground,
   if (!helper) {
   // paint last, on the surfaces actually drawn (surface.js): crossings, bus stops, centre lines, and the
   // Swiss markings (lanes, bus / cycle lanes, parking, stop and give-way lines, arrows, zone 30)
+  for (const q of domes) if (inside(q.x, q.z)) cutOut(geos.asphalt, round(q, q.r - HOLE));
   const grid = new SurfaceGrid(geos, ['asphalt', 'sidewalk', 'pavers', 'slabs', 'gravel', 'wood']);
   await grid.build(tick);
+  // the domes of the small roundabouts, on the asphalt; no paint runs over them
+  const dq = { y: -Infinity, group: null };
+  for (const q of domes) {
+    if (!inside(q.x, q.z)) continue;
+    const before = geos.sidewalk.triangles;
+    const ring = domeShape(geos.sidewalk, hf, (x, z) => grid.top(x, z, dq, hf.getHeight(x, z) + 0.5).y, q);
+    for (const b of slices(ring, 1, 0)) mask.add(...b, 1);
+    stats.domes = (stats.domes || 0) + 1; stats.domeTriangles = (stats.domeTriangles || 0) + geos.sidewalk.triangles - before;
+  }
   const pf = paintField(hf, grid, OFF + 6 * LV + PAINT_UP, curbs);
   const glyphOk = maskGlyphs(mask, markings);
   for (let i = 0; i < paintJobs.length; i++) {
@@ -2866,6 +2969,7 @@ export async function buildRoads({ roads, render, bridges, areaData, hf: ground,
   const metalWays = new Set();
   for (const w of roads.ways) if (w.surface === 'metal') metalWays.add(w.id);
   for (const whole of bridges?.structures || []) {
+    if (MODELLED(whole.id)) continue;      // the Passerelle Lucy-Dutoit: src/world/europe
     const s = kerbs.decks.get(whole) || whole, runs = railRuns(s, stationChain(s.stations).L);
     if (!buildNamedBridge(geos, hf, s, runs)) {
       const steel = s.style === 'foot' && s.ways?.length && s.ways.every((id) => metalWays.has(id));

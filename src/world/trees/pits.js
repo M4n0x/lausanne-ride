@@ -1,11 +1,11 @@
-// Tree pits: where a trunk rises out of asphalt, slabs or setts, the paving is open round it: a bed of earth or fine gravel with a thin edging, or an
-// iron grate on squares. Which trees, how large and how turned: pipeline/trees/pits.mjs (trees/pits.bin.gz). encodePits, parsePits and cornersOf are Node-safe.
+// Tree pits: where a trunk rises out of asphalt, slabs or setts, the paving is open round it: a bed of earth or fine gravel with a thin edging,
+// an iron grate on squares, or a long island of grass (the quay). Which trees, how large and how turned: pipeline/trees/pits.mjs (trees/pits.bin.gz). encodePits, parsePits and cornersOf are Node-safe.
 //
 // pits.bin: 'CMP1' | u16 trees | u16 pits | u32 mark of the trees they belong to | then one after the other for all pits: u8 low, u8 high byte of the tree's
 // number, u8 heading (half turns / 256), 4 x u8 reach from the trunk (left, right, back, ahead; 5 cm), u8 look, 9 x i8 height over the ground (5 mm; row by row, 3 x 3).
 export const PITS_FILE = 'trees/pits.bin.gz';
 export const PIT_DIST = 80;                                  // m: not drawn beyond
-export const FILL = { earth: 0, gravel: 1, grate: 2 }, STEEL = 4;   // look = fill, + 4: edged with flat steel, else with granite setts
+export const FILL = { earth: 0, gravel: 1, grate: 2, grass: 3 }, STEEL = 4;   // look = fill, + 4: edged with flat steel, else with granite setts
 const CAPACITY = 256, ROWS = 17, REACH = 0.05, RISE = 0.005;
 
 /** A number that changes when a tree moves, comes or goes: pits of other trees are not drawn. */
@@ -57,7 +57,10 @@ vec3 pitColour(out float iron) {
   c = mix(vec3(dot(c, vec3(0.3, 0.6, 0.1))), c, fill < 0.5 ? 0.6 : 0.45) * (0.8 + 0.4 * patchy);      // the city's dust on it: greyer than the pictures
   iron = 0.0;
   float w = steel ? 0.012 : 0.09;
-  if (fill > 1.5) {                    // cast iron: slots round the trunk, open in the middle
+  if (fill > 2.5) {                    // trodden grass with bare earth round the trunk
+    float blades = texture2D(uGravel, vPitW * 2.7).g * 2.2, bare = smoothstep(0.62, 0.3, r + 0.25 * patchy);
+    c = mix(vec3(0.082, 0.125, 0.034) * (0.55 + 0.6 * blades) * (0.75 + 0.5 * patchy), c, clamp(bare + 0.12, 0.0, 1.0));
+  } else if (fill > 1.5) {             // cast iron: slots round the trunk, open in the middle
     iron = 1.0; w = 0.04;
     float a = atan(vPit.y, vPit.x) / 6.2831853 + 0.5, ring = fract(r / 0.17), n = floor(r / 0.17) * 8.0 + 8.0, slot = abs(fract(a * n) - 0.5);
     float open = step(0.2, ring) * step(ring, 0.86) * smoothstep(0.2, 0.26, slot) * smoothstep(0.05, 0.012, px);
@@ -68,7 +71,7 @@ vec3 pitColour(out float iron) {
   // the edging: granite setts of 9 x 14 cm with joints, or flat steel
   bool side = min(vEdge.x, vEdge.y) < min(vEdge.z, vEdge.w);
   float along = side ? vEdge.z : vEdge.x, joint = abs(fract(along / 0.14) - 0.5) * 0.14, stone = fract(sin(floor(along / 0.14) * 12.9898 + (side ? 3.1 : 7.7)) * 43758.5453);
-  vec3 g = steel || fill > 1.5 ? vec3(0.085, 0.075, 0.066) : vec3(0.215, 0.208, 0.196) * (0.8 + 0.4 * stone) * mix(1.0, 0.45, smoothstep(0.062, 0.067, joint) * smoothstep(0.03, 0.01, px));
+  vec3 g = steel || iron > 0.5 || (fill > 1.5 && fill < 2.5) ? vec3(0.085, 0.075, 0.066) : vec3(0.215, 0.208, 0.196) * (0.8 + 0.4 * stone) * mix(1.0, 0.45, smoothstep(0.062, 0.067, joint) * smoothstep(0.03, 0.01, px));
   return mix(g, c, clamp((d - w) / px + 0.5, 0.0, 1.0));
 }`;
 

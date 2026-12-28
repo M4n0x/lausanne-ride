@@ -188,6 +188,7 @@ const SPOTS = [
   ['roof', 315.2, -563.6, 1.8, 'Avenue d\'Etraz: a surveyed plant box stands on the new flat roof (529.5 m), as in the laser'],
   ['roof', -201.4, -601.3, 1.2, 'Lausanne Palace: the main roof (523.1 m) begins over the back of the dormer (521.9 m), the laser sees both'],
   // small houses of their own before a new front (their walls face it since every wall of the city faces the street, before they were seen from behind and not counted)
+  ['roof', -74.5, -938.4, 3.2, 'Place de la Riponne 4: the roof of the south part is 0.9 to 1 m higher and overhangs the new slope by half a metre, in the laser too'],
   ['front', 510.5, -1314.3, 5, 'university institutes: the three garages'],
   ['front', 527.2, -640.1, 3, 'swimming hall: the flat box with a lawn on it'],
   ['front', 99.2, -1118.9, 12, 'parliament: the box on the roof terrace'],

@@ -15,7 +15,11 @@
 // the two tracks, gratings, grey concrete walls with a steel cable railing. The m1 (standard gauge, 750 V
 // catenary) sits on ballast and on a concrete viaduct; tram 5 has grooved rails in a concrete slab, or in the street.
 import { meshEntrance, meshWell } from './entrances.js';
+import { MASTS, TRACK, on as atTerminus, off as fromTerminus } from '../europe/terminus-plan.js';
 import { Track, F_OPEN, F_BRIDGE, F_COVERED, F_CORE } from './track.js';
+import { tramBed } from './bed.js';
+import { atStop, planStops } from './stops-plan.js';
+import { stopGlass, stopMarks } from './stops.js';
 
 const STEP = 2.0;
 export const M2 = { wall: 2.45, wallT: 0.28, gauge: 1.435 };
@@ -46,7 +50,7 @@ function off(P, o) { return [P.x + P.rx * o, P.z + P.rz * o]; }
  */
 export function planStructures(data, hf) {
   const H = (x, z) => { const h = hf.getHeight(x, z); return Number.isFinite(h) ? h : null; };
-  const plan = { runs: [], walls: [], piers: [], poles: [], portals: [], tracks: {} };
+  const plan = { runs: [], walls: [], piers: [], poles: [], portals: [], tracks: {}, beds: data.lines.flatMap((l) => (l.bed ? [l] : [])), stops: planStops(data, (x, z) => hf.getHeight(x, z)) };
   for (const line of data.lines) {
     const tracks = line.tracks.map((t) => new Track(t));
     plan.tracks[line.id] = tracks;
@@ -159,11 +163,18 @@ export function planStructures(data, hf) {
       for (const [s, across] of at) {
         const P0 = samplePath(tr, s, s + 1, 1)[0];
         const [x, z] = off(P0, across);
+        if (r.line === 't5') { const [a, b] = fromTerminus(x, z); if (a > -8 && a < 50 && Math.abs(b) < 9) continue; }   // at the Place de l'Europe they stand as photographed
+        if (r.line === 't5' && atStop(x, z)) continue;     // at the stops they stand as photographed (stops.js)
         const g = r.kind === 'viaduct' ? P0.y : (H(x, z) ?? P0.y);
         plan.poles.push({ line: r.line, x, z, y: g, h: P0.y + (r.line === 'm1' ? 7.4 : 6.9) - g,
           ax: P0.x, az: P0.z, ay: P0.y, wireY: P0.y + (r.line === 'm1' ? 5.5 : 5.8), sd: Math.sign(across) });
       }
     }
+  }
+  // those of the terminus (w19): drawn by the layer europe, the arms are held here
+  for (const [a, b, sides] of data.lines.some((l) => l.id === 't5') ? MASTS : []) for (const m of sides) {
+    const [x, z] = atTerminus(a, b), [ax, az] = atTerminus(Math.max(a, 0.2), m * TRACK), g = H(x, z), y = H(ax, az);
+    if (g != null && y != null) plan.poles.push({ line: 't5', own: true, x, z, y: g, h: y + 6.9 - g, ax, az, ay: y, wireY: y + 5.8, sd: Math.sign(b) });
   }
   // footbridges over the open track (data.gaps): no fence collider under them (their deck is at the
   // level of the cutting's rim; the fence would stop riders on the bridge)
@@ -203,12 +214,12 @@ const C = {
   concrete: [0.44, 0.43, 0.4], concreteDark: [0.28, 0.27, 0.25], slab: [0.16, 0.145, 0.13],
   steel: [0.42, 0.42, 0.43], rail: [0.22, 0.13, 0.08], railHead: [0.6, 0.6, 0.6], rust: [0.24, 0.15, 0.09],
   grating: [0.24, 0.24, 0.24], ballast: [0.31, 0.29, 0.26], sleeper: [0.46, 0.45, 0.42], m2sleeper: [0.25, 0.19, 0.14], black: [0.015, 0.015, 0.015],
-  railing: [0.5, 0.51, 0.52], mast: [0.33, 0.35, 0.36], tramSlab: [0.44, 0.43, 0.4], groove: [0.06, 0.06, 0.06],
+  railing: [0.5, 0.51, 0.52], mast: [0.33, 0.35, 0.36], tramMast: [0.028, 0.03, 0.034], tramRail: [0.3, 0.29, 0.28], groove: [0.06, 0.06, 0.06],
   fence: [0.16, 0.2, 0.17],
 };
 // roughness, metalness, grime, emissive
 const RM = {
-  concrete: [0.88, 0, 1, 0], metal: [0.42, 0.85, 0.3, 0], rail: [0.55, 0.8, 0.6, 0], railHead: [0.25, 0.95, 0, 0],
+  concrete: [0.88, 0, 1, 0], metal: [0.42, 0.85, 0.3, 0], rail: [0.55, 0.8, 0.6, 0], railHead: [0.25, 0.95, 0, 0], tramRail: [0.38, 0.75, 0, 0],
   ballast: [0.97, 0, 0.6, 0], dark: [0.95, 0, 0, 0], grating: [0.6, 0.6, 0.4, 0], paint: [0.5, 0.2, 0.3, 0],
 };
 
@@ -365,6 +376,8 @@ export function buildStatic(plan, hf, { entrances = [], tile = null, stairwells 
     else if (r.kind === 'street') tramTrack(T, r, H);
     void P;
   }
+  for (const l of plan.beds) tramBed(T, l.bed, H, l.cross, plan.stops);
+  if (plan.stops.length) { stopMarks(T, plan.stops); for (const s of plan.stops) stopGlass(G, s); }
   for (const p of plan.piers) {
     B.box(p.x, p.y0, p.z, p.heading, p.d, p.w, p.y1 - p.y0, C.concrete, RM.concrete);
     if (p.fork) {
@@ -489,7 +502,7 @@ function m1Track(B, r, H, crossings = []) {
     const Q = P.slice(i, j + 1);
     if (cross) {
       const yFn = (p) => (H(p.x, p.z) ?? p.y) + 0.03;
-      B.sweep(Q, [[-2.4, 0], [2.4, 0]].reverse(), C.tramSlab, RM.concrete, { yFn });
+      B.sweep(Q, [[-2.4, 0], [2.4, 0]].reverse(), C.concrete, RM.concrete, { yFn });
       for (const s of [-g, g]) {
         B.sweep(Q, [[s - 0.1, 0.012], [s + 0.1, 0.012]].reverse(), C.groove, RM.dark, { yFn });
         B.sweep(Q, [[s - 0.035, 0.02], [s + 0.035, 0.02]].reverse(), C.railHead, RM.railHead, { yFn });
@@ -526,9 +539,6 @@ function m1Rails(B, P, g) {
   }
 }
 
-// tram 5 in the carriageway of the Rue de Genève (x from … to, both tracks): the rails lie in the asphalt there, no slab
-const TRAM_IN_STREET = [[-594, -282], [-684, -636], [-880, -742], [-1200, -1098]];
-
 const RAIL_UP = 0.07;
 /** The path with a point every half metre: the ground has an edge every metre or two, and a rail between two far points cut through it. */
 const dense = (P, step = 0.5) => P.flatMap((a, i) => {
@@ -537,21 +547,15 @@ const dense = (P, step = 0.5) => P.flatMap((a, i) => {
 });
 
 export function tramTrack(B, r, H) {
-  const P = dense(r.P), inStreet = (p) => TRAM_IN_STREET.some(([a, b]) => p.x > a && p.x < b);
+  const P = dense(r.P);
   // Every rail lies on the ground under itself, not on that under the middle of the track (w19: 85 % of them ran under the asphalt or the grass, others
   // up to 0.35 m over it). The asphalt is drawn 2-6 cm over the ground (and pulled toward the camera): the rails go on top of it.
   const on = (o, up) => [o, (p) => (H(p.x + p.rx * o, p.z + p.rz * o) ?? p.y) + up];
-  let slab = [];
-  for (const p of [...P, null]) {
-    if (p && !inStreet(p)) { slab.push(p); continue; }
-    if (slab.length > 1) B.sweep(slab, [on(1.45, 0.05), on(0.7175, 0.05), on(0, 0.05), on(-0.7175, 0.05), on(-1.45, 0.05)], C.tramSlab, RM.concrete);
-    slab = [];
-  }
   for (const s of [-1, 1]) {
     const o = s * 0.7175;
-    B.sweep(P, [on(o - 0.02, RAIL_UP), on(o - 0.06, RAIL_UP)], C.railHead, RM.railHead);
+    B.sweep(P, [on(o - 0.02, RAIL_UP), on(o - 0.06, RAIL_UP)], C.tramRail, RM.tramRail);
     B.sweep(P, [on(o + 0.02, RAIL_UP), on(o - 0.02, RAIL_UP)], C.groove, RM.dark);
-    B.sweep(P, [on(o + 0.05, RAIL_UP), on(o + 0.02, RAIL_UP)], C.railHead, RM.railHead);
+    B.sweep(P, [on(o + 0.05, RAIL_UP), on(o + 0.02, RAIL_UP)], C.tramRail, RM.tramRail);
   }
 }
 
@@ -648,17 +652,17 @@ function catenary(B, W, plan) {
     const dx = p.ax - p.x, dz = p.az - p.z;
     const L = Math.hypot(dx, dz) || 1;
     const ux = dx / L, uz = dz / L;
-    const top = p.y + p.h;
+    const top = p.y + p.h, paint = p.line === 't5' ? C.tramMast : C.mast;     // those of the tram are nearly black (photos of December 2026)
     // mast: steel H-section approximated by a slim box, concrete foundation
-    B.box(p.x, p.y - 0.3, p.z, Math.atan2(ux, -uz), 0.5, 0.5, 0.5, C.concreteDark, RM.concrete);
-    B.bar([p.x, p.y, p.z], [p.x, top, p.z], p.line === 'm1' ? 0.11 : 0.09, C.mast, RM.paint);
+    if (!p.own) B.box(p.x, p.y - 0.3, p.z, Math.atan2(ux, -uz), 0.5, 0.5, 0.5, C.concreteDark, RM.concrete);
+    if (!p.own) B.bar([p.x, p.y, p.z], [p.x, top, p.z], p.line === 'm1' ? 0.11 : 0.09, paint, RM.paint);
     // cantilever arm reaching over the track (+0.6 m beyond the centreline)
     const ex = p.ax + ux * 0.6, ez = p.az + uz * 0.6;
     const armY = p.line === 'm1' ? top - 0.6 : top - 0.4;
-    B.bar([p.x, armY, p.z], [ex, armY, ez], 0.035, C.mast, RM.metal);
-    B.bar([p.x, armY - 0.9, p.z], [p.ax + ux * 0.2, p.wireY + 0.25, p.az + uz * 0.2], 0.03, C.mast, RM.metal);
+    B.bar([p.x, armY, p.z], [ex, armY, ez], p.own ? 0.012 : 0.035, paint, RM.metal);
+    B.bar([p.x, armY - 0.9, p.z], [p.ax + ux * 0.2, p.wireY + 0.25, p.az + uz * 0.2], p.own ? 0.01 : 0.03, paint, RM.metal);
     // insulator stubs
-    B.bar([p.ax, armY, p.az], [p.ax, p.wireY + 0.05, p.az], 0.012, C.mast, RM.metal);
+    B.bar([p.ax, armY, p.az], [p.ax, p.wireY + 0.05, p.az], 0.012, paint, RM.metal);
   }
   // wires per track run: contact wire zig-zag ±0.2 m between masts; m1 also a messenger with droppers
   for (const r of plan.runs) {

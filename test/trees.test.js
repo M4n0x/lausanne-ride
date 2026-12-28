@@ -242,17 +242,16 @@ test('trees: those planted by hand with a height stand there as high as that (w2
 });
 
 test('a raised crown takes its boughs along: none hangs from the foot of the trunk like a hammock (w20)', async () => {
-  const { createModels, leafBottom } = await import('../src/world/trees/geometry.js'), { LIFT } = await import('../src/world/trees/format.js');
-  const near = createModels(0), per = near.length / LIFT.length;
-  LIFT.forEach((base, l) => {
-    if (!base) return;
-    for (let k = 0; k < per; k++) {
-      const g = near[l * per + k], p = g.attributes.position, leaf = g.attributes.leaf, plain = near[k].attributes.position;
-      if (leafBottom(near[k]) >= base) continue;
-      let low = 1, stretch = 0;
-      for (let i = g.userData.stem; i < p.count; i++) if (leaf.getX(i) < 0) low = Math.min(low, p.getY(i));
-      const I = g.index.array;
-      for (let t = 0; t < I.length; t += 3) if (I[t] >= g.userData.stem && leaf.getX(I[t]) < 0) for (const [a, b] of [[I[t], I[t + 1]], [I[t + 1], I[t + 2]]]) stretch = Math.max(stretch, Math.abs(p.getY(a) - p.getY(b)) - Math.abs(plain.getY(a) - plain.getY(b)));
+  const { createModels } = await import('../src/world/trees/geometry.js'), { raised } = await import('../src/world/trees/format.js');
+  createModels(0).forEach((g, k) => {
+    const p = g.attributes.position, leaf = g.attributes.leaf, rise = g.attributes.rise, I = g.index.array, own = g.userData.low;
+    for (const base of [0.12, 0.3, 0.45, 0.68]) {
+      const y = Array.from({ length: p.count }, (_, i) => raised(p.getY(i), rise.getX(i), base));
+      let low = 1, leaves = 1, stretch = 0;
+      for (let i = g.userData.stem; i < p.count; i++) if (leaf.getX(i) < 0) low = Math.min(low, y[i]); else leaves = Math.min(leaves, y[i]);
+      const long = Math.max(1, (1 - base) / (1 - own));       // (let down, the whole crown gets deeper)
+      for (let t = 0; t < I.length; t += 3) if (I[t] >= g.userData.stem && leaf.getX(I[t]) < 0) for (const [a, b] of [[I[t], I[t + 1]], [I[t + 1], I[t + 2]]]) stretch = Math.max(stretch, Math.abs(y[a] - y[b]) - long * Math.abs(p.getY(a) - p.getY(b)));
+      assert.ok(Math.abs(leaves - base) < 0.03, `model ${k} raised to ${base}: its lowest leaf is at ${leaves.toFixed(3)}`);
       assert.ok(low > base - 0.12, `model ${k} raised to ${base}: a bough starts at ${low.toFixed(3)}`);
       assert.ok(stretch < 0.02, `model ${k} raised to ${base}: a bough is drawn out by ${stretch.toFixed(3)} of the tree's height`);
     }

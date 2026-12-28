@@ -1,7 +1,8 @@
 // Street furniture colliders — lamp posts, fountains, shelter end posts, walls and fences. Owner: props agent.
 // Node-safe: no three.js, no DOM. Walls/fences are already filtered against road corridors by the pipeline.
 import { parseProps, PROPS_FILE, SHELTER, groundStrip, footOf } from './format.js';
-import { parkSolids } from './parks.js';
+import { PARK, parkSolids } from './parks.js';
+import { BODY_CLEARANCE } from '../../physics/collision.js';
 
 export async function registerColliders(world, { assets, heightfield }) {
   let data, roads = null;
@@ -28,6 +29,9 @@ export async function registerColliders(world, { assets, heightfield }) {
   }
   for (const p of data.bins) post(p.x, p.z, 0.28, 1.1);
   for (const p of data.bollards) post(p.x, p.z, 0.09, 0.9);
+  // on the refuges, in the middle of the road: the line of the street runs through many of them, and one rides round (robot/graph.js aside)
+  world.refugeposts = data.refugeposts.map((p) => [p.x, p.z]);
+  for (const p of data.refugeposts) { const y = ground(p.x, p.z); world.addCircle(p.x, p.z, 0.1, { yMin: y - 0.5, yMax: y + 1.1, kind: 'prop', id: 'props' }); counts.posts++; }
   for (const p of data.signals) post(p.x, p.z, 0.15, 3.6);
   for (const p of data.signs) post(p.x, p.z, 0.08, 2.8);
   for (const p of data.planters) post(p.x, p.z, 0.42, 0.9);
@@ -52,8 +56,9 @@ export async function registerColliders(world, { assets, heightfield }) {
     counts.fountains++;
   }
   for (const it of data.park) { // (the pipeline keeps them off paths and streets)
-    const y = ground(it.x, it.z);
+    const y = PARK[it.kind].base ?? ground(it.x, it.z);
     for (const { circle, ring, h } of parkSolids(it)) {
+      if (h < BODY_CLEARANCE) continue;      // (w20) no higher than a kerb: one rolls over it, uphill too (the steps of the Place Liliane-Bergier)
       const o = { yMin: y - 1, yMax: y + h, kind: 'prop', id: 'park' };
       if (circle) { world.addCircle(...circle, o); counts.parkRound++; } else { world.addPolygon(ring, o); counts.parkBlocks++; }
       counts.park++;

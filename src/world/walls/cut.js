@@ -16,12 +16,11 @@
 //            cell(q): built when first asked for, buf: the same cells packed for getHeight (see pack()), changed }
 //   cell = { k: grid cell, n: number of lines, L: [a, b, c]*n (a·fx + b·fz + c > 0 = bit set), H: per bit mask, the
 //            offset of the piece's corner heights in `h` (−1: no such piece), h: [A, B, C, D]* }
-import { COPING, FLUSH } from './format.js';
+import { COPING, FLUSH, PARAPET } from './format.js';
 import { frontCell } from './fronts.js';
 
 const INSET = 0.03;        // m: the cut runs this far behind the face, so the ground meets the wall itself
 const BURIED = 0.4;        // m: the data's base is this far under the ground at the foot (pipeline/walls/build.py)
-const PARAPET = 1.0;       // m: a drop wall's top is this far over the ground behind it
 const REACH = 3.3;         // m: vertices this close to a face may be moved to their side's level
 const REACH_BACK = 4.5;   // m: ... up to here between two walls (a terrace takes the lower wall's top level)
 const PAST_END = 1.0;      // m: ... also this far past a wall's end

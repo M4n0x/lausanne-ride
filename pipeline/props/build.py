@@ -3,7 +3,8 @@
 import gzip, json, math, pathlib, struct, subprocess, sys, tempfile
 import numpy as np
 from pyproj import Transformer
-from shapely.geometry import LineString, MultiPoint, Point, Polygon
+from shapely.geometry import LineString, MultiPoint, MultiPolygon, Point, Polygon
+from shapely import prepare
 from shapely.ops import unary_union
 from shapely.ops import nearest_points, substring
 from shapely.strtree import STRtree
@@ -290,18 +291,34 @@ stats = {}
 points = {k: [] for k in ('lamp', 'bench', 'fountain', 'shelter')}
 tagged = [e for e in OSM if e.get('tags')]
 
+# (w19) the slab of the tram and the platforms of its stops: posts of the time before stood in the middle of it (metro/build.py tram_bed)
+_tram = next((l for l in json.loads((ROOT / 'public/data/metro/metro.json').read_text())['lines'] if l['kind'] == 'tram' and l.get('bed')), None)
+TRAM = Polygon()
+if _tram:
+    _mid = LineString([b[:2] for b in _tram['bed']])
+    TRAM = _mid.buffer(3.7, cap_style='flat')
+    for _x, _z in _tram['platforms']:
+        _s = _mid.project(Point(_x, _z))
+        TRAM = TRAM.union(LineString([_mid.interpolate(_s + d) for d in (-27, -14, 0, 14, 27)]).buffer(8.5, cap_style='flat'))
+prepare(TRAM)
+
+
+def on_tram(x, z, r=0.0):
+    return TRAM.dwithin(Point(x, z), r)
+
+
 # ---- lamps: OSM, then every LAMP_STEP along the major roads
 lamps = []  # (x, z, heading)
-ROUND = cross.roundabouts()
+ROUND, DOMES = cross.roundabouts(), cross.domes()
 
 
 def on_island(x, z):
-    """In the middle of a roundabout (roads/roundabouts.json): only its own mast stands there."""
-    return any(math.hypot(x - q['at'][0], z - q['at'][1]) < q['ring'] for q in ROUND)
+    """In the middle of a roundabout (roads/roundabouts.json): only its own mast stands there. Of a small one with a low dome: nothing, nor on the way round it."""
+    return any(math.hypot(x - q['at'][0], z - q['at'][1]) < q['ring'] for q in ROUND) or any(math.hypot(x - q['at'][0], z - q['at'][1]) < q['out'] for q in DOMES)
 
 
 def lamp_ok(x, z):
-    return not on_island(x, z) and inside(x, z) and not on_street(x, z, 0.2) and centre_dist(x, z, True) > POST_CLEAR and not near_dock(Point(x, z), 0.2) and not in_corridor(Point(x, z), 0.2, vehicles_only=True) and not in_building(x, z)
+    return not on_island(x, z) and not on_tram(x, z, 0.1) and inside(x, z) and not on_street(x, z, 0.2) and centre_dist(x, z, True) > POST_CLEAR and not near_dock(Point(x, z), 0.2) and not in_corridor(Point(x, z), 0.2, vehicles_only=True) and not in_building(x, z)
 
 
 DECKS = [np.reshape(b['stations'], (-1, 5)) for b in json.loads((ROOT / 'public/data/roads/bridges.json').read_text())['structures']]    # x, z, height, left edge, right edge
@@ -448,6 +465,8 @@ def lake_near(x, z):
 
 
 # (w19) Place de la Riponne: its garden lies behind a paling since 2025 (cover/riponne.json); the map still has the benches and the bin that stood along it
+# Place du Tunnel (w19): every seat there since 2024 is in tunnel.json; the map has the same ones a few metres off, as benches of the usual kind
+TUNNEL_SQUARE = MultiPolygon([Polygon([(38, -1246), (62, -1202), (72, -1200), (108, -1247), (98, -1256), (70, -1252)]), Polygon([(53, -1304), (57, -1305), (69, -1291), (65, -1287)])])
 RIPONNE_GARDEN = Polygon(next(q['p'] for q in json.loads((ROOT / 'pipeline/cover/riponne.json').read_text())['pieces'] if q['k'] == 'bed'))
 
 for e in tagged:
@@ -455,7 +474,7 @@ for e in tagged:
     if t.get('amenity') != 'bench' or underground(t):
         continue
     x, z = pos(e)
-    if not inside(x, z) or in_building(x, z) or height(x, z) <= META['lakeLevel'] + 0.05 or RIPONNE_GARDEN.contains(Point(x, z)):
+    if not inside(x, z) or in_building(x, z) or height(x, z) <= META['lakeLevel'] + 0.05 or RIPONNE_GARDEN.contains(Point(x, z)) or TUNNEL_SQUARE.contains(Point(x, z)):
         continue
     p = nudge_off_road(x, z, 0.5)
     if not p:
@@ -488,9 +507,16 @@ for x, z, h in ((-43.2, -956.0, 13), (-46.6, -956.9, 13), (-50.0, -957.7, 13), (
     if all(math.dist((x, z), p[:2]) > 2 for p in points['bench']):
         points['bench'].append((x, z, h))
 
+# Avenue du Tribunal-Federal (report 148): two benches beside each round shrub in the strip of lawn, their backs to the street (photo of 2023); the map has them up to a metre off
+for q in json.loads((ROOT / 'pipeline/cover/tribunal.json').read_text())['pieces']:
+    if q['n'] == 'place of two benches and a round shrub':
+        a, b, d = np.array(q['p'][0]), np.array(q['p'][1]), np.array(q['p'][-1])      # street side: both ends; path side: the first
+        two = [a + (b - a) * k + (d - a) * .23 for k in (1 / 6, 5 / 6)]
+        points['bench'] = [p for p in points['bench'] if all(math.dist(p[:2], v) > 2 for v in two)] + [(*map(float, v), round(math.degrees(math.atan2(d[0] - a[0], a[1] - d[1])) % 360, 1)) for v in two]
+
 # ---- bus shelters: shelter areas, plus stops tagged shelter=yes without one
 # (w19) The roofs the photo of 2023 shows on the pavement where the map has them on top of the wall behind it, or facing the wrong street: x, z, heading of the front
-SHELTERS_SEEN = [(990.1, 858.6, 181), (306.5, -347.8, 290), (-874.2, -1084.0, 197), (-118.0, -1036.0, 294)]
+SHELTERS_SEEN = [(990.1, 858.6, 181), (306.5, -347.8, 290), (-874.2, -1084.0, 197), (-118.0, -1036.0, 294), (252.9, -537.75, 326)]
 shelters = list(SHELTERS_SEEN)
 
 
@@ -784,6 +810,8 @@ stair_beds = STRtree(STAIR_BEDS)
 
 # parapets of a terrace on a roof, drawn by the house's model: mapped as walls, they stood on the pavement before its windows (w19: Avenue d'Ouchy 3)
 ON_ROOF = {46785040}
+# w20: the two sides of the west ramp of the Parking du Centre: hero-palud/car-parks.js draws its parapets; the mapped wall and the railings on it stood in them
+RAMP_SIDES = {'1381214888', 'street-550836260l'}
 
 
 def across_stair(g):
@@ -801,7 +829,7 @@ for e in OSM:
     if e.get('id') in METRO_OWNED:
         stats['ways_metro_owned'] += 1
         continue
-    if e['id'] in LAID_ANEW or e['id'] in ON_ROOF:
+    if e['id'] in LAID_ANEW or e['id'] in ON_ROOF or str(e['id']) in RAMP_SIDES:
         continue
     g = geom(e)
     if len(g) < 2 or not any(inside(*p) for p in g):
@@ -859,6 +887,8 @@ def on_way(g):
 
 
 for w in json.loads(gzip.decompress((ROOT / 'public/data/walls/walls.json.gz').read_bytes()))['walls']:
+    if str(w.get('id')) in RAMP_SIDES:
+        continue
     for a, b in rails(w):     # w19: a railing on the coping of a retaining wall under a way or a square (walls/build.py guarded(), railings.py)
         whole = LineString(np.asarray(w['p'], float).reshape(-1, 4)[:, :2])
         face = substring(whole, a, min(b, whole.length))
@@ -959,7 +989,7 @@ def walled_off(a, b):
 
 def clear(x, z, r, at_kerb=False, mapped=False):
     """A solid thing of radius r may stand here: matches the runtime guard (centreline >= r + 1.0)."""
-    return (inside(x, z) and not on_street(x, z, r, not mapped) and centre_dist(x, z, at_kerb) >= r + 1.05 and not in_corridor(Point(x, z), r, vehicles_only=True)
+    return (inside(x, z) and not on_tram(x, z, r) and not on_street(x, z, r, not mapped) and centre_dist(x, z, at_kerb) >= r + 1.05 and not in_corridor(Point(x, z), r, vehicles_only=True)
             and not near_dock(Point(x, z), r) and not in_building(x, z) and not in_fp(x, z) and not in_hedge(x, z, r) and not in_wall(x, z, r) and free(x, z, r)
             and height(x, z) > META['lakeLevel'] + 0.1)
 
@@ -1029,6 +1059,8 @@ for x, z, _ in points['lamp']:
     if PETIT_LINE.distance(Point(x, z)) < PETIT['reach'] and lamp_style[-1] != 0:
         lamp_style[-1] = 4
 
+# rows of bicycles the photo of 2023 shows and the map has not: x, z, heading, which of the three rows
+RACKS_SEEN = [(258.1, -538.9, 330, 1), (259.9, -539.3, 330, 2), (-301.0, -203.85, 17, 1), (-299.4, -203.4, 17, 2)]
 extra = {k: [] for k in ('lanterns', 'bins', 'bollards', 'racks', 'signals', 'signs', 'tables', 'planters')}
 
 # wall lanterns along the old-town lanes
@@ -1174,11 +1206,19 @@ FRONTS = {}
 for s in json.load(open(SLOTS))['shopfronts'] if SLOTS.exists() else []:
     FRONTS.setdefault(s['name'], []).append(LineString([(s['x0'], s['z0']), (s['x1'], s['z1'])]))
 FRONT_NEAR, SEAT_REACH = 40, 5.0    # m: how far the front may be from the point on the map, a table from the front
+FRONT_LIST = [q for l in FRONTS.values() for q in l]
+FRONT_TREE = STRtree(FRONT_LIST) if FRONT_LIST else None
 
 
 def own_front(name, x, z):
     p = Point(x, z)
     return min((q for q in FRONTS.get(name, []) if q.distance(p) < FRONT_NEAR), key=p.distance, default=None)
+
+
+def before_another(slot, x, z, reach=2.6):
+    """right before the front of the shop next door (w20: a table of the restaurant stood in the hairdresser's door)"""
+    p = Point(x, z)
+    return any(FRONT_LIST[i] is not slot and FRONT_LIST[i].distance(p) < min(reach, slot.distance(p)) for i in FRONT_TREE.query(p.buffer(reach)))
 
 
 cafes = [(pos(e), e['tags']) for e in tagged if e['tags'].get('amenity') in ('cafe', 'restaurant', 'bar') and not underground(e['tags'])
@@ -1200,7 +1240,7 @@ for (cx, cz), t in sorted(cafes, key=lambda c: not focus(*c[0])):
             x, z = qx + nx * out_d - nz * along, qz + nz * out_d + nx * along
             # umbrellas off the riding line; a terrace only on level paving
             if len(got) < want and clear(x, z, 0.85) and centre_dist(x, z) >= 3.0 and rect_relief(x, z, 0, -1.0, 1.0, -1.0, 1.0) <= TABLE_RELIEF \
-                    and slot.distance(Point(x, z)) <= SEAT_REACH:
+                    and slot.distance(Point(x, z)) <= SEAT_REACH and not before_another(slot, x, z):
                 got.append((x, z))
                 occupy(x, z, 0.95)
                 extra['tables'].append((x, z, heading_to(0, 0, nx, nz) + rnd.uniform(-25, 25), um if len(got) % 2 and focus(x, z) else 0))
@@ -1239,6 +1279,9 @@ for e in tagged:
                 continue
             extra['racks'].append((*p, h, rnd.randrange(3)))
             occupy(*p, 1.4)
+for q in RACKS_SEEN:
+    extra['racks'] = [r for r in extra['racks'] if math.dist(r[:2], q[:2]) > 1.6] + [q]
+    occupy(*q[:2], 1.4)
 
 # the Fontaine de la Justice on the Palud
 j = min(range(len(points['fountain'])), key=lambda i: math.hypot(points['fountain'][i][0] + 48.8, points['fountain'][i][1] + 843.3))
@@ -1439,7 +1482,7 @@ for i, p in enumerate(extra['peds']):
     if s_ and math.dist(p[:2], s_[:2]) < 3.0:
         extra['peds'][i] = (s_[0], s_[1], p[2])
 
-# road signs. kinds: 0 one-way, 1 no entry, 2 pedestrian zone, 3 zone 30, 4 parking, 5 give way, 6 priority road, 7 stop, 8 meeting zone
+# road signs. kinds: 0 one-way, 1 no entry, 2 pedestrian zone, 3 zone 30, 4 parking, 5 give way, 6 priority road, 7 stop, 8 meeting zone, 9 roundabout (under a give way sign, on its pole)
 osm_ways = {e['id']: e for e in OSM if e['type'] == 'way' and 'highway' in e.get('tags', {})}
 
 
@@ -1509,6 +1552,64 @@ for e in CITY:
             m = nearest_way(*(pts[-1] if d > 0 else pts[0]), vehicles_only=True, reach=2)
 for x, z, *_ in list(extra['signs']):
     pass
+
+
+# (w19) "Kreisverkehrsplatz" (2.41.1) with "kein Vortritt" over it, on one pole, at every way into a roundabout: the rings of the map and the small ones with a dome
+RINGS = {i for i, w in osm_ways.items() if w['tags'].get('junction') in ('roundabout', 'circular')}
+into_ring = {}                                                    # node of a ring -> m from there to where its outer edge is, about
+for w in ROADS:
+    if w['id'] in RINGS and w['kind'] in CAR:
+        for nid in w['nodes']:
+            into_ring[nid] = w['width'] / 2 + 1.0
+into_ring.update({q['node']: q['out'] + 0.5 for q in DOMES})
+
+
+def ways_in(nid, d0, line=None, seen=()):
+    """The ways on which one drives towards a node: (way as it is driven, m along it where the ring begins). One that is too short for that: those before it."""
+    for w in ends.get(nid, []):
+        if w['id'] in RINGS or w['id'] in seen or w['kind'] not in CAR or w['kind'] == 'service' or w['nodes'][0] == w['nodes'][-1]:
+            continue
+        k = w['nodes'].index(nid)
+        for on in (True, False):                                  # (towards the node along the way, and against it)
+            if (w['oneway'] and not on) or k == (0 if on else len(w['nodes']) - 1):
+                continue
+            way = street_line(w) if on else reverse(street_line(w))
+            if line is not None:                                  # (straight on only)
+                (ax, az), (bx, bz) = way['line'].coords[-2:]
+                (cx, cz), (dx, dz) = line.coords[:2]
+                if (bx - ax) * (dx - cx) + (bz - az) * (dz - cz) < 0.7 * math.hypot(bx - ax, bz - az) * math.hypot(dx - cx, dz - cz):
+                    continue
+            to = way['line'].project(Point(w['pts'][2 * k], w['pts'][2 * k + 1])) if 0 < k < len(w['nodes']) - 1 else way['line'].length
+            if to < d0 + 1:
+                yield from ways_in(w['nodes'][0 if on else -1], d0 - to, way['line'], (*seen, w['id']))
+            else:
+                yield w, way, to - d0
+
+
+stats['roundaboutSigns'], stats['roundaboutEntriesWithout'] = 0, []
+for nid, d0 in into_ring.items():
+    for w, way, at_ in ways_in(nid, d0):
+        spot, c = None, way['line'].interpolate(at_)
+        for side in (1, -1):                                      # right of the lane, there or up to 12 m before it; else on its left, if there is an island or a kerb near
+            for e in np.arange(0, min(12.1, at_ - 1), 1.5):
+                if spot is None:
+                    p = way['line'].interpolate(at_ - e)
+                    r = roadside(p.x, p.y, way, side)
+                    if not r or side < 0 and math.dist(r[:2], (p.x, p.y)) >= 6:
+                        continue
+                    h_ = r[2] if side > 0 else (r[2] + 180) % 360
+                    # (a give way sign of the same entry moves on to this pole, below; one for those who leave stays where it is)
+                    if all(q[3] == 9 or q[3] == 5 and math.cos(math.radians(q[2] - h_)) > 0.6 or math.dist(q[:2], r[:2]) > 1.6 for q in extra['roadsigns']):
+                        spot = (r[0], r[1], h_)
+        if not spot:
+            stats['roundaboutEntriesWithout'].append([w['id'], round(c.x, 1), round(c.y, 1)])
+            continue
+        if any(q[3] == 9 and math.dist(q[:2], spot[:2]) < 3 for q in extra['roadsigns']):
+            continue
+        # (the give way sign that stands there already moves on to this pole)
+        extra['roadsigns'] = [q for q in extra['roadsigns'] if not (q[3] == 5 and math.dist(q[:2], (c.x, c.y)) < 14 and math.cos(math.radians(q[2] - spot[2])) > 0.6)] + [(*spot, 9)]
+        occupy(spot[0], spot[1], 0.3)
+        stats['roundaboutSigns'] += 1
 for w in ROADS:  # priority road: along primaries, after junctions
     if w['kind'] == 'primary' and len(w['pts']) >= 4 and not w['bridge'] and not w['tunnel']:
         end_sign(6, w, True, False, 220, 14)
@@ -1610,8 +1711,9 @@ LANTERN_SKIP = [(-94.7, -577.5, 12.0), (112.0, -1131.0, 6.0), (-89.8, -836.3, 3.
 extra['lanterns'] = [q for q in hung if all(math.dist(q[:2], (a, b)) > r for a, b, r in LANTERN_SKIP)]
 
 # benches and bins: not through a tree trunk; benches only where both ends touch the ground
-_t = gzip.decompress((ROOT / 'public/data/trees/trees.bin.gz').read_bytes())
-TRUNKS = STRtree([Point(a / 10, b / 10) for a, b in (struct.unpack_from('<hh', _t, 8 + 11 * i) for i in range(struct.unpack_from('<I', _t, 4)[0]))])
+sys.path.append(str(ROOT / 'pipeline/trees'))
+from trees_file import stems  # noqa: E402
+TRUNKS = STRtree([Point(x, z) for x, z in stems(ROOT / 'public/data/trees/trees.bin.gz')])
 
 
 def hits_trunk(g, d):
@@ -1755,6 +1857,19 @@ for x, z, _ in PETIT['bollards']:
         extra['bollards'].append((x, z, 0))
         occupy(x, z, 0.15)
 
+# (w21) the row across the Rue du Petit-Rocher, on the aerial photo of 2023; the map has the one that sinks, in the middle of the street
+ROWS_SEEN = [(-615.85, -1071.5), (-614.35, -1070.55), (-612.8, -1069.75), (-611.0, -1069.1)]
+extra['bollards'] = [b for b in extra['bollards'] if min(math.dist(b[:2], q) for q in ROWS_SEEN) > 1.2] + [(x, z, 0) for x, z in ROWS_SEEN]
+for x, z in ROWS_SEEN:
+    occupy(x, z, 0.15)
+
+# (w20u) posts on the refuges: street photos of 2024 and the laser (refuge_posts.json). They take the place of a bollard of the map; a mast that stands there already stays
+REFUGES = [(x, z) for x, z, _ in json.loads((ROOT / 'pipeline/props/refuge_posts.json').read_text())['posts']]
+extra['bollards'] = [b for b in extra['bollards'] if not any(math.dist(b[:2], q) < 0.9 for q in REFUGES)]
+for x, z in REFUGES:
+    occupy(x, z, 0.15)
+
+
 extra['flags'] = []        # (the banner masts of Ouchy are measured: quay.json)
 
 # the tall masts of the Place de la Navigation stand where OSM maps them
@@ -1772,6 +1887,66 @@ for q in ROUND:
     if 'lamp' in q:
         points['lamp'].append((*q['at'], 0)); lamp_style.append(q['lamp'])
 stats['masts'] = len(MASTS)
+
+# ---- (w19) a slim post leaves PASS metres of pavement on its wider side. Where laser or photo show the post: posts.json. Else it moves back to the
+# wall or out to the kerb if that makes room; a lamp we made up (not one of the MASTS) that finds none is not there.
+PASS = 1.2
+SEEN_POSTS = json.loads((ROOT / 'pipeline/props/posts.json').read_text())
+_barriers = [LineString(r) for k in ('wall', 'fence') for _, r in lines[k] if len(r) > 1]
+_barrier_tree = STRtree(_barriers)
+
+
+def pavement_at(x, z, far=6.0):
+    """(metres to the kerb, metres to what stands behind, unit vector away from the kerb); None on a street or away from one."""
+    p = Point(x, z)
+    s = STREETS[street_tree.nearest(p)]
+    ds = s.distance(p)
+    if not 0 < ds < 3.5:
+        return None
+    q = nearest_points(s, p)[0]
+    u = ((x - q.x) / ds, (z - q.y) / ds)
+    ray = LineString([(x + u[0] * 0.02, z + u[1] * 0.02), (x + u[0] * far, z + u[1] * far)])
+    back = far
+    for tree, off in ((fp_tree, 0), (HEDGE_TREE, 0.35), (_barrier_tree, 0), (street_tree, 0), (FACE_TREE, 0)):
+        for k in tree.query(ray, 'intersects'):
+            back = min(back, max(ray.intersection(tree.geometries[k]).distance(p) - off, 0))
+    return ds, back, u
+
+
+def with_room(x, z):
+    """Where the post stands so that one gets past it; None when there is no such place."""
+    r = pavement_at(x, z)
+    if r is None or max(r[:2]) >= PASS:
+        return x, z
+    ds, back, u = r
+    for m in (back - 0.15, 0.3 - ds):       # against the wall; at the kerb
+        if max(ds + m, back - m) >= PASS:
+            return x + u[0] * m, z + u[1] * m
+    return None
+
+
+stats['posts'] = dict(seen=0, moved=0, dropped=0)
+for _k, _l in [('lamp', points['lamp'])] + [(k, extra[k]) for k in ('signals', 'signs', 'roadsigns', 'peds', 'stops', 'meters')]:
+    _known = {}
+    for _q in (q for q in SEEN_POSTS if q['k'] == _k):
+        i = min(range(len(_l)), key=lambda i: math.dist(_l[i][:2], _q['from']))
+        assert math.dist(_l[i][:2], _q['from']) < 1.5, _q
+        _known[i] = _q['to']
+    _gone = set()
+    for i, p in enumerate(_l):
+        q = _known.get(i) or with_room(*p[:2])
+        if q is None:
+            if _k == 'lamp' and lamp_style[i] != 3:
+                _gone.add(i)
+            continue
+        if math.dist(q, p[:2]) > 0.01:
+            _l[i] = (*q, *p[2:])
+            stats['posts']['seen' if i in _known else 'moved'] += 1
+    stats['posts']['dropped'] += len(_gone)
+    _l[:] = [p for i, p in enumerate(_l) if i not in _gone]
+    if _k == 'lamp':
+        lamp_style = [s for i, s in enumerate(lamp_style) if i not in _gone]
+print('posts in the way', stats['posts'])
 
 # no post of any kind (ours or the trolley poles) under a shelter roof: slide the shelter along, else drop it
 posts = [(q[0], q[1]) for q in points['lamp'] + [it for k in ('signals', 'peds', 'signs', 'roadsigns', 'stops') for it in extra[k]]] + POLES
@@ -1887,6 +2062,49 @@ for e in BY_HAND:
     if len(run) > 1:
         lines['fence'].append((e['h'] + KINDS[e['kind']], run))
 
+# w20: low walls and fences at the back of the pavement, measured on the laser points of 2025 (borders.py). They give way to everything that stood here before:
+# other walls and fences, ways, doors, docks, trunks; and what a terrace, a bench or a bicycle stand explains is no wall.
+BESIDE_OWN = 0.9       # m
+_there = unary_union([LineString(r).buffer(BESIDE_OWN) for k in lines for _, r in lines[k]] + [f.buffer(BESIDE_OWN) for f in FACES])
+_doors = [LineString([(p[i], p[i + 1]) for i in range(1, len(p) - 1, 2)]).buffer(p[0] + 0.25, cap_style='flat')
+          for p in json.loads(gzip.decompress((ROOT / 'public/data/terrain/doorpaths.json.gz').read_bytes()))['paths']]
+_doors = unary_union(_doors)
+_loose = STRtree([Point(p[:2]) for p in points['bench'] + extra['racks'] + extra['planters'] + extra['recycling'] + extra['tables'] + points['shelter']])
+BORDER = {'wall': 1.4, 'wallfence': 1.4, 'fence': 1.1}
+for kind, hw, h, *c in json.loads((ROOT / 'pipeline/props/borders.json').read_text()):
+    own = LineString(list(zip(c[::2], c[1::2])))
+    if len(_loose.query(own, 'dwithin', 1.0)) * 3 > own.length:
+        stats['borders_m_of_furniture'] = round(stats.get('borders_m_of_furniture', 0) + own.length, 1)
+        continue
+    free_ = own.difference(_there).difference(_doors)
+    _no = lambda why, m: stats.__setitem__('borders_m_not_' + why, round(stats.get('borders_m_not_' + why, 0) + m, 1))
+    _no('there_already', own.length - own.difference(_there).length)
+    for part in getattr(free_, 'geoms', [free_]):
+        if part.length < 1.2:
+            continue
+        run, runs_ = [], []
+        for p0, p1, moved in laid(list(part.coords), ''):
+            why = refused(p0, p1, BORDER[kind]) or ('front' if on_front(p0, p1) else None)
+            parts = halves(p0, p1, BORDER[kind], moved) if why == 'corridor' else [] if why or hits_building(p0, p1) else [(p0, p1)]
+            if not parts:
+                _no(why or 'house', math.dist(p0, p1))
+            for q0, q1 in parts:
+                if len(TRUNKS.query(LineString([q0, q1]), predicate='dwithin', distance=0.7)):
+                    continue
+                if not run or run[-1] != q0:
+                    run = [q0]
+                    runs_.append(run)
+                run.append(q1)
+        for run in runs_:
+            L = LineString(run).length
+            if L < 1.2:
+                continue
+            stats['borders_m_' + kind] = round(stats.get('borders_m_' + kind, 0) + L, 1)
+            if kind == 'wall':
+                lines['wall'].append((max(h - 0.1, 0.2), run))                             # (its coping comes on top)
+            else:                                                                        # the numbers: src/world/props/format.js
+                lines['fence'].append((100 + round(hw * 10) * 10 + h if kind == 'wallfence' else h, run))
+
 # the Gare's iron marquees (station frame, mirrors src/world/hero-gare/station.js): no mast or lamp head in them
 _g = json.load(open(ROOT / 'public/data/hero-gare/gare.json'))
 _f, _st = _g['frame'], _g.get('station', _g)
@@ -1920,7 +2138,8 @@ stats['lampsOffMarquee'] = len(moved)
 print('marquee lamps (index, style)', moved)
 
 # ---------------------------------------------------------------- Wave 19: chess boards, play equipment, sculptures (parks.py measured them)
-PARK = [o for f in ('parks', 'theatre', 'quay', 'places', 'gates') for o in json.loads((ROOT / f'pipeline/props/{f}.json').read_text())] + SPORT['things']     # theatre: the round steps of the Promenade Jean Villard-Gilles, by hand
+PARK = [o for f in ('parks', 'theatre', 'quay', 'places', 'gates', 'tunnel') for o in json.loads((ROOT / f'pipeline/props/{f}.json').read_text())] + SPORT['things']     # theatre: the round steps of the Promenade Jean Villard-Gilles, by hand
+PARK = [o for o in PARK if o['k'] != 'picnicTable' or 'id' not in o or not TUNNEL_SQUARE.contains(Point(o['x'], o['z']))]      # (its tables are in tunnel.json, where the laser has them)
 _works = json.loads((ROOT / 'pipeline/props/statues.json').read_text())    # the statues, by hand after photos and laser: they take the place of what parks.py found under the same id
 PARK = [o for o in PARK if not o.get('id') or o['id'] not in {w['id'] for w in _works}] + _works
 # quay: the harbour front of Ouchy. Its pavilion stands where it was measured, its avenue lamps on the poles that carry the trolley wires
@@ -1934,6 +2153,8 @@ STAY = {'portPavilion', 'avenueLamp', 'avenueLampP',
         'woodSeat', 'meetingZone', 'dryBasin', 'cornerSeat',           # (on the squares at the Avenue des Jordils: photo)
         *(o['k'] for o in SPORT['things'] if o['k'] != 'playTower'),   # (on their pitch: laser and photo)
         'gateMonRepos', 'nicheFountain',                               # (across the way into the park; in the wall behind its court: laser and photo)
+        'kerbStone', 'hydrantRail',                                    # (on the tip of a pavement: photo)
+        *(o['k'] for o in json.loads((ROOT / 'pipeline/props/tunnel.json').read_text()) ),   # (the Place du Tunnel, piece by piece: laser and photo)
         'roundSeat', 'corolla'}                                        # (measured one by one; the mapped trees in their place are gone: trees/drawn.mjs)
 AT_KERB = {'portalBollard', 'tubeLamp', 'quayMast', 'signTree'}       # (these do stand right behind the kerb)
 PARK_MODELS = json.loads(subprocess.run(['node', '--input-type=module', '-e', f"import {{ PARK }} from {json.dumps((ROOT / 'src/world/props/parks.js').as_uri())}; console.log(JSON.stringify(PARK))"],
@@ -1960,6 +2181,9 @@ def park_solids(o, x, z):
     at = lambda u, v: (x + u * f[0] * c - v * f[2] * s, z + u * f[0] * s + v * f[2] * c)
     out = []
     for q in m['c'] or [[-m['s'][0] / 2, -m['s'][2] / 2, m['s'][0] / 2, m['s'][2] / 2, 0]]:
+        if isinstance(q, dict):
+            out.append(Polygon([at(*p) for p in q['p']]))
+            continue
         out.append(Point(at(q[0], q[1])).buffer(q[2] * max(f[0], f[2])) if len(q) == 4 else Polygon([at(q[0], q[1]), at(q[2], q[1]), at(q[2], q[3]), at(q[0], q[3])]))
     return out
 
@@ -1992,7 +2216,7 @@ def park_clash(o, x, z):
 
 park, park_solid = [], []
 for o in PARK:
-    why = None if o['k'] in STAY else park_clash(o, o['x'], o['z'])
+    why = None if o['k'] in STAY or o.get('stay') else park_clash(o, o['x'], o['z'])
     spot = (o['x'], o['z']) if why is None else None
     for d in np.arange(0.25, 2.01, 0.25) if why else ():       # (the map and the measured path are not the same to the decimetre)
         spot = next(((o['x'] + d * math.sin(a), o['z'] - d * math.cos(a)) for a in np.radians(range(0, 360, 30))
@@ -2026,6 +2250,45 @@ stats['quayLamps'] = keep.count(False)
 points['lamp'], lamp_style = [l for l, k in zip(points['lamp'], keep) if k], [st for st, k in zip(lamp_style, keep) if k]
 park_kinds = sorted({p[0] for p in park})
 stats['park'] = {k: sum(p[0] == k for p in park) for k in park_kinds}
+
+# (w20u) on the refuges, but for those where a mast or a sign of the map stands already
+_masts = [p[:2] for k in ('roadsigns', 'signals', 'signs', 'peds') for p in extra[k]] + [p[:2] for p in points['lamp']]
+extra['refugeposts'] = [(x, z, 0) for x, z in REFUGES if all(math.dist(p, (x, z)) > 0.4 for p in _masts)]
+# (w20u) where a car stood in a measured bay no post stands: lamps, signs and the like that a rule or the map puts into one go to the nearest place beside it, at most 0.9 m away
+with open(ROOT / 'pipeline/roads/street_survey.json') as f:
+    from shapely import affinity, box  # noqa: E402
+    _cars = [affinity.translate(affinity.rotate(box(-min(W, 1.96) / 2, -min(L, 4.2) / 2, min(W, 1.96) / 2, min(L, 4.2) / 2), h, origin=(0, 0)), x, z)
+             for _, _, L, W, *q in json.load(f)['stalls'] for x, z, h in zip(q[::3], q[1::3], q[2::3])]
+_car_tree = STRtree(_cars)
+# and a fence that ran through the end of one steps back behind the cars: 0.6 m at most, a railing on a wall no more than its coping is wide
+stats['fencesBehindBays'] = 0
+for k, (h, run) in enumerate(lines['fence']):
+    most, was = 0.25 if h == 1.0 else 0.6, [tuple(q) for q in run]
+    run = list(was)
+    for _ in range(3):
+        for j in range(len(run) - 1):
+            (ax, az), (bx, bz) = run[j], run[j + 1]
+            size = math.hypot(bx - ax, bz - az)
+            for i in _car_tree.query(LineString([run[j], run[j + 1]]), 'dwithin', 0.32) if size > 0.2 else ():
+                nx, nz, m = (bz - az) / size, (ax - bx) / size, _cars[i].centroid
+                if (m.x - ax) * nx + (m.y - az) * nz > 0:
+                    nx, nz = -nx, -nz
+                d = max((x - ax) * nx + (z - az) * nz for x, z in _cars[i].exterior.coords) + 0.34
+                if 0 < d <= most:
+                    for e in (j, j + 1):
+                        run[e] = (round(run[e][0] + nx * d, 1), round(run[e][1] + nz * d, 1))
+    if run != was and all(math.dist(p, q) <= most + 0.1 for p, q in zip(run, was)) and not on_way(LineString(run)) and not len(b_tree.query(LineString(run), 'dwithin', 0.05)):
+        lines['fence'][k] = (h, run)
+        stats['fencesBehindBays'] += 1
+for lst, r in [(points['lamp'], 0.25), (extra['roadsigns'], 0.15), (extra['signs'], 0.15), (extra['hydrants'], 0.25), (extra['meters'], 0.3), (extra['racks'], 1.3), (extra['tables'], 0.9), (extra['bins'], 0.35)]:
+    for i, p in enumerate(lst):
+        near = lambda q: len(_car_tree.query(Point(q), 'dwithin', r + 0.31))
+        if near(p[:2]):
+            spot = next((q for d in np.arange(0.1, 0.95, 0.1) for a in range(16) for q in [(p[0] + d * math.cos(a * math.pi / 8), p[1] + d * math.sin(a * math.pi / 8))]
+                         if not near(q) and not on_street(*q, r + 0.05) and not len(b_tree.query(Point(q), 'dwithin', r))), None)
+            stats['besideBays' if spot else 'inBays'] = stats.get('besideBays' if spot else 'inBays', 0) + 1
+            if spot:
+                lst[i] = (*spot, *p[2:])
 
 dm = lambda v: int(round(v * 10))
 out = dict(version=1, unit=0.1,

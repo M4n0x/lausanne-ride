@@ -59,6 +59,12 @@ the pavilions and the avenue lamps (they are the poles of the trolley wires) are
 nothing stands on paint (`MARKS`); made-up street lamps near the real ones go. Tests: `test/quay.test.js`. Not there, because the photos do not say what it is:
 four posts 0.9 m high on a grey panel at (-622, 898).
 
+## Posts on the refuges (`refuge_posts.json`, w20u)
+
+`[x, z, how known]`: a black post with yellow bands on nearly every refuge, 1.05 m high (`refugePost`, one instanced model). `photo`: on the street photos of 2024 (49 refuges, 9 of them without a
+post); `laser`: points of 2025 over the refuge (they find 19 of 28 posts known from photos, and one that is none in ten without); `other half`: the partner at the same crossing has one; `street`:
+most of the three nearest known refuges of that street have one. `build.py` takes a mapped bollard within 0.9 m away and leaves the post out where a mast stands. Test: `test/refuge-posts.test.js`.
+
 ## Statues and works of art (`statues.json`, w19)
 
 By hand, same fields as `parks.json` plus `id` (OpenStreetMap) and `n` (name, for the reader only); an entry replaces the one of `parks.json` with the same id.
@@ -100,6 +106,25 @@ Before that, a mapped railing whose line runs just outside the wall it crowns go
 
 `guards.json`: `none` = places where it must not put one, `open` = edges over 3 m it cannot close, with the reason. `test/guards.test.js` allows no others.
 
+## Borders: low walls and fences of front gardens (`borders.py`, `borders.json`, w20)
+
+    <python with laspy> pipeline/props/borders.py --points <folder of the copc.laz tiles> <work>       # once per survey, TREES_SRC set
+    COVER_SRC=... TREES_SRC=... .venv/bin/python -W ignore pipeline/props/borders.py <work>            # -> borders.json; 1 min; when survey or streets are new
+    .venv/bin/python pipeline/props/border_edges.py [--put]                                            # pavements end at them (street_survey.json), then the streets again
+
+`borders.json`: `[kind, m of wall, m in all, x, z, x, z ...]`; kinds `wall`, `wallfence` (iron fence on a low wall), `fence` (drawn as a steel railing). `build.py` puts them in after everything else and
+leaves out what stands within 0.9 m of another wall, fence or retaining face, on a way, a door path (the path's width stays open), a dock, a trunk, along a house front, and
+lines beside benches, bicycle stands or terrace tables, which the laser saw instead (`stats.borders_m_…`). In props.json a `wallfence` is one entry of `fences`: 1000 + 100 x wall + both, in dm (`ONWALL`, `format.js`).
+
+The rule: most points of a 2.5 m stretch lie in a line 0.3 m wide (a car is 1.5 m and more, a row of bicycles 1.7 m), without holes, nothing over it (bus shelter, scaffold), 0.3 to 2.3 m high.
+No ground seen through it: a wall; points more than 0.3 m above its top: a fence on it. How sure (street photos of 2024, aerial photo of 2023):
+
+- Limits set on 66 places: 26 of 34 walls and fences found, 2 of 32 other things taken for one. The first unseen sample of 42 lines had 21 right, 5 wrong, 16 that nobody can tell in shade or under
+  trees; the rule was then made stricter for short lone pieces. A second sample: 22 right, 2 wrong, 10 unknown (8 more had been in the first one).
+- An iron fence on a low wall is often missing: the laser met no bar at 3 of 6 walls whose photo shows one, so the game has the wall alone. Those seen on photos: `topped` in `borders-not.json`. A line of which more than 0.6 lies in a painted place for cars (`stalls`, 0.35 m wider all round) is the side of a car and is left out.
+- Known: place and height. Guessed: iron or wood or wire (only the density of the points tells), the colour, the stone of the wall.
+- `borders-not.json`: what is no border. The Rue de Genève is left out whole: the survey of 2025 shows the barriers of the tram works there, 480 m of them.
+
 ## Small things of the street (`objects.py`, w19)
 
     .venv/bin/python -W ignore pipeline/props/objects.py <answer.json>   # Overpass answer to its QUERY -> objects.json (only when the map is new)
@@ -112,3 +137,9 @@ Kinds, sizes and lettering (`t`): `src/world/props/parks.js`; models `street-mod
 
 By rule, not measured: lift gates are up and gates open, so that a bicycle passes; the frames of cycle barriers stand at the edges of the way; bollards mapped in its middle stand in pairs 1.25 m
 beside it; the pay machine of a car park (OSM `fee=yes`) stands on the edge towards the way in. The signs of the public car parks are a list by hand (`CAR_PARKS`), the largest height from OSM.
+
+## Posts and small places (w21)
+
+- `posts.json`: lamps, signals and signs whose true place laser or photo shows: `{"k", "from": as the map or the rule has it, "to", "by"}`. `build.py` then looks at every other slim post: at
+  least 1.2 m of pavement on its wider side (`PASS`), else it moves back to the wall or out to the kerb; a lamp we made up that finds no such place is left out. Test: `test/restes.test.js`.
+- `places.json` with `"stay": 1`: stands in the roadway in reality too (the hut on the parking strip of the Quai de Belgique, the lift gate of the Tribunal fédéral). Models: `spot-models.js`.

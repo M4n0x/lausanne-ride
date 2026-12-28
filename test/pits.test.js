@@ -30,7 +30,7 @@ test('no pit reaches over a kerb, into a carriageway, paint, a house, a stair, a
   const bad = [];
   for (const p of pits) {
     const t = trees[p.tree], own = S.under(t), [l, r, b, f] = p.reach, c = Math.cos(p.heading), s = Math.sin(p.heading);
-    assert.ok(l + r >= LEAST - 1e-6 && b + f >= LEAST - 1e-6 && Math.max(l + r, b + f) < 2.05, `${at(t)}: ${p.reach}`);
+    assert.ok(l + r >= LEAST - 1e-6 && b + f >= LEAST - 1e-6 && (p.look === FILL.grass ? l + r < 1.75 && b + f < 6.25 : Math.max(l + r, b + f) < 2.05), `${at(t)}: ${p.reach}`);   // (grass: the long islands of the quay, test/lakefront.test.js)
     for (let k = 0; k < 20; k++) {
       const q = (k % 5) / 4 * 2 - 1, [u, v] = [[q, -1], [q, 1], [-1, q], [1, q]][Math.floor(k / 5)], U = u < 0 ? u * (l - 0.06) : u * (r - 0.06), V = v < 0 ? v * (b - 0.06) : v * (f - 0.06);
       const why = Math.max(Math.abs(U), Math.abs(V)) > 0.25 && S.blocked(t.x + c * U + s * V, t.z + s * U - c * V, t, own);

@@ -9,7 +9,8 @@
 // - Trains (trains.js): m2 Be 8/8 two-car units, m1 Bem 4/6 double units, Tramlink trams; timetable from
 //   the wall clock (sim.js), 1 m/s² acceleration and braking, ~20 s dwell with doors open, lit interiors.
 //   Hidden in tunnels; clipped at the portal plane so they slide in and out of the mouths.
-// Draw calls: static structures 1 + tram rails 1 (per 250 m tile in view) + glass 1 + wires 1 + one per vehicle type (3) = 7.
+// - The tram's bed (bed.js) and its stops Port-Franc and EPSIC (stops-plan.js numbers, stops.js models, stops-atlas.js pictures).
+// Draw calls: static structures 1 + tram rails and bed 1 + glass 1 + wires 1 + one per vehicle type (3) + the tram stop in view 1 = 8.
 // API: ctx.layers.metro.trainsNear(x, z, r) → [{x, y, z, heading, speed, line, underground}] (sound hook).
 import { cellSteps } from '../../core/cells.js';
 import { slice, run } from '../../core/slice.js';
@@ -18,6 +19,8 @@ import { createTrains } from './trains.js';
 import { createStaticMaterial, createGlassMaterial, createWireMaterial } from './material.js';
 import { bandKey, createSignAtlas, signKey, signKeys, signSlots, tileUv, wideUv } from './signs.js';
 import { unitState as unitStateImport } from './sim.js';
+import { meshStop, NEAR_AT, FAR_AT } from './stops.js';
+import { createStopsAtlas } from './stops-atlas.js';
 
 const SHADOW_NEAR_LAYER = 7; // src/world/sky/math.js
 
@@ -111,7 +114,7 @@ async function build(ctx, root, data, q) {
   };
   const opaque = await add('metro-structures', geo(S.opaque), staticMat);
   // the tram's rails lie in the street, which is drawn nearer than it is: so are they (w19)
-  const trackMat = createStaticMaterial(THREE, atlas, true);
+  const stopAtlas = createStopsAtlas(THREE, plan.stops), trackMat = createStaticMaterial(THREE, stopAtlas, true);
   trackMat.side = THREE.DoubleSide;
   const track = S.track.index.length ? await add('metro-track', geo(S.track), trackMat) : null;
   const glass = new THREE.Mesh(geo(S.glass), createGlassMaterial(THREE));
@@ -123,6 +126,14 @@ async function build(ctx, root, data, q) {
   wires.name = 'metro-wires';
   wires.frustumCulled = true;
   if (S.wires.index.length) root.add(wires);
+
+  // the stops of the tram: the full model near by, a plain one beyond
+  const stopMat = createStaticMaterial(THREE, stopAtlas), stops = [];
+  stopMat.side = THREE.DoubleSide;
+  for (const s of plan.stops) {
+    const [x, z] = s.at((s.reach[0] + s.reach[1]) / 2, 0), full = await add(`metro-stop:${s.name}`, geo(meshStop(s, true).arrays()), stopMat), plain = await add(`metro-stop-far:${s.name}`, geo(meshStop(s, false).arrays()), stopMat);
+    plain.visible = false; stops.push({ x, z, full, plain });
+  }
 
   const near = ctx.camera.layers.isEnabled(SHADOW_NEAR_LAYER) ? SHADOW_NEAR_LAYER : null;
   let pinned = q?.has('metroTime') ? Number(q.get('metroTime')) : null;
@@ -141,6 +152,11 @@ async function build(ctx, root, data, q) {
     const a = performance.now();
     origUpdate(dt);
     opaque.castShadow = !!ctx.quality?.shadows;
+    for (const s of stops) {
+      const d = Math.hypot(ctx.camera.position.x - s.x, ctx.camera.position.z - s.z);
+      s.full.visible = d < NEAR_AT; s.plain.visible = !s.full.visible && d < FAR_AT;
+      s.full.castShadow = s.plain.castShadow = opaque.castShadow;
+    }
     ctx.renderer.getDrawingBufferSize(dbs);
     wireMat.uniforms.uViewH.value = dbs.y;
     cpu = cpu * 0.95 + (performance.now() - a) * 0.05;
@@ -168,10 +184,12 @@ async function build(ctx, root, data, q) {
     trains, plan, update, setClock, findTime,
     stats: () => ({ ...trains.stats(), staticTriangles: S.opaque.triangles + S.track.triangles, glassTriangles: S.glass.index.length / 3,
       wireSegments: S.wires.index.length / 6, buildMs: Math.round(tBuild), cpuMs: +cpu.toFixed(3),
-      drawCalls: 4 + trains.meshes.filter((m) => m.count > 0).length }),
+      drawCalls: 4 + stops.filter((s) => s.full.visible || s.plain.visible).length + trains.meshes.filter((m) => m.count > 0).length }),
     dispose() {
       for (const id of hide) hidden.delete(id);
-      opaque.geometry.dispose(); track?.geometry.dispose(); staticMat.dispose(); trackMat.dispose(); glass.geometry.dispose(); glass.material.dispose();
+      opaque.geometry.dispose(); track?.geometry.dispose(); staticMat.dispose(); trackMat.dispose(); stopMat.dispose(); stopAtlas?.dispose?.();
+      for (const s of stops) { s.full.geometry.dispose(); s.plain.geometry.dispose(); }
+      glass.geometry.dispose(); glass.material.dispose();
       wires.geometry.dispose(); wireMat.dispose(); atlas?.dispose?.(); trains.dispose();
     },
   };

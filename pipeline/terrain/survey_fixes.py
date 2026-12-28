@@ -178,6 +178,8 @@ FIXES = [
     # w18: rebuilt since the survey was flown (surface.py)
     *(dict(name=r['name'], lo=0, hi=9999, poly=r['poly'], ramp=[dict(half=20, pts=r['line'])]) for r in REBUILT),
     # Chauderon, the bus platform under the long roof: a cut in the survey down to the subway, level today (surface.py REBUILT has the same)
+    # the rockery at the garden path off the Avenue Auguste-Verdeil: the bank under its stones and shrubs (laser 2025: 536.8 beside the path, 539 three metres on)
+    dict(name='verdeil', lo=535, hi=540.5, poly=[(1083.9, -412.1), (1088.2, -412.1), (1088.2, -406.2), (1086.2, -406.2), (1084.2, -408.4)]),
     dict(name='chauderon-bus', lo=493.0, hi=493.95, poly=[(-581, -1028.5), (-553, -1028.5), (-553, -1039.5), (-581, -1039.5)]),
 ]
 

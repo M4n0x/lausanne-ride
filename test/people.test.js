@@ -13,6 +13,7 @@ import { makeLook, PEOPLE, AVATAR_HEIGHT, BIT } from '../src/world/people/looks.
 import { createCrowd, parsePeople, seatOnBenches, MODES } from '../src/world/people/crowd.js';
 import { parseProps } from '../src/world/props/format.js';
 import { parkSolids } from '../src/world/props/parks.js';
+import { TYPES, parseParked, dressParked, segRectDistance } from '../src/world/traffic/format.js';
 
 const DATA = new URL('../public/data/people/people.bin.gz', import.meta.url);
 
@@ -404,6 +405,21 @@ test('crowd: nobody walks through a sculpture, a climbing frame or a long bench 
     for (const c of seen) { const L = cells.get(c) ?? []; for (let i = 0; i < L.length; i += 2) if (s.circle ? Math.hypot(L[i] - s.circle[0], L[i + 1] - s.circle[1]) < s.circle[2] : inside(s.ring, L[i], L[i + 1])) { bad.push(`${it.kind} (${it.x}, ${it.z})`); break; } }
   }
   assert.ok(new Set(bad).size <= 4, `${new Set(bad).size}: ${[...new Set(bad)].slice(0, 8).join(', ')}`);
+});
+
+// (w20: twice as many parked cars, in their measured bays; before, 27 pieces of path led through a car)
+test('nobody walks through a parked car or brushes along one (after a full rebuild)', () => {
+  const net = parsePeople(zlib.gunzipSync(fs.readFileSync(DATA))), { x: X, z: Z, y: Y } = net.nodes, { a: A, b: B, n, hw } = net.edges, cells = new Map(), through = [], brush = [];
+  for (const c of dressParked(parseParked(JSON.parse(fs.readFileSync(new URL('../public/data/traffic/parked.json', import.meta.url)))))) { const k = `${Math.floor(c.x / 16)},${Math.floor(c.z / 16)}`; (cells.get(k) ?? cells.set(k, []).get(k)).push(c); }
+  for (let e = 0; e < n; e++) {
+    const p = [X[A[e]], Z[A[e]], X[B[e]], Z[B[e]]]; if (Y[A[e]] || Y[B[e]]) continue;       // (a stair, a bridge)
+    let d = 9, at = null;
+    for (let i = Math.floor((Math.min(p[0], p[2]) - 4) / 16); i <= Math.floor((Math.max(p[0], p[2]) + 4) / 16); i++) for (let j = Math.floor((Math.min(p[1], p[3]) - 4) / 16); j <= Math.floor((Math.max(p[1], p[3]) + 4) / 16); j++)
+      for (const c of cells.get(`${i},${j}`) ?? []) { const v = segRectDistance(...p, c.x, c.z, c.heading, TYPES[c.type].L / 2, TYPES[c.type].W / 2); if (v < d) { d = v; at = `${c.x}, ${c.z}`; } }
+    if (d < 0.02) through.push(at); else if (d < hw[e] + 0.2) brush.push(at);
+  }
+  assert.ok(through.length <= 2, `${through.length} through one: ${through.slice(0, 5).join(' | ')}`);
+  assert.ok(brush.length < 30, `${brush.length} along one: ${brush.slice(0, 5).join(' | ')}`);
 });
 
 test('nobody waits inside a retaining wall (w19: 44 spots, the stop Boston over the Chemin de Boston)', () => {

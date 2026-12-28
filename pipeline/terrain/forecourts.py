@@ -10,6 +10,7 @@ stairs had smeared them into a slope out into the square.
 """
 import json
 import os
+import re
 import subprocess
 import sys
 
@@ -66,7 +67,15 @@ CAPS = [
         ([(0.4, -1.0), (0.4, 3.5), (13.1, 3.5), (13.1, -1.0)], (499.8, 0, 0)),
         ([(0.4, 3.5), (0.4, 5.0), (13.1, 5.0), (13.1, 3.5)], (499.8 + 0.5424 * 3.5, 0, -0.5424)),
         ([(0.4, 5.0), (0.4, 8.6), (13.1, 8.6), (13.1, 5.0)], (498.45, 0, 0))]),
+    # Piscine de Montchoisi (w24, src/world/hero-palud/montchoisi-plan.js): decks and water are drawn and carried by the model, water at 417.2
+    dict(name='Piscine de Montchoisi', o=(-34.7, 360.8), t=(0.79282, 0.60945), n=(-0.60945, 0.79282), caps=[
+        ([(-6.5, -1.0), (-6.5, 48.3), (65.5, 48.3), (65.5, -1.0)], (416.9, 0, 0))]),
 ]
+
+# Open-air pools (w24, src/world/water/pools-plan.js: one JSON record per line): the ground stays under their water, 0.1 m below the rim;
+# `cells`: all corners of every grid cell the outline touches, or the grid climbs through the water along the edge
+POOLS = [json.loads(m) for m in re.findall(r'^\s*(\{"id".*\}),$', open(os.path.join(ROOT, 'src', 'world', 'water', 'pools-plan.js')).read(), re.M)]
+CAPS += [dict(name=f"pool {p['id']}", o=tuple(p['ring'][0]), t=(1, 0), n=(0, 1), caps=[([(x - p['ring'][0][0], z - p['ring'][0][1]) for x, z in p['ring']], (p['rim'] - 0.18, 0, 0))], cells=True) for p in POOLS]
 
 
 # Fronts of models set back from the outline of the survey: the ground under the house fell off behind them, and the bilinear grid drew it out through the
@@ -79,6 +88,12 @@ FLOORS = [
     dict(name='Notre-Dame', o=(-213.8, -1038.8), t=(0.64947, -0.76038), n=(0.76038, 0.64947), floors=[
         ([(3.0, 2.0), (3.0, 9.5), (15.0, 9.5), (15.0, 2.0)], (511.05, 0, 0))]),
 ]
+
+# Landing between the wide steps and the portico of the Tribunal federal (w20, report 148): even to 2 cm in the laser. The drive mapped across it had left bumps of 12 cm, bright
+# and dark triangles in the low sun along the top step. Every vertex lies on the plane.
+_LANDING = [([(-20.2, 14.3), (-20.2, 23.2), (20.2, 23.2), (20.2, 14.3)], (528.075, 0, -0.019))]
+_LANDING = dict(name='Tribunal federal, landing', o=(783.795, -591.875), t=(0.81669, 0.57707), n=(-0.57707, 0.81669), caps=_LANDING, floors=_LANDING)
+CAPS.append(_LANDING); FLOORS.append(_LANDING)
 
 
 def rings():
@@ -111,9 +126,16 @@ def cap(H, meta, log=print):
     for P in CAPS:
         o, t, n = (np.array(P[k]) for k in 'otn')
         U, C = (X - o[0]) * t[0] + (Z - o[1]) * t[1], (X - o[0]) * n[0] + (Z - o[1]) * n[1]
-        near = (np.abs(U) < 40) & (np.abs(C) < 40); k = 0
+        near = (np.abs(U) < 70) & (np.abs(C) < 70); k = 0
         for ring, (y, du, dc) in P['caps']:
             m = near.copy(); m[near] = shapely.contains_xy(Polygon(ring), U[near], C[near])
+            if P.get('cells'):
+                x, z = X[near], Z[near]; q = np.zeros(len(x), bool)
+                R = Polygon([(o[0] + u * t[0] + c * n[0], o[1] + u * t[1] + c * n[1]) for u, c in ring])
+                for sx in (-res, 0):
+                    for sz in (-res, 0):
+                        q |= shapely.intersects(shapely.box(x + sx, z + sz, x + sx + res, z + sz + res), R)
+                m[near] = q
             lim = y + du * U + dc * C; m &= H > lim; H[m] = lim[m]; k += int(m.sum())
         log(f"forecourt {P['name']}: {k} vertices lowered")
     return H

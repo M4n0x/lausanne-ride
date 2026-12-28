@@ -14,11 +14,12 @@ import { dockLayout } from '../../src/world/docks/layout.js';
 import { loadExclusions } from './exclusions.mjs';
 import { loadOverhead } from './overhead.mjs';
 import { stemCheck } from './stems.mjs';
+import { classAt, KIND, parseCover } from '../../src/world/terrain/cover.js';
 import { parseProps } from '../../src/world/props/format.js';
 import { toWorld } from '../../src/world/heroes/cath-kit.js';
 import { basinOutline, parapets, atParapet } from '../../src/world/shore/layout.js';
-import { createModels, leafBottom, VARIANTS } from '../../src/world/trees/geometry.js';
-import { encodeTrees, LIFT, SPECIES_COUNT, TYPE } from '../../src/world/trees/format.js';
+import { createModels, VARIANTS } from '../../src/world/trees/geometry.js';
+import { CROWN_BASE, encodeTrees, SPECIES_COUNT, TYPE } from '../../src/world/trees/format.js';
 
 const root = new URL('../../', import.meta.url);
 const T0 = performance.now(), lap = (what) => console.log(`${((performance.now() - T0) / 1000).toFixed(1)} s ${what}`);
@@ -112,7 +113,8 @@ const hash = (list) => {
     return best;
   };
 };
-const crowns = measured.map(([x, z, h, r, peaked, dense, cr, cg, cb]) => ({ x, z, h, r, peaked, dense, lum: 0.3 * cr + 0.6 * cg + 0.1 * cb, rgb: [cr, cg, cb] }));
+const crowns = measured.map(([x, z, h, r, peaked, dense, cr, cg, cb, bough, wide]) => ({ x, z, h, r, peaked, dense, bough, slim: Math.sqrt(wide / r),      // (between the measured area and the narrow axis: a crown that is long by nature keeps most of its cover)
+  lum: 0.3 * cr + 0.6 * cg + 0.1 * cb, rgb: [cr, cg, cb] }));
 // w19, report 39, Place Chauderon at the Rue du Maupas: one conifer in the middle, where the canopy model had split two planes out of it, and the
 // trees south of it on their mapped trunks (OSM, laser 2025, aerial photo). They take the place of the crowns measured within `r` of them.
 const SEEN = [
@@ -134,9 +136,12 @@ const meanRgb = [0, 1, 2].map((k) => Math.round(crowns.reduce((s2, c) => s2 + c.
 // Planted after the photo of 2023: it shows the pavement there. Grey is no colour of a crown (a copper beech is dark).
 for (const c of crowns) if (Math.max(...c.rgb) - Math.min(...c.rgb) < 12 && c.lum > 70 || c.lum > 125 || (c.rgb[0] > c.rgb[1] && c.lum > 80)) c.rgb = meanRgb;
 
+// (w22) Not on the Quai de Belgique and the Quai d'Ouchy: photos of a ride along them (September 2023) show rows of full, egg-shaped crowns on thin dark stems (that they are
+// limes is a guess), and a mix of kinds on the lawns behind them.
 const avenue = roads.ways.filter((w) => !w.tunnel && /^(Quai |Avenue d'Ouchy|Place de la Navigation)/.test(w.name || ''));
-const lined = (x, z) => avenue.some((w) => {
-  const lim = w.width / 2 + (/^Quai /.test(w.name) ? 60 : 16);
+const promenade = roads.ways.filter((w) => !w.tunnel && /^Quai (de Belgique|d'Ouchy)/.test(w.name || ''));
+const along = (ways, reach) => (x, z) => ways.some((w) => {
+  const lim = w.width / 2 + reach(w);
   for (let i = 0; i + 3 < w.pts.length; i += 2) {
     const [x0, z0, x1, z1] = w.pts.slice(i, i + 4), dx = x1 - x0, dz = z1 - z0;
     const u = Math.max(0, Math.min(1, ((x - x0) * dx + (z - z0) * dz) / (dx * dx + dz * dz || 1)));
@@ -144,6 +149,9 @@ const lined = (x, z) => avenue.some((w) => {
   }
   return false;
 });
+const SEEN_FROM = -345;                                 // m: west of it the photos do not show the quay
+const inRow = ((near) => (x, z) => x > SEEN_FROM && near(x, z))(along(promenade, () => 3.5)), byQuay = ((near) => (x, z) => x > SEEN_FROM && near(x, z))(along(promenade, () => 60));
+const lined = ((near) => (x, z) => near(x, z) && !byQuay(x, z))(along(avenue, (w) => (/^Quai /.test(w.name) ? 60 : 16)));
 
 function species(c, tags) {
   if (c.type !== undefined) return c.type;
@@ -166,6 +174,7 @@ function species(c, tags) {
     return c.peaked > 0.13 || slim > 4 ? (c.h > 8 ? TYPE.SPRUCE : TYPE.CYPRESS) : c.h > 9 ? TYPE.PINE : TYPE.CHESTNUT;     // the last: a low evergreen (holm oak, laurel)
   }
   if (c.h > 16 && slim > 5.2) return TYPE.POPLAR;
+  if (inRow(c.x, c.z)) return TYPE.LIME;
   if (lined(c.x, c.z)) return TYPE.PLANE;
   // neighbours tend to be the same species: choose per 25 m patch, with some mixing
   const patch = Math.abs(Math.sin(Math.floor(c.x / 25) * 127.1 + Math.floor(c.z / 25) * 311.7) * 43758.5453) % 1;
@@ -219,7 +228,7 @@ function put(c, tags, src) {
   const young = src === 'osmOnly' || (c.h <= 12 && REPLANTED.some(([x0, z0, x1, z1]) => c.x > x0 && c.x < x1 && c.z > z0 && c.z < z1));
   const type = young ? TYPE.YOUNG : species(c, tags);
   trees.push({ at: src === 'lidar' || src === 'planted' ? [c.x, c.z] : null, x: Math.round(p[0] * 10) / 10, z: Math.round(p[1] * 10) / 10, height: c.h,
-    radius: young ? Math.max(1.1, Math.min(c.r * 0.85, c.h * 0.22)) : Math.max(1, c.h * 0.16, Math.min(c.r * 1.12, c.h * 0.7, 11)), type, seed: Math.floor(rnd() * 256), rgb: c.rgb });
+    radius: young ? Math.max(1.1, Math.min(c.r * 0.85, c.h * 0.22)) : Math.max(1, c.h * 0.16, Math.min(c.r * 1.12, c.h * 0.7, 11)), type, seed: Math.floor(rnd() * 256), rgb: c.rgb, bough: src === 'lidar' ? c.bough ?? -1 : -1, slim: c.slim ?? 1, set: src === 'planted' });
   const last = trees[trees.length - 1];
   if (type === TYPE.PLANE && src !== 'lidar') last.radius = Math.max(last.radius, Math.min(last.height * 0.4, 7));
   stats[src]++;
@@ -249,11 +258,21 @@ for (let i = trees.length - 1; i >= 0; i--) {
     const spot = beside16(t, 1.2, (x, z) => !occupied(x, z) && !roadHit(x, z, CLEAR) && !inBuilding(x, z) && !hf.isLake(x, z) && !nearDock(x, z));
     if (spot) { [t.x, t.z] = spot; removed['moved beside a viaduct'] = (removed['moved beside a viaduct'] || 0) + 1; continue; }
   }
+  if (why === 'bed' && t.height < 5) continue;
   if (why) { removed[why] = (removed[why] || 0) + 1; trees.splice(i, 1); }
 }
 console.log({ removed });
 
 toll('occupied');
+// (w20) A clipped hedge three or four metres high is no row of small trees: it stands as the laser measured it (bushes.mjs), and none of them in it.
+{
+  const hedges = JSON.parse(gunzipSync(fs.readFileSync(new URL('bushes.json.gz', import.meta.url)))).filter((b) => b[6] && b[7]);
+  const inHedge = (x, z) => hedges.some(([bx, bz, a, l, w]) => { if (Math.abs(bx - x) > 6 || Math.abs(bz - z) > 6) return false; const u = Math.cos(a), v = Math.sin(a), s = (x - bx) * u + (z - bz) * v; return Math.hypot(Math.max(0, Math.abs(s) - l / 2), (z - bz) * u - (x - bx) * v) < w / 2 + 0.2; });
+  const n = trees.length;
+  for (let i = n - 1; i >= 0; i--) if (trees[i].height < 5 && !trees[i].set && inHedge(trees[i].x, trees[i].z)) trees.splice(i, 1);
+  console.log({ inHedge: n - trees.length });
+}
+toll('in a hedge');
 // Steep banks and walls: move to the nearest gentle spot (top or foot of the bank), else drop.
 const slope = (x, z) => Math.hypot(hf.getHeight(x + 1, z) - hf.getHeight(x - 1, z), hf.getHeight(x, z + 1) - hf.getHeight(x, z - 1)) / 2;
 const STEEP = Math.tan(35 * Math.PI / 180);
@@ -338,7 +357,16 @@ for (const w of roads.ways) {
 }
 // (w19) A measured tree in a car park or a paved yard stands there in a pit: only the lanes themselves are closed to it.
 const onRoad = (x, z, real) => (!real && inAsphalt(x, z)) || (lanes.get(`${Math.floor(x / CELL)},${Math.floor(z / CELL)}`) || []).some((g) => (g.corner ? g.corner.drives(x, z, 0.65) : g.disc ? Math.hypot(x - g.disc[0], z - g.disc[1]) < g.disc[2] : edgeGap(g, x, z) < g.room));
-const free = (x, z, real, holds) => !onRoad(x, z, real) && (holds || slope(x, z) < STEEP) && !roadHit(x, z, CLEAR) && !inBuilding(x, z) && !hf.isLake(x, z) && !nearDock(x, z) && !occupied(x, z) && inCore(x, z);
+// (w20u) A trunk in a measured parking bay: its crown is where the laser saw it, but a car stood under it. It moves to the nearest free place beside the bay (between two cars there is room for one; none within 3.4 m: it stays).
+const bays = new Map();
+for (const [, , long, wide, ...q] of JSON.parse(fs.readFileSync(new URL('pipeline/roads/street_survey.json', root))).stalls)
+  for (let i = 0; i < q.length; i += 3) { const k = `${Math.floor(q[i] / 8)},${Math.floor(q[i + 1] / 8)}`, a = q[i + 2] * Math.PI / 180; if (!bays.has(k)) bays.set(k, []); bays.get(k).push([q[i], q[i + 1], Math.sin(a), -Math.cos(a), Math.min(long, 4.6) / 2 + 0.45, Math.min(wide, 1.84) / 2 + 0.2]); }
+const inBay = (x, z, more = 0, times = 1) => {
+  for (let i = Math.floor(x / 8) - 1; i <= Math.floor(x / 8) + 1; i++) for (let j = Math.floor(z / 8) - 1; j <= Math.floor(z / 8) + 1; j++)
+    for (const [bx, bz, dx, dz, l, w] of bays.get(`${i},${j}`) || []) if (Math.abs((x - bx) * dx + (z - bz) * dz) < l && Math.abs((z - bz) * dx - (x - bx) * dz) < w + more && !--times) return true;
+  return false;
+};
+const free = (x, z, real, holds) => !onRoad(x, z, real) && (holds || slope(x, z) < STEEP) && !roadHit(x, z, CLEAR) && !inBuilding(x, z) && !hf.isLake(x, z) && !nearDock(x, z) && !occupied(x, z) && inCore(x, z) && !inBay(x, z);
 const road = { moved: 0, dropped: 0 };
 for (let i = trees.length - 1; i >= 0; i--) {
   const t = trees[i];
@@ -351,6 +379,16 @@ for (let i = trees.length - 1; i >= 0; i--) {
     }
   }
   if (spot) { [t.x, t.z] = spot; road.moved++; } else { trees.splice(i, 1); road.dropped++; }
+}
+road.outOfBays = 0;
+for (const t of trees) {
+  if (!inBay(t.x, t.z, 0.04)) continue;
+  let spot = null;
+  for (const [most, more] of inBay(t.x, t.z) ? [[3.2, 0.3], [2.4, 0.22], [3.4, 0]] : [[1, 0.22]]) for (let d = 0.2; d <= most && !spot; d += 0.2) for (let a = 0; a < 24 && !spot; a++) {
+    const x = Math.round((t.x + Math.cos(a * Math.PI / 12) * d) * 10) / 10, z = Math.round((t.z + Math.sin(a * Math.PI / 12) * d) * 10) / 10;
+    if (!inBay(x, z, more) && (more || inBay(x, z, 0.22, 2)) && free(x, z, !!t.at)) spot = [x, z];
+  }
+  if (spot) { [t.x, t.z] = spot; road.outOfBays++; }
 }
 /** The crown was measured right here: the trunk was hardly moved (w19: the row between the Avenue du Théâtre and its parking lane is real). */
 const measuredHere = (t) => t.at && Math.hypot(t.x - t.at[0], t.z - t.at[1]) < Math.max(1.5, t.radius * 0.8);
@@ -436,7 +474,7 @@ for (let i = trees.length - 1; i >= 0; i--) {
     const spot = roomFor(t, 3);
     if (!spot) { trees.splice(i, 1); solids.dropped++; continue; }
     const up = hf.getHeight(...spot) - hf.getHeight(t.x, t.z);        // over a wall, onto the terrace: its top stays where it was measured
-    if (up > 1.5) t.height = Math.max(3, t.height - up);
+    if (up > 1.5) { t.height = Math.max(3, t.height - up); t.bough -= up; }
     [t.x, t.z] = spot; solids.moved++;
   }
   // (w19) A crown hangs over a retaining wall. Beside a house a measured one is as wide as measured (its leaves were seen there, the roof is not part
@@ -509,7 +547,7 @@ const tight = { roof: 0, moved: 0, dropped: 0, kept: 0 };
 for (let i = trees.length - 1; i >= 0; i--) {
   const t = trees[i];
   const roofed = underRoof(t);
-  if (!roofed && !crowded(t.x, t.z, t.height)) continue;
+  if (!roofed && (!crowded(t.x, t.z, t.height) || (t.set && t.height < 5))) continue;      // (w20: a young tree measured beside an awning or a lamp stands there)
   const spot = roomFor(t, 4, (x, z) => !crowded(x, z, t.height) && !underRoof({ x, z }));
   if (spot) { [t.x, t.z] = spot; tight.moved++; }
   // a big park tree with nowhere else to go stays beside its path; awnings and lamps do not yield
@@ -549,11 +587,14 @@ for (let i = trees.length - 1; i >= 0; i--) if (!stay.has(trees[i])) trees.splic
 console.log({ thinned: before - trees.length });
 
 toll('thinned');
-// Headroom: nothing hangs below 4.6 m over drivable lanes (buses) or 3.4 m over paths (rider and camera).
+// Headroom (w23): every crown within 12 m of a way begins where the laser saw its lowest boughs (crowns.py) and is as wide as measured there. Only what would touch a bus in
+// its lane (3.4 m) or a rider and the camera on a path (2.6 m) goes higher, and no more than it needs: what counts is how high the leaves of that kind of tree
+// hang as far out as the way is from its stem. Before a crown gets flat (less deep than half its width) it gets narrower.
+const LANE_HEAD = 3.6, PATH_HEAD = 2.75, NEAR = 12, TRUST = 1.5, HIGHEST = 0.8;      // m; TRUST: boughs under that may be a hedge below the crown: the model's own shape
 const over = new Map();
 for (const w of roads.ways) {
   if (w.tunnel || w.indoor || w.area) continue;
-  const head = DRIVABLE.test(w.kind) ? 4.6 : 3.4;
+  const head = DRIVABLE.test(w.kind) ? LANE_HEAD : PATH_HEAD;
   for (const p of pieces(w)) {
     for (let a = Math.floor((Math.min(p.x0, p.x1) - 18) / CELL); a <= Math.floor((Math.max(p.x0, p.x1) + 18) / CELL); a++)
       for (let b = Math.floor((Math.min(p.z0, p.z1) - 18) / CELL); b <= Math.floor((Math.max(p.z0, p.z1) + 18) / CELL); b++) {
@@ -561,36 +602,62 @@ for (const w of roads.ways) {
       }
   }
 }
-const models = [createModels(0), createModels(1)];
-const lowest = Array.from({ length: SPECIES_COUNT }, (_, type) =>
-  Math.min(...models.flatMap((m) => Array.from({ length: VARIANTS }, (_, v) => leafBottom(m[type * VARIANTS + v])))));
-const clearance = { lift1: 0, lift2: 0, lift3: 0, narrowed: 0, beside: 0, pines: 0, bushes: 0 };
+// per kind: [lowest leaf, [the lowest leaf from RING x k crown widths outwards]] of each of its models
+const RING = 0.02, skirts = Array.from({ length: SPECIES_COUNT }, () => []);
+for (const list of [createModels(0), createModels(1)]) list.forEach((g, m) => {
+  const p = g.attributes.position, leaf = g.attributes.leaf, out = new Array(50).fill(Infinity);
+  for (let i = 0; i < p.count; i++) if (leaf.getX(i) > 0) { const k = Math.min(49, Math.floor(Math.hypot(p.getX(i), p.getZ(i)) / RING)); out[k] = Math.min(out[k], p.getY(i)); }
+  for (let k = 48; k >= 0; k--) out[k] = Math.min(out[k], out[k + 1]);
+  skirts[Math.floor(m / VARIANTS)].push([g.userData.low, out]);
+});
+/** How high the lowest leaf of a crown must be so that none hangs under `ways` = [[m from the stem, height over its foot]], in tree heights. 0: it does as it is. */
+const needed = (t, ways, radius) => {
+  let base = 0, bad = !!t.low;
+  for (const [d, y] of ways) for (const [low, out] of skirts[t.type]) {
+    const leaf = out[Math.min(49, Math.floor(Math.max(0, d) / (radius * 2 * 1.12) / RING))], n = y / t.height, k = Math.max(0, (leaf - low) / (1 - low));     // (1.12: each tree is squeezed a little, trees/index.js)
+    if (leaf === Infinity || k >= 1) continue;
+    if (leaf < n) bad = true;
+    base = Math.max(base, (n - k) / (1 - k));
+  }
+  return bad ? base : 0;
+};
+// squares, promenades, yards: one rides under the crowns there too, though no way is mapped
+const ground = parseCover(gunzipSync(fs.readFileSync(new URL('public/data/terrain/cover.bin.gz', root)))), HARD = new Set([KIND.asphalt, KIND.paving, KIND.loose]);
+const hard = (x, z) => HARD.has(classAt(ground, x, z));
+const flat = (t, base, r = t.radius) => (1 - (base || CROWN_BASE[t.type])) * t.height < r;
+const clearance = { measured: 0, raised: 0, narrowed: 0, beside: 0, pines: 0, bushes: 0, flatSeen: 0, flatRaised: 0 };
 for (let i = trees.length - 1; i >= 0; i--) {
-  const t = trees[i];
-  // highest road surface under this crown, and the distance to the nearest lane edge
-  let gap = Infinity, floor = -Infinity; // lowest height the foliage may reach
-  const base = hf.getHeight(t.x, t.z) - 0.2, ways = [];
+  const t = trees[i], foot = hf.getHeight(t.x, t.z) - 0.2; let ways = [], gap = Infinity;
   for (const [p, head] of over.get(`${Math.floor(t.x / CELL)},${Math.floor(t.z / CELL)}`) || []) {
     const { x0, z0, x1, z1 } = p, dx = x1 - x0, dz = z1 - z0, u = Math.max(0, Math.min(1, ((t.x - x0) * dx + (t.z - z0) * dz) / (dx * dx + dz * dz || 1)));
-    const px = x0 + dx * u, pz = z0 + dz * u, d = edgeGap(p, t.x, t.z);
-    ways.push([d, hf.getHeight(px, pz) + head]);
+    const d = edgeGap(p, t.x, t.z); gap = Math.min(gap, d); ways.push([d, hf.getHeight(x0 + dx * u, z0 + dz * u) + head - foot]);
+  }
+  if (hard(t.x, t.z)) { gap = Math.min(gap, 0); ways.push([0, hf.getHeight(t.x, t.z) + PATH_HEAD - foot]); }
+  if (gap > NEAR) continue;
+  t.low = 0;
+  if (t.bough >= 0) {
+    t.radius = Math.max(1, t.height * 0.16, t.radius * t.slim); clearance.measured++;
+    // (the layers of the measurement are half a metre: a crown that is flat by less than that may as well not be)
+    if (t.bough >= TRUST) t.low = Math.min(HIGHEST, Math.max(0.08, Math.min(t.bough, Math.max(t.bough - 0.6, t.height - 1.05 * t.radius)) / t.height));
   }
   // (w20) a street so high beside it (on the wall, on the bank) that no bough is above it keeps the crown off by itself; it made sticks of trees which only had to be raised over the pavement at their foot
-  const far = Math.min(...ways.filter(([, y]) => (y - base) / t.height > LIFT.at(-1)).map(([d]) => d)) / 1.35;
+  const far = Math.min(...ways.filter(([, y]) => y / t.height > 0.68).map(([d]) => d)) / 1.35;
   if (far < t.radius && far >= Math.max(1.5, t.radius * 0.45)) { t.radius = far; clearance.beside++; }
-  for (const [d, y] of ways) { gap = Math.min(gap, d); if (d < t.radius * 1.35 - 1e-9) floor = Math.max(floor, y); }
-  if (floor === -Infinity) continue;
-  let need = (floor - base) / t.height; // in tree heights
-  // spruces and cedars carry boughs to the ground: beside a way they become high-crowned pines
-  if ((t.type === TYPE.SPRUCE || t.type === TYPE.CEDAR) && lowest[t.type] < need) { t.type = TYPE.PINE; clearance.pines++; }
-  if (lowest[t.type] >= need) continue;
-  const lift = LIFT.findIndex((b) => b >= need);
-  if (lift > 0) { t.lift = lift; clearance[`lift${lift}`]++; continue; }
-  // too short to raise: right at the edge of the way it would be a bush in the way
-  if (gap < 1.5 && t.height < 5 && t.type !== TYPE.YOUNG) { trees.splice(i, 1); clearance.bushes++; continue; }
-  // else keep the crown beside the lane
-  t.radius = Math.max(1, Math.min(t.radius, gap / 1.35));
-  clearance.narrowed++;
+  ways = ways.filter(([d]) => d < t.radius * 2.2);
+  const seen = t.low || CROWN_BASE[t.type]; let base = needed(t, ways, t.radius);
+  // spruces and cedars carry boughs to the ground: where they had to go far up they are high-crowned pines
+  if ((t.type === TYPE.SPRUCE || t.type === TYPE.CEDAR) && Math.max(base, t.low) > 0.35) { t.type = TYPE.PINE; clearance.pines++; base = needed(t, ways, t.radius); }
+  if (base > t.low) {
+    if ((flat(t, base) && !flat(t, seen)) || base > HIGHEST) {
+      const least = Math.max(1, t.radius * 0.45); let r = t.radius;
+      while (r > least && (flat(t, Math.max(base, seen), r * 1.1) || base > HIGHEST)) { r = Math.max(least, r * 0.95); base = needed(t, ways, r); }
+      if (r < t.radius) { t.radius = r; clearance.narrowed++; }
+    }
+    // too short to raise: right at the edge of the way it would be a bush in the way
+    if (base > HIGHEST && gap < 1.5 && t.height < 5 && t.type !== TYPE.YOUNG && !t.set) { trees.splice(i, 1); clearance.bushes++; continue; }
+    if (base > t.low && base > 0) { t.low = Math.min(HIGHEST, base); clearance.raised++; }
+  }
+  if (flat(t, t.low)) clearance[flat(t, seen) ? 'flatSeen' : 'flatRaised']++;
 }
 console.log({ clearance }); lap('clearance');
 
@@ -609,7 +676,7 @@ console.log({ sunk: trees.filter((t) => t.sunk > 0.005).length });
   const { trees: spots, crown, bedY } = json('pipeline/hero-flon/jean_monnet.json');
   spots.forEach(([a, b], i) => {
     const x = Math.round(a * 10) / 10, z = Math.round(b * 10) / 10, soil = bedY - 0.1, height = Math.round((crown.top + 0.2 - soil) * 4) / 4;
-    trees.push({ x, z, height, radius: crown.r, type: TYPE.PLANE, lift: 3, seed: 40 + i * 31, rgb: crown.rgb, sunk: hf.getHeight(x, z) - soil });
+    trees.push({ x, z, height, radius: crown.r, type: TYPE.PLANE, low: 0.68, seed: 40 + i * 31, rgb: crown.rgb, sunk: hf.getHeight(x, z) - soil });
   });
 }
 

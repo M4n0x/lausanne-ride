@@ -7,6 +7,7 @@
 // they never drift and cost O(log phases) per unit per frame.
 import { Track, F_OPEN, F_CORE } from './track.js';
 import { unitLength } from './vehicles.js';
+import { NOSE } from '../europe/terminus-plan.js';
 
 export const ACCEL = 1.0;     // m/s²
 export const TURN = 70;       // s, minimum turnaround at a terminus
@@ -44,11 +45,13 @@ export function buildSchedule(line, { turnB = 0 } = {}) {
   for (let k = 0; k < 2; k++) {
     const tr = tracks[k];
     // stopping points = unit front position: the unit is centred on the stop, kept on the track
-    const pts = tr.stops.map((q) => ({ name: q.name, s: Math.min(Math.max(q.s + len / 2, len + 1), tr.length - 0.5) }));
+    // (w19: a tram leaves room for the buffer stop at the end of its track)
+    const [back, front] = line.kind === 'tram' ? [NOSE, NOSE] : [1, 0.5];
+    const pts = tr.stops.map((q) => ({ name: q.name, s: Math.min(Math.max(q.s + len / 2, len + back), tr.length - front) }));
     pts.sort((a, b) => a.s - b.s);
     const uniq = [];
     for (const p of pts) if (!uniq.length || p.s - uniq[uniq.length - 1].s > 40) uniq.push(p);
-    if (!uniq.length) uniq.push({ name: '', s: len + 1 }, { name: '', s: tr.length - 0.5 });
+    if (!uniq.length) uniq.push({ name: '', s: len + back }, { name: '', s: tr.length - front });
     // terminus dwell (turnaround) at the first stop
     const turn = TURN + (k === 1 ? turnB : 0);
     phases.push({ k, t0: t, T: turn, sA: uniq[0].s, sB: uniq[0].s, dwell: true, stop: uniq[0].name, terminus: true });

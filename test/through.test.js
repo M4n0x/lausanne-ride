@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import zlib from 'node:zlib';
 import { loadWorld } from '../src/robot/load-world.js';
-import { buildGraph } from '../src/robot/graph.js';
+import { aside, buildGraph } from '../src/robot/graph.js';
 import { around } from '../src/world/roads/grandpont.js';
 import { wayOut } from '../src/robot/planners.js';
 import { createBikeState, stepBike, STEP } from '../src/physics/bike-physics.js';
@@ -107,6 +107,12 @@ function along(w) {
   return out;
 }
 
+/** Cars stand in the bays as measured (w20): where one lies across the map's line the street leads past it, and that is where one rides. */
+const PARKED = ['car', 'moto'];
+/** (w20u) and past the posts on the refuges, which stand on the map's line in the middle of the road */
+const POSTS = JSON.parse(read('public/data/props/props.json')).refugeposts ?? [], post = (q) => { for (let i = 0; i < POSTS.length; i += 3) if (Math.hypot(POSTS[i] / 10 - q.x, POSTS[i + 1] / 10 - q.z) < 0.6) return true; return false; };
+const past = (S) => (S.some((q) => PARKED.includes(q.hit) || (q.hit && post(q))) ? aside(S, world).map((q) => { const h = world.collide(q.x, q.z, 0.3, q.y, {}); return { ...q, hit: h.hit ? String(h.id ?? h.kind) : null }; }) : S);
+
 test('nothing stands across a street, and no pit of a stair lies in one', () => {
   const STREETS = new Set(['primary', 'secondary', 'tertiary', 'residential', 'unclassified', 'living_street', 'cycleway', 'busway', 'primary_link', 'secondary_link', 'tertiary_link']);
   // [way, x, z, m]: the long bench that closes the end of this street, before its stairs (laser 2025, report 48); the pier of the Grand-Pont that stands in the pale
@@ -116,7 +122,7 @@ test('nothing stands across a street, and no pit of a stair lies in one', () => 
   let n = 0;
   for (const w of roads.ways) {
     if (!STREETS.has(w.kind) || w.tunnel || w.indoor || w.area || w.pts.length < 4) continue;
-    const S = along(around(w)).filter((q) => q.x > b.xMin + 12 && q.x < b.xMax - 12 && q.z > b.zMin + 12 && q.z < b.zMax - 12); n++;
+    const S = past(along(around(w))).filter((q) => q.x > b.xMin + 12 && q.x < b.xMax - 12 && q.z > b.zMin + 12 && q.z < b.zMax - 12); n++;
     const hit = S.find((q) => q.hit && !STANDS.some(([id, x, z, r]) => w.id === id && Math.hypot(q.x - x, q.z - z) < r)), step = S.find((q, i) => i > 1 && Math.hypot(S[i - 2].x - q.x, S[i - 2].z - q.z) < 0.8 && Math.abs(S[i - 2].y - q.y) > 0.5);
     if (hit) bad.push(`${w.id} ${w.name}: ${hit.hit} at ${hit.x.toFixed(1)}, ${hit.z.toFixed(1)}`);
     if (step) bad.push(`${w.id} ${w.name}: a step at ${step.x.toFixed(1)}, ${step.z.toFixed(1)}`);

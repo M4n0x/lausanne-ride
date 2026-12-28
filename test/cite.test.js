@@ -119,7 +119,7 @@ test('report 83: Les Jardins: a garden with four beds round a pool, gravel, para
   const here = (o) => o.x > 38 && o.x < 55 && o.z > -903 && o.z < -868;      // (the bar at the end wall of the house: report 94, cite2.test.js)
   assert.ok(venues.parasols.filter((p) => here(p) && p.round).length >= 6);
   assert.deepEqual(venues.things.filter(here).map((t) => t.kind).sort(), ['basin', 'cask', 'hut']);
-  const beds = json('pipeline/cover/cite.json').pieces.filter((p) => p.k === 'bed').map((p) => p.p);
+  const beds = json('pipeline/cover/cite.json').pieces.filter((p) => p.k === 'bed' && here({ x: p.p[0][0], z: p.p[0][1] })).map((p) => p.p);     // (the others: a kitchen garden, squares-planted.test.js)
   assert.equal(beds.length, 4);
   const inRing = (x, z, P) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if ((P[i][1] > z) !== (P[j][1] > z) && x < ((P[j][0] - P[i][0]) * (z - P[i][1])) / (P[j][1] - P[i][1]) + P[i][0]) c = !c; return c; };
   for (const s of venues.seats.filter(here)) assert.ok(!beds.some((B) => inRing(s.x, s.z, B)), `a table in a bed at ${s.x}, ${s.z}`);

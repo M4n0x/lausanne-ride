@@ -32,6 +32,9 @@ GIVEN = {995959770: [[420.0, 442.5]],
          2140000002: [[0.0, 19.6]], 2140000003: [[0.0, 21.5]],      # (w19) over the pale square of the Rue des Fontenailles (OWN_LINKS in build_roads.py)
          329819569: [[5.9, 25.9]], 329819570: [[5.7, 25.7]], 329819571: [[5.8, 25.9]], 329819572: [[5.6, 25.6]], 769095947: [[0.0, 13.6]], 769095951: [[0.0, 13.5]], 769095952: [[0.0, 13.6]], 769095953: [[0.0, 13.6]]}      # round the four basins at the Rue du Bugnon
 
+# drives across such a surface: the terrace before the Tribunal federal is one from wall to wall, setts in the middle, asphalt with the car parks on both sides (w20, report 148)
+DRIVES = {44314699: [[40.0, 206.2]]}
+
 
 def hard(tree, kinds, x, z):
     """kind of the asphalt or paving at these places, 0 = none (the piece that lies on top, the last one, wins)"""
@@ -119,6 +122,7 @@ if __name__ == '__main__':
         if runs:
             out[str(w['id'])] = runs
             left += sum(b - a for a, b in runs)
+    out.update({str(k): v for k, v in DRIVES.items()})
     with open(OUT, 'w') as f:
         f.write('{\n' + ',\n'.join(f'"{k}":{json.dumps(v, separators=(",", ":"))}' for k, v in out.items()) + '\n}\n')
     print('%d paths, %d m of them on one surface with what lies beside them, of %d m over hard ground' % (len(out), left, metres))

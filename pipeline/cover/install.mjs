@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 // The measured ground cover (cover.bin.gz, trace.py) into the game, and what other steps need of it:
 //   node pipeline/cover/install.mjs
-//     public/data/terrain/cover.bin.gz     the outlines, with those drawn by hand on top (theatre.json, quai.json, drives.json, painted.json, riponne.json, simplon.json, rhodanie.json, savoy.json, olympic.json, jordils.json, basins.json, roundabouts.json, madeleine.json, chateau.json, drawn.mjs) and those of the gardens on garages (tops.json)
+//     public/data/terrain/cover.bin.gz     the outlines, with those drawn by hand on top (the list in `flat` below; drawn.mjs) and those of the gardens on garages (tops.json)
 //     data-raw/grass/cover.bin             the class of every half metre (5000 x 6000 bytes, row 0 = north), for pipeline/grass/build_mask.py
 import fs from 'node:fs';
 import { gunzipSync, gzipSync } from 'node:zlib';
-import { parseCover } from '../../src/world/terrain/cover.js';
+import { parseCover, classAt, KIND } from '../../src/world/terrain/cover.js';
 import { Heightfield } from '../../src/core/heightfield.js';
 import { parseDetails } from '../../src/world/buildings/details.js';
 import { parseHedges } from '../../src/world/grass/format.js';
@@ -17,7 +17,18 @@ import { doorPaths, pathPieces } from './paths.mjs';
 
 const root = new URL('../../', import.meta.url), W = 5000, H = 6000;
 const read = (name) => fs.readFileSync(new URL(name, import.meta.url));
-let flat = drawOver(gunzipSync(read('cover.bin.gz')), [...(await railBeds()), ...tramBed(), ...tracks(), ...['tops.json', 'theatre.json', 'cite.json', 'quai.json', 'drives.json', 'painted.json', 'riponne.json', 'simplon.json', 'rhodanie.json', 'savoy.json', 'olympic.json', 'jordils.json', 'basins.json', 'roundabouts.json', 'madeleine.json', 'chateau.json', 'viret.json'].flatMap((f) => JSON.parse(read(f)).pieces)]);
+let flat = drawOver(gunzipSync(read('cover.bin.gz')), [...growth(), ...(await railBeds()), ...tramBed(), ...tracks(), ...['tops.json', 'theatre.json', 'cite.json', 'quai.json', 'lakefront.json', 'drives.json', 'painted.json', 'riponne.json', 'simplon.json', 'rhodanie.json', 'savoy.json', 'olympic.json', 'jordils.json', 'basins.json', 'roundabouts.json', 'madeleine.json', 'chateau.json', 'viret.json', 'tunnel.json', 'tribunal.json', 'navigation.json', 'saugettes.json', 'vallon.json', 'bergier.json', 'greens.json'].flatMap((f) => JSON.parse(read(f)).pieces)]);
+/** Soil under the hedges and shrubs that stand on asphalt or paving by the photo (w20). It took dark ones, in the shade of a house, for a yard: 1,185 of them were left out for that (nine of ten
+ *  stand there, by the aerial photo). What the laser saw grow with nothing over it (pipeline/trees/measure_bushes.py) has a bed under it, a hand wider than itself. */
+function growth() {
+  const out = [], seen = parseCover(gunzipSync(read('cover.bin.gz'))), hard = (x, z) => [KIND.asphalt, KIND.paving].includes(classAt(seen, x, z)), AIR = 0.12;
+  for (const [x, z, a, l, w, h, , open] of JSON.parse(gunzipSync(read('../trees/bushes.json.gz')))) {
+    if (!open || h < 0.6 || !hard(x, z)) continue;
+    const u = [Math.cos(a), Math.sin(a)], q = l / 2 + 0.35 * w + AIR, r = w / 2 + AIR, c = Math.min(q, r) * 0.45;       // (a box with its corners cut)
+    out.push({ k: 'bed', rgb: [70, 74, 52], p: [[q - c, -r], [q, c - r], [q, r - c], [q - c, r], [c - q, r], [-q, r - c], [-q, c - r], [c - q, -r]].map(([s, t]) => [x + u[0] * s - u[1] * t, z + u[1] * s + u[0] * t]) });
+  }
+  return out;
+}
 /** Straight running tracks (terrain/pitches.json, narrower than a ring: ground-shader.js RING_HALF): no lawn on them. */
 function tracks() {
   return JSON.parse(fs.readFileSync(new URL('public/data/terrain/pitches.json', root))).pitches.filter((p) => p.m === 4 && p.w < 12).map(({ c, a, l, w }) => {

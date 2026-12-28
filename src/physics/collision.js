@@ -12,6 +12,8 @@
 // Layers register their obstacles in their `colliders.js` (see ARCHITECTURE.md). Keep this API
 // stable — the bike agent may optimise internals but must not change signatures.
 
+import { lift } from './domes.js';
+
 export const STEP_UP = 0.6;          // max ledge (m) the bike rolls up onto without being blocked
 export const BODY_CLEARANCE = 0.15;  // obstacles whose top is below feet+this are ignored (kerbs)
 export const BODY_HEIGHT = 1.8;      // rider height used for vertical overlap tests
@@ -157,6 +159,11 @@ export class CollisionWorld {
     return idx;
   }
 
+  /** A low dome in the road (domes.js): the ground is higher there, nobody is stopped. */
+  addDome(q) {
+    this._cellsFor(q.x - q.r, q.z - q.r, q.x + q.r, q.z + q.r, (k) => (this._bucket(k).domes ??= []).push(q));
+  }
+
   /** Round obstacle (trunk, post). opts: { yMin, yMax, kind='prop', id } */
   addCircle(x, z, r, opts = {}) {
     const c = { x, z, r, yMin: opts.yMin ?? -Infinity, yMax: opts.yMax ?? Infinity, kind: opts.kind ?? 'prop', id: opts.id ?? null, _q: 0 };
@@ -268,11 +275,12 @@ export class CollisionWorld {
    * Returns { y, kind: 'terrain'|'deck'|'water', id, onDeck, deckKind, ceil } (ceil: tunnel ceiling or Infinity).
    */
   groundAt(x, z, yRef = Infinity, out = {}) {
-    const ht = this.hf ? this.hf.getHeight(x, z) : 0;
+    let ht = this.hf ? this.hf.getHeight(x, z) : 0;
     let bestY = -Infinity, bestKind = null, bestId = null;
     let tunY = -Infinity, tunTop = Infinity, tunId = null;
     const limit = yRef + STEP_UP;
     const b = this.grid.get(key(Math.floor(x / this.cell), Math.floor(z / this.cell)));
+    if (b?.domes) ht += lift(b.domes, x, z);
     if (b && b.decks.length) {
       for (const idx of b.decks) {
         const d = this.decks[idx];

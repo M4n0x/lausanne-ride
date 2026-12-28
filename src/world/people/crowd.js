@@ -9,6 +9,7 @@
 // to keep the density where the data says. Near a stopped bus (traffic layer `busesNear`), people waiting at
 // the stop walk to its doors and board, and passengers alight and walk off.
 // The bike: people ahead of an approaching bike step aside (and pause when it is close). Never colliders.
+import { shut } from '../europe/square-plan.js';
 
 export const RADIUS = 250;         // m around ctx.focus
 export const ANCHOR_RADIUS = 170;  // seated / standing people within this
@@ -51,17 +52,19 @@ export function parsePeople(buf) {
     const y = dv.getUint16(o + 4, true); ay[i] = y ? 300 + y / 100 : 0;
     ah[i] = (u8[o + 6] / 256) * TAU; at[i] = u8[o + 7]; ao[i] = u8[o + 8] / 255; ab[i] = u8[o + 9] / 255;
   }
-  // adjacency (CSR)
+  // adjacency (CSR); lines that lead into a bed or a shelter built since they were drawn are walked no more (w19: Place de l'Europe)
+  const gone = new Uint8Array(ne); for (let i = 0; i < ne; i++) if (!ny[ea[i]] && shut(nx[ea[i]], nz[ea[i]], nx[eb[i]], nz[eb[i]])) { gone[i] = 1; ep[i] = 0; }
   const deg = new Uint32Array(nn + 1);
-  for (let i = 0; i < ne; i++) { deg[ea[i] + 1]++; deg[eb[i] + 1]++; }
+  for (let i = 0; i < ne; i++) if (!gone[i]) { deg[ea[i] + 1]++; deg[eb[i] + 1]++; }
   for (let i = 0; i < nn; i++) deg[i + 1] += deg[i];
   const adj = new Uint32Array(ne * 2), fill = deg.slice(0, nn);
-  for (let i = 0; i < ne; i++) { adj[fill[ea[i]]++] = i; adj[fill[eb[i]]++] = i; }
+  for (let i = 0; i < ne; i++) if (!gone[i]) { adj[fill[ea[i]]++] = i; adj[fill[eb[i]]++] = i; }
   // spatial cells (edges by midpoint, anchors by position)
   const cells = new Map();
   const key = (x, z) => (Math.floor(x / CELL) + 512) * 4096 + (Math.floor(z / CELL) + 512);
   const cellOf = (k) => { let c = cells.get(k); if (!c) { c = { edges: [], cum: [], w: 0, anchors: [] }; cells.set(k, c); } return c; };
   for (let i = 0; i < ne; i++) {
+    if (gone[i]) continue;
     const c = cellOf(key((nx[ea[i]] + nx[eb[i]]) / 2, (nz[ea[i]] + nz[eb[i]]) / 2));
     c.w += ep[i]; c.edges.push(i); c.cum.push(c.w);
   }

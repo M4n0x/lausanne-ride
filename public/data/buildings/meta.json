@@ -2,27 +2,27 @@
  "version": 1,
  "source": "swisstopo swissBUILDINGS3D 3.0 (2020, LOD2) + SWISSIMAGE 2 m roof colours; names (c) OpenStreetMap contributors",
  "buildings": 2754,
- "canopies": 201,
- "colliderRings": 4404,
- "triangles": 631292,
+ "canopies": 203,
+ "colliderRings": 4401,
+ "triangles": 632755,
  "stats": {
   "soffit_feet_kept": 54,
-  "wall_tris": 305115,
-  "roof_tris": 297799,
-  "flipped_tris": 443622,
-  "buildings_with_collider": 3246,
-  "open_ground_area": 56076.9,
-  "buildings_with_open_ground": 436,
+  "wall_tris": 306277,
+  "roof_tris": 297777,
+  "flipped_tris": 444454,
+  "buildings_with_collider": 3248,
+  "open_ground_area": 56062.9,
+  "buildings_with_open_ground": 435,
   "high_foot_vertices": 2158,
-  "passage_wall_tris_changed": 885,
-  "gap_cuts_rendered": 103,
+  "passage_wall_tris_changed": 884,
+  "gap_cuts_rendered": 104,
   "passages_rendered": 202,
-  "gap_cut_area": 2051.9,
-  "buildings_with_gap_cuts": 95,
+  "gap_cut_area": 2090.6,
+  "buildings_with_gap_cuts": 96,
   "elevated_floor_area": 4315.9,
   "buildings_with_elevated_floor": 19,
-  "grounded_buildings": 47,
-  "canopy_posts": 851,
+  "grounded_buildings": 46,
+  "canopy_posts": 859,
   "tiny_dropped": 1,
   "lifted_passage_area": 370.3,
   "lifted_passages": 5,
@@ -30,7 +30,7 @@
  },
  "floating": 0,
  "osmFilled": 112,
- "passagesCut": 81,
+ "passagesCut": 80,
  "roofWalkways": 4,
  "solidProbes": [
   [
@@ -2534,7 +2534,7 @@
    154
   ]
  ],
- "passagesWith3dOpening": 65,
+ "passagesWith3dOpening": 64,
  "passages": [
   {
    "building": 158,
@@ -2714,15 +2714,6 @@
    "x": -75.7,
    "z": -952.1,
    "area": 9,
-   "opening3d": true
-  },
-  {
-   "building": 716,
-   "osm": "way/130073027",
-   "kind": "footway",
-   "x": -93.5,
-   "z": -949.1,
-   "area": 81.9,
    "opening3d": true
   },
   {
@@ -3372,11 +3363,11 @@
   [
    743,
    "Gymnase du Bugnon",
-   516.04,
-   -908.29,
-   97.4,
-   541.8,
-   22.2
+   513.39,
+   -920.19,
+   7.4,
+   547.3,
+   7
   ],
   [
    794,
@@ -3426,11 +3417,11 @@
   [
    889,
    "Collège de Mon-Repos",
-   609.43,
-   -734.71,
-   100.1,
-   538.84,
-   19.6
+   581.52,
+   -739.12,
+   10.1,
+   541.34,
+   28.8
   ],
   [
    900,
@@ -3528,7 +3519,7 @@
    -815.75,
    -195.67,
    -156.3,
-   425.73,
+   425.74,
    21.6
   ],
   [
@@ -3697,7 +3688,7 @@
  "podiums": [
   {
    "id": "gare-20",
-   "b": 3521,
+   "b": 3523,
    "roof": 462,
    "line": [
     [
@@ -3786,7 +3777,7 @@
   },
   {
    "id": "gare-20-porch",
-   "b": 3522,
+   "b": 3524,
    "roof": 459.5,
    "line": [
     [
@@ -3822,7 +3813,7 @@
   },
   {
    "id": "gare-22",
-   "b": 3523,
+   "b": 3525,
    "roof": 459.5,
    "line": [
     [
@@ -3882,7 +3873,7 @@
   },
   {
    "id": "gare-24",
-   "b": 3524,
+   "b": 3526,
    "roof": 459.2,
    "line": [
     [
@@ -3928,7 +3919,7 @@
   },
   {
    "id": "gare-26",
-   "b": 3525,
+   "b": 3527,
    "roof": 459,
    "line": [
     [
@@ -3983,7 +3974,7 @@
   },
   {
    "id": "borde-3-sud",
-   "b": 3526,
+   "b": 3528,
    "roof": 525.4,
    "line": [
     [
@@ -4020,7 +4011,7 @@
   },
   {
    "id": "borde-3",
-   "b": 3527,
+   "b": 3529,
    "roof": 525.4,
    "line": [
     [
@@ -4238,7 +4229,7 @@
   },
   {
    "id": "petit-chene-9bis",
-   "b": 3528,
+   "b": 3530,
    "roof": 475.2,
    "line": [
     [
@@ -4297,7 +4288,7 @@
   },
   {
    "id": "ouchy-7-sud",
-   "b": 3529,
+   "b": 3531,
    "roof": 447.9,
    "line": [
     [
@@ -4320,7 +4311,7 @@
      -171.4,
      -42.16,
      -173.6,
-     2.4402798385442566,
+     2.4466906970021682,
      2,
      0
     ],
@@ -4356,7 +4347,7 @@
   },
   {
    "id": "ouchy-7",
-   "b": 3530,
+   "b": 3532,
    "roof": 447.9,
    "line": [
     [
@@ -4425,7 +4416,7 @@
   },
   {
    "id": "tissot-17",
-   "b": 3531,
+   "b": 3533,
    "roof": 467.9,
    "line": [
     [
@@ -5186,16 +5177,16 @@
  ],
  "mesh": {
   "file": "buildings/buildings.bin.gz",
-  "bytes": 5437958,
-  "rawBytes": 6476792,
+  "bytes": 5462926,
+  "rawBytes": 6498832,
   "chunks": 100,
-  "triangles": 632537,
-  "vertices": 873603
+  "triangles": 634003,
+  "vertices": 875689
  },
  "footprints": {
   "file": "buildings/footprints.bin.gz",
-  "bytes": 397270
+  "bytes": 397338
  },
- "totalBytes": 5835228,
- "colliderPatches": 89
+ "totalBytes": 5860264,
+ "colliderPatches": 94
 }

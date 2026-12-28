@@ -72,6 +72,8 @@ through a drawn building need `pipeline/buildings/deck_cuts.mjs` and an entry in
 ## Places as they were before building works (w19)
 
 `older.py` with `gare_2020.json`: the Place de la Gare of spring 2020, put in for every step that reads the map. See the end of [SURVEY.md](SURVEY.md).
+`tunnel_2024.json` does the same for the Place du Tunnel since June 2024: the bus drive across the gravel field is gone, the aisle of the car park ends before the deck,
+the pavement passes the kiosk and goes round the planter that narrows it, the street before the restaurant is limited to 30 km/h.
 
 ## Wave 5: photoreal surfaces
 

@@ -36,6 +36,7 @@ import sys
 import numpy as np
 from shapely import STRtree
 from shapely.geometry import LineString, Point, Polygon
+from shapely.ops import substring
 
 sys.path.insert(0, os.path.dirname(__file__))
 import street  # noqa: E402
@@ -53,6 +54,41 @@ MAJOR = {'primary': 5, 'secondary': 4, 'tertiary': 3, 'primary_link': 4, 'second
          'busway': 2, 'road': 1}
 PAINTED = {'asphalt', 'paved', 'concrete', None, ''}
 SETT = {'sett', 'cobblestone', 'unhewn_cobblestone', 'stone', 'paving_stones', 'pebblestone'}
+
+
+def once(lines, reach=0.6, least=1.5):
+    """Where two streets merge each brings its own cycle lane, bus lane or edge line, and the same line was painted twice, a hand apart: their dashes ran
+    into each other (w20, 85 places). There the wider one stays, of two alike the longer one. Double lines of one way are meant."""
+    long = [(i, LineString(np.array(l[5:]).reshape(-1, 2))) for i, l in enumerate(lines) if l[0] in (WHITE, YELLOW) and .14 < l[1] < .25 and l[4] and len(l) >= 9]
+    long = [q for q in sorted(long, key=lambda q: (-lines[q[0]][1], -q[1].length, q[0])) if q[1].length > .5]
+    tree, out, lost = STRtree([g for _, g in long]), {}, 0.0
+
+    def way(g, s):
+        a, b = g.interpolate(max(0.0, s - .25)), g.interpolate(min(g.length, s + .25))
+        L = a.distance(b) or 1.0
+        return (b.x - a.x) / L, (b.y - a.y) / L
+
+    for k, (i, g) in enumerate(long):
+        near = [j for j in tree.query(g, 'dwithin', reach) if j < k and lines[long[j][0]][0] == lines[i][0] and lines[long[j][0]][4] != lines[i][4]]
+        if not near:
+            continue
+        at, twice = np.linspace(0, g.length, max(2, round(g.length / .5) + 1)), []
+        for s in at:
+            q, d = g.interpolate(s), way(g, s)
+            t = [(long[j][1], long[j][1].project(q)) for j in near]
+            twice.append(any(q.distance(h.interpolate(u)) < reach and abs(d[0] * e[0] + d[1] * e[1]) > .94 for h, u in t for e in [way(h, u)]))
+        twice = np.array(twice)
+        if twice.sum() * .5 < least:
+            continue
+        lab, keep = np.r_[0, np.cumsum(np.diff(twice.astype(int)) != 0)], []
+        for n in range(lab[-1] + 1):
+            m = np.flatnonzero(lab == n)
+            a, b = at[max(m[0] - 1, 0)], at[min(m[-1] + 1, len(at) - 1)]
+            if not twice[m[0]] and b - a >= least:
+                keep.append([*lines[i][:5], *flat([p for p in substring(g, a, b).coords])])
+        lost += twice.sum() * .5
+        out[i] = keep
+    return [q for i, l in enumerate(lines) for q in out.get(i, [l])], lost
 
 
 # ------------------------------------------------------------------------------------------ inputs
@@ -478,6 +514,8 @@ def main():
     glyphs = [g for g in glyphs if id(g) not in gone]
 
     lines = [l for l in lines if l[4] not in ouchy.WAYS]     # under the arch: src/world/underpass
+    lines, twice = once(lines)
+    st['paintedOnceNow'] = round(twice)
     st['zebras'] = len(crossings)
     out = {'version': 1, 'colours': ['white', 'yellow', 'blue', 'red', 'beige', 'concrete'], 'lines': lines, 'glyphs': glyphs, 'zebras': crossings,
            'strips': street.survey()['strips'] + [[wid, CONCRETE, *p] for wid, *p in street.survey()['slabs']], 'centre': sorted(set(centre)), 'stats': dict(st)}

@@ -1,9 +1,12 @@
 // Decoder for public/data/props/props.json (pipeline/props/build.py). Node-safe.
+import { inTerminus } from '../europe/terminus-plan.js';
 import { parseParks } from './parks.js';
 export const PROPS_FILE = 'props/props.json';
 const D2R = Math.PI / 180;
 export const HUNG = 200;         // dm, added: a railing on the outer face of a wall whose top is a path's own surface: it stands on the higher ground beside it (pipeline/props/guards.mjs)
 export const BALUSTRADE = 300;   // dm, added: turned balusters of stone between piers, on the edge of a terrace (pipeline/props/edges.json)
+export const ONWALL = 1000;       // dm, added: an iron fence on a low wall of its own: 1000 + 100 * height of the wall + height of both (pipeline/props/borders.json)
+export const LIP = 0.11;         // m: the coping lies on top of a garden wall's own height
 export const CONCRETE = 100;     // dm, added to the height of a garden wall: of concrete like the wall it stands on, not of rubble
 export const CHAINLINK = 100;    // dm, added to the height of a fence: wire mesh between steel posts (pipeline/props/build.py), else a railing
 
@@ -13,6 +16,8 @@ function rows(a, n, fn) {
   return out;
 }
 
+const wallOf = (type) => Math.floor((type - ONWALL) / 100);      // dm
+
 export function parseProps(data) {
   const u = data.unit;
   const oriented = (a, i) => ({ x: a[i] * u, z: a[i + 1] * u, heading: a[i + 2] * D2R });
@@ -20,7 +25,8 @@ export function parseProps(data) {
   return {
     lamps: rows(data.lamps, 3, oriented),
     benches: rows(data.benches, 3, oriented),
-    shelters: rows(data.shelters, 3, oriented),
+    // (w19: the shelter of the bus stop that the tram's terminus replaced stood on its rails)
+    shelters: rows(data.shelters, 3, oriented).filter((s) => !inTerminus(s.x, s.z)),
     fountains: rows(data.fountains, 4, (a, i) => ({ x: a[i] * u, z: a[i + 1] * u, r: a[i + 2] * u, style: a[i + 3] })),
     lampStyle: data.lampStyle,
     names: data.names,
@@ -37,13 +43,16 @@ export function parseProps(data) {
     lanterns: rows(data.lanterns, 3, oriented),
     bins: rows(data.bins, 3, oriented),
     bollards: rows(data.bollards, 3, oriented),
+    refugeposts: rows(data.refugeposts ?? [], 3, oriented),      // black and yellow, on the refuges (w20u)
     signals: rows(data.signals, 3, oriented),
     planters: rows(data.planters, 3, oriented),
     racks: rows(data.racks, 4, (a, i) => ({ ...oriented(a, i), variant: a[i + 3] })),
     signs: rows(data.signs, 4, (a, i) => ({ ...oriented(a, i), kind: a[i + 3] })),
     tables: rows(data.tables, 4, (a, i) => ({ ...oriented(a, i), umbrella: a[i + 3] })),
-    walls: data.walls.map((s) => ({ ...strip([s[0] % CONCRETE, ...s.slice(1)]), concrete: s[0] >= CONCRETE })),
-    fences: data.fences.map((s) => ({ ...strip([s[0] % CHAINLINK, ...s.slice(1)]), chainlink: s[0] >= CHAINLINK && s[0] < HUNG, hung: s[0] >= HUNG && s[0] < BALUSTRADE, balustrade: s[0] >= BALUSTRADE })),
+    walls: [...data.walls.map((s) => ({ ...strip([s[0] % CONCRETE, ...s.slice(1)]), concrete: s[0] >= CONCRETE })),
+      ...data.fences.filter((s) => s[0] >= ONWALL).map((s) => ({ ...strip([0, ...s.slice(1)]), height: wallOf(s[0]) * u - LIP, concrete: false }))],
+    fences: data.fences.map((s) => ({ ...strip([s[0] % CHAINLINK - (s[0] >= ONWALL ? wallOf(s[0]) : 0), ...s.slice(1)]), chainlink: s[0] >= CHAINLINK && s[0] < HUNG, hung: s[0] >= HUNG && s[0] < BALUSTRADE,
+      balustrade: s[0] >= BALUSTRADE && s[0] < ONWALL, base: s[0] >= ONWALL ? wallOf(s[0]) * u : 0 })),
     park: parseParks(data),
     stats: data.stats,
   };
@@ -54,8 +63,8 @@ export const SHELTER = { width: 3.4, depth: 1.4 };
 
 export const MAX_STEP = 2; // m of ground height change within one strip segment before it is a cliff edge
 
-/** The ground a fence stands on: under a hung one the highest within 0.4 m, the top of the wall it is fixed to. */
-export const footOf = (f, ground) => (f.hung ? (x, z) => Math.max(ground(x, z), ground(x + 0.4, z), ground(x - 0.4, z), ground(x, z + 0.4), ground(x, z - 0.4)) : ground);
+/** What a fence stands on: its low wall; under a hung one the highest within 0.4 m, the top of the wall it is fixed to. */
+export const footOf = (f, ground) => (f.hung ? (x, z) => Math.max(ground(x, z), ground(x + 0.4, z), ground(x - 0.4, z), ground(x, z + 0.4), ground(x, z - 0.4)) : f.base ? (x, z) => ground(x, z) + f.base : ground);
 
 /**
  * Ground-follow a wall/fence polyline with heights sampled at every vertex. Segments that bulge off the

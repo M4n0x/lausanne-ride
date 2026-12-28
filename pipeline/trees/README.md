@@ -12,6 +12,8 @@ node pipeline/trees/pits.mjs                 # the openings in the paving round 
 node --test test/trees.test.js test/pits.test.js
 ```
 
+The layout of `trees.bin.gz` is known in two places only: `src/world/trees/format.js`, and `trees_file.py` for the Python steps (the test asks for it).
+
 ## Measured in the laser points (w19)
 
 `measured.json.gz` (trees), `bushes.json.gz` (low growth) and `cells.json` (cover per 100 m, for `test/greens.test.js`) are committed. Measuring anew, about 3 min:
@@ -21,12 +23,17 @@ export GREENS_RAW=<empty folder>; sh pipeline/trees/fetch_laser.sh $GREENS_RAW/l
 <python with laspy> pipeline/trees/rasters.py points && .venv/bin/python pipeline/trees/rasters.py
 node pipeline/trees/drawn.mjs drawn.json; .venv/bin/python pipeline/trees/measure.py; .venv/bin/python pipeline/trees/measure_bushes.py drawn.json
 .venv/bin/python pipeline/trees/tops.py; .venv/bin/python pipeline/trees/upper.py      # trees on gardens over garages; shrubs that lean out over the foot of a terrace wall
+.venv/bin/python pipeline/trees/crowns.py                                               # the lowest boughs and the real width of every crown (last: it adds two numbers per tree)
 .venv/bin/python pipeline/trees/audit.py drawn.json      # laser against game: shares by zone, the 40 worst places
 ```
 
 - The survey flew on 4 and 5 April 2025, before the leaves. Its own class for green points replaces the colour test. A crown the laser could not see through is evergreen
   (`dense` > 0.8: spruce, cedar, pine, cypress by shape). The bare crowns let it see the bushes under them.
 - A trunk whose crown hangs over a way goes to the nearest free spot under that crown. Trees in car parks stay. Crowns hang over retaining walls.
+- (w20) `bushes.json.gz` = `[x, z, angle, length, width, height, clipped, open]`. In the dark (house or tree shadow on the photo) the laser's word holds: it called 0.55 % of the 4,468 parking bays
+  growth. Clipped also: up to 3.5 m wide with a top like a table. A second pass takes strips under 1.4 m wide (`strips` in `audit.py`): 0.7 to 4.2 m high, a metre from every crown, 3 m and
+  longer. `open` = no crown over it: `../cover/install.mjs` lays soil under those on "asphalt", and `build.mjs` plants no small tree in a clipped one. `cells.json` counts the strips too.
+- `WHY=out.json node pipeline/trees/bushes.mjs` writes what was left out, with the reason; `drawn.mjs` gives the shrubs of the beds as the game sets them.
 - Bushes: dense points from 0.4 to 3 m, filled with bodies (long and narrow = clipped). `bushes.mjs` moves them (up to 1.5 m) or makes them narrower until they stand clear of ways, rounded
   corners, pavements (`streets.mjs`), houses, walls (at most 0.15 m over their line), tracks, asphalt, paving and gardens drawn by hand; more than half on hard ground with no way out: left out.
   The same file lists the places where no shrub of a bed grows (`parseBare`): a street, a pavement or a square is drawn over the bed there. Drawn by the grass layer (`src/world/grass`): with leaves up to 42 m, as a light body with a few big leaf cards up to 190 m.
@@ -35,7 +42,7 @@ node pipeline/trees/drawn.mjs drawn.json; .venv/bin/python pipeline/trees/measur
 Needs the data-raw swissalti3d and swissimage caches. Re-run `build.mjs` when roads, buildings or docks change.
 
 - Positions, heights and crown radii are measured (laser); species come from OSM tags, else from density,
-  shape and place (plane trees on the quays and Avenue d'Ouchy).
+  shape and place (plane trees on the quays west of x = -345 and on the Avenue d'Ouchy; the Quai de Belgique and the Quai d'Ouchy further down).
 - Trunks keep half-width + 0.8 m from every way and stay out of dock clear zones (nudged, else dropped).
 - Source: © swisstopo swissSURFACE3D Raster, swissALTI3D, SWISSIMAGE (add to the credits panel).
 
@@ -73,3 +80,16 @@ Before that, 3,500 trees had round grates or pits, also in soft ground; the stre
 
 w19, stems (`stems.mjs`): no stem goes through the slab of a bridge, a wall, a fence or a railing. `build.mjs` puts it beside (43 moved, at most 1.6 m), else it goes; `../props/guards.mjs` keeps its railings
 off the trunks. 26 trunks stand on the asphalt of a rounded street corner (`pits.mjs --lanes` lists them): the photo shows only their crowns and the laser no stem, so they were not moved and have no pit.
+
+w22, the rows of the Quai de Belgique and the Quai d'Ouchy (x > -345): they were plane trees with a flat crown on a bare pole. Photos of September 2023 show full, egg-shaped crowns on thin dark stems; the laser of
+2025 has the lowest twigs of half of them 3.9 m up, over the street too. So `build.mjs` gave the rows limes (the species is a guess) and let their boughs hang as low as 3.9 m over the street
+(4.6 m elsewhere; since w23 every tree has its own value, see below); the trees on the lawns behind them get the mix of the other streets. The southern row stands in long islands of grass
+with a granite edge (`ISLAND` in `pits.mjs`: 1.7 x 6.2 m, 62 trees; shorter where something is in the way), 1.6 m behind the kerb: so wide is the cycle path. Size and place come from the photos laid flat; the laser of 2025 is brighter there too.
+
+w23, crowns as they are (`crowns.py`, "Headroom" in `build.mjs`, `raised` in `src/world/trees/format.js`). Until then a rule raised 9,826 crowns over streets and paths by four fixed steps, and
+2,626 of them ended as flat discs on bare poles (less deep than half their width). The laser has 37 such crowns over all lanes: its lowest boughs hang 3 m up over lanes and 2.5 m over paths (middle
+values; four in five between 0.5 and 5.5 m). `crowns.py` measures them for 31,570 trees in layers of half a metre. Now every tree within 12 m of a way or on paved ground has its own height of the
+lowest leaf (`low`, 1/100 of its height; 0 = as the model has it), and one model per kind is raised or let down in the vertex shader: near, middle and far trees, their shadows, the colliders and the
+opening flight use the same value. Under 1.5 m the laser cannot tell boughs from a hedge below them: those trees keep the shape of the model. Only leaves that would hang over a lane under 3.6 m or over
+a path under 2.75 m go higher, counted leaf by leaf (`skirts`: how low each model hangs how far out). Before a crown gets flat it gets narrower. A crown that was measured as one with its neighbour
+is as wide as the middle between its area and its narrow axis says (the narrow axis alone would lose 4 % of the city's crowns).

@@ -1,7 +1,7 @@
 // Fences along house fronts (w20, report 143): the map draws the edge of a plot right round it, so a fence ran along the wall of the house that closes the plot, a hand's breadth in front of
 // it, with level ground on both sides. Nobody builds such a fence: it ends at the corner of the house. Taken out here (guards.mjs calls it, on the finished ground).
 // It stays where it guards something: a drop between fence and wall or behind it (light well, ramp, the roof of a lower house).
-import { HUNG, CHAINLINK } from '../../src/world/props/format.js';
+import { HUNG, CHAINLINK, ONWALL } from '../../src/world/props/format.js';
 
 const STEP = 0.25, NEAR = 0.9, IN = 0.6, LEVEL = 0.45, LEAST = 1.5, SCRAP = 1, ACROSS = 0.35, OUT = 1;
 const HOUSE = new Set(['building', 'hero']);
@@ -25,7 +25,7 @@ export function offFronts(fences, W, near = NEAR) {
   let m = 0;
   for (const f of fences) {
     const type = f[0];
-    if (type >= HUNG) { out.push(f); continue; }                 // (it stands on the top of a wall; balusters: placed by hand)
+    if (type >= HUNG && type < ONWALL) { out.push(f); continue; }                 // (it stands on the top of a wall; balusters: placed by hand)
     const high = (type % CHAINLINK) / 10, p = [];
     for (let i = 1; i + 1 < f.length; i += 2) p.push([f[i] / 10, f[i + 1] / 10]);
     const steps = [];                                           // { x, z, k: segment, on }

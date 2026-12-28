@@ -60,7 +60,8 @@ def main(answer):
 WALL = {'cashMachine': 7, 'defibBox': 6}                     # hangs on a drawn wall: m from the mapped point at most
 REACH = {'taxiSign': 9, 'carShareSign': 7, 'infoBoard': 2, 'bookBooth': 2, 'hikePost': 4, 'hospitalPost': 4, 'speedCamera': 5, 'wcSign': 7, 'newsBox': 4, 'parcelLocker': 5}      # others: 3
 ALONG = {'taxiSign', 'carShareSign', 'carParkSign', 'hikePost', 'speedCamera', 'wcSign'}     # read by those who ride along the street, not across it
-OMIT = {4178935692}       # (the WC beside the metro at (219, -524): its sign stood in the line of the ride from the bicycle dock, wherever there was room for it)
+OMIT = {4178935692,       # (the WC beside the metro at (219, -524): its sign stood in the line of the ride from the bicycle dock, wherever there was room for it)
+        5837828581}       # (the cash machine of the post on the Place de la Riponne: at the back of the covered walk, drawn there by src/world/hero-palud/arcade.js; it hung in an open arch)
 LABEL = {'taxiSign': 'TAXI', 'carShareSign': 'Mobility', 'wcSign': 'WC'}
 
 

@@ -40,15 +40,19 @@ function meets(T, p, d, far) {
 const cut = (T, y) => T.flatMap((P) => { const s = []; for (let i = 0; i < 3; i++) { const a = 3 * i, b = 3 * ((i + 1) % 3); if ((P[a + 1] > y) !== (P[b + 1] > y)) { const t = (y - P[a + 1]) / (P[b + 1] - P[a + 1]); s.push([P[a] + (P[b] - P[a]) * t, P[a + 2] + (P[b + 2] - P[a + 2]) * t]); } } return s.length === 2 ? [s] : []; });
 const off = ([a, b], [x, z]) => { const d = [b[0] - a[0], b[1] - a[1]], t = Math.max(0, Math.min(1, ((x - a[0]) * d[0] + (z - a[1]) * d[1]) / (d[0] ** 2 + d[1] ** 2 || 1))); return Math.hypot(a[0] + d[0] * t - x, a[1] + d[1] * t - z); };
 
-const BUDGET = { academie: [15_000, 1500], palace: [32_000, 2800], savoy: [75_000, 4400], mercier: [16_000, 2800], opera: [9000, 1500], arlaud: [9000, 1500], monrepos: [16_000, 2800], etraz: [14_000, 700], caroline: [24_000, 900], parkingMontbenon: [6500, 120], closelet: [5000, 400], edipresse: [45_000, 4000], galerieSud: [4500, 340], galerieNord: [4500, 250], petitBas: [9500, 1100], petitMitte: [21_500, 2800], petitHaut: [14_500, 2200], rhodanie2: [14_000, 1500], navigation16: [14_000, 1500], mauborget: [18_000, 2400] };
+const BUDGET = { academie: [15_000, 1500], palace: [32_000, 2800], savoy: [75_000, 4400], mercier: [16_000, 2800], opera: [9000, 1500], arlaud: [9000, 1500], monrepos: [16_000, 2800], etraz: [14_000, 700], caroline: [24_000, 900], caroline8: [13_000, 800], parkingMontbenon: [6500, 120], parkingRepos: [12_000, 900], closelet: [5000, 400], edipresse: [45_000, 4000], galerieSud: [4500, 340], galerieNord: [4500, 250], petitBas: [9500, 1100], petitMitte: [21_500, 2800], petitHaut: [14_500, 2200], rhodanie2: [14_000, 1500], navigation16: [14_000, 1500], mauborget: [18_000, 2400], arcade: [10_000, 1400] };
 // m between an old wall and the new one behind it: the ground floor of Rue Caroline 11 is open under the house, its shops stand 3.4 m back
 // (Royal Savoy: the recesses beside the wings are 2.8 m deeper than the survey drew them)
 // Houses with their own roof (known.js ownRoof): old walls that stand inside the new house on all four sides do not count.
 // (Place de la Navigation 16-18: the survey drew the front up to 0.7 m before the balconies, the windows stand 1.75 m behind their edge)
 // (Tour Edipresse: the surveyed walls went straight down, the lobby stands back 3 m under the first floor)
 // m2 of old roof at least that a house with its own roof replaces; the smaller of them (one house of a surveyed block of three) by name
-const ROOF = { navigation16: 560 };
-const REACH = { caroline: 3.8, savoy: 3.2, edipresse: 3.2, navigation16: 2.6 };
+// (Place de la Riponne 4: three slopes of a block whose south side stays as surveyed)
+const ROOF = { navigation16: 560, arcade: 200 };
+// (car park Mon-Repos: the ground floor is an open hall, its back wall stands 7.4 m behind the front, the lanes of the car park end 12 m behind it)
+// (Rue Caroline 8: the garage behind the open mouth is 7.6 m deep)
+// (Place de la Riponne 4: the shops stand at the back of the walk, 3.2 m behind the arches)
+const REACH = { arcade: 3.9, caroline8: 8.6, parkingRepos: 12.2, caroline: 3.8, savoy: 3.2, edipresse: 3.2, navigation16: 2.6 };
 const LASER = {
   // Avenue de Rhodanie 2: roof edge along the straight front, round the corner and over the wing; parapet of the wing
   rhodanie2: [[3, -0.22, 386.53], [6, -0.22, 386.53], [12, -0.22, 386.54], [17.83, -0.92, 386.58], [23.06, -3.69, 386.54], [26.97, -8.07, 386.53], [28.28, -10.7, 386.54], [29.44, -16.5, 386.58], [-1.94, -2.3, 386.56], [-6.14, -6.59, 386.59], [-14.47, 0.6, 380.77], [-10.47, 0.62, 380.75], [-6.47, 0.64, 380.77], [-2.47, 0.65, 380.77]],
@@ -56,12 +60,19 @@ const LASER = {
   navigation16: [[10, -0.5, 394.08], [14, -0.5, 394.12], [22, -0.5, 394.1], [23.5, -3, 394.12], [8, -14, 400.27], [12, -14, 400.17], [14, -10, 400.21], [16, -14, 397.35], [3.2, -14, 397.06], [2.5, -24, 397.07], [4, 1, 379.37], [8, 1, 379.38], [12, 1, 379.37], [27, 1.5, 379.41], [31, 1.5, 379.43], [35, 1.5, 379.41], [39, 1.5, 379.42]],
   // Rue Mauborget 4-12, Rue des Terreaux 2-10: ridges and slopes of the wings, flat top of the pavilion, canopy of the shop
   mauborget: [[27, -10, 517.29], [18, -5, 517.57], [37, -24, 520.99], [11, 2, 499.73], [3, -7, 517.99], [23, -17, 517.41], [9, -5, 521.51], [-19, -29, 518.25], [-6, -20, 517.67], [1, -16, 517.21], [-25, -37, 517.09], [0, -13, 517.56], [-1, -11, 517.86]],
+  // Place de la Riponne 4: eaves and slopes to the square, dormers, slopes and dormers of the bend, of the west and the east end, glass pyramid, plant and vent on the ridge
+  arcade: [[1, 0.85, 512.89], [4, 0.85, 512.84], [8, 0.85, 512.86], [12, 0.85, 512.87], [15, 0.85, 512.89], [19, 0.85, 512.83], [23, 0.85, 512.87], [25, 0.85, 512.9], [3, -2, 514.72], [3, -5, 515.9], [11, -3, 515.41], [11, -6, 517.55], [15.1, -4, 516.1], [18.8, -6, 517.53], [22.5, -3, 515.44], [8.7, -7, 518.23], [13.19, -1, 516.24], [16.97, -1, 516.2], [20.64, -1, 516.19], [24.42, -1, 516.15],
+    [27.38, 1.93, 513.04], [29.6, 3.94, 512.96], [31.83, 5.95, 512.94], [29.92, -0.89, 515.45], [32.15, 1.12, 515.55], [33.63, 2.46, 515.23], [37.09, 1.32, 516.2], [36.52, 0.75, 516.22], [38.73, -1.43, 516.22], [33.62, 2.22, 515.38], [1.68, -5.54, 516.22], [1.99, -9.26, 516.23], [2.31, -13.03, 516.16], [2.63, -7.3, 514.73], [3.95, -11, 515.29], [12.85, -9.35, 519.63], [10, -9, 518.87], [23.3, -8.2, 519.35]],
   // Tour Edipresse: roof, lift house; roofs of the pavilions, the plant on the western one
   edipresse: [[2, -2, 507.1], [10, -4, 507.1], [10, -21, 507.1], [4, -12, 509.6], [6, -10, 509.6], [15, -12, 466.8], [32, -12, 466.9], [22, -20, 466.7], [-4, -12, 466.6], [-9, -18, 466.6], [24, -26, 468.1], [24, -30.4, 469.0], [24, -32.9, 469.0]],
   // Le Closelet: attic beside the round gable, the gable, roof edge along the Avenue d'Ouchy
   closelet: [[1, -0.2, 448.87], [2, -0.2, 448.87], [11, -0.2, 448.92], [12, -0.2, 448.9], [4.3, -0.2, 449.85], [5, -0.2, 450.28], [6, -0.2, 450.39], [7, -0.2, 450.31], [8, -0.2, 450.0]],
   // the ledge under the roof edge, beside the letters
   parkingMontbenon: [[8, 0.2, 482.98], [20, 0.2, 482.98], [35, 0.2, 482.98], [88, 0.2, 482.98], [104, 0.2, 482.98], [121, 0.2, 482.98]],
+  // car park Mon-Repos: parapet, railing, white board over the entrance, blue board, yellow band of the station
+  parkingRepos: [[32, 0, 512.03], [44, 0, 512.02], [56, 0.05, 512.03], [68, 0.05, 512.03], [80, 0, 512.02], [92, 0.05, 512.03], [102, 0, 512.05], [40, -0.43, 512.97], [70, -0.43, 512.98], [90, -0.43, 512.96]],
+  // Rue Caroline 8: canopy along the bent front, slab of the eaves, parapet of the green middle
+  caroline8: [[14, 2.3, 521.82], [16, 2.3, 521.86], [18, 2.3, 521.88], [22.56, 1.79, 521.82], [26.64, 0.55, 521.87], [30.51, -1.44, 521.78], [33.94, -3.5, 521.86], [37.37, -5.56, 521.86], [40.8, -7.62, 521.84], [46.37, -10.96, 521.83], [1.5, 0.3, 536.63], [12, 0.3, 536.63], [15.5, 0.3, 536.6], [18, 0.05, 537.55], [20.01, -0.05, 537.57], [21.99, -0.33, 537.56], [23.92, -0.85, 537.5], [25.82, -1.5, 537.54]],
   // roof edge to the street and to the west, both canopies, roof edge of the north wing
   caroline: [[2, 0.05, 539.98], [8, 0.05, 540.03], [15, 0.05, 539.92], [22, 0.05, 539.97], [27, 0.05, 540.09], [-18.41, -25.82, 539.96], [-15.95, -35.04, 539.96], [-47.43, 23.65, 519.61], [-40.63, 18.34, 519.59], [-34.76, 13.77, 519.61], [-20.4, 4.69, 520.51], [-19.31, 4.27, 520.53], [14.93, -44.61, 534.45], [5.37, -47.99, 534.48]],
   // number 4: edge of the terrace, roof of the set-back floor; number 2: ledges, terrace, roof slab of the bays, lift tower
@@ -91,8 +102,10 @@ const LASER = {
 // share of the old wall that may end in the open: where the walls stand back under the eaves, the outermost strip of the old corners does
 // (Place de la Navigation 16-18: the top floor to the avenue stands 3.6 m back, laser; the survey drew one wall up to the roof;
 // Rue Mauborget: the drum of the old dome in the court stood upright where the new glass slopes, a step of the old roof is under the new one)
-const AIR = { savoy: 0.025, navigation16: 0.01, mauborget: 0.01 };
-const TIP = { academie: 571.7, mercier: 529.2, savoy: 461.0, opera: 506.35, arlaud: 517.0, monrepos: 531.1, etraz: 528.42, caroline: 540.05, parkingMontbenon: 484.81, closelet: 450.4, edipresse: 512.3, galerieSud: 519.5, galerieNord: 519.92, petitBas: 484.2, petitMitte: 493.3, petitHaut: 512.9, rhodanie2: 386.54, navigation16: 400.46, mauborget: 528.9 }, UNDER = { palace: 526.4 };   // highest point of the model or, where the surveyed roof is higher, its limit
+// (Rue Caroline 8: the survey cut the lower corner of the house off by half a metre; in the laser the neighbour's wall goes on there in one line)
+// (Place de la Riponne 4: the walk is cut out of the surveyed house itself, few old walls are left; at its two corners they stood 0.3 to 0.8 m outside the new ones, under the eaves)
+const AIR = { arcade: 0.04, savoy: 0.025, navigation16: 0.01, mauborget: 0.01, caroline8: 0.05 };
+const TIP = { academie: 571.7, mercier: 529.2, savoy: 461.0, opera: 506.35, arlaud: 517.0, monrepos: 531.1, etraz: 528.42, caroline: 540.05, caroline8: 538.95, parkingMontbenon: 484.81, parkingRepos: 512.98, closelet: 450.4, edipresse: 512.3, galerieSud: 519.5, galerieNord: 519.92, petitBas: 484.2, petitMitte: 493.3, petitHaut: 512.9, rhodanie2: 386.54, navigation16: 400.46, mauborget: 528.9, arcade: 519.85 }, UNDER = { palace: 526.4 };   // highest point of the model or, where the surveyed roof is higher, its limit
 
 for (const [key, h] of Object.entries(KNOWN)) {
   const near = make(h, 'near'), far = make(h, 'far'), T = tris(near), F = h.frame(), parts = knownParts(key, data[key]?.blocks ?? []);

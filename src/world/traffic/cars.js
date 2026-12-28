@@ -175,7 +175,7 @@ export function vehicleMesh(type, lod, { wheels = true } = {}) {
   if (lod <= 1) { mirrors(out, s, lod); plates(out, s, lod); }
   if (lod === 0 && s.rails) rails(out, s);
   if (lod <= 1) {                                                     // deep shade on the ground under the floor
-    const x = W - 0.2, z0 = 0.42 - s.mid, z1 = L - 0.36 - s.mid, q = [[-x, z0], [-x, z1], [x, z1], [x, z0]].map(([a, z]) => out.vert([a, 0.012, z], [0, 1, 0], MAT.shade));
+    const x = W - 0.2, z0 = 0.42 - s.mid, z1 = L - 0.36 - s.mid, q = [[-x, z0], [-x, z1], [x, z1], [x, z0]].map(([a, z]) => out.vert([a, 0.04, z], [0, 1, 0], MAT.shade));
     out.tri(q[0], q[1], q[2]); out.tri(q[0], q[2], q[3]);
   }
   if (wheels) {

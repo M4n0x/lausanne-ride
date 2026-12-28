@@ -117,7 +117,7 @@ export async function floorLines(requests) {
         const seed6 = col[4 * a + 3] & 63;
         const e = ext[4 * a + 2] >> 13;
         const tall = !!(fl & F_TALL);
-        const dims = facadeDims(seed6, tall, e, col[4 * a + 3] >> 6 === 1 && !(fl & 16384) && (ext[4 * a + 3] & 1) === 1);
+        const dims = facadeDims(seed6, tall, e, col[4 * a + 3] >> 6 === 1 && !(fl & 16384) && (ext[4 * a + 3] & 1) === 1, (fl & 6144) === 6144);
         const sh = tall ? 0.7 : (SILL[e] ?? 0.9);
         const area = 0.5 * cl;
         const us = [0, 1, 2].map((k) => pos[4 * idx[3 * t + k] + 3] * 0.01);   // aU: bay units on windowed facades

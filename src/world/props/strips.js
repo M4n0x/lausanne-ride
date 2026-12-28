@@ -1,6 +1,6 @@
 // Walls (stone strips) and fences (posts + rails) following the terrain, triangles grouped by chunk.
 import * as THREE from 'three';
-import { groundStrip, footOf } from './format.js';
+import { groundStrip, footOf, LIP } from './format.js';
 import { TILE } from './geometry.js';
 
 const CHUNK = 125;
@@ -37,7 +37,7 @@ function builder() {
 const joins = (a, b) => !!a && !!b && Math.hypot(a.bx - b.ax, a.bz - b.az) < 0.01;
 
 const STONES = ['#fbfbf9', '#f7f1e6', '#eef3ea', '#e9e8e4']; // one for each wall (w20: it changed twice along the same one)
-const RUBBLE = [0.9, 0, 3], POURED = [0.92, 0, 2], COPING = [0.8, 0, 2], STEEL = [0.45, 0.8, 0];
+const RUBBLE = [0.9, 0, 3], POURED = [0.92, 0, 2], COPING = [0.8, 0, 2], STEEL = [0.45, 0.8, 0], PAINTED = [0.75, 0.1, 0]; // (steel under paint: no flash of the sun in it)
 
 const FILL = 9; // m: dips narrower than about twice this (ramps to the water) are bridged by a level coping
 
@@ -88,7 +88,7 @@ export function buildWalls(walls, ground) {
       const A = bend[i] ?? side[i], B = bend[i + 1] ?? side[i];
       b.at(ax, az);
       const Pa = (s, y) => [ax + A[0] * t * s, y, az + A[1] * t * s], Pb = (s, y) => [bx + B[0] * t * s, y, bz + B[1] * t * s];
-      const o = 1.35, lip = 0.11;
+      const o = 1.35, lip = LIP;
       // the faces run up behind the lip of the coping: it is open underneath, and from below one saw the sky through it (w20)
       b.quad(Pa(1, ya - 0.5), Pb(1, yb - 0.5), Pb(1, cb + h + lip), Pa(1, ca + h + lip), [nx, 0, nz], hex, stone);
       b.quad(Pb(-1, yb - 0.5), Pa(-1, ya - 0.5), Pa(-1, ca + h + lip), Pb(-1, cb + h + lip), [-nx, 0, -nz], hex, stone);
@@ -156,6 +156,7 @@ function balustrade(b, f, segments) {
   });
 }
 
+const BAR = 0.18;               // m between the bars of an iron fence on a low wall (real ones 0.12: they flicker)
 const WIRE = 0.09, POST = 2.5;  // m: between the wires of a chain-link fence (coarser than real, or it flickers), between its posts
 const TALL = 2.2, MESH = 0.24;  // m: the ball fences of sports grounds from this height on have wider meshes (w19: a third of the triangles)
 
@@ -163,9 +164,9 @@ const TALL = 2.2, MESH = 0.24;  // m: the ball fences of sports grounds from thi
 export function buildFences(fences, ground) {
   const b = builder();
   const METAL = '#3a3f41', ZINC = '#8b908e';
-  const both = (p, q, r, s, n, hex = METAL) => {
-    b.quad(p, q, r, s, n, hex, STEEL);
-    b.quad(q, p, s, r, [-n[0], n[1], -n[2]], hex, STEEL);
+  const both = (p, q, r, s, n, hex = METAL, surf = STEEL) => {
+    b.quad(p, q, r, s, n, hex, surf);
+    b.quad(q, p, s, r, [-n[0], n[1], -n[2]], hex, surf);
   };
   for (const f of fences) {
     const { segments } = groundStrip(f.pts, footOf(f, ground));
@@ -191,6 +192,14 @@ export function buildFences(fences, ground) {
           const s = (p / posts) * len, q = 0.024;
           both(at(s - q, -0.3), at(s + q, -0.3), at(s + q, h + 0.04), at(s - q, h + 0.04), n, ZINC);
         }
+        return;
+      }
+      if (f.base) {                                       // the iron fence of a front garden: upright bars between two rails
+        const at = (s, v) => [ax + ux * s, ya + ((yb - ya) * s) / len + v, az + uz * s];
+        for (const v of [0.08, h - 0.14]) both(at(0, v), at(len, v), at(len, v + 0.035), at(0, v + 0.035), n, METAL, PAINTED);
+        const bars = Math.max(1, Math.round(len / BAR));
+        for (let p = 0; p < bars; p++) { const s = ((p + 0.5) / bars) * len; both(at(s - 0.009, 0), at(s + 0.009, 0), at(s + 0.009, h), at(s - 0.009, h), n, METAL, PAINTED); }
+        for (const s of joins(segments[i], segments[i + 1]) ? [0] : [0, len]) both(at(s - 0.025, -0.1), at(s + 0.025, -0.1), at(s + 0.025, h + 0.05), at(s - 0.025, h + 0.05), n, METAL, PAINTED);
         return;
       }
       for (const [lo, hi] of [[h - 0.08, h], [h * 0.42, h * 0.42 + 0.05]]) {

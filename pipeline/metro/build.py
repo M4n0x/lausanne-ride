@@ -658,6 +658,79 @@ def tram_masts(lines, roads):
             print(L['id'], k, 'masts', len(t['masts']), 'no place for', left, 'across', [m[1] for m in t['masts']])
 
 
+BED_EVERY, BED_FAR, BED_MOUTH = 4, 9., .7      # m along the line; how far to its sides a carriageway counts; a side street that only grazes the tracks
+
+
+# Where a tram stands: the middle of its platforms (src/world/metro/stops-plan.js); the map's stop positions lie up to 19 m from there.
+STOP_AT = {'Port-Franc': (-551.0, -901.35), 'EPSIC': (-1002.98, -1032.21)}
+
+
+def tram_stops(lines):
+    for t in (t for L in lines if L['kind'] == 'tram' for t in L['tracks']):
+        p = np.array(t['pts']).reshape(-1, 3)[:, :2]
+        s = np.r_[0, np.cumsum(np.hypot(*np.diff(p, axis=0).T))]
+        for q in t['stops']:
+            if q['name'] in STOP_AT:
+                at = np.arange(max(0, q['s'] - 60), q['s'] + 60, .1)
+                q['s'] = round(float(at[np.argmin(np.hypot(np.interp(at, s, p[:, 0]) - STOP_AT[q['name']][0], np.interp(at, s, p[:, 1]) - STOP_AT[q['name']][1]))]), 1)
+
+
+def tram_bed(lines, roads):
+    """line['bed'] = [[x, z, north, south, kind], ...]: along the middle between the two tracks, how far it is to the carriageway on each side
+    (0 = none within BED_FAR). kind 0: a bed of its own between two lanes; 1: a street of concrete from kerb to kerb, the distances are those to its kerbs;
+    2: a carriageway of asphalt crosses the tracks (src/world/metro/bed.js)."""
+    sys.path.insert(0, os.path.join(ROOT, 'pipeline', 'roads'))
+    import street
+    from shapely import STRtree
+    from shapely.geometry import LineString, Point
+    NO = ('footway', 'path', 'steps', 'pedestrian', 'platform', 'elevator', 'cycleway')
+    ways = [w for w in roads['ways'] if w['kind'] not in NO and not w.get('area') and not w.get('tunnel') and not w.get('bridge')]
+    shape = [street.outline(w) for w in ways]
+    tree = STRtree(shape)
+    for L in lines:
+        if L['kind'] != 'tram':
+            continue
+        p, o = [np.array(t['pts']).reshape(-1, 3)[:, :2] for t in L['tracks']]
+        s = np.r_[0, np.cumsum(np.hypot(*np.diff(p, axis=0).T))]
+        seen = np.array(L['tracks'][0]['flags']) & 9 == 9
+        L['bed'] = []
+        for at in np.arange(s[seen][0], s[seen][-1], BED_EVERY):
+            a, b = [np.array([np.interp(at + e, s, p[:, c]) for c in (0, 1)]) for e in (0, 1)]
+            d = (b - a) / math.hypot(*(b - a))
+            south = np.array([d[1], -d[0]])                     # track 0 runs west
+            q = o[np.argmin(np.hypot(*(o - a).T))]
+            mid = a + south * ((q - a) @ south) / 2
+            sides, concrete, over = [], False, []
+            for m in (-1, 1):
+                ray, near, far = LineString([mid, mid + south * m * BED_FAR]), 0, 0
+                for i in tree.query(ray, predicate='intersects'):
+                    g = shape[i].intersection(ray)
+                    for h in getattr(g, 'geoms', [g]):
+                        if h.length < .3:
+                            continue
+                        c = [Point(mid).distance(Point(v)) for v in h.coords]
+                        if ways[i]['surface'] == 'concrete' or ways[i]['id'] == 550836252:      # (at Port-Franc the map does not name the surface; photos of December 2026)
+                            concrete = concrete or min(c) < .1
+                            far = max(far, max(c))
+                        elif min(c) < .1:
+                            over.append(m if max(c) > BED_MOUTH else 0)
+                        else:
+                            near = min(near or 99, min(c))
+                sides.append((near, far))
+            kind = 1 if concrete else 2 if {-1, 1} <= set(over) else 0
+            L['bed'].append([*[round(float(v), 2) for v in mid], *[round(float(f if kind == 1 else n), 2) for n, f in sides], kind])
+        # where one walks over the tracks: the painted crossings of the survey that lead to them, m along the bed
+        line, L['cross'], L['platforms'] = LineString([b[:2] for b in L['bed']]), [], [list(v) for v in STOP_AT.values()]
+        for z in json.load(open(os.path.join(ROOT, 'pipeline', 'roads', 'street_survey.json')))['zebras']:
+            a, b = np.array(z[2:4]), np.array(z[4:6])
+            d = (b - a) / math.hypot(*(b - a)) * 3
+            hit = LineString([a - d, b + d]).intersection(line)
+            if hit.geom_type == 'Point' and all(abs(line.project(hit) - c) > 6 for c in L['cross']):
+                L['cross'].append(round(line.project(hit), 1))
+        print(L['id'], 'crossings at', L['cross'])
+        print(L['id'], 'bed', len(L['bed']), 'kinds', [sum(b[4] == k for b in L['bed']) for k in (0, 1, 2)])
+
+
 def seg_x(a, b):
     x1, z1, x2, z2 = a; x3, z3, x4, z4 = b
     d = (x1 - x2) * (z3 - z4) - (z1 - z2) * (x3 - x4)
@@ -687,6 +760,8 @@ def main():
             print(L['id'], k, 'len %.0f m' % tr['s'], 'pts', len(tr['flags']), 'stops', [q['name'] for q in tr['stops']][:4], '…')
     roads = json.load(open(os.path.join(ROOT, 'public/data/roads/roads.json')))
     tram_masts(out_lines, roads)
+    tram_bed(out_lines, roads)
+    tram_stops(out_lines)
     ent = entrances()
     gaps = wall_gaps(out_lines, roads)
     print('wall gaps (bridges over open track):', gaps)

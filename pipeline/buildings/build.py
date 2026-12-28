@@ -41,6 +41,7 @@ import entrances  # noqa: E402
 import ground_floors  # noqa: E402
 import see_through  # noqa: E402
 import passages  # noqa: E402
+import looks as street_looks  # noqa: E402
 import podiums  # noqa: E402
 import seen_roofs  # noqa: E402
 import slits  # noqa: E402
@@ -176,13 +177,12 @@ ERA_PALETTE = {
     # yellow of the earlier list left the whole picture too yellow
     ERA_OLD: ['#e8e7e5', '#dcdbd9', '#cfcfce', '#c2c2c1', '#dcd9d3', '#d4cfc9', '#bbb9b6', '#e3e2e0',
               '#dcb5a6', '#d2a794', '#d5bd92', '#e2d6b6'],
-    ERA_BELLE: ['#e7e6e4', '#dddcd9', '#d2d2d0', '#c6c5c3', '#e0ddd8', '#d2cfca', '#ecebe9', '#dddddc',
-                '#cac9c7', '#d3bd9b', '#dabfb2', '#dedacf'],
-    ERA_INTER: ['#dcdbd8', '#e2e1df', '#cecdcb', '#c2c2c0', '#e5e4e2', '#d6d3cd', '#d3d5d5', '#dabdae',
-                '#d7d2c5'],
-    ERA_POST: ['#e6e6e5', '#d6d6d4', '#bfbfbe', '#d9d6d1', '#cecdcb', '#c5cacd', '#eaeae9', '#dadcdd',
-               '#e2e2e0', '#d2c8c2', '#d6d1c4'],
-    ERA_MOD: ['#c3c2c0', '#9c9ea0', '#e5e5e3', '#7a7978', '#aea8a0', '#dededc', '#d3d1cd'],
+    # Belle Époque to today: the walls that street photos show, one colour per house, as many of each as there are (w25, looks.json `mixture`).
+    # The old town has no photos that a record could come from: its list stays
+    ERA_BELLE: street_looks.mixture('belle'),
+    ERA_INTER: street_looks.mixture('interwar'),
+    ERA_POST: street_looks.mixture('postwar'),
+    ERA_MOD: street_looks.mixture('modern'),
     ERA_SMALL: ['#8a7056', '#7b6956', '#6f6257', '#92806a'],
     ERA_GARAGE: ['#cfcac0', '#bdb8ae', '#d6d0c4'],
 }
@@ -944,7 +944,7 @@ def passage_shell(fp, cuts, bottom, terrain=None, sky=None):
         return not ray.intersects(solid)
     for ci, cut in enumerate(cuts):
         poly, top0 = cut[0], cut[1]
-        inter = fp.intersection(poly).simplify(0.12)
+        inter = fp.intersection(poly).simplify(0.04)
         # (two ways side by side share a wall: the first one draws it; each left it to the other, Rue Centrale 4 m without walls)
         oth = [c_[0].buffer(0.06 if k_ < ci else -0.06) for k_, c_ in enumerate(cuts) if k_ != ci and is_open[k_]]
         oth = shapely.union_all(oth) if oth else None
@@ -963,7 +963,7 @@ def passage_shell(fp, cuts, bottom, terrain=None, sky=None):
             for ln in getattr(inner, 'geoms', [inner]):
                 if ln.is_empty or ln.geom_type != 'LineString':
                     continue
-                c = np.array(ln.simplify(0.3).coords)
+                c = np.array(ln.simplify(0.04).coords)   # (0.3 m let a wall leave the edge of its corridor: 13 cm short of the next opening's wall, w20)
                 if not ln.is_closed:      # up to the facade (the 0.14 m left a slit of sky at both jambs, QA w13 gare-04)
                     for e_, f_ in ((0, 1), (-1, -2)):
                         d_ = c[e_] - c[f_]
@@ -2905,7 +2905,7 @@ def faces_way(s, fp, ways, terrain):
 
 
 def facade_attrs(T, U, pid, vertical, kinds, nP, s6, gmin, terrain, kind_win, fp, shop_tree, shops, stats, tall=False,
-                 era=ERA_UNK, base_over=None, ways=None, module_k=1.0, school=False):
+                 era=ERA_UNK, base_over=None, ways=None, module_k=1.0, school=False, photo=None):
     """Facade shader attributes for one building's walls.
 
     Returns (U, E, kinds): U in *bay units* on windowed facades (integer bays per wall: no cut windows at
@@ -2920,6 +2920,9 @@ def facade_attrs(T, U, pid, vertical, kinds, nP, s6, gmin, terrain, kind_win, fp
         return U, E, kinds, None
     L = np.zeros(nP)
     np.maximum.at(L, pid, U.max(axis=1))
+    for p_, (sd_, h_) in (photo or {}).items():              # a front after a street photo (looks.py): storeys and bays as counted
+        pitch[p_], plinth[p_] = street_looks.pitch(sd_), street_looks.PLINTH[int(era[p_])]
+        module[p_] = street_looks.bays(L[p_], h_.get('bays') or int(L[p_] / module[p_]))
     tv = terrain.height(T[:, :, 0], T[:, :, 2])
     tmin = np.full(nP, np.inf)
     np.minimum.at(tmin, pid[vertical], tv[vertical].min(axis=1))
@@ -2943,6 +2946,7 @@ def facade_attrs(T, U, pid, vertical, kinds, nP, s6, gmin, terrain, kind_win, fp
     if base_over is not None:
         base = np.where(np.isfinite(base_over), base_over, base)
     flags = np.full(nP, F_FACADE | (F_TALL if tall else 0), dtype=np.int64)
+    flags[list(photo or ())] |= street_looks.F_LOOK
     shop_bays, beside_shop = {}, np.zeros(nP, bool)
     if kind_win == K_WALL_WIN:
         nb = np.floor(L / module)
@@ -3056,7 +3060,7 @@ def house_looks(T, pid, vertical, nsum, fp):
     """{plane: HOUSE_LOOKS entry} for one building's walls."""
     out = {}
     cen = T.mean(axis=1)[:, [0, 2]]
-    for h in HOUSE_LOOKS + podiums.LOOKS:
+    for h in HOUSE_LOOKS + podiums.LOOKS + street_looks.near(fp):
         if 'at' in h:
             if fp.contains(shapely.Point(*h['at'])):
                 out.update({int(p_): h for p_ in np.unique(pid[vertical])})
@@ -3069,7 +3073,7 @@ def house_looks(T, pid, vertical, nsum, fp):
         for p_ in np.unique(pid[vertical]):
             m = (pid == p_) & vertical
             n = nsum[p_] / max(np.linalg.norm(nsum[p_]), 1e-9)
-            if abs(n @ d) < 0.2 and ln.distance(shapely.Point(*cen[m].mean(axis=0))) < 0.8:
+            if int(p_) not in out and abs(n @ d) < 0.2 and ln.distance(shapely.Point(*cen[m].mean(axis=0))) < 0.8:
                 out[int(p_)] = h
     return out
 
@@ -4518,6 +4522,9 @@ def process(terrain, aerial, buildings, canopies, notable, all_b, osm_b, osm_pas
             if bi in podiums.HOUSES:                       # a row of houses in one wall: each its own (w19, podiums.json)
                 T, inv, (n, area, is_front) = podiums.split_houses(bi, T, inv.ravel(), [n, area, is_front])
                 area = tri_normals(T)[1]
+            if (rows := [h_['line'] for h_ in street_looks.near(fp) if h_.get('cut')]):        # ... and those of a street photo (w25, looks.json)
+                T, inv, (n, area, is_front) = podiums.split_lines(rows, T, inv.ravel(), [n, area, is_front])
+                area = tri_normals(T)[1]
             plane_area = np.bincount(inv.ravel(), weights=area)
             tri_h = T[:, :, 1].max(axis=1) - T[:, :, 1].min(axis=1)
             plane_h = np.zeros(len(plane_area))
@@ -4601,11 +4608,21 @@ def process(terrain, aerial, buildings, canopies, notable, all_b, osm_b, osm_pas
             if bi in sight.strips:
                 cols = see_through.as_beside(T, cols, pid, vertical, area, sight.strips[bi], sight.anew.get(bi, {}).get('like'))
             looks = house_looks(T, pid, vertical, nsum, fp) if not church_tri.any() else {}
+            looks.update(street_looks.same_house(T, pid, vertical, fp, looks, gwr[0][ghits]))        # the other walls of a house on a photo
             for p_, h_ in looks.items():
                 plane_era[p_], public_pl[p_], bare_pl[p_] = h_['era'], False, False
                 cols[pid == p_] = hex_rgb(h_['wall'])
                 stats_fac['house_look_planes'] += 1
             looked = np.isin(pid, list(looks))
+            seed_pl = np.full(nPl, s6, np.int64)                       # a front after a photo: its own storeys and shutters (looks.py)
+            photo_pl = {p_: h_ for p_, h_ in looks.items() if h_.get('photo')}
+            for p_, h_ in photo_pl.items():
+                m_ = (pid == p_) & vertical
+                hi_, lo_ = float(T[m_][:, :, 1].max()), terrain.height(T[m_][:, :, 0].ravel(), T[m_][:, :, 2].ravel())
+                seed_pl[p_] = street_looks.seed_of(hi_ - float(np.median(lo_)), h_.get('storeys'), h_['era'], h_.get('shutters'))
+                stats_fac['photo_look_sides' if h_.get('side') else 'photo_look_planes'] += 1
+                if h_.get('blind'):
+                    kinds[m_] = K_WALL
             # recessed ground floors: one low storey hung under the upper floors; single storeys (attics, bridges):
             # their floor line at their own foot. Both with post-war dimensions (3.0-3.3 m, wide windows)
             base_over = np.full(nPl, np.nan)
@@ -4614,13 +4631,15 @@ def process(terrain, aerial, buildings, canopies, notable, all_b, osm_b, osm_pas
             np.maximum.at(py1, pid, T[:, :, 1].max(axis=1))
             front_pl = np.bincount(pid, weights=is_front, minlength=nPl) >= np.bincount(pid, minlength=nPl)
             for p_ in np.nonzero(front_pl | low_win)[0]:
+                if p_ in photo_pl:
+                    continue
                 if plane_era[p_] != ERA_OLD or low_win[p_]:
                     plane_era[p_] = ERA_POST
                 pi_, pl_, _ = facade_dims(s6, False, int(plane_era[p_]), school is not None)
                 base_over[p_] = py1[p_] - pl_ if front_pl[p_] else py0[p_] - pl_ - pi_
             U, E, kinds, finfo = facade_attrs(T, U, pid, vertical, kinds, nPl, s6, gmin, terrain,
                                               wall_kind_win, fp, shop_tree, shopping, stats_fac, tall, plane_era,
-                                              base_over, ways, 1.45 if civic_old else 1.0, school is not None)
+                                              base_over, ways, 1.45 if civic_old else 1.0, school is not None, {p_: (int(seed_pl[p_]), h_) for p_, h_ in photo_pl.items()})
             fields_ = podiums.panels(T, U, pid, vertical, finfo, {p_: h_ for p_, h_ in looks.items() if h_.get('panel')}, s6) if finfo is not None and any(h_.get('panel') for h_ in looks.values()) else ((), ())
             door_code, codes = np.zeros(nPl, np.int64), {}
             if finfo is not None and clook and church_tri.any():
@@ -4644,7 +4663,7 @@ def process(terrain, aerial, buildings, canopies, notable, all_b, osm_b, osm_pas
                 nb_ = [rT for h in fp_tree.query(fp.buffer(2.0), predicate='intersects') for (_, rT, _) in all_b[int(h)]['roofs']]
                 dets, codes = facade_details(T, Um, pid, vertical, np.where(looked | (school is not None) | (not stone_), kinds, K_WALL), finfo, tan, nsum,
                                                      u0, fp, b, seed, stats_fac, plane_era, gklas, terrain,
-                                                     np.concatenate([*nb_, STAIR_ROOFS]), looks, public_pl | bare_pl, school)
+                                                     np.concatenate([*nb_, STAIR_ROOFS]), {p_: h_ for p_, h_ in looks.items() if not h_.get('side')}, public_pl | bare_pl, school)
                 if school is not None and 'door' in school:
                     dets += [(D_DOOR, seed % 8, q_[0], y_, q_[1], a_, 1.3) for q_, y_, a_ in school['door']]
                     school_doors.append((bi, school['name'], *school['sign']))
@@ -4656,8 +4675,8 @@ def process(terrain, aerial, buildings, canopies, notable, all_b, osm_b, osm_pas
             if finfo is not None and school is not None:       # ext.w of a front without balconies: a school | (bay of its entrance + 1) << 1
                 E[vertical & (kinds == K_WALL_WIN) & (E[:, 0, 1].astype(np.int64) & F_BALC == 0), :, 3] = 1
                 E[vertical & (kinds == K_WALL_WIN) & (pid == school.get('plane', -1)), :, 3] = 1 | (school.get('bay', -1) + 1) << 1
-            if finfo is not None and (stone_ or public_pl.any()):
-                fac = vertical & (E[:, 0, 1] > 0) & ~looked & (stone_ | public_pl[pid])
+            if finfo is not None and (stone_ or public_pl.any() or photo_pl):
+                fac = vertical & (E[:, 0, 1] > 0) & (~looked & (stone_ | public_pl[pid]) | np.isin(pid, [p_ for p_, h_ in photo_pl.items() if h_.get('stone')]))
                 E[fac, :, 1] += F_STONE
             door_bays = {}
             if school is None and not church_tri.any() and (b['style'] in ('plain', 'stone') or bi in doors_at.of) and era != ERA_GARAGE:      # house doors (w19)
@@ -4703,14 +4722,14 @@ def process(terrain, aerial, buildings, canopies, notable, all_b, osm_b, osm_pas
                 E[low_], kinds[low_] = 0, K_WALL
                 log('plain ground floor', bi, {p_: round(y_, 2) for p_, y_ in low_y.items()})
             if finfo is not None and any(h_['ground'] for h_ in looks.values()):
-                lv_ = {p_: float(finfo['base'][p_] + finfo['plinth'][p_]) for p_, h_ in looks.items() if h_['ground']}
+                lv_ = {p_: float(finfo['base'][p_] + finfo['plinth'][p_] + h_.get('low', 0) * finfo['pitch'][p_]) for p_, h_ in looks.items() if h_['ground']}
                 T, pid, (U, E, cols, kinds), low_ = split_walls_at(T, pid, lv_, [(U, True), (E, True), (cols, False), (kinds, False)])
                 for p_ in lv_:
                     cols[low_ & (pid == p_)] = hex_rgb(looks[p_]['ground'])
             tri_list.append(T)
             u_list.append(U)
             e_list.append(E)
-            col_list.append(np.column_stack([np.clip(cols, 0, 255), (kinds << 6 | s6)]))
+            col_list.append(np.column_stack([np.clip(cols, 0, 255), (kinds << 6 | seed_pl[pid])]))
             if len(fields_[0]):
                 tri_list.append(fields_[0])
                 u_list.append(np.zeros((len(fields_[0]), 3)))

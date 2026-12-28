@@ -9,6 +9,7 @@
 // real stops with doors open, and (trolleybuses) keep their poles on the overhead wires.
 // Cars and buses obey the props layer's traffic lights (props/signals.js: same heads, junction grouping and
 // cycle on ctx.time). Parked + moving vehicles cast shadows into the near cascades only (SHADOW_NEAR_LAYER).
+//   traffic:motos    ~0.9k parked scooters and motorbikes (motos.js, moto-models.js), like the parked cars, fetched and built after all the others
 // Eleven car bodies (cars.js) and three buses (bus.js). Close-up buses (LOD 0/1) sample a drawn texture (bus-texture.js):
 // seams + grime, bumpers, the interior behind the glass. Per vehicle only its matrix and one colour change: the colour
 // carries the paint, the lamps that are lit (STATE_*) and, for buses, the bend of the bellows, wheel angle and steering.
@@ -22,6 +23,8 @@ import { NETWORK_FILE, PARKED_FILE, LINES_FILE, TYPES, BUS, BUS_SOLO, BUS_SECTIO
 import { vehicleMesh, busMesh, poleMesh, wheelMesh, wheelMatrices, wheelKind } from './models.js';
 import { createVehicleMaterial, createPlateTexture, createDisplayTexture, STATE_PARKED, STATE_DRIVING, STATE_BRAKING, STATE_LEFT, STATE_RIGHT, STATE_ROW } from './material.js';
 import { createBusDetailTexture } from './bus-texture.js';
+import { MOTOS_FILE, MOTO_COLOURS, parseMotos, motoPose, motoVersions } from './motos.js';
+import { MOTOS, motoMesh } from './moto-models.js';
 import { createTraffic, busDoors, indicator } from './sim.js';
 import { vehicleState, junctions as signalJunctions } from '../props/signals.js';
 import { parseProps, PROPS_FILE } from '../props/format.js';
@@ -31,6 +34,7 @@ import { SHADOW_NEAR_LAYER } from '../sky/math.js';
 import { WIRES_FILE, parseWires, createWireMeshes } from './wires.js';
 import { mouthField } from '../roads/build.js';
 import { streetGround } from '../roads/drape.js';
+import { domeOf, withDomes } from '../../physics/domes.js';
 
 const LOD0 = 28, LOD1 = 110, PARKED_FAR = 420, MOVING_FAR = 480;
 
@@ -59,7 +63,8 @@ export default {
     let started = false;
     let parkedMesh = null, movingMesh = null, sim = null, geos = null, material = null, plate = null;
     let parked = [], parkedMats = [], parkedLod = null;
-    const lastCam = new THREE.Vector3(Infinity, 0, 0);
+    let motoMeshes = null, motos = [], motoLod = null, motoWant = null, motoIds = null;
+    const lastCam = new THREE.Vector3(Infinity, 0, 0), motoCam = new THREE.Vector3(Infinity, 0, 0);
     const m4 = new THREE.Matrix4(), m4b = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ');
     const vp = new THREE.Vector3(), vs = new THREE.Vector3(1, 1, 1), col = new THREE.Vector4();
     const frustum = new THREE.Frustum(), pv = new THREE.Matrix4(), sph = new THREE.Sphere();
@@ -69,7 +74,7 @@ export default {
     let wireSet = null, display = null, wireGrid = null, busTex = null;
 
     function setShadows(on) {
-      for (const m of [parkedMesh, movingMesh]) if (m) { m.castShadow = !!on; m.receiveShadow = !!on; }
+      for (const m of [parkedMesh, movingMesh, motoMeshes]) if (m) { m.castShadow = !!on; m.receiveShadow = !!on; }
       if (wireSet) { wireSet.poles.castShadow = wireSet.poles.receiveShadow = wireSet.wires.receiveShadow = !!on; }
     }
     const offQuality = ctx.events?.on?.('quality', (q2) => setShadows(q2?.shadows));
@@ -191,8 +196,9 @@ export default {
       // ---- moving traffic
       const net = parseNetwork(netJson);
       const maxCars = ctx.quality?.preset === 'low' ? 80 : 150;
+      const domed = withDomes(hf, (roadsRender?.domes || []).map(domeOf)), road = { getHeight: (x, z) => domed.getHeight(x, z) };     // (inner wheels run over the low domes of the small roundabouts)
       sim = createTraffic(net, {
-        seed: 11, maxCars, maxBuses: ctx.quality?.preset === 'low' ? 10 : 22, lines, heightAt: (x, z) => hf.getHeight(x, z), roadAt: streetGround(hf),
+        seed: 11, maxCars, maxBuses: ctx.quality?.preset === 'low' ? 10 : 22, lines, heightAt: road.getHeight, roadAt: streetGround(road),
         // the props layer's lamps run on ctx.time: same heads, same junction grouping, same clock
         signals, signalState: vehicleState, signalTime: () => ctx.time ?? 0,
       });
@@ -237,6 +243,48 @@ export default {
       setShadows(ctx.quality?.shadows);
       state.ready = true;
       state.initMs = Math.round(performance.now() - t0);
+    }
+
+    /** Scooters and motorbikes in their parking places: after everything else, a few models a frame. */
+    async function initMotos() {
+      const list = parseMotos(await ctx.assets.loadJSON(MOTOS_FILE).catch(() => null));
+      if (!list.length) return;
+      const g = [];
+      for (let k = 0; k < MOTOS.length; k++) for (const l of [0, 1, 2]) { g.push(toGeometry(THREE, motoMesh(k, l))); await slice(); }
+      const size = (f) => g.reduce((a, x) => a + f(x), 0), mesh = new THREE.BatchedMesh(list.length, size((x) => x.attributes.position.count), size((x) => x.index.count), material);
+      mesh.name = 'traffic:motos';
+      mesh.sortObjects = false;
+      motoIds = g.map((x) => { const id = mesh.addGeometry(x); x.dispose(); return id; });
+      const render = await ctx.assets.loadJSON('roads/render.json').catch(() => null), hf = mouthField(ctx.heightfield, render?.mouths, render?.lips);
+      list.forEach((m, i) => {
+        const p = motoPose(m, (x, z) => hf.getHeight(x, z)), C = MOTO_COLOURS[m.colour] ?? MOTO_COLOURS[0];
+        m.y = p.y;
+        q.setFromEuler(e.set(p.pitch, -m.heading, p.roll, 'YXZ'));
+        const id = mesh.addInstance(motoIds[3 * m.kind + 2]);                     // (ids count up from 0: the place in the list)
+        mesh.setMatrixAt(id, m4.compose(vp.set(m.x, p.y, m.z), q, vs.set(1, 1, 1)));
+        mesh.setColorAt(id, col.set(C.rgb[0] + 2 * C.metal, C.rgb[1], C.rgb[2], STATE_PARKED + STATE_ROW * (i % PLATE_UV.rows)));
+        mesh.setVisibleAt(id, false);
+      });
+      mesh.computeBoundingSphere();
+      mesh.computeBoundingBox();
+      mesh.layers.set(SHADOW_NEAR_LAYER);
+      motos = list; motoLod = new Int8Array(list.length).fill(3); motoWant = new Int8Array(list.length);
+      motoMeshes = mesh;
+      root.add(mesh);
+      setShadows(ctx.quality?.shadows);
+      state.motos = list.length;
+    }
+    function updateMotos(cam) {
+      if (!motoMeshes || cam.distanceToSquared(motoCam) < 4) return;
+      motoCam.copy(cam);
+      motoVersions(motos, cam.x, cam.y, cam.z, motoWant);
+      for (let i = 0; i < motos.length; i++) {
+        const lod = motoWant[i];
+        if (lod === motoLod[i]) continue;
+        if (lod === 3 || motoLod[i] === 3) motoMeshes.setVisibleAt(i, lod !== 3);
+        if (lod !== 3) motoMeshes.setGeometryIdAt(i, motoIds[3 * motos[i].kind + lod]);
+        motoLod[i] = lod;
+      }
     }
 
     function updateParked(cam) {
@@ -534,7 +582,7 @@ export default {
     function stats() {
       if (!state.ready) return null;
       const out = { cpuAvgMs: +state.cpuAvg.toFixed(3), cars: sim.cars.length, buses: sim.cars.filter((c) => c.bus).length, parked: parked.length };
-      for (const m of [parkedMesh, movingMesh]) {
+      for (const m of [parkedMesh, movingMesh, motoMeshes].filter(Boolean)) {
         let inst = 0, tris = 0, near = 0;
         const cam = ctx.camera.position, tmpV = new THREE.Vector3(), r = {};
         for (let i = 0; i < m.instanceCount ?? 0; i++) {
@@ -558,17 +606,18 @@ export default {
       busesNear,
       carsNear,
       get sim() { return sim; },
-      get meshes() { return [parkedMesh, movingMesh]; },
+      get meshes() { return [parkedMesh, movingMesh, motoMeshes].filter(Boolean); },
       get wires() { return wireSet; },
       update(dt, c) {
         if (!started && c.state !== 'loading') {
           started = true;
-          init().catch((err) => { state.error = String(err?.stack || err); console.error('[traffic]', err); });
+          init().then(initMotos).catch((err) => { state.error = String(err?.stack || err); console.error('[traffic]', err); });
         }
         if (!state.ready) return;
         const t0 = performance.now();
         const cam = c.camera.position;
         updateParked(cam);
+        updateMotos(cam);
         if (c.post?.small) remember();
         if (c.state !== 'paused') {
           c.camera.updateMatrixWorld();
@@ -593,7 +642,7 @@ export default {
       dispose() {
         offQuality?.();
         ctx.scene.remove(root);
-        parkedMesh?.dispose(); movingMesh?.dispose();
+        parkedMesh?.dispose(); movingMesh?.dispose(); motoMeshes?.dispose();
         if (geos) { for (const g of Object.values(geos.car)) for (const x of Object.values(g)) x.dispose(); for (const g of Object.values(geos.bus)) g.dispose(); for (const g of geos.wheel) g.dispose(); geos.pole?.dispose(); }
         material?.dispose(); plate?.dispose(); display?.texture.dispose(); busTex?.dispose();
         if (wireSet) for (const m of [wireSet.wires, wireSet.poles]) { m.geometry.dispose(); m.material.dispose(); }

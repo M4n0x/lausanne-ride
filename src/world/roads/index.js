@@ -13,7 +13,7 @@
 // albedo calibrated to real-world values (asphalt ≈ 0.085). Until they arrive: flat calibrated colours.
 // Breaking repetition: stochastic tile offsets (asphalt, gravel), two octaves of macro variation.
 // Asphalt: lighter polished wheel tracks per lane (where the survey has the lanes: build.js laneCode), darker
-// patches, sealed cracks, a sett gutter where a curb runs alongside, dirt toward the edges. Markings: Swiss white lines / yellow crossings, worn paint
+// patches, sealed cracks, dust and a dark seam in the gutter where a curb runs alongside, dirt toward the edges. Markings: Swiss white lines / yellow crossings, worn paint
 // with the asphalt showing through. Curbs: granite kerb geometry (0.13 m) where sidewalks or squares
 // meet carriageways (ctx.roads.curbs = kerb lines for the traffic layer). Drains and manholes: two
 // instanced decal meshes (procedural cast-iron textures, our own work).
@@ -174,8 +174,6 @@ if (roadKind == 13) {
   roadUv = (blk + 0.15) / 5.0 + slabF * 0.105;
   vec2 qc = q * 0.105; roadDx = dFdx(qc); roadDy = dFdy(qc);
 }
-vec2 roadSUv = roadP / uRoadTile[3];                       // setts (gutter band)
-vec2 roadSDx = dFdx(roadSUv), roadSDy = dFdy(roadSUv);
 vec4 roadA = vec4(uRoadTarget[roadLayer], uRoadRoughDef[roadLayer]), roadM = vec4(0.5, 0.5, 1.0, 1.0);
 if (uRoadPbr > 0.5) {
   rdTex(roadUv, roadL, roadLayer == 0 || roadLayer == 2, roadDx, roadDy, roadA, roadM);
@@ -213,15 +211,12 @@ if (roadKind == 0 || roadKind == 7) {
     roadRough -= 0.12 * track;
     // dirt toward the edges
     roadAlb *= 1.0 - 0.18 * smoothstep(ahw - 1.0, ahw - 0.1, abs(roadLat)) * roadM3;
-    // gutter: two rows of setts where a curb runs alongside
+    // the asphalt runs right up to the granite of the curb: a little dust in the gutter, a dark seam at the stone (w20: every street had two rows of
+    // setts there by rule; on 24 open street photos from all over the town there is not one)
     if ((roadGut & (roadLat > 0.0 ? 1 : 2)) != 0) {
-      float g = smoothstep(ahw - 0.36, ahw - 0.33, abs(roadLat));
-      if (g > 0.0) {
-        vec4 sA = vec4(uRoadTarget[3] * 0.8, 0.85), sM = vec4(0.5, 0.5, 1.0, 1.0);
-        if (uRoadPbr > 0.5) { rdTex(roadSUv, 3.0, false, roadSDx, roadSDy, sA, sM); sA.rgb *= uRoadGain[3] * 0.8; }
-        roadAlb = mix(roadAlb, sA.rgb, g); roadRough = mix(roadRough, sA.a, g); roadAO = mix(roadAO, sM.b, g);
-        roadNt = mix(roadNt, (sM.rg * 2.0 - 1.0), g);
-      }
+      float ge = ahw - abs(roadLat);                                                      // m to the curb
+      roadAlb *= mix(vec3(1.0), vec3(1.1, 1.07, 1.02), (1.0 - smoothstep(0.1, 0.36, ge)) * (0.3 + 0.7 * roadM3));
+      roadAlb *= 1.0 - 0.4 * (1.0 - smoothstep(0.012, 0.03 + roadPx, ge));
     }
   }
   // patches of newer, darker asphalt with crisp edges

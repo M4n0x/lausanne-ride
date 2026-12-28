@@ -1,11 +1,15 @@
 """Walls placed by hand on the classified laser points of 2025 (w19): terraces, yards and planted beds right behind a pavement that no rule and no map had. Without a wall the 2 m grid
 drew their step as spikes and mounds of ground, up to 14 m high, before house fronts. build.py joins them to its own lists (join()).
 
-Each line of yards.json runs along the face of the wall as (x, z, ground at its foot, ground on top), the low side on the right."""
+Each line of yards.json runs along the face of the wall as (x, z, ground at its foot, ground on top), the low side on the right. `crest`: the height of its stone at
+each of these points, where it rises more than 1.75 m over the ground on top (crests.py measures the others)."""
 import json
+import math
 import pathlib
 
-WALLS = {n: [tuple(q) for q in w['p']] for n, w in json.loads(pathlib.Path(__file__).with_name('yards.json').read_text()).items()}
+YARDS = json.loads(pathlib.Path(__file__).with_name('yards.json').read_text())
+WALLS = {n: [tuple(q) for q in w['p']] for n, w in YARDS.items()}
+CREST = {n: list(zip([sum(math.dist(a[:2], b[:2]) for a, b in zip(w['p'][:k], w['p'][1:k + 1])) for k in range(len(w['p']))], w['crest'])) for n, w in YARDS.items() if 'crest' in w}
 
 
 def join(spots, exact, fine, levels):

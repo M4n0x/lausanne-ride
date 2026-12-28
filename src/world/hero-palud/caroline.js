@@ -20,7 +20,7 @@ export const CR = {
   columns: { first: 2.3, step: 6.77, n: 7, r: 0.31, c: 1.4 }, // measured from the east end
   canopy: { y0: 519.85, y1: 520.45, c: 0.6, end: 28.6 }, lowCanopy: { y0: 518.95, y1: 519.6 },
   // the floor under the house, on from the pavement: [m from the east end, height]
-ground: [[0, 518.74], [4.5, 518.52], [9, 518.29], [13.6, 518.03], [18, 517.82], [22.7, 517.55], [29, 517.28], [36.3, 516.96], [45.3, 516.62], [53, 516.36], [60, 516.18], [71, 515.82], [78, 515.59], [85, 515.41], [92, 515.33]], rise: 0.24,
+ground: [[0, 518.74], [4.5, 518.52], [9, 518.28], [13.6, 518.0], [18, 517.82], [22.7, 517.55], [29, 517.28], [36.3, 516.96], [45.3, 516.62], [53, 516.36], [60, 516.18], [71, 515.82], [78, 515.59], [85, 515.41], [92, 515.33]], rise: 0.24,
 };
 const K = {
   cream: rgb('#e2d9ca'), tan: rgb('#c39c82'), tanD: rgb('#a58069'), white: rgb('#e9e8e4'), blind: rgb('#7d7267'), curtain: rgb('#a3a69f'), soffit: rgb('#a9a9a7'), column: rgb('#85878c'), wall: rgb('#c3c2be'), wallD: rgb('#77797e'),
@@ -37,7 +37,7 @@ export function walk(P) {
   return { L, at, off };
 }
 const W0 = () => makeFrame([0, 0], [1, 0], [0, 1]);
-const chord = (a, b) => ({ F: subFrame(W0(), a[0], a[1], b[0] - a[0], b[1] - a[1]), L: Math.hypot(b[0] - a[0], b[1] - a[1]) });
+export const chord = (a, b) => ({ F: subFrame(W0(), a[0], a[1], b[0] - a[0], b[1] - a[1]), L: Math.hypot(b[0] - a[0], b[1] - a[1]) });
 export const groundAt = (e) => { const G = CR.ground; let i = 0; while (i < G.length - 2 && e > G[i + 1][0]) i++; const t = (e - G[i][0]) / (G[i + 1][0] - G[i][0]); return G[i][1] + (G[i + 1][1] - G[i][1]) * t; };
 const flat = (B, a, b, c, d, ya, yb, col, up) => B.oquad([a[0], ya, a[1]], [b[0], yb, b[1]], [c[0], yb, c[1]], [d[0], ya, d[1]], col, [0, up, 0]);
 
@@ -157,7 +157,7 @@ const o = () => arc(0.27, 0.34, 0.25, 0.32, 0, 360, 10), LOW = {
   a: [0.52, [[0.06, 0.58], [0.2, 0.67], [0.38, 0.64], [0.46, 0.5], [0.46, 0]], arc(0.24, 0.19, 0.22, 0.18, 0, 360, 8)], i: [0.12, [[0.06, 0], [0.06, 0.66]], [[0.06, 0.84], [0.06, 0.94]]], l: [0.12, [[0.06, 0], [0.06, 1]]], s: [0.44, [[0.42, 0.57], [0.24, 0.67], [0.06, 0.58], [0.07, 0.42], [0.38, 0.28], [0.42, 0.12], [0.24, 0.01], [0.02, 0.1]]],
   o: [0.54, o()], p: [0.54, [[0.04, 0.66], [0.04, -0.28]], o()], u: [0.52, [[0.04, 0.66], [0.04, 0.2], [0.14, 0.04], [0.32, 0.04], [0.46, 0.2]], [[0.46, 0.66], [0.46, 0]]], c: [0.48, arc(0.27, 0.34, 0.25, 0.32, 45, 315, 8)], h: [0.52, [[0.04, 0], [0.04, 1]], [[0.04, 0.45], [0.2, 0.65], [0.38, 0.62], [0.46, 0.46], [0.46, 0]]], ' ': [0.3],
 };
-function word(B, F, text, um, y, h, c, col, sw = 0.12) {
+export function word(B, F, text, um, y, h, c, col, sw = 0.12) {
   let u = um - ([...text].reduce((s, k) => s + LOW[k][0] + 0.14, 0) * h) / 2; const r = (h * sw) / 2, out = F.dir(0, 0, 1);
   for (const k of text) { const [w, ...lines] = LOW[k]; for (const l of lines) for (let i = 0; i + 1 < l.length; i++) { const a = [u + l[i][0] * h, y + l[i][1] * h], b = [u + l[i + 1][0] * h, y + l[i + 1][1] * h], d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, t = [((b[0] - a[0]) / d) * r, ((b[1] - a[1]) / d) * r], e = 0.5; B.oquad(F(a[0] - t[1] - t[0] * e, a[1] + t[0] - t[1] * e, c), F(b[0] - t[1] + t[0] * e, b[1] + t[0] + t[1] * e, c), F(b[0] + t[1] + t[0] * e, b[1] - t[0] + t[1] * e, c), F(a[0] + t[1] - t[0] * e, a[1] - t[0] - t[1] * e, c), col, out); } u += (w + 0.14) * h; }
 }

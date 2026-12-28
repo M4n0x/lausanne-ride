@@ -20,9 +20,15 @@ const ROLL_HALF = 0.77; // m from the centre line to a wheel
 
 const RANK = { primary: 5, primary_link: 4, secondary: 4, secondary_link: 3, tertiary: 3, tertiary_link: 2, residential: 1, unclassified: 1, busway: 3 };
 const SPAWN_W = { primary: 5, primary_link: 2, secondary: 4, secondary_link: 2, tertiary: 2.2, tertiary_link: 1.5, residential: 0.35, unclassified: 0.3, busway: 0 };
+/** m of lane, times its weight above, for each car at most (w20): one car every 22 m on a main road, 27 on a secondary one, 50 on a tertiary one, some 300 in a quarter. Before, 150 cars drove
+ *  round the rider wherever the rider was: in the quarters by the edge of the map they stood nose to tail (43 % of them still, 6 km/h). */
+const ROOM = 110;
 const A_MAX = 1.4, B_COMF = 2.2, S0 = 2.2, T_GAP = 1.25, B_MAX = 7.5, A_LAT = 1.9;
 const PASS = 1.85, PASS_BUS = 2.2;       // m between the middles of two lanes under which two cars (a bus and a car) don't get past each other
+const SHORT = 14;                        // m of a lane a car needs to stop before the next one
 const TURN_AWAY = 25;                    // s a car waits for such a street before it takes another way
+const ASKED = 8;                         // s it still counts as waiting for it (now and then the junction before it isn't free, and then it does not ask)
+const PULL_OVER = 0.15;                   // m to the right a car stands that waits for it: those who come out of it get past its front (w20)
 
 function rngOf(seed) {
   let s = seed >>> 0 || 1;
@@ -97,12 +103,12 @@ function withKnots(pts, ys, knots) {
   return { pts: P, ys: Y, by };
 }
 
-function trimPolyline(xs, zs, ys, t0, t1) {
-  // keep arc length [t0, total − t1]
+function trimPolyline(xs, zs, ys, t0, t1, least = 1) {
+  // keep arc length [t0, total − t1], if that is `least` m or more
   const n = xs.length, cum = [0];
   for (let i = 1; i < n; i++) cum.push(cum[i - 1] + Math.hypot(xs[i] - xs[i - 1], zs[i] - zs[i - 1]));
   const L = cum[n - 1], a = t0, b = L - t1;
-  if (b - a < 1) return [xs, zs, ys];
+  if (b - a < least) return [xs, zs, ys];
   const at = (s) => {
     let i = 1; while (i < n - 1 && cum[i] < s) i++;
     const t = (s - cum[i - 1]) / (cum[i] - cum[i - 1] || 1);
@@ -147,6 +153,7 @@ export function easeJoins(lanes, junctions) {
   const way = (el, s) => { elPoint(el, s, p); return [p.x, p.z, p.dx, p.dz]; };
   const moves = [], pairs = [];
   for (const A of lanes) {
+    if (junctions[A.to].round) continue;       // (they meet on the way round it)
     let best = null, bd = Infinity;
     const [, , ux, uz] = way(A, Math.max(0, A.len - 6)), [x, z] = way(A, A.len);
     for (const id of junctions[A.to].outLanes) {
@@ -163,10 +170,12 @@ export function easeJoins(lanes, junctions) {
     if (over > 0.1 && Math.abs(best.side) < 8) moves.push({ ...best, by: Math.sign(best.side) * over });
   }
   for (const { A, B, by, nx, nz } of moves) {
-    // (the longer one takes the greater part)
-    const a = Math.min(0.4 * A.len, 40), b = Math.min(0.4 * B.len, 40), f = a / (a + b);
-    shiftEnd(A, true, nx * by * f, nz * by * f, Math.min(a, 8 + EASE * Math.abs(by)));
-    shiftEnd(B, false, -nx * by * (1 - f), -nz * by * (1 - f), Math.min(b, 8 + EASE * Math.abs(by)));
+    // (the longer one takes the greater part; but none leaves its roadway for it (w20: 2.8 m deep on the pavement at the end of the Avenue Auguste-Verdeil): what one cannot take the other does)
+    const a = Math.min(0.4 * A.len, 40), b = Math.min(0.4 * B.len, 40), f = a / (a + b), far = Math.abs(by), side = Math.sign(by);
+    const roomA = side > 0 ? Math.max(0, A.half - 0.6 - A.off) : Infinity, roomB = side < 0 ? Math.max(0, B.half - 0.6 - B.off) : Infinity;
+    const byA = Math.min(roomA, Math.max(far * f, far - roomB)), byB = Math.min(roomB, far - byA);
+    shiftEnd(A, true, nx * side * byA, nz * side * byA, Math.min(a, 8 + EASE * far));
+    shiftEnd(B, false, -nx * side * byB, -nz * side * byB, Math.min(b, 8 + EASE * far));
   }
   // a street that gets a lane more or loses one: that lane begins further on, or ends sooner, so that a car changes to it in a slant and not on the spot
   const room = (free, others, last) => {
@@ -211,9 +220,21 @@ function shiftEnd(el, last, dx, dz, run) {
   curveLimits(el, el.speed);
 }
 
+/** m along a line from its beginning in the middle of a small roundabout to its outer circle; 0.6 m of the line stay */
+function outside(xs, zs, { x, z, out }) {
+  let s = 0, at = 0;
+  for (let i = 1; i < xs.length; i++) {
+    const l = Math.hypot(xs[i] - xs[i - 1], zs[i] - zs[i - 1]), n = Math.max(1, Math.ceil(l / 0.25));
+    for (let k = 1; k <= n; k++) if (Math.hypot(xs[i - 1] + ((xs[i] - xs[i - 1]) * k) / n - x, zs[i - 1] + ((zs[i] - zs[i - 1]) * k) / n - z) < out) at = s + (l * k) / n;
+    s += l;
+    if (s > at + 6) { for (; ++i < xs.length;) s += Math.hypot(xs[i] - xs[i - 1], zs[i] - zs[i - 1]); break; }      // (a street that comes near once more further on)
+  }
+  return Math.min(at, Math.max(0.7 * s, s - 0.6));
+}
+
 export function buildLanes(net) {
   const lanes = [];
-  const J = net.junctions.map((j) => ({ ...j, links: [], inLanes: [], outLanes: [], active: new Map(), prio: null, eta: Infinity, etaNext: Infinity, maxRank: 0, deg: 0 }));
+  const J = net.junctions.map((j) => ({ ...j, links: [], inLanes: [], outLanes: [], active: new Map(), inside: new Set(), prio: null, eta: Infinity, etaNext: Infinity, maxRank: 0, deg: 0 }));
   net.links.forEach((l, li) => { J[l.a].links.push(li); J[l.b].links.push(li); });
   for (const j of J) {
     j.maxRank = 0; j.hw = 0;
@@ -253,17 +274,19 @@ export function buildLanes(net) {
         else off = ((dir > 0 ? l.lb : l.lf) - nl) * lw / 2 + Math.max(0.95, (nl - k - 0.5) * lw) + (dir > 0 ? c0 : -c0);
         const knots = l.bend?.[dir > 0 ? 0 : 1]?.[k], q = knots ? withKnots(pts, ys, knots) : null;      // (w20: aside where the street gets narrower or something stands there)
         const [xs0, zs0] = q ? offsetPolyline(q.pts, q.by.map((v) => v + off)) : offsetPolyline(pts, off);
-        const [xs, zs, yy] = trimPolyline(xs0, zs0, q ? q.ys : ys, t0, t1);
+          // (at a small roundabout a lane begins and ends on its outer circle, where the give-way teeth are)
+        const r0 = J[from].round ? outside(xs0, zs0, J[from].round) : t0, r1 = J[to].round ? outside([...xs0].reverse(), [...zs0].reverse(), J[to].round) : t1;
+        const [xs, zs, yy] = trimPolyline(xs0, zs0, q ? q.ys : ys, r0, r1, J[from].round || J[to].round ? 0.5 : 1);
         const el = makeEl(xs, zs, yy, {
           type: 'lane', id: lanes.length, link: li, dir, k, nl, off, from, to, kind: l.kind, rank: RANK[l.kind] ?? 1,
-          speed: l.speed, bus: !!(l.flags & LINK_FLAGS.bus), t0,
+          speed: l.speed, bus: !!(l.flags & LINK_FLAGS.bus), t0: r0, half: l.width / 2,
           busOnly: !!(l.flags & LINK_FLAGS.busOnly) || (dir < 0 && !!(l.flags & LINK_FLAGS.contraBus)) || (k === 0 && busLane),
           first: busLane ? 1 : 0,       // the rightmost lane cars may use
           dest: !!(l.flags & LINK_FLAGS.destination), conns: new Map(),
           // how far left a car may swing out to pass the bike: into the opposite / next lane, else only within
           // its own lane (parked cars keep placement.js laneClearance from every lane centreline)
           passRoom: (l.lf && l.lb) || k < nl - 1 ? 1.6 : 0.3,
-          against: null, claims: null, asked: -Infinity, askedAt: -Infinity,        // (streets where only one car fits, below)
+          against: null, claims: null, askedAt: -Infinity, asker: null,        // (streets where only one car fits, below)
         });
         curveLimits(el, l.speed);
         let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity;
@@ -279,10 +302,23 @@ export function buildLanes(net) {
   // streets where only one car fits: each lane knows those the other way and who has a claim on it
   const both = new Map();
   for (const el of lanes) { if (!both.has(el.link)) both.set(el.link, [[], []]); both.get(el.link)[el.dir > 0 ? 0 : 1].push(el); }
+  const single = new Set(), byBus = new Set();
   for (const [li, [f, b]] of both) {
-    if (!f.length || !b.length || Math.min(...f.map((e) => e.off)) + Math.min(...b.map((e) => e.off)) >= (net.links[li].flags & LINK_FLAGS.bus ? PASS_BUS : PASS)) continue;
-    for (const e of f) { e.against = b; e.claims = new Set(); }
-    for (const e of b) { e.against = f; e.claims = new Set(); }
+    if (!f.length || !b.length) continue;
+    // (as they lie beside each other, and where they lead aside round parked cars; there the curves need a little tolerance)
+    const off = Math.min(...f.map((e) => e.off)) + Math.min(...b.map((e) => e.off)), near = net.links[li].bend ? Math.min(...f.flatMap((e) => b.map((o) => nearest(e, o)))) + 0.15 : off;
+    if (Math.min(off, near) < PASS) single.add(li);
+    else if (net.links[li].flags & LINK_FLAGS.bus && Math.min(off, near) < PASS_BUS) { single.add(li); byBus.add(li); }     // (w20: two cars do get past each other there)
+  }
+  // (a piece of street too short to stop in belongs to the narrow one behind it: who drives into it cannot wait there)
+  for (const li of [...single]) for (const j of [net.links[li].a, net.links[li].b]) for (const o of J[j].links) {
+    const [f, b] = both.get(o) ?? [[], []];
+    if (f.length && b.length && f[0].len < SHORT) single.add(o);
+  }
+  for (const li of single) {
+    const [f, b] = both.get(li);
+    for (const e of f) { e.against = b; e.claims = new Set(); e.forBus = byBus.has(li); }
+    for (const e of b) { e.against = f; e.claims = new Set(); e.forBus = byBus.has(li); }
   }
   // merges: an out lane fed by several in lanes at a 2-way junction (lanes 2 → 1) needs the junction rule too
   for (const j of J) {
@@ -295,7 +331,69 @@ export function buildLanes(net) {
   }
   return { lanes, junctions: J };
 }
+/** How near two lanes come to each other, m */
+function nearest(A, B) {
+  let d = Infinity;
+  for (const [p, q] of [[A.pts, B.pts], [B.pts, A.pts]]) for (let i = 0; i < p.length; i += 2) for (let k = 0; k + 3 < q.length; k += 2) {
+    const dx = q[k + 2] - q[k], dz = q[k + 3] - q[k + 1], t = Math.max(0, Math.min(1, ((p[i] - q[k]) * dx + (p[i + 1] - q[k + 1]) * dz) / (dx * dx + dz * dz || 1)));
+    d = Math.min(d, Math.hypot(p[i] - q[k] - dx * t, p[i + 1] - q[k + 1] - dz * t));
+  }
+  return d;
+}
 function reversePts(p) { const o = []; for (let i = p.length / 2 - 1; i >= 0; i--) o.push(p[2 * i], p[2 * i + 1]); return o; }
+
+/** Does nobody turn from one lane into another whose direction differs by this (dot product)? More than about 127 degrees; round a roundabout one gets everywhere. */
+export const tooSharp = (j, dot) => !j.round && dot < -0.6;
+
+/**
+ * The way through a small roundabout, from the end of a lane to the start of the next, the dome always on the left: a curve on to the ring, along it
+ * (seen from above against the clock), a curve off it. → { xs, zs, exit: m along it where it begins to leave, a: where round the middle it begins, turn: how far it goes, rad }. Who takes the first exit does not reach the ring.
+ */
+const LEAD = 0.85;       // rad round the middle that the curve on to the ring takes, and the one off it
+export function roundWay({ x, z, r, ring, out }, [ax, az, tax, taz], [bx, bz, tbx, tbz]) {
+  const TAU = 2 * Math.PI, a = Math.atan2(az - z, ax - x), da = Math.hypot(ax - x, az - z), db = Math.hypot(bx - x, bz - z);
+  const turn = (((a - Math.atan2(bz - z, bx - x)) % TAU) + TAU) % TAU, f = Math.min(1, turn / (2 * LEAD)), R = ring + (1 - f) * (Math.min(da, db, out) - ring);
+  const xs = [ax], zs = [az], on = a - LEAD * f, off = a - turn + LEAD * f;
+  const curve = (x0, z0, ux, uz, x1, z1, vx, vz) => {
+    const d = 0.4 * Math.hypot(x1 - x0, z1 - z0);
+    for (let k = 1; k <= 6; k++) {
+      const t = k / 6, u = 1 - t, A = u * u * u, B = 3 * u * u * t, C = 3 * u * t * t, D = t * t * t;
+      xs.push(A * x0 + B * (x0 + ux * d) + C * (x1 - vx * d) + D * x1); zs.push(A * z0 + B * (z0 + uz * d) + C * (z1 - vz * d) + D * z1);
+    }
+  };
+  const at = (w) => [x + R * Math.cos(w), z + R * Math.sin(w), Math.sin(w), -Math.cos(w)];
+  curve(ax, az, tax, taz, ...at(on));
+  for (let k = 1, n = Math.ceil((on - off) / 0.25 - 1e-6); k <= n; k++) { const p = at(on + ((off - on) * k) / n); xs.push(p[0]); zs.push(p[1]); }
+  const [ox, oz, vx, vz] = at(off);
+  curve(ox, oz, vx, vz, bx, bz, tbx, tbz);
+  const [X, Z] = smooth(xs, zs, [tax, taz, tbx, tbz], x, z, Math.min(R, ring));
+  let exit = 0;                 // (from where it begins to leave: where the next `LEAD` round the middle are the last)
+  for (let i = 1, w = 0; i < X.length; i++) {
+    w += ((Math.atan2(Z[i - 1] - z, X[i - 1] - x) - Math.atan2(Z[i] - z, X[i] - x)) % TAU + 1.5 * TAU) % TAU - TAU / 2;
+    if (w > turn - LEAD) break;
+    exit += Math.hypot(X[i] - X[i - 1], Z[i] - Z[i - 1]);
+  }
+  return { xs: X, zs: Z, exit: f < 1 ? 0 : exit, a, turn };
+}
+/** The same way with its bends evened out, a point about every metre: ends and directions there stay, and it keeps `r` m off the middle (x, z). */
+function smooth(xs, zs, [tax, taz, tbx, tbz], x, z, r) {
+  const cum = [0];
+  for (let i = 1; i < xs.length; i++) cum.push(cum[i - 1] + Math.hypot(xs[i] - xs[i - 1], zs[i] - zs[i - 1]));
+  const L = cum[cum.length - 1], n = Math.max(6, Math.round(L)), h = L / n, X = [xs[0] - tax * h], Z = [zs[0] - taz * h];
+  for (let i = 0, k = 1; i <= n; i++) {
+    while (k < cum.length - 1 && cum[k] < i * h) k++;
+    const t = (i * h - cum[k - 1]) / (cum[k] - cum[k - 1] || 1);
+    X.push(xs[k - 1] + (xs[k] - xs[k - 1]) * t); Z.push(zs[k - 1] + (zs[k] - zs[k - 1]) * t);
+  }
+  const m = X.length - 1;
+  X.push(X[m] + tbx * h); Z.push(Z[m] + tbz * h);
+  for (let turn = 0; turn < 60; turn++) for (let i = 2; i < m; i++) {
+    for (const P of [X, Z]) P[i] += 0.8 * (0.85 * (4 * (P[i - 1] + P[i + 1]) - P[i - 2] - P[i + 2]) / 6 + 0.15 * (P[i - 1] + P[i + 1]) / 2 - P[i]);
+    const d = Math.hypot(X[i] - x, Z[i] - z);
+    if (d < r && d > 0.1) { X[i] = x + ((X[i] - x) * r) / d; Z[i] = z + ((Z[i] - z) * r) / d; }
+  }
+  return [X.slice(1, m + 1), Z.slice(1, m + 1)];
+}
 
 let connUid = 0;
 /** Bézier connector across junction j from the end of lane A to the start of lane B (cached on A). */
@@ -307,12 +405,13 @@ export function connector(net, A, B) {
   const p = {};
   elPoint(A, A.len, p); const tax = p.dx, taz = p.dz;
   elPoint(B, 0, p); const tbx = p.dx, tbz = p.dz;
-  const xs = [], zs = [];
+  const j = net.junctions[A.to], way = j.round ? roundWay(j.round, [ax, az, tax, taz], [bx, bz, tbx, tbz]) : null;
+  const xs = way?.xs ?? [], zs = way?.zs ?? [];
   // turns: run straight on to the tangent intersection and turn on a kerb-sized arc there (right ~6 m, left
   // ~11 m) instead of one wide curve from the trimmed lane ends, which cut across kerb corners and islands
   // at wide junctions (QA slopes-w11-11, ouchy-w11-08)
   let sx = ax, sz = az, ex = bx, ez = bz, tang = 0;
-  {
+  if (!way) {
     const cr = tax * tbz - taz * tbx, dot = tax * tbx + taz * tbz, ang = Math.acos(Math.max(-1, Math.min(1, dot)));
     if (ang > 0.35 && ang < 2.6 && Math.abs(cr) > 1e-3) {
       // P = A + tA·s = B − tB·u
@@ -329,7 +428,7 @@ export function connector(net, A, B) {
   const chord = Math.hypot(ex - sx, ez - sz);
   const d = tang || Math.max(Math.min(0.5, chord * 0.6), chord * 0.42);
   const steps = Math.max(2, Math.min(8, Math.ceil(chord / 2.5)));
-  for (let i = 0; i <= steps; i++) {
+  for (let i = 0; !way && i <= steps; i++) {
     const t = i / steps, u = 1 - t;
     const c1x = sx + tax * d, c1z = sz + taz * d, c2x = ex - tbx * d, c2z = ez - tbz * d;
     xs.push(u * u * u * sx + 3 * u * u * t * c1x + 3 * u * t * t * c2x + t * t * t * ex);
@@ -346,7 +445,8 @@ export function connector(net, A, B) {
   const ang = Math.acos(Math.max(-1, Math.min(1, tax * tbx + taz * tbz)));
   const R = ang > 0.05 ? c.len / ang : 1e3;
   c.turn = Math.sign(tax * tbz - taz * tbx) * ang; // > 0: right turn (x east, z south)
-  const v = Math.max(2.5, Math.min(c.speed, Math.sqrt(A_LAT * R)));
+  if (way) { c.exit = way.exit; c.a = way.a; c.turnRound = way.turn; }
+  const v = Math.max(2.5, Math.min(c.speed, Math.sqrt(A_LAT * (way ? j.round.ring : R))));
   c.vmax.fill(v);
   A.conns.set(B.id, c);
   (B.inConns ||= []).push(c);
@@ -437,17 +537,23 @@ export function createTraffic(net, opts = {}) {
   let nextId = 1, time = 0, warm = false;
   const lastView = { x: Infinity, z: Infinity };
   const tmp = {}, tmp2 = {};
-  let candidates = [], candW = [], candBus = [], candBusW = [], candAt = { x: 1e9, z: 1e9 };
+  let candidates = [], candW = [], candBus = [], candBusW = [], candAt = { x: 1e9, z: 1e9 }, most = maxCars;
   const stats = { spawned: 0, despawned: 0, deadEnd: 0, ghosted: 0, playerBrakes: 0, signalLanes, redStops: 0 };
 
   function refreshCandidates(cx, cz) {
     candidates = []; candW = []; candBus = []; candBusW = [];
+    let room = 0;
     for (const el of lanes) {
       if (Math.hypot(el.cx - cx, el.cz - cz) - el.r > R || el.len < 12) continue;
-      if (!el.busOnly) { candidates.push(el); candW.push(el.len * (SPAWN_W[el.kind] ?? 0.3) * (el.dest ? 0.2 : 1)); }
+      if (!el.busOnly) {
+        const w = (SPAWN_W[el.kind] ?? 0.3) * (el.dest ? 0.2 : 1), p = el.pts;
+        candidates.push(el); candW.push(el.len * w);
+        for (let i = 3; i < p.length; i += 2) if (Math.hypot((p[i - 3] + p[i - 1]) / 2 - cx, (p[i - 2] + p[i]) / 2 - cz) < R) room += Math.hypot(p[i - 1] - p[i - 3], p[i] - p[i - 2]) * w;
+      }
       if (el.bus && el.len > 30) { candBus.push(el); candBusW.push(el.len * (RANK[el.kind] ?? 1)); }
     }
     candAt = { x: cx, z: cz };
+    most = Math.min(maxCars, Math.max(8, Math.round(room / ROOM)));
   }
 
   /** next element after lane `el` for car `car` (connector to a chosen out lane), or null at a dead end */
@@ -470,7 +576,7 @@ export function createTraffic(net, opts = {}) {
       if (o.busOnly && !car.bus || o === car.not) continue;
       elPoint(o, 0, tmp2);
       const dot = hx * tmp2.dx + hz * tmp2.dz;
-      if (dot < -0.6) continue; // > ~127°: too sharp
+      if (tooSharp(j, dot)) continue;
       const cross = hx * tmp2.dz - hz * tmp2.dx; // > 0 right
       // lane discipline: right turns from/to the rightmost lane, left turns to the leftmost
       const turnRight = cross > 0.35, turnLeft = cross < -0.35;
@@ -503,27 +609,51 @@ export function createTraffic(net, opts = {}) {
     while (car.els.length - car.ci < 3 && planOne(car)) { /* on */ }
   }
 
-  // ---- streets where only one car fits (el.against): a car drives in once nobody comes the other way, and has the way through all such
-  // streets in a row on its path from then on, together with those that follow it
-  const clear = (el, car) => el.against.every((o) => o.claims.size === 0 || (o.claims.size === 1 && o.claims.has(car)));
-  /** the car asks for the row of such streets that begins with element i of its way (a lane) */
-  function claim(car, i) {
+  // ---- streets where only one car fits (el.against): a car takes them piece by piece, each once nobody has it the other way, together with those that follow
+  // it. (w20: before, it took the whole row at the first piece, and the other end stood empty for the half minute it needed to get there.) The rest of its row
+  // stays known (car.row): nobody takes a piece if that would make two or more of them wait for each other
+  /** do these two not get past each other in the street of lane el? */
+  const clash = (el, a, b) => a !== b && (!el.forBus || a.bus || b.bus);
+  const clear = (el, car) => { for (const o of el.against) for (const c of o.claims) if (clash(el, car, c)) return false; return true; };
+  const waitsFor = (c, car, mine, seen) => {
+    if (seen.has(c)) return false;
+    seen.add(c);
+    for (const w of c.row) for (const o of w.against) {
+      if (mine.includes(o) && clash(w, c, car)) return true;
+      for (const q of o.claims) if (clash(w, c, q) && waitsFor(q, car, mine, seen)) return true;
+    }
+    return false;
+  };
+  /** the row of such streets that begins with element i of the car's way (a lane) */
+  function rowFrom(car, i) {
     const row = [];
     for (let k = i; row.length < 12; k += 2) {
       if (k >= car.els.length && !planOne(car)) break;
       if (!car.els[k].against) break;
       row.push(car.els[k]);
     }
-    // someone at the other end has waited for a while, and more of ours are in there already: it is their turn
-    const turn = row.some((e) => e.claims.size > 0 && e.against.some((o) => time - o.askedAt < 1 && o.askedAt - o.asked > 6));
-    if (turn || !row.every((e) => clear(e, car))) {
-      if (!(time - row[0].askedAt < 1)) row[0].asked = time;
-      row[0].askedAt = time;
-      return false;
-    }
-    for (const e of row) e.claims.add(car);
-    row[0].askedAt = -Infinity;
-    (car.claims ||= []).push(...row);
+    return row;
+  }
+  /** it waits for that row, for all of it: those who drive only the farther ones towards it have to know too */
+  function ask(car, row) {
+    car.wish = row;
+    car.since = Math.min(car.since, time);
+    for (const e of row) if (!(time - e.askedAt < ASKED) || car.since <= e.asker.since) { e.asker = car; e.askedAt = time; }        // (who has waited longest)
+    return false;
+  }
+  /** the car asks for its row from element i on */
+  function claim(car, i) {
+    const row = rowFrom(car, i);
+    let n = 1; while (n < row.length && row[n - 1].len < SHORT) n++;      // so many now: the last one long enough to wait in for the next
+    // someone has waited longer, and we would come its way: it is its turn, unless it needs the piece we stand in
+    const since = Math.min(car.since, time);
+    const turn = row.some((e) => e.against.some(({ askedAt, asker }) => time - askedAt < ASKED && asker.since < Math.min(since, time - 6) && clash(e, car, asker)
+      && !car.claims?.some((c) => c.against.some((w) => asker.wish.includes(w)))));
+    const mine = car.claims ? [...car.claims, ...row.slice(0, n)] : row.slice(0, n), seen = new Set([car]);
+    if (turn || row.some((e, k) => e.against.some((o) => { for (const c of o.claims) if (clash(e, car, c) && (k < n || waitsFor(c, car, mine, seen))) return true; return false; }))) return ask(car, row);
+    for (const e of row.slice(0, n)) { e.claims.add(car); e.askedAt = -Infinity; }
+    (car.claims ||= []).push(...row.slice(0, n));
+    car.row = row;
     return true;
   }
   /** it gives back the streets it has left (all: every one of them) */
@@ -533,7 +663,7 @@ export function createTraffic(net, opts = {}) {
       e.claims.delete(car);
       return false;
     });
-    if (!car.claims.length) car.claims = null;
+    if (!car.claims.length) car.claims = car.row = null;
   }
 
   function insertSorted(el, car) {
@@ -555,11 +685,11 @@ export function createTraffic(net, opts = {}) {
     const car = {
       id: nextId++, type, colour: bus ? 0 : pickW(rand, COLOUR_WEIGHTS), bus, T, L: T.L, front, rear,
       els: [el], ci: 0, s, v: Math.min(el.speed * 0.8, el.vmax[0]), a: 0, drive: 0.88 + 0.2 * rand(), wait: 0, braking: false,
-      reserved: -1, resConn: null, releaseAt: -1, deadEnd: null, guardT: 0, lat: 0, yielding: false, x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0, steer: 0, wheelRot: rand() * 6, dist: 0,
+      reserved: -1, resConn: null, ahead: null, releaseAt: -1, deadEnd: null, guardT: 0, lat: 0, yielding: false, x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0, steer: 0, wheelRot: rand() * 6, dist: 0,
       // bus trailing sections: [{ x, y, z, h, p }], timetable slot, stops
       secs: bus ? (BUS_SECTIONS[type] || []).slice(1).map(() => ({ x: 0, y: 0, z: 0, h: 0, p: 0 })) : null,
       route, elK: null, dwell: 0, dwellT: 0, doors: false, stopIdx: 0,
-      claims: null, shut: 0, not: null,              // the narrow streets it holds, s it has waited for one, the one it turned away from
+      claims: null, row: null, wish: null, since: Infinity, shut: 0, not: null,              // the narrow streets it holds, s it has waited for one, the one it turned away from
     };
     if (route) {
       car.elK = [route.k];
@@ -598,6 +728,7 @@ export function createTraffic(net, opts = {}) {
     if (car.route) blockedSlot.set(car.route.key, time + 150);
     for (const el of car.els) removeFrom(el, car);
     if (car.reserved >= 0) release(car);
+    if (car.ahead) giveUp(car);
     if (car.claims) giveBack(car, true);
     const i = cars.indexOf(car);
     if (i >= 0) cars.splice(i, 1);
@@ -608,11 +739,53 @@ export function createTraffic(net, opts = {}) {
     const j = junctions[car.reserved];
     const n = (j.active.get(car.resConn) || 1) - 1;
     if (n > 0) j.active.set(car.resConn, n); else j.active.delete(car.resConn);
+    j.inside.delete(car);
     car.reserved = -1; car.resConn = null; car.releaseAt = -1;
+  }
+
+  function reserve(car, c) {
+    const j = junctions[c.junction];
+    j.active.set(c, (j.active.get(c) || 0) + 1); j.inside.add(car);
+    car.reserved = c.junction; car.resConn = c; car.ahead = null;
+    if (j.prio === c) j.prio = null;
+  }
+
+  /** Who has waited for some seconds is let in next. (A ring has to empty first before a long bus fits in.) */
+  function waits(car, j, c, dt) {
+    car.wait += dt;
+    if (j.round && lanes[c.from].cars.length && lanes[c.from].cars[lanes[c.from].cars.length - 1] !== car) return;       // (only the first of them)
+    if (car.wait > (j.round && !car.bus ? 10 : 5) && (!j.prio || time > j.prioUntil)) { j.prio = c; j.prioUntil = time + (j.round ? 9 : 3); }
+  }
+
+  /** The place on a roundabout that a car has got from before the short lane leading there (`ahead`) */
+  function giveUp(car) { junctions[car.ahead.junction].inside.delete(car); car.ahead = null; }
+
+  /**
+   * The same at a small roundabout (w19): who is on it goes first. A car drives in when nobody who will pass its entry is less than about three seconds away
+   * from there, the ring is not full, and its exit has room for it and for those on their way there. (By the rule of the crossroads four of them locked the ring.)
+   */
+  function mayGoRound(j, c, car) {
+    const queue = lanes[c.from].cars;
+    if (queue.length && queue[queue.length - 1] !== car) return false;       // (the first of those who wait)
+    if (car.ahead === c) return true;
+    const { x, z, ring } = j.round, TAU = 2 * Math.PI, B = lanes[c.to], back = (w) => ((w % TAU) + TAU) % TAU;
+    if (j.prio && time < j.prioUntil && j.prio.from !== c.from) return false;
+    let sum = car.L, room = B.cars.length ? B.cars[0].s - B.cars[0].rear : B.len;
+    for (const o of j.inside) {
+      const q = o.ahead?.junction === c.junction ? o.ahead : o.resConn, el = o.els[o.ci];
+      sum += o.L + 2;
+      if (el !== q && el.id !== q.from && q !== o.ahead) continue;           // (it is out already but for its tail)
+      if (q.to === c.to) room -= o.L + 2;
+      const w = el === q ? Math.atan2(o.z - z, o.x - x) : q.a, here = back(w - c.a), left = back(w - q.a + q.turnRound);
+      if (here < left && here * ring < 5 + 3 * Math.max(o.v, 2)) return false;
+    }
+    if (j.inside.size && sum > 0.65 * TAU * ring) return false;
+    return !(B.len > car.L + 8 && room < car.L + 2.5 && !(B.cars.length && B.cars[0].v > 3));
   }
 
   /** can a car take connector c through junction j now? (no conflicting movement inside, priority waiter respected) */
   function canEnter(j, c, car) {
+    if (j.round) return mayGoRound(j, c, car);
     for (const a of j.active.keys()) if (a !== c && conflicts(a, c)) return false;
     if (j.prio && time < j.prioUntil && j.prio !== c && conflicts(j.prio, c)) return false;
     // don't block the box: room for the whole car after the junction
@@ -889,9 +1062,9 @@ export function createTraffic(net, opts = {}) {
         const ux = px - b.x, uz = pz - b.z;
         const lim = b.hl + hw + 0.5;
         if (ux * ux + uz * uz > lim * lim) continue;
+        const o = b.owner, wide = o?.lat > 0.05 && !o.v ? hw - 0.1 : hw;                 // (it has pulled over for us: past it slowly, at arm's length)
         const u = Math.abs(ux * b.dx + uz * b.dz) - b.hl, w = Math.abs(-ux * b.dz + uz * b.dx) - b.hw;
-        if (u > hw || w > hw || Math.hypot(Math.max(0, u), Math.max(0, w)) > hw) continue;
-        const o = b.owner;
+        if (u > wide || w > wide || Math.hypot(Math.max(0, u), Math.max(0, w)) > wide) continue;
         if (o && typeof o === 'object') {
           if (o.blockBy === car.id && car.id < o.id) continue;           // it waits for us
           // a car right behind us on our own path isn't ahead
@@ -1011,6 +1184,9 @@ export function createTraffic(net, opts = {}) {
     // ---- junction ahead: stop line unless we hold / get the junction
     const nxt = car.els[car.ci + 1], into = nxt?.type === 'conn' ? lanes[nxt.to] : null;
     const tight = !!into?.against && !into.claims.has(car);      // it leads into a street where only one car fits
+    let aside = 0;
+    // (w20) behind one who has not got the junction himself nobody asks for it: those the first one waits for could not come out
+    const before = nxt?.type === 'conn' ? el.cars[el.cars.indexOf(car) + 1] : null, behind = !!before && before.reserved !== nxt.junction;
     if (el.type === 'lane') {
       const toEnd = el.len - car.s - car.front;
       if (!nxt) {
@@ -1019,37 +1195,51 @@ export function createTraffic(net, opts = {}) {
       }
       if (el.type === 'lane' && nxt && nxt.type === 'conn' && car.resConn !== nxt) {
         const j = junctions[nxt.junction];
+        if (car.ahead && car.ahead !== nxt) giveUp(car);
         if (car.reserved >= 0 && toEnd < 30) release(car); // still holding the previous junction: let it go
         if (!held && car.redWait) { stats.redStops++; car.redWait = 0; }
-        if (!held && car.reserved < 0 && (j.deg >= 3 || j.merge || green || tight) && toEnd < Math.max(14, (v * v) / (2 * B_COMF) + 8)) {
-          const mainComing = !green && el.rank < j.maxRank && j.eta < 3.2;
+        if (!held && !behind && car.reserved < 0 && (j.deg >= 3 || j.merge || green || tight) && toEnd < Math.max(14, (v * v) / (2 * B_COMF) + 8)) {
+          const mainComing = !green && !j.round && el.rank < j.maxRank && j.eta < 3.2;
           const free = !mainComing && canEnter(j, nxt, car), shut = free && tight && !claim(car, car.ci + 2);
           if (free && !shut) {
-            j.active.set(nxt, (j.active.get(nxt) || 0) + 1);
-            car.reserved = nxt.junction; car.resConn = nxt; car.wait = 0;
-            if (j.prio === nxt) j.prio = null;
+            reserve(car, nxt); car.wait = 0;
           } else {
             acc = Math.min(acc, idm(v, v0, toEnd + 0.5, 0, 0.6));
+            if (tight) aside = car.bus ? PULL_OVER : Math.max(0, PULL_OVER - Math.max(0, car.T.W - 1.83) / 2);   // (a broad one less: it stands beside parked cars)
             if (shut) {
               car.shut += dt;
               if (car.shut > TURN_AWAY && !car.route) {      // it takes another way, if there is one
                 car.not = into; car.shut = 0;
                 car.els.length = car.ci + 1;
+                if (car.row) car.row = [...car.claims];
                 plan(car);
                 car.not = null;
                 if (!car.els[car.ci + 1]) { car.deadEnd = null; plan(car); }
               }
             } else if (v < 0.5) {
-              car.wait += dt;
-              if (car.wait > 5 && (!j.prio || time > j.prioUntil)) { j.prio = nxt; j.prioUntil = time + 3; }
+              waits(car, j, nxt, dt);
             }
           }
         }
         if (el.rank >= j.maxRank && v > 1) j.etaNext = Math.min(j.etaNext, toEnd / v);
       }
     }
+    // a lane of a few metres ends at a small roundabout before the whole car is on it: from further back it stops there, or gets its place, if no other car is between
+    const short = (e) => e.type === 'lane' && e.len < 6 && !!junctions[e.to].round;
+    for (let i = car.ci + 1, d = el.len - car.s - car.front, a = el.cars; d < Math.max(14, (v * v) / (2 * B_COMF) + 8) && (i < car.els.length || (short(car.els[i - 1]) && planOne(car))); i++) {
+      const c = car.els[i];
+      if (i > car.ci + 1 && short(car.els[i - 1])) {
+        const j = junctions[c.junction];
+        if (car.ahead === c) break;
+        if (mayGoRound(j, c, car)) { car.ahead = c; j.inside.add(car); }
+        else { acc = Math.min(acc, idm(v, v0, d + 0.5, 0, 0.6)); if (v < 0.5) waits(car, j, c, dt); }
+        break;
+      }
+      if (i === car.ci + 1 ? a[a.length - 1] !== car : a.length) break;
+      d += c.len; a = c.cars;
+    }
     // ---- the player's bike in front of the car: overtake with 1.5 m if the oncoming lane is clear, else follow it
-    let latTarget = 0;
+    let latTarget = v > 0.3 || car.lat < 0 ? aside : car.lat;
     car.yielding = false;
     if (player) {
       const dx = player.x - car.x, dz = player.z - car.z;
@@ -1092,7 +1282,7 @@ export function createTraffic(net, opts = {}) {
     }
     // stuck for long: let it through (rare gridlock)
     if (car.wait > 14) {
-      if (car.reserved < 0 && nxt?.type === 'conn' && !tight) { const j = junctions[nxt.junction]; j.active.set(nxt, (j.active.get(nxt) || 0) + 1); car.reserved = nxt.junction; car.resConn = nxt; if (j.prio === nxt) j.prio = null; stats.ghosted++; }
+      if (car.reserved < 0 && nxt?.type === 'conn' && !tight && !behind && !junctions[nxt.junction].round) { reserve(car, nxt); stats.ghosted++; }
       car.wait = 0;
     }
     acc = Math.max(-B_MAX, Math.min(A_MAX, acc));
@@ -1139,7 +1329,7 @@ export function createTraffic(net, opts = {}) {
       if (nx.type === 'lane' && car.reserved >= 0) car.releaseAt = Math.min(car.rear + 1, nx.len * 0.6);
       while (car.ci > 3) { car.els.shift(); car.elK?.shift(); car.ci--; } // keep 3 behind (bus rear sections)
       if (car.claims) giveBack(car, false);
-      if (nx.type === 'conn') car.shut = 0;
+      if (nx.type === 'conn') { car.shut = 0; car.since = Infinity; }
       plan(car);
     }
     // hard safety: never drive into the car ahead (IDM handles the normal case; this catches merges and spawns)
@@ -1216,7 +1406,7 @@ export function createTraffic(net, opts = {}) {
     if (runs.length) spawnTimetable(view, visible, buses);
     else for (let b = buses; b < busTarget && budget > 0 && candBus.length; b++, budget--) trySpawn(candBus, candBusW, true, view, visible);
     let tries = warm ? 12 : 6000;
-    while (cars.length < maxCars && tries-- > 0 && budget > 0 && candidates.length) {
+    while (cars.length < most && tries-- > 0 && budget > 0 && candidates.length) {
       if (trySpawn(candidates, candW, false, view, visible)) budget--;
     }
     warm = true;
@@ -1330,6 +1520,9 @@ const turnOf = (el) => (Math.abs(el.turn || 0) < 0.52 ? 0 : Math.sign(el.turn));
 export function indicator(car) {
   const el = car.els[car.ci], next = car.els[car.ci + 1];
   if (car.dwell > 0) return car.dwell < 3 ? -1 : 1;
+  // (round a roundabout: right, before the exit; a driver who takes the first one has it on from before)
+  if (el.exit !== undefined) return car.s > el.exit - 4 ? 1 : 0;
+  if (next?.exit !== undefined) return !next.exit && el.len - car.s < 25 + car.front ? 1 : 0;
   if (el.type === 'conn') return turnOf(el);
   if (next?.type === 'conn' && el.len - car.s < 25 + car.front) return turnOf(next);
   return car.lat < -0.4 ? -1 : 0;

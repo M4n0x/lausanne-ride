@@ -121,7 +121,8 @@ test('bushes: the file keeps what goes in, budgets of size and triangles', async
   assert.ok(Math.hypot((b.x0 + b.x1) / 2 - one.x, (b.z0 + b.z1) / 2 - one.z) < 0.2 && Math.abs(Math.hypot(b.x1 - b.x0, b.z1 - b.z0) - 3) < 0.01 && Math.abs(Math.atan2(b.z1 - b.z0, b.x1 - b.x0) - 0.8) < 0.01);
   assert.ok(Math.abs(b.width - 1.4) < 0.01 && Math.abs(b.height - 1.7) < 0.01 && b.kind === 1);
   const size = (p) => fs.statSync(new URL(p, data)).size;
-  assert.ok(size(BUSHES) < 130e3 && size(TREES_FILE) < 320e3, `${size(BUSHES)} ${size(TREES_FILE)}`);
+  // (w20: 130 kB for 21,600 bushes; with the thin hedges and those in the shade 31,500, at less than 5 B each)
+  assert.ok(size(BUSHES) < Math.min(150e3, 5 * bushes.length) && size(TREES_FILE) < 320e3, `${size(BUSHES)} ${size(TREES_FILE)}`);
   const far = hedgeGeometry(THREE, 12, 0, [1.5, 2.3], 0.04);
   assert.ok(far.index.count / 3 <= 80, `${far.index.count / 3} triangles for a far bush`);
   assert.ok([...far.attributes.position.array].every(Number.isFinite));
@@ -134,4 +135,21 @@ test('the leaves of a low clipped hedge lie close on it, those of a tall one sta
   assert.ok(standOff(2) > 0.35, `${standOff(2).toFixed(2)} m over a hedge of 2 m`);
   for (let h = 0.4; h < 2.4; h += 0.1) assert.ok(standOff(h + 0.1) >= standOff(h) - 1e-9, `no step at ${h.toFixed(1)} m`);
   assert.ok(LOW.low < LOW.full);
+});
+
+test('hedges in the shade, thin ones and tall clipped ones stand too (w20, after a full rebuild)', () => {
+  const list = JSON.parse(gunzipSync(fs.readFileSync(new URL('../pipeline/trees/bushes.json.gz', import.meta.url)))), cover = parseCover(gz('terrain/cover.bin.gz'));
+  // what grows in the open has soil under it: the photo took 2,016 dark places for asphalt, and most of those bushes were left out
+  const open = list.filter((b) => b[7] && b[5] >= 0.6), hard = open.filter((b) => classAt(cover, b[0], b[1]) === KIND.asphalt);
+  assert.ok(open.length > 25e3 && hard.length < 150, `${hard.length} of ${open.length} open bushes on asphalt`);
+  // less than 0.9 m wide: 287 before
+  const thin = bushes.filter((b) => b.width < 0.9);
+  assert.ok(thin.length > 3000, `${thin.length} thin pieces`);
+  // the yew hedge, 2.6 m high and 3 m wide, north of (650, 873): none of it stood
+  const yew = bushes.filter((b) => b.kind === 1 && b.height > 2 && Math.abs((b.x0 + b.x1) / 2 - 651) < 9 && Math.abs((b.z0 + b.z1) / 2 - 873) < 8);
+  assert.ok(yew.length >= 3, `${yew.length} pieces`);
+  // and no small trees in a clipped hedge: 96 before
+  const box = list.filter((b) => b[6] && b[7]), small = trees.filter((t) => t.height < 5);
+  const inside = small.filter((t) => box.some(([x, z, a, l, w]) => { const dx = t.x - x, dz = t.z - z, u = Math.cos(a), v = Math.sin(a); return Math.hypot(Math.max(0, Math.abs(dx * u + dz * v) - l / 2), dz * u - dx * v) < w / 2; }));
+  assert.ok(inside.length < 25, `${inside.length} small trees in hedges`);
 });

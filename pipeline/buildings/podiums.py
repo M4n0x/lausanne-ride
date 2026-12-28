@@ -41,10 +41,13 @@ def looks():
 
 def split_houses(bi, T, inv, arrays):
     """A row of houses is one wall in swissBUILDINGS3D: cut at the ends of the houses' lines, each part a facade of its own (bays, colour, balconies)."""
-    for h in json.load(open(FILE))['houses']:
-        if h['b'] != bi:
-            continue
-        for a, b in h['lines']:
+    return split_lines([ln for h in json.load(open(FILE))['houses'] if h['b'] == bi for ln in h['lines']], T, inv, arrays)
+
+
+def split_lines(lines, T, inv, arrays):
+    """... at the ends of any lines [[x, z], [x, z]]"""
+    for ln in lines:
+        for a, b in (ln,):
             a, b = np.array(a), np.array(b)
             L = float(np.hypot(*(b - a)))
             t = (b - a) / L

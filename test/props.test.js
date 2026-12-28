@@ -5,9 +5,10 @@ import fs from 'node:fs';
 import zlib from 'node:zlib';
 import { assets } from '../src/core/assets.js';
 import { Heightfield } from '../src/core/heightfield.js';
-import { CollisionWorld } from '../src/physics/collision.js';
+import { BODY_CLEARANCE, CollisionWorld } from '../src/physics/collision.js';
 import { parseProps, PROPS_FILE } from '../src/world/props/format.js';
 import { registerColliders } from '../src/world/props/colliders.js';
+import { parkSolids } from '../src/world/props/parks.js';
 import { buildWalls } from '../src/world/props/strips.js';
 import { parseHedges } from '../src/world/grass/format.js';
 import { pieces, edgeGap } from './spans.js';
@@ -100,7 +101,7 @@ test('a wall that asks for a railing has one drawn on it, also along the edge of
     return [on, n];
   };
   const all = walls.map((w) => [w, ...share(w)]), of = (id) => all.filter(([w]) => w.id === id).reduce((q, [, a, b]) => [q[0] + a, q[1] + b], [0, 0]);
-  for (const id of ['chateau-esplanade', 'europe-sentier']) { const [on, n] = of(id); assert.ok(n > 20 && on > 0.9 * n, `${id}: a railing on ${on} of ${n} half metres`); }
+  for (const id of ['chateau-esplanade', 'europe-haut-n']) { const [on, n] = of(id); assert.ok(n > 20 && on > 0.9 * n, `${id}: a railing on ${on} of ${n} half metres`); }
   const [on, n] = all.reduce((q, [, a, b]) => [q[0] + a, q[1] + b], [0, 0]); assert.ok(on > 0.8 * n, `${on} of ${n} half metres of wall that ask for a railing have one`);
 });
 
@@ -137,7 +138,9 @@ test('colliders register', async () => {
   const world = new CollisionWorld(hf);
   const c = await registerColliders(world, { assets, heightfield: hf });
   assert.ok(c.posts > 500 && c.fountains > 30 && c.walls > 2000, JSON.stringify(c));
-  assert.equal(world.walls.length, c.walls + 4 * c.parkBlocks);
+  const solid = data.park.flatMap(parkSolids).filter((s) => s.h >= BODY_CLEARANCE);      // (w20: one rolls over what is no higher than a kerb)
+  assert.equal(world.walls.length, c.walls + solid.reduce((n, s) => n + (s.ring?.length ?? 0), 0));      // (a block has four sides, a planter as many as it has)
+  assert.equal(solid.filter((s) => s.ring).length, c.parkBlocks);
   assert.equal(world.circles.length, c.posts + c.fountains + c.parkRound);
   const f = world.circles.find((k) => k.id === 'fountain');
   assert.ok(world.collide(f.x + f.r, f.z, 0.3, hf.getHeight(f.x, f.z)).hit);

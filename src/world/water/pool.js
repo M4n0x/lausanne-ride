@@ -26,7 +26,13 @@ export function bend(sinHeight) {
 
 const PARS = /* glsl */ `
 varying vec3 vPool;
-uniform float uPoolTime, uPoolDepth, uPoolRepeat;
+uniform float uPoolTime, uPoolRepeat;
+#ifdef POOL_DEEP
+varying float vPoolDepth;
+#define uPoolDepth vPoolDepth
+#else
+uniform float uPoolDepth;
+#endif
 uniform sampler2D uPoolRipples;
 uniform vec3 uPoolClear, uPoolBody, uPoolMean;
 float poolVar, poolPx; vec2 poolS; vec3 poolV;
@@ -70,32 +76,60 @@ const LIGHT = /* glsl */ `
   }
 `;
 
+/** Dark lines of the lanes on the floor of a basin, with a bar at both ends and one across; seen through the water like the floor. */
+const laneFloor = (L) => /* glsl */ `
+  {
+    vec2 r = poolF - vec2(${f(L.o[0])}, ${f(L.o[1])}), q = vec2(dot(r, vec2(${f(+L.t[0].toFixed(6))}, ${f(+L.t[1].toFixed(6))})), dot(r, vec2(${f(+L.n[0].toFixed(6))}, ${f(+L.n[1].toFixed(6))})));
+    if (q.x > ${f(L.basin[0])} && q.x < ${f(L.basin[1])} && q.y > ${f(L.basin[2])} && q.y < ${f(L.basin[3])}) {
+      float e = max(poolPx, 0.02), c = abs(mod(q.y - ${f(L.at[0])} + ${f(+((L.at[1] - L.at[0]) / 2).toFixed(4))}, ${f(+(L.at[1] - L.at[0]).toFixed(4))}) - ${f(+((L.at[1] - L.at[0]) / 2).toFixed(4))});
+      float along = smoothstep(${f(L.w)} + e, ${f(L.w)} - e, c) * step(${f(L.u[0])}, q.x) * step(q.x, ${f(L.u[1])});
+      float ends = smoothstep(${f(L.w)} + e, ${f(L.w)} - e, min(abs(q.x - ${f(L.u[0])}), abs(q.x - ${f(L.u[1])}))) * step(c, 0.5);
+      float across = smoothstep(${f(L.w)} + e, ${f(L.w)} - e, abs(q.x - ${f(L.cross)}));
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.012, 0.03, 0.06), max(max(along, ends), across) * min(1.0, ${f(L.w)} / e));
+    }
+  }
+`;
+/** Ropes with floats on the water between the lanes: white, red towards both ends. */
+const laneRopes = (L) => /* glsl */ `
+  {
+    vec2 r = vPool.xz - vec2(${f(L.o[0])}, ${f(L.o[1])}), q = vec2(dot(r, vec2(${f(+L.t[0].toFixed(6))}, ${f(+L.t[1].toFixed(6))})), dot(r, vec2(${f(+L.n[0].toFixed(6))}, ${f(+L.n[1].toFixed(6))})));
+    if (q.x > ${f(L.basin[0])} && q.x < ${f(L.basin[1])} && q.y > ${f(L.basin[2])} && q.y < ${f(L.basin[3])}) {
+      float e = max(poolPx, 0.01), c = min(min(abs(q.y - ${f(L.ropes[0])}), abs(q.y - ${f(L.ropes[1])})), abs(q.y - ${f(L.ropes[2])}));
+      float a = smoothstep(0.06 + e, 0.06 - e, c) * min(1.0, 0.06 / e) * mix(step(0.35, fract(q.x * 1.6)), 0.65, smoothstep(0.05, 0.3, poolPx));
+      vec3 k = q.x < ${f(L.basin[0] + 5)} || q.x > ${f(L.basin[1] - 5)} ? vec3(0.55, 0.05, 0.05) : vec3(0.75);
+      diffuseColor.rgb = mix(diffuseColor.rgb, k, a);
+    }
+  }
+`;
+
 /**
  * depth: water over the floor (m); clear: absorption per metre and channel; body: colour of the water itself (linear).
+ * deep (w24): the depth comes with each vertex (attribute aDepth). lanes: dark lines on the floor and ropes on the water of one basin, in its frame { o, t, n }.
  * The vertex colour is the floor's albedo; put the floor's texture into `map`, one repeat every `tile` metres; mean: its mean colour (linear).
  */
-export function poolMaterial(ctx, { name = 'pool', depth = 0.3, tile = 1.2, clear = [0.9, 0.28, 0.42], body = [0.02, 0.05, 0.05], mean = [0.302, 0.276, 0.231] } = {}) {
+export function poolMaterial(ctx, { name = 'pool', depth = 0.3, tile = 1.2, clear = [0.9, 0.28, 0.42], body = [0.02, 0.05, 0.05], mean = [0.302, 0.276, 0.231], deep = false, lanes = null } = {}) {
   const { THREE } = ctx, m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.08, metalness: 0 });
   m.name = name;
+  if (deep) m.defines.POOL_DEEP = '';
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { uPoolTime: time, uPoolDepth: { value: depth }, uPoolRepeat: { value: 1 / tile }, uPoolClear: { value: new THREE.Vector3(...clear) }, uPoolBody: { value: new THREE.Vector3(...body) }, uPoolMean: { value: new THREE.Vector3(...mean) },
       uPoolRipples: { value: ctx.rippleTexture ?? (still.value ??= flat(THREE)) } });
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vPool;')
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vPool;${deep ? '\nattribute float aDepth; varying float vPoolDepth;' : ''}`)
       .replace('#include <project_vertex>', `#include <project_vertex>
   { vec4 q = vec4(transformed, 1.0);
 #ifdef USE_BATCHING
     q = batchingMatrix * q;
 #endif
-    vPool = (modelMatrix * q).xyz; }`);
+    vPool = (modelMatrix * q).xyz;${deep ? ' vPoolDepth = aDepth;' : ''} }`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${PARS}`)
       .replace('#include <map_fragment>', MAP)
-      .replace('#include <color_fragment>', `#include <color_fragment>\n${COLOUR}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>\n${lanes ? laneFloor(lanes) : ''}${COLOUR}${lanes ? laneRopes(lanes) : ''}`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(sqrt(1.4142 * sqrt(poolVar)), 0.05, 0.24);')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize((viewMatrix * vec4(-poolS.x, 1.0, -poolS.y, 0.0)).xyz);')
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor = vec3(0.021);')
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${LIGHT}`);
   };
-  m.customProgramCacheKey = () => 'pool-v1';
+  m.customProgramCacheKey = () => `pool-v2${deep ? '-deep' : ''}${lanes ? '-lanes' : ''}`;
   return m;
 }
 

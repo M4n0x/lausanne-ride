@@ -13,7 +13,7 @@ import os
 import numpy as np
 from pyproj import Transformer
 
-TABLES = ['gare_2020.json']
+TABLES = ['gare_2020.json', 'tunnel_2024.json']      # (the second: the Place du Tunnel since 2024, where the map is behind)
 E0, N0 = 2538250, 1151750
 _back = Transformer.from_crs('EPSG:2056', 'EPSG:4326', always_xy=True)
 

@@ -12,6 +12,7 @@ import { syFrame } from '../../src/world/hero-palud/synagogue.js';
 import { pjFrame } from '../../src/world/hero-palud/justice.js';
 import { tfFrame } from '../../src/world/hero-palud/tribunal.js';
 import { pmFrame } from '../../src/world/hero-palud/piscine.js';
+import { moFrame } from '../../src/world/hero-palud/montchoisi-plan.js';
 import { cmFrame } from '../../src/world/hero-palud/casino.js';
 import { cpFrame } from '../../src/world/hero-palud/capitole.js';
 import { PH } from '../../src/world/hero-palud/paix.js';
@@ -262,6 +263,7 @@ const block = ([x, z]) => {
 };
 // the Piscine de Mon-Repos (report 49): its tower, and the block it forms in the survey with the car park beside it
 { const F = pmFrame(), p = F(10, 0, 10); data.piscine = { hide: inside(F, -24, -16.5, -25, -15.8), block: block([p[0], p[2]]) }; }
+{ const F = moFrame(); data.montchoisi = { hide: [[30, -8], [-8.7, -6]].map(([u, c]) => { const p = F(u, 0, c); return block([p[0], p[2]]); }).filter((i) => i != null) }; }      // (Piscine de Montchoisi: stand and changing rooms are one block, the low annex at the end wall another)
 data.ale = { hide: [block(TA.o)].filter((i) => i != null) };
 { const p = cpFrame()(12, 0, -8); data.capitole = { block: block([p[0], p[2]]) }; }      // (the Capitole, the bank and the end of Coop City are one block with the rest of the department store)
 { const p = PH.A.F(17, 0, -8); data.paix = { block: block([p[0], p[2]]) }; }      // (the Hôtel de la Paix is one block with its neighbours)
@@ -302,14 +304,15 @@ const LOOSE = await looseRoofs();
 // (over the north end of the children's hospital the survey still has a roof on tall posts from the building site)
 { const id = block([720, -1190]), LARGE = await looseRoofs(35), loose = (x, z) => LARGE.filter(([, a, b, c, d]) => x > a && x < b && z > c && z < d).map((l) => l[0]), over = loose(671, -1250); data.chuv = { hide: [id, ...over] }; data.bugnon44 = { hide: [block([545, -1150])] }; data.maternite = { block: block([700, -1340]) }; const HALLS = await looseRoofs(100); data.instituts = Object.fromEntries(Object.entries(INST).map(([k, h]) => [k, block(h.at)])); data.shells = { pathologie: HALLS.filter(([, a, b, c, d]) => INST.pathologie.at[0] > a && INST.pathologie.at[0] < b && INST.pathologie.at[1] > c && INST.pathologie.at[1] < d).map((l) => l[0]) }; data.nestle = { block: block([760, -1418]) }; data.enfants = { hide: [...new Set([block([594, -1325]), block([704, -1317]), ...loose(592, -1360)])] }; console.log('chuv', data.chuv, data.bugnon44, data.enfants, data.maternite, data.nestle, data.instituts); }
 data.ouchy3 = { block: block([9, -232]) }; data.rasude = { deck: 1 }; data.treyblanc = { stair: 1 }; { const [x, z] = DM.at; data.montriond = { hide: [block([x - 1, z - 1]) ?? LOOSE.find(([, a, b, c, d]) => x > a && x < b && z > c && z < d)?.[0]].filter((i) => i != null) }; console.log('montriond', data.montriond); } // Avenue d'Ouchy 6: stands under the terrain, takes nothing away
+const LONG = await looseRoofs(50);
 for (const [k, h] of Object.entries(KNOWN)) { // new fronts on the surveyed volume (w19); the roofs on posts that the survey has where the house gets its real porch go whole
   // (`buried`: a house under a park, without an outline: the largest one round the point)
   data[k] = { blocks: [...new Set(h.at().map(h.buried ? (await looseRoofs(250)).sort((a, b) => (b[2] - b[1]) * (b[4] - b[3]) - (a[2] - a[1]) * (a[4] - a[3])).reduce((f, [id, a, b, c, d]) => (p) => f(p) ?? (p[0] > a && p[0] < b && p[1] > c && p[1] < d ? id : null), () => null) : block))] }; if (data[k].blocks.includes(null)) console.warn(k, 'stands on no surveyed house');
-  const over = (h.porches?.() ?? []).map(([x, z]) => LOOSE.find(([, a, b, c, d]) => x > a && x < b && z > c && z < d)?.[0]).filter((id) => id != null); if (over.length) data[k].hide = over;
+  const over = (h.porches?.() ?? []).map(([x, z]) => [...LOOSE, ...LONG].find(([, a, b, c, d]) => x > a && x < b && z > c && z < d)?.[0]).filter((id) => id != null); if (over.length) data[k].hide = over; // (LONG: canopies along a whole front)
 }
 fs.mkdirSync(new URL('.', OUT), { recursive: true });
 fs.writeFileSync(OUT, JSON.stringify(data));
-console.log('synagogue', data.synagogue, 'justice', data.justice, 'tribunal', data.tribunal, 'piscine', data.piscine, 'casino', data.casino, 'capitole', data.capitole, 'paix', data.paix, 'ale', data.ale, 'eveche', data.eveche, 'parlement', data.parlement);
+console.log('synagogue', data.synagogue, 'justice', data.justice, 'tribunal', data.tribunal, 'piscine', data.piscine, 'montchoisi', data.montchoisi, 'casino', data.casino, 'capitole', data.capitole, 'paix', data.paix, 'ale', data.ale, 'eveche', data.eveche, 'parlement', data.parlement);
 console.log('hdv frame', data.hdv.frame, 'eave', data.hdv.eave, 'ridge', data.hdv.ridge, 'tower', data.hdv.tower, 'roof tris', data.hdv.roof.length / 9, 'fp', JSON.stringify(data.hdv.footprints), 'hide', data.hdv.hide);
 console.log('rumine frame', data.rumine.frame, 'terrace', data.rumine.terrace, 'roof tris', data.rumine.roof.length / 9, 'fp', JSON.stringify(data.rumine.footprints), 'hide', data.rumine.hide);
 console.log('stmaire', JSON.stringify(data.stmaire));

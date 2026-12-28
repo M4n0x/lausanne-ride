@@ -26,6 +26,8 @@
 import { PAINT_GLSL, WARM_ASPHALT } from './cover.js';
 import { at as archAt, HOLES as ARCH_HOLES } from '../underpass/plan.js';
 import { HOLES as PARKING_HOLES } from '../riponne/parking.js';
+import { HOLES as REPOS_HOLES } from '../hero-palud/parking-repos.js';
+import { HOLES as PARK_HOLES } from '../hero-palud/car-parks-plan.js';
 import { uploadTexture } from '../../core/upload.js';
 import { pbrArrays } from '../../core/pbr-arrays.js';
 import { pieces } from '../roads/edges.js';
@@ -379,7 +381,7 @@ float gRough = 1.0, gRoughK = 0.0;                   // PBR roughness + its weig
     // Away from the outlines (far off, or not loaded yet) the photo's class stays; ways, squares and areas are never lawn.
     // Sports pitches (slopes-25): nearest-texel pitch ids, painted below.
     vec2 pid = vec2(0.0); float pvK = 1.0, pvM = 0.0, pvB = 0.0, clsK = 0.0, vegS = veg;
-    float covPaint = 0.0, covWarm = 0.0; float covK = 0.0, covAsph = 0.0, covGrav = 0.0; vec3 covC = vec3(0.0);
+    float covPaint = 0.0, covWarm = 0.0; float covK = 0.0, covAsph = 0.0, covGrav = 0.0, covLawn = 0.0; vec3 covC = vec3(0.0);
     if (uClsOn > 0.5 && near > 0.0) {
       // round 3 (gare-w10-15, stfrancois-w10-10): ways, squares and areas (A) are never lawn or earth, even
       // where the photo has tree canopy over the street and the terrain shows through
@@ -417,6 +419,7 @@ float gRough = 1.0, gRoughK = 0.0;                   // PBR roughness + its weig
         covGrav = k.g / max(k.g + k.b, 1e-3);
         veg = mix(veg, k.r, covK); earth = mix(earth, k.g + k.b, covK); pave = mix(pave, 1.0 - nat, covK);
         vegS = mix(vegS, k.r, covK); pvM = mix(pvM, 1.0 - nat, covK);
+        covLawn = covK * k.r;
         // its own colour, lit; what the photo shows of light and dark patches in it stays, its crowns, cars and shadows do not
         vec3 cs = texture(uCovCol, cq).rgb;
         // (w19) ground painted by hand (Place de la Riponne) keeps its colour below
@@ -566,7 +569,8 @@ float gRough = 1.0, gRoughK = 0.0;                   // PBR roughness + its weig
     //    > 35°: an overgrown bank: ivy and scrub, molasse rock showing through in patches. (The real retaining
     //    walls are meshes of their own; masonry courses drawn here followed the 2 m triangles as crooked pyramids.)
     if (steep > 0.0) {
-      float rockW = smoothstep(0.845, 0.78, N.y);
+      // (w20) a mown bank stays a lawn up to some 42°: one steeper cell of the 2 m grid was a dark square of ivy in it (Tribunal fédéral)
+      float rockW = smoothstep(mix(0.845, 0.76, covLawn), mix(0.78, 0.68, covLawn), N.y);
       float wall = smoothstep(0.55, 0.40, ny);
       // which plane to project on: mostly the facet's own direction (the smooth normal of a 2 m wide face may point along
       // it, and leaves and bedding were drawn out into stripes)
@@ -864,8 +868,8 @@ export async function loadGroundHoles(assets, uniforms) {
     uniforms.uHoleC.value[n].set(out, past, 0, 0);
     uniforms.uHoleN.value = n + 1;
   }
-  // w19: the open bays of the Parking Riponne and the ground under its ledge
-  for (const [x0, z0, x1, z1, hw, top, low] of PARKING_HOLES) {
+  // w19: the open bays of the Parking Riponne and the ground under its ledge, the hall of the car park Mon-Repos
+  for (const [x0, z0, x1, z1, hw, top, low] of [...PARKING_HOLES, ...REPOS_HOLES, ...PARK_HOLES]) {
     const n = uniforms.uHoleN.value;
     if (n >= HOLE_SLOTS) break;
     uniforms.uHoleA.value[n].set(x0, z0, x1, z1);

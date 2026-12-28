@@ -36,6 +36,8 @@ sys.path.insert(0, os.path.join(ROOT, 'pipeline', 'roads'))
 import street as sections  # noqa: E402  (kerbs and pavements as surveyed)
 sys.path.append(os.path.join(ROOT, 'pipeline', 'walls'))
 from north import GRADES as STEEP  # noqa: E402  (trails with a limit of their own, w19)
+sys.path.append(os.path.join(ROOT, 'pipeline', 'trees'))
+from trees_file import stems  # noqa: E402
 OUT = os.path.join(ROOT, 'public', 'data', 'terrain')
 RAW = os.path.join(ROOT, 'data-raw', 'terrain')
 REPORT = os.path.join(ROOT, 'reports', 'terrain-fix')
@@ -1654,11 +1656,9 @@ def main():
             protect = np.zeros((rows, cols), bool)
             tf = os.path.join(ROOT, 'public', 'data', 'trees', 'trees.bin.gz')
             if os.path.exists(tf):
-                tb = gzip.decompress(open(tf, 'rb').read())
-                nt = struct.unpack_from('<I', tb, 4)[0]
-                ta = np.frombuffer(tb, dtype=np.dtype([('x', '<i2'), ('z', '<i2'), ('r', 'V6')]), count=nt, offset=8)
-                ti = np.rint((ta['x'] / 10 - grid.x0) / grid.res).astype(int)
-                tj = np.rint((ta['z'] / 10 - grid.z0) / grid.res).astype(int)
+                ta = stems(tf)
+                ti = np.rint((ta[:, 0] - grid.x0) / grid.res).astype(int)
+                tj = np.rint((ta[:, 1] - grid.z0) / grid.res).astype(int)
                 okt = (ti >= 1) & (tj >= 1) & (ti < cols - 1) & (tj < rows - 1)
                 protect[tj[okt], ti[okt]] = True
                 protect = ndimage.binary_dilation(protect, iterations=2)
@@ -2441,6 +2441,9 @@ def main():
     # --- and the islands of the roundabouts: level with the street behind their kerb (w20)
     import roundabout_ground
     Hn = roundabout_ground.lay(Hn, meta)
+    # --- and one even bed for the tram: the laser of 2025 saw its building site (w20)
+    import tram_bed
+    Hn = tram_bed.lay(Hn, meta)
     q = np.clip(np.round((Hn - meta['offset']) / meta['scale']), 0, 65535).astype('<u2')
     q.tofile(os.path.join(OUT, 'height.bin'))
     Hq = meta['offset'] + q.astype(np.float64) * meta['scale']

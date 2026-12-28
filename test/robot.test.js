@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CollisionWorld } from '../src/physics/collision.js';
 import { createBikeState, stepBike, STEP } from '../src/physics/bike-physics.js';
-import { buildGraph, dijkstra, routeFromEdges, densify, wayRoute } from '../src/robot/graph.js';
+import { buildGraph, dijkstra, routeFromEdges, densify, aside, wayRoute } from '../src/robot/graph.js';
 import { createFollower } from '../src/robot/controller.js';
 import { createCoveragePlanner, clearNearestNode } from '../src/robot/planners.js';
 import { runMission } from '../src/robot/mission.js';
@@ -248,4 +248,17 @@ test('problems: a stop at a known wall across a way is no work, one on another w
   const c = markKnown(clusterProblems([p(0, 1), p(20, 1), p(40, 2), p(60, 1, 'water')]), [{ at: [1, 0], way: 1, why: 'wall' }, { at: [40, 0], way: 1, why: 'wall' }, { at: [60, 0], way: 1, why: 'wall' }]);
   assert.deepEqual(c.filter((q) => q.known).map((q) => q.x), [0]);
   assert.deepEqual(c.filter((q) => q.actionable).map((q) => q.x).sort((a, b) => a - b), [20, 40, 60]);
+});
+
+test('graph: a route keeps off the cars parked beside it, and to the middle between two (w20)', () => {
+  const world = new CollisionWorld(), car = (x, z) => world.addPolygon([x - 2, z - 0.9, x + 2, z - 0.9, x + 2, z + 0.9, x - 2, z + 0.9], { id: 'car', kind: 'prop' });
+  const route = densify([{ x: 0, z: 0 }, { x: 100, z: 0 }], 1);
+  assert.equal(aside(route, world), route, 'nothing parked: the same route');
+  car(20, 1.4); car(60, 2); car(60, -1.8); car(90, -6);
+  const r = aside(route, world), at = (x) => r.reduce((b, p) => (Math.abs(p.x - x) < Math.abs(b.x - x) ? p : b)).z;
+  assert.equal(r.length, route.length);
+  assert.ok(at(20) < 0.5 - 0.95 + 0.02 && at(20) > -0.6, `0.95 m from its side: ${at(20)}`);
+  assert.ok(Math.abs(at(60) - 0.1) < 0.06, `between two 2 m apart: ${at(60)}`);
+  assert.ok(Math.abs(at(40)) < 0.05 && Math.abs(at(90)) < 0.05 && at(0) === 0 && at(100) === 0, 'as before elsewhere');
+  for (let i = 1; i < r.length; i++) assert.ok(Math.abs(r[i].z - r[i - 1].z) < 0.4, `${r[i].x}: ${r[i].z - r[i - 1].z}`);
 });

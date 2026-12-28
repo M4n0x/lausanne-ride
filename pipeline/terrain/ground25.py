@@ -45,7 +45,7 @@ def _cells():
         g = np.full(NX * NZ, NONE, 'i2')
         g[m] = np.cumsum((lo.astype('u2') | hi.astype('u2') << 8).astype('i2'), dtype='i4')
         g, s = g.reshape(NZ, NX), (s | m).reshape(NZ, NX)
-        for ring in HANGING:
+        for ring in HANGING + SITES:
             import shapely
             (i0, j0), (i1, j1) = ((np.array(f(ring, axis=0)) - (X0, Z0)) // STEP for f in (np.min, np.max))
             j, i = np.mgrid[int(j0):int(j1) + 1, int(i0):int(i1) + 1]
@@ -101,7 +101,15 @@ TAKE = [                                  # larger places the rules leave out an
 LEAVE = [(-150, 5), (59, -35)]            # a building site; a car park that is a building with a deck in the game
 # building sites of 2025 (outline): photo and older survey show what stands there otherwise
 SITES = [[(-706.0, -350.0), (-692.0, -372.0), (-574.0, -326.0), (-552.0, -312.0), (-552.0, -284.0), (-600.0, -284.0), (-706.0, -332.0)],   # the station's pit, beside the Avenue Fraisse
-         [(546.0, -66.0), (606.0, -66.0), (612.0, -13.0), (590.0, -13.0), (546.0, -19.0)]]   # a car park north of the Avenue du Léman, dug up
+         [(546.0, -66.0), (560.0, -84.0), (574.0, -92.0), (604.0, -92.0), (612.0, -13.0), (590.0, -13.0), (546.0, -19.0)],   # a car park north of the Avenue du Léman and the trees behind it, dug up
+         [(983.0, -1184.0), (1003.0, -1184.0), (1003.0, -1165.0), (983.0, -1165.0)],   # Chemin des Allières 5bis: pulled down in 2025, a new house since 2026 (register of buildings)
+         [(808.0, 478.0), (832.0, 478.0), (832.0, 503.0), (808.0, 503.0)],   # Chemin de Pierraz-Portay 6: pulled down in 2025, being built
+         # the tram on the Rue de Genève, 9 m to each side of its tracks: trenches and shafts of up to 5.6 m, closed since (w20: one stood open beside the stop Port-Franc)
+         [(-1080.0, -1039.7), (-1060.3, -1033.7), (-1039.1, -1028.8), (-968.1, -1013.6), (-904.2, -1001.4), (-754.8, -969.2), (-731.3, -963.1), (-719.1, -958.9),
+          (-624.5, -919.7), (-589.6, -903.9), (-397.3, -834.4), (-355.9, -816.5), (-338.5, -807.9), (-329.9, -802.6), (-312.8, -789.9), (-297.7, -775.3), (-290.0, -766.4),
+          (-290.0, -798.3), (-298.6, -806.2), (-314.0, -817.9), (-326.4, -825.9), (-337.2, -831.7), (-371.0, -846.9), (-390.4, -854.9), (-505.5, -896.0), (-581.7, -924.1),
+          (-611.6, -937.6), (-715.5, -980.6), (-734.9, -986.6), (-746.8, -989.5), (-897.8, -1021.9), (-964.2, -1034.9), (-1042.1, -1051.6), (-1057.3, -1055.3), (-1080.0, -1062.4)],
+         [(-290.0, -772.0), (-270.0, -772.0), (-270.0, -744.0), (-290.0, -744.0)]]           # ... and the Place de l'Europe round its terminus
 
 
 def make(points, classes):

@@ -18,7 +18,7 @@ export const STORIES = new Set(['port-ouchy', 'chateau-ouchy', 'denantou', 'muse
 const TOWN = new Set(['romans', 'great-fire', 'hammer', 'first-woman', 'women-vote', 'hidden-colours', 'wine']);
 const CALM = ['bell-1', 'bell-2', 'bell-3'];
 const WELCOME = ['hello-back-1', 'hello-back-2', 'bell-10'], WELCOME_ALL = 'hello-back-all'; // …once every story is found
-const NO_WALL = new Set(['car', 'bus', 'shore:pedalo']); // "Is the wall all right?" is not for these
+const NO_WALL = new Set(['car', 'bus', 'moto', 'shore:pedalo']); // "Is the wall all right?" is not for these
 const LADDER = ['bell-4', 'bell-5', 'bell-6', 'bell-7', 'bell-8', 'bell-9'];
 
 export const T = {

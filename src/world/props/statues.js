@@ -6,7 +6,7 @@ import { robe, limb, head, skin, inscription } from './monuments.js';
 
 export const STATUE_MATERIALS = {
   carrara: ['#e8e5dc', 0.8, 0], vinetM: ['#d8cfbb', 0.82, 0], granite: ['#a5a39d', 0.88, 0], graniteD: ['#5b5a58', 0.8, 0], panelG: ['#33463f', 0.35, 0],
-  limeG: ['#bdb6a6', 0.88, 0], sandP: ['#c3b089', 0.88, 0], beamW: ['#8d5534', 0.6, 0], plateY: ['#d9bf5a', 0.55, 0], bronzeW: ['#6b5638', 0.45, 0.5], patinaD: ['#41584f', 0.55, 0.4], bronzeB: ['#3e372f', 0.42, 0.55], toadB: ['#5f5d57', 0.35, 0.5], toadTop: ['#7a5a3c', 0.35, 0.5], toadEye: ['#17b257', 0.3, 0, 0, 0.35], gold: ['#b8984c', 0.4, 0.7], corten: ['#8a4a2c', 0.85, 0.1],
+  limeG: ['#bdb6a6', 0.88, 0], sandP: ['#c3b089', 0.88, 0], beamRed: ['#8d5534', 0.6, 0], plateY: ['#d9bf5a', 0.55, 0], bronzeW: ['#6b5638', 0.45, 0.5], patinaD: ['#41584f', 0.55, 0.4], bronzeB: ['#3e372f', 0.42, 0.55], toadB: ['#5f5d57', 0.35, 0.5], toadTop: ['#7a5a3c', 0.35, 0.5], toadEye: ['#17b257', 0.3, 0, 0, 0.35], gold: ['#b8984c', 0.4, 0.7], corten: ['#8a4a2c', 0.85, 0.1],
 };
 
 const TAU = Math.PI * 2;
@@ -263,7 +263,7 @@ export function petrovic(k) {
 
 /** The Gymnast (John Robinson): a girl in a leotard steps along a balance beam, arms wide; bronze, the beam of red-brown wood on two steel trestles, 2.5 m high in all. */
 export function gymnast(k) {
-  const y = 0.95; k.add(new THREE.CylinderGeometry(0.115, 0.115, 2.3, k.hi ? 8 : 4).rotateX(Math.PI / 8).rotateZ(Math.PI / 2).translate(0, y, 0), 'beamW');
+  const y = 0.95; k.add(new THREE.CylinderGeometry(0.115, 0.115, 2.3, k.hi ? 8 : 4).rotateX(Math.PI / 8).rotateZ(Math.PI / 2).translate(0, y, 0), 'beamRed');
   for (const x of [-0.78, 0.78]) { const B = (a, b) => k.bar('steelB', a, b, 0.025, 4), f = Math.sign(x) * 0.16; k.box('concrete', 0.14, 0.4, 0.9, x, -0.14, 0); if (k.hi) { B([x, 0.08, -0.4], [x, 0.08, 0.4]); B([x, 0.3, 0], [x, 0.06, -0.36]); B([x, 0.3, 0], [x, 0.06, 0.36]); B([x - f, y - 0.08, 0], [x, 0.5, 0]); } B([x, 0.06, 0], [x + f, y - 0.05, 0]); }
   if (k.hi) k.box('white', 0.34, 0.02, 0.22, 0.1, 0.2, -0.6, { rx: 0.6 });
   const F = figure(k, 'bronzeB', 0.8, [0.42, y + 0.11, 0]);

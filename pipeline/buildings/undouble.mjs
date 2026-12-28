@@ -51,7 +51,7 @@ export function undouble(c) {
     const gone = new Map();   // triangle -> the pieces it leaves
     for (let t = s; t < s + n; t++) {
       const [i, j, k] = [idx[3 * t], idx[3 * t + 1], idx[3 * t + 2]].map((v) => 4 * v);
-      if (col[i + 3] >> 6 < 1 || ext[i + 1] & 2048) continue;
+      if (col[i + 3] >> 6 < 1 || (ext[i + 1] & 6144) === 2048) continue;
       const ux = pos[j] - pos[i], uy = pos[j + 1] - pos[i + 1], uz = pos[j + 2] - pos[i + 2], vx = pos[k] - pos[i], vy = pos[k + 1] - pos[i + 1], vz = pos[k + 2] - pos[i + 2];
       let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
       const l = Math.hypot(nx, ny, nz);

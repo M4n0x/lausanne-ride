@@ -13,12 +13,12 @@ export function inRing(x, z, ring) {
 }
 
 /** Map footprint id -> [ring, ...] of ctx.hiddenBuildingParts (null when there are none). `shops`: without the parts that keep their real shops and signs (keepShops).
- * Parts marked `details` take only balconies, awnings and doors, no wall and no roof: they count when `details` is asked for. */
+ * Parts marked `details` take only balconies, awnings and doors, no wall and no roof: they count when `details` is asked for; with `noShops` they take the shops and signs too. */
 export function partsById(parts, shops = false, details = false) {
   if (!parts || !parts.length) return null;
   const m = new Map();
   for (const p of parts) {
-    if (!p || !p.ring || p.ring.length < 6 || (shops && p.keepShops) || (p.details && !details)) continue;
+    if (!p || !p.ring || p.ring.length < 6 || (shops && p.keepShops) || (p.details && !details && !(shops && p.noShops))) continue;
     const id = Number(p.id);
     if (!m.has(id)) m.set(id, []);
     m.get(id).push(p.ring);

@@ -9,7 +9,8 @@ import { betweenWalls, buildRoads, clearOfKerbs, deckWalkSpan, decodeAreas, near
 import { SurfaceGrid } from '../src/world/roads/surface.js';
 import { Corner, joints, sectionOf } from '../src/world/roads/edges.js';
 import { canPaint, chequers } from '../src/world/roads/markings.js';
-import { TYPES } from '../src/world/traffic/format.js';
+import { TYPES, parseParked } from '../src/world/traffic/format.js';
+import { baysAstride } from '../pipeline/traffic/placement-env.mjs';
 import { parseProps } from '../src/world/props/format.js';
 
 const [roads, render, bridges, packed, hf, area] = await Promise.all([
@@ -72,6 +73,29 @@ test('pavements reach from the kerb to where they end in reality', () => {
   }
   assert.ok(n > 3000, `${n} places looked at`);
   assert.ok(good / n > 0.96, `${(100 * good / n).toFixed(1)} % of ${n} places paved from kerb to end`);
+});
+
+test('no pavement on grass and hedges: green in the aerial photo behind the kerb, no street surface there (w20, report 148: the first survey took the edge of a hedge for the end of a pavement)', () => {
+  const green = {
+    "Avenue d'Echallens": [[-1076.0, -1284.8], [-1107.1, -1319.1]],
+    "Avenue de l'Élysée": [[-63.3, 404.6]],
+    "Chemin du Trabandan": [[851.7, 17.5]],
+    "Avenue Général Guisan": [[820.2, 853.5], [772.0, 852.5]],
+    "Chemin du Moléson": [[1134.4, -855.8], [1148.4, -898.0], [1136.9, -915.5]],
+    "Chemin de Fontenay": [[-1200.9, -215.5]],
+    "Avenue Mon-Repos": [[582.3, -494.1], [645.1, -455.3]],
+    "Chemin des Bruyères": [[-1132.6, -167.7], [-1158.2, -181.6]],
+    "Chemin de la Source": [[1092.5, 494.9]],
+    "Chemin du Vanil": [[1066.6, 80.7]],
+    "Avenue de Riant-Mont": [[-84.4, -1221.1]],
+    "Avenue de Rhodanie": [[-752.0, 680.1]],
+    "Chemin du Levant": [[1169.7, -683.7]],
+    "Avenue Jean-Daniel-Abram-Davel": [[-316.5, -1448.6]],
+    "Chemin de Bonne-Espérance": [[1077.6, 69.6]],
+    "Avenue des Alpes": [[463.7, 27.9], [495.3, 32.9], [417.5, 6.1]],
+    "Avenue du Tribunal-Fédéral": [[815.0, -511.6], [727.0, -568.7], [610.8, -622.5], [612.3, -628.0]],
+  };
+  for (const [street, places] of Object.entries(green)) for (const [x, z] of places) assert.equal(ground(x, z), null, `${street} at ${x}, ${z}`);
 });
 
 // ---------------------------------------------------------------------------------------------- paint
@@ -328,6 +352,39 @@ test('parking bays have the size of a car and lie on no crossing, cycle lane, bu
     if (q && q.s > 1 && (q.w.lc || [[], []]).flat().some((v) => Math.abs(q.t - v / 100) < 0.9)) { hit++; where.push(at(b)); }
   }
   assert.ok(hit <= 0.01 * stalls.length, `${hit} of ${stalls.length} bays in a lane: ${where.slice(0, 8).join('; ')}`);
+});
+
+test('bays painted across the kerb: cars stand there with two wheels on the pavement (w20, report 148: the Avenue du Tribunal-Fédéral was empty, no car may cross a kerb elsewhere)', () => {
+  // (w20u: with all four where the parking places were seen wholly on the pavement: the test after this one)
+  const at = baysAstride(survey, roads).filter(([, , behind, along]) => along && Math.abs(behind) < 0.85), cars = parseParked(parked).filter((c) => c.bay); assert.ok(at.length >= 100, `${at.length} such bays`);
+  const taken = at.filter(([x, z]) => cars.some((c) => Math.hypot(c.x - x, c.z - z) < 1.2)); assert.ok(taken.length > 0.5 * at.length, `${taken.length} of ${at.length} taken`);
+  // (at the car's sides: the kerb runs under it, at one end of the row 5 cm from its wheels. Two bays of 75 lie flat on the road, one of them where a drive crosses the pavement)
+  const stands = taken.map(([x, z]) => { const c = cars.find((q) => Math.hypot(q.x - x, q.z - z) < 1.2), ax = Math.cos(c.heading), az = Math.sin(c.heading); return [`${[ground(c.x + ax, c.z + az), ground(c.x - ax, c.z - az)].sort()}`, c.x, c.z]; });
+  const other = stands.filter(([g]) => g !== 'asphalt,sidewalk');
+  assert.ok(other.length <= 3 && other.every(([g]) => g === 'asphalt,asphalt'), JSON.stringify(other));
+});
+
+test('bays behind the kerb: cars stand there with all four wheels on the pavement, not in the road (w20u: Avenue Pierre-Decker, Avenue Édouard-Dapples; an empty pavement before)', () => {
+  const at = baysAstride(survey, roads).filter(([, , behind, along]) => along && behind > 1.05), cars = parseParked(parked).filter((c) => c.bay);
+  const taken = at.flatMap(([x, z]) => cars.filter((c) => Math.hypot(c.x - x, c.z - z) < 0.9)); assert.ok(at.length >= 60 && taken.length > 0.4 * at.length, `${taken.length} of ${at.length} taken`);
+  const off = taken.filter((c) => ground(c.x + Math.cos(c.heading), c.z + Math.sin(c.heading)) === 'asphalt' && ground(c.x - Math.cos(c.heading), c.z - Math.sin(c.heading)) === 'asphalt');
+  assert.ok(off.length <= 0.05 * taken.length, `${off.length} in the road: ${JSON.stringify(off.slice(0, 5).map((c) => [c.x, c.z]))}`);
+});
+
+test('the kerb runs in front of the cars that stand on the pavement, not behind them (w20: the first survey took the hedge for it, up to 4 m too far out)', () => {
+  for (const [name, road, walk] of [["Avenue de l'Élysée", [-67.1, 408.6], [-65.3, 405.9]],
+    ["Avenue de l'Élysée", [-57.2, 415.5], [-55.3, 412.8]],
+    ['Avenue des Alpes', [407.7, 5.9], [408.6, 3.9]],
+    ['Avenue des Alpes', [415.0, 9.1], [415.9, 7.2]]]) {
+    assert.equal(ground(...road), 'asphalt', `${name}: roadway at ${road}`);
+    assert.equal(ground(...walk), 'sidewalk', `${name}: pavement at ${walk}`);
+  }
+});
+
+test('the drive up to the Tribunal fédéral: setts between two pavements, and nothing drawn across its terrace, which is one surface (w20, report 148)', () => {
+  for (const [x, z] of [[835, -520], [835.5, -526], [834.5, -532]]) assert.equal(ground(x, z), 'pavers', `setts at ${x}, ${z}`);
+  for (const [x, z] of [[831.5, -526.5], [830.7, -531.5], [839.7, -526], [838.9, -533], [837.2, -517.2]]) assert.equal(ground(x, z), 'sidewalk', `pavement at ${x}, ${z}`);
+  for (const [x, z] of [[815, -549], [800, -560], [775.6, -577.5], [752, -593.6], [738, -628.7]]) assert.equal(ground(x, z), null, `a strip over the terrace at ${x}, ${z}`);
 });
 
 test('parked cars stand straight and inside the lines of the measured bays, some bays are empty', () => {
@@ -791,21 +848,21 @@ test('a kerb that runs through a wall stops at its foot and goes on behind it (w
 });
 
 // ---- the islands of the roundabouts (w20: their kerb was put together from the stations of the street, with gaps and up to a metre off; asphalt lay in the lawn, lawn on the asphalt)
-const ISLES = JSON.parse(await readFile(new URL('../pipeline/roads/roundabouts.json', import.meta.url), 'utf8')).islands;
+const { islands: ISLES, isles: PLANTED } = JSON.parse(await readFile(new URL('../pipeline/roads/roundabouts.json', import.meta.url), 'utf8'));      // (isles: planted ones in a square, no roundabouts)
 
 test('the island of a roundabout: one whole kerb round it, asphalt up to it and none in it (w20)', () => {
   const rings = render.rings || [], own = ISLES.filter((q) => q.ways && !('paint' in q) && !q.paved && !q.model);
-  assert.equal(rings.length, own.reduce((n, q) => n + (q.outlines?.length ?? 1), 0), 'every island has its ring');
+  assert.equal(rings.length, own.reduce((n, q) => n + (q.outlines?.length ?? 1), 0) + PLANTED.length, 'every island has its ring');
   const isles = built.curbs.filter((c) => c.island).map((c) => c.pts), others = [...kerbStones()];
   const off = (pts, x, z) => { let d = Infinity; for (let i = 0; i + 3 < pts.length; i += 2) { const dx = pts[i + 2] - pts[i], dz = pts[i + 3] - pts[i + 1], f = Math.max(0, Math.min(1, ((x - pts[i]) * dx + (z - pts[i + 1]) * dz) / (dx * dx + dz * dz || 1))); d = Math.min(d, Math.hypot(pts[i] + dx * f - x, pts[i + 1] + dz * f - z)); } return d; };
-  for (const ring of rings) {
-    const n = ring.length / 2, at = `(${ring[0]}, ${ring[1]})`;
+  for (const [k, ring] of rings.entries()) {
+    const n = ring.length / 2, at = `(${ring[0]}, ${ring[1]})`, planted = k >= rings.length - PLANTED.length;      // (round those in a square: test/squares-planted.test.js)
     let bare = 0, lawnOut = 0, streetIn = 0, all = 0;
     for (let i = 0; i < n; i++) {
       const j = (i + 1) % n, x = (ring[2 * i] + ring[2 * j]) / 2, z = (ring[2 * i + 1] + ring[2 * j + 1]) / 2, dx = ring[2 * j] - ring[2 * i], dz = ring[2 * j + 1] - ring[2 * i + 1], l = Math.hypot(dx, dz) || 1;
       all++;
       if (Math.min(...isles.map((p) => off(p, x, z))) > 0.08) bare++;
-      if (ground(x + (dz / l) * 0.2, z - (dx / l) * 0.2) === null) lawnOut++;
+      if (!planted && ground(x + (dz / l) * 0.2, z - (dx / l) * 0.2) === null) lawnOut++;
       if (ground(x - (dz / l) * 0.35, z + (dx / l) * 0.35) !== null) streetIn++;
     }
     assert.deepEqual([bare, lawnOut, streetIn], [0, 0, 0], `${at}: of ${all} points ${bare} without a kerb, ${lawnOut} without asphalt outside, ${streetIn} with a street inside`);

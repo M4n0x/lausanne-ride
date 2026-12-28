@@ -8,6 +8,7 @@
 import { planStructures } from './structures.js';
 import { frameOf, totemOf, wellFrame, wellStations, wellPosts, wellRails, inGap, shelterLifts, shelterPosts, awningPosts, roofTop, GUARD } from './entrances.js';
 import { collideBelow } from './bessieres.js';
+import { addStopColliders } from './stops-plan.js';
 
 const IS_NODE = typeof window === 'undefined';
 
@@ -32,6 +33,7 @@ export function addMetroColliders(world, data, heightfield) {
     world.addWall(p.x - rx * hw, p.z - rz * hw, p.x + rx * hw, p.z + rz * hw, { yMin: p.y + 2.5, yMax: p.top + 1.2, kind: 'wall', id: 'metro:portal' });
     out.portals++;
   }
+  out.platforms = addStopColliders(world, data, heightfield);
   // the generic colliders of the halls one can enter (Ours, the Riponne portico) go; ours replace them
   for (const e of [...(data.entrances || []), ...(data.stairwells || [])]) for (const id of e.open ?? []) world.removeById(`building:${id}`);
   const H = (x, z) => heightfield.getHeight(x, z);

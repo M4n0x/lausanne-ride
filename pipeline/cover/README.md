@@ -45,6 +45,9 @@ as the street right across the gap at one only (Chemin de la Source, 8 m; checke
 
 `quai.json`: the Quai de Belgique round the monument "La Belgique reconnaissante" (report 86): its round lawn on the paving, two flower beds with shrubs; same fields as `cite.json`.
 
+`lakefront.json` (w22): the lawn between the two paths of the Quai de Belgique and the Quai d'Ouchy where the map had asphalt under its trees (the ground points of the laser there are as bright as on the open lawn;
+under the densest crowns far dimmer than paving: earth), and nine clipped hedges along the Avenue Général-Guisan (line, height, width by the laser; up to 1 m further back where the drawn pavement is wider).
+
 `rhodanie.json`: the two clipped hedges along the Chemin des Pêcheurs, beside the park and ride of Ouchy and the gravel works (report 110); hedges only.
 
 `savoy.json`: the drive of the Hôtel Royal Savoy in its own warm grey, from the kerb of the street to the house, its flush stone lines, the paving before the lift, two clipped hedges and a few shrubs (report 113); same fields as `cite.json`.
@@ -61,11 +64,27 @@ between them; same fields as `cite.json`. Slabs, pools and columns on it: `src/w
 `cite.json`: the garden of the Vieux-Lausanne below the cathedral (bar Les Jardins, report 83): gravel, four beds with box edging, shrubs; same fields as
 `theatre.json` (a fifth value of a shrub: its kind, 1 = in flower). Its pool, hut and tables are in `pipeline/signs/venues.json`.
 
+`vallon.json`: the Place du Vallon: planted islands and beds, pale concrete round them, traced on the photo of 2023; under two crowns the outline is a guess. `build_roads.py` cuts all its pieces out of the asphalt of the square; the kerbs of the islands are `isles` in `pipeline/roads/roundabouts.json`.
+`bergier.json`: the Place Liliane-Bergier: treads of its long steps, strips of earth, pale slabs, the kerb stone along the pavement (photo of 2023, laser); the stones of the steps are `seatWall` in `pipeline/props/places.json`.
+`tunnel.json`: the Place du Tunnel since June 2024: gravel, wood chips, the soil and shrubs of its planters (laser of 2025; the pattern of the north islet off a photo of 2024). `build_roads.py` cuts its `loose` and `bed` pieces
+out of the asphalt; the timber round them is `src/world/props/tunnel.js`.
+
+`tribunal.json`: the Avenue du Tribunal-Federal (report 148): the strips of lawn beside the path, nine places with two benches (set by `pipeline/props/build.py`) and a round shrub, the clipped hedges
+behind the north pavement, the two paved courts and the landing of pale setts before the Tribunal federal. Lines off the photo of 2023, hedges and shrubs by the laser of 2025.
+
+`navigation.json`: the playground on the Place de la Navigation: blue soft floor with its row of setts, wood chips round the climbing frame.
+
+`greens.json`: green the measuring called asphalt or paving (w20t): the quay at Ouchy (oval lawn round the tree with its kerb, the strip of setts between the two lawns), the lawn beside the long roof of the
+station, gardens, and the soil under fifteen clipped hedges: `bushes.mjs` drops a hedge whose middle stands on asphalt, so each of them was missing. Traced on the photo of 2023, the hedges
+also by the laser of 2025; `guess: 1`: part of the outline lies under a crown. Its hedges by hand are those the masks of houses and ways hide from
+`measure_bushes.py`, whole or in part: along a terrace, between two car parks, beside a street, along a drive and in two car parks. Test: `test/hedges-stand.test.js`.
+
 `painted.json`: ground painted in a colour of its own (the terrace with the round seats beside the stairs to the Place de l'Europe).
 
 `riponne.json`: the Place de la Riponne since summer 2025: the painting "Affleurer" (bands and circles), gravel, the garden behind the paling. Traced on street photos of 30 January 2026 laid flat; `guess: 1` marks what no photo shows. The first piece paves over the lawns and hedges of 2023; `pipeline/roads/build_roads.py` lays the slabs there and `src/world/roads/index.js` paints them from the cover picture.
 
 `railBeds` in `install.mjs` lays gravel in the tone of the ballast under the tracks of the railway (2.7 m to both sides of an axis), below all that is drawn by hand.
+`growth` lays soil under every bush and hedge of the laser that stands in the open on what the photo calls asphalt or paving (w20: 3,400 places, most of them in the shadow of a house). It lies lowest of all.
 
 `theatre.json` holds the gardens along the Avenue du Théâtre, drawn by hand on the photo: outlines (`drawn.mjs` cuts them at the 125 m squares and puts
 them on top of the measured ones, the last piece on a spot wins), bushes (x, z, height, width) and clipped hedges (`garden.py`). The heights of the

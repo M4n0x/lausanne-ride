@@ -20,7 +20,7 @@ const RADIUS = CHUNK * 0.75;
 const BIG = new Set(['lampTall', 'mast', 'shelter', 'fountain', 'bigBasin', 'lowPool', 'trough', 'recycling', 'flagWhite', 'flagRed', 'table1', 'table2', 'table3']);
 for (const [k, m] of Object.entries(PARK)) if (m.big) BIG.add(k);
 const NEAR = 38; // m, detailed geometry inside this distance
-const FAR = { mast: 700, lampTall: 420, lampStreet: 340, lampHeritage: 300, lampBowl: 340, lanternWall: 140, bench: 170, bin: 90, bollard: 90, planter: 150, trough: 200, fountain: 320, bigBasin: 600, shelter: 420, signal: 220, signCrossing: 180, signGiveWay: 180, stopPole: 220, pedHead: 180, postbox: 110, recycling: 180, ticketMachine: 140, meter: 90, hydrant: 90, signOnly: 180, graniteBlock: 120, flagWhite: 600, flagRed: 600, table: 220, rack: 130, poolTrough: 200, pool8: 320, pool48: 600, lowPool: 600, poolLow: 600 };
+const FAR = { mast: 700, lampTall: 420, lampStreet: 340, lampHeritage: 300, lampBowl: 340, lanternWall: 140, bench: 170, bin: 90, bollard: 90, refugePost: 220, planter: 150, trough: 200, fountain: 320, bigBasin: 600, shelter: 420, signal: 220, signCrossing: 180, signGiveWay: 180, stopPole: 220, pedHead: 180, postbox: 110, recycling: 180, ticketMachine: 140, meter: 90, hydrant: 90, signOnly: 180, graniteBlock: 120, flagWhite: 600, flagRed: 600, table: 220, rack: 130, poolTrough: 200, pool8: 320, pool48: 600, lowPool: 600, poolLow: 600 };
 
 /** [model, x, y, z, heading, scaleXZ or [x, y, z], normal of the ground for flat things] for every instance. */
 const square = (r) => [[-r, -r], [r, -r], [-r, r], [r, r]];
@@ -44,6 +44,7 @@ export function placements(data, ground) {
   for (const k of ['bench', 'planter', 'shelter', 'signal']) for (const it of data[{ bench: 'benches' }[k] ?? `${k}s`]) put(k, it);
   for (const it of data.bins) put(it.x > -770 && it.x < -250 && it.z > 640 && it.z < 1000 ? 'steelBin' : 'bin', it); // Ouchy has its own
   for (const it of data.bollards) put(it.x < -250 && it.z > 650 ? 'graniteBlock' : 'bollard', it);
+  for (const it of data.refugeposts) put('refugePost', it);
   for (const it of data.lanterns) put('lanternWall', it, 0);
   for (const it of data.signs) put(it.kind ? 'signGiveWay' : 'signCrossing', it);
   for (const [model, list] of [['stopPole', data.stops], ['pedHead', data.peds], ['postbox', data.postboxes], ['recycling', data.recycling],
@@ -52,7 +53,8 @@ export function placements(data, ground) {
   for (const it of data.tables) put(`table${it.umbrella}`, it, -0.01);
   for (const it of data.racks) put(`rack${it.variant}`, it, -0.01);
   for (const it of data.park) {
-    const { s: [w, , d], flat, c: [q, more] } = PARK[it.kind];
+    const { s: [w, , d], flat, base, c: [q, more] } = PARK[it.kind];
+    if (base) { out.push([it.kind, it.x, base, it.z, it.heading, [it.sx, it.sy, it.sz]]); continue; }
     const post = q?.length === 4 && !more && !q[0] && !q[1] ? q[2] : 0; // one post: only its foot counts, not what it carries
     const u = post || (w / 2) * 0.85, v = post || (d / 2) * 0.85;
     const [r, l, b, f] = [[u, 0], [-u, 0], [0, v], [0, -v]].map(([a, c]) => ground(...parkPoint(it, a, c)));

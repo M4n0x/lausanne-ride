@@ -8,6 +8,7 @@ import { ZONE, LEVEL, inZone, inPicture } from '../src/world/landmarks/spot.js';
 import { createSight } from '../src/world/sight.js';
 import { dockLayout, RANGE } from '../src/world/docks/layout.js';
 import { CollisionWorld } from '../src/physics/collision.js';
+import { loadWorld } from '../src/robot/load-world.js';
 
 const data = await loadJSON('landmarks/landmarks.json');
 const list = data.landmarks;
@@ -51,6 +52,19 @@ test('posts: on the ground, on even ground, beside a street or path, clear of do
     for (const d of docks) assert.ok(dockLayout(d).distance(x, z) > RANGE + ZONE, `${l.id}: the key E at the dock ${d.id}`);
     for (const o of list) assert.ok(o === l || Math.hypot(o.post[0] - x, o.post[2] - z) > 25, `${l.id}, ${o.id}`);
   }
+});
+
+test('no ring runs into a wall or a house: a rider gets round the post (report 149: two fifths of the ring at the Tribunal fédéral lay behind the wall)', async () => {
+  const hf = await Heightfield.load(), w = await loadWorld(), world = w.world ?? w, shut = (x, y, z) => {
+    let n = 0;
+    for (let k = 0; k < 72; k++) {
+      const a = k / 72 * 2 * Math.PI, dx = Math.cos(a), dz = Math.sin(a);
+      for (let r = 0.9; r <= ZONE; r += 0.2) { const c = world.collide(x + dx * r, z + dz * r, 0.1, hf.getHeight(x + dx * r, z + dz * r)); if (c.hit && /^(wall|building)$/.test(c.kind)) { n++; break; } }
+    }
+    return n / 72;
+  };
+  assert.ok(shut(738.5, 523.37, -577.35) > 0.25, 'the place it had');
+  for (const l of list) assert.ok(shut(...l.post) < 0.05, `${l.id}: ${(100 * shut(...l.post)).toFixed(0)} % of its ring behind a wall`);
 });
 
 const A = { id: 'a', post: [0, 100, 0], look: [0, 103, -30], open: 2 };

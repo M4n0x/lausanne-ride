@@ -5,5 +5,19 @@
   {"k": "asphalt", "n": "hairpin of the drive below the Avenue Charles-Ferdinand-Ramuz, up to the wall", "rgb": [127, 130, 133],
    "p": [[473.7, 536.5], [472.0, 543.1], [475.6, 547.9], [477.5, 550.5], [483.0, 548.5], [481.0, 540.0], [477.0, 536.0]]},
   {"k": "asphalt", "n": "yard before the steps below the wall at (-190, 548), under crowns: asphalt right up to them (they ended on lawn)", "rgb": [143, 140, 137],
-   "p": [[-198.0, 545.0], [-190.5, 547.1], [-190.9, 550.3], [-191.0, 553.4], [-184.2, 555.6], [-184.4, 557.0], [-198.2, 553.6]]}
+   "p": [[-198.0, 545.0], [-190.5, 547.1], [-190.9, 550.3], [-191.0, 553.4], [-184.2, 555.6], [-184.4, 557.0], [-198.2, 553.6]]},
+  {"k": "asphalt", "n": "before the open mouth of the car park Bellefontaine and round its corner (aerial photo: asphalt; blades stood in the way in)", "rgb": [122, 122, 121],
+   "p": [[364.1, -292.2], [376.4, -285.6], [381.0, -293.9], [386.7, -290.9], [380.7, -279.8], [361.6, -288.6], [363.7, -292.5]]},
+  {"k": "asphalt", "n": "pavement at the left end of the car park Hopitaux", "rgb": [122, 122, 121],
+   "p": [[866.9, -1198.0], [868.6, -1200.8], [871.1, -1199.3], [868.9, -1196.8]]},
+  {"k": "asphalt", "n": "drive into the car park Chauderon, up to its three bays (lawn and planter hang over it in the photo)", "rgb": [122, 122, 121],
+   "p": [[-629.9, -962.7], [-626.5, -973.9], [-623.6, -973.9], [-616.9, -971.9], [-620.5, -959.9]]},
+  {"k": "asphalt", "n": "car park La Borde: the drive up to the mouth and the floor in it (a strip of lawn lay across)", "rgb": [98, 98, 98],
+   "p": [[-62.2, -1405.8], [-62.7, -1413.2], [-53.2, -1413.9], [-53, -1415.8], [-48.9, -1416.1], [-48.2, -1406.8]]},
+  {"k": "asphalt", "n": "car park Place de la Navigation: ramp and floor under the band (a strip of lawn lay across)", "rgb": [98, 98, 98],
+   "p": [[-835, 663.7], [-837.4, 671.9], [-847.5, 669], [-849.3, 667.3], [-847.2, 660.2]]},
+  {"k": "asphalt", "n": "car park Rue du Valentin 15: under the white roof (lawn)", "rgb": [98, 98, 98],
+   "p": [[-187.3, -1062.7], [-178.2, -1077.3], [-168.7, -1071.4], [-177.8, -1056.7]]},
+  {"k": "asphalt", "n": "west ramp of the Parking du Centre, between its parapets (lawn on its right half)", "rgb": [98, 98, 98],
+   "p": [[-643, -855], [-644.5, -850.8], [-660.1, -856.2], [-658.6, -860.3]]}
  ]}

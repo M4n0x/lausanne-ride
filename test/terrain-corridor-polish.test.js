@@ -74,3 +74,8 @@ test('polish: the ground on top of a wall stays up, the street at its foot does 
   const low = P.filter(([x, z, y]) => Math.abs(h(x, z) - y) > 0.5).map(([x, z, y]) => `(${x}, ${z}) at ${h(x, z).toFixed(1)}, surveyed ${y}`);
   assert.deepEqual(low, []);
 });
+
+test('building pits of 2025 are closed again: a car park and its trees at the Chemin Messidor, two houses pulled down and built anew since the laser flew (register of buildings)', () => {
+  for (const [x, z, y] of [[585, -85, 479.7], [589, -85, 479.7], [593, -85, 480.6], [573, -69, 479.3], [573, -65, 479.2], [597, -73, 477.5], [989, -1175, 575.8], [993, -1171, 575.3], [997, -1175, 575.4], [987, -1179, 576.1], [815, 491, 423.2], [819, 495, 422.9], [813, 481, 423.6], [817, 487, 422.9]])
+    assert.ok(Math.abs(h(x, z) - y) < 0.6, `${h(x, z).toFixed(1)} at ${x}, ${z}, not ${y}`);
+});

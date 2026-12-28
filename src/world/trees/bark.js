@@ -25,7 +25,8 @@ const table = (type, name, values) => `const ${type} ${name}[${LAYERS}] = ${type
 export const BARK_MEAN = table('vec3', 'BARK_MEAN', LOOK.map(([a, b]) => vec3(lin(a).map((v, i) => v * 0.6 + lin(b)[i] * 0.4))));
 
 /** Vertex: vBark = tile coordinates + layer, vBarkH = metres above the ground. Bark vertices carry leaf = −(layer + tube
- *  radius) and color.gb = (turn 0..1, distance along the tube); whole turns of the tile, so there is no seam. */
+ *  radius) and color.gb = (turn 0..1, distance along the tube); whole turns of the tile, so there is no seam.
+ *  rose = how far the crown is raised here (materials.js): the bark keeps its scale. */
 export const BARK_VERT_HEAD = `varying vec3 vBark;\nvarying float vBarkH;\n${table('float', 'BARK_TILE', LOOK.map((l) => l[2].toFixed(2)))}`;
 export const BARK_VERT = /* glsl */`
 vBark = vec3(0.0);
@@ -34,9 +35,9 @@ vBarkH = 9.0;
 if (leaf < 0.5) {
   float layer = floor(-leaf), tile = BARK_TILE[int(layer)];
   float wide = length(batchingMatrix[0].xyz), tall = batchingMatrix[1].y;
-  float along = color.b * tall / tile;
+  float along = (color.b + rose) * tall / tile;
   vBark = vec3(color.g * max(1.0, floor(6.2832 * fract(-leaf) * wide / tile + 0.5)) + along * 0.09 + fract(phase * 3.7), along + fract(phase * 9.1), layer);
-  vBarkH = position.y * tall - 0.2;
+  vBarkH = (position.y + rose) * tall - 0.2;
 }
 #endif`;
 

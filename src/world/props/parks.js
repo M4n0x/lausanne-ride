@@ -1,16 +1,19 @@
 // What stands in parks and squares: chess boards, play equipment, table-tennis tables, sculptures (pipeline/props/parks.py). Node-safe.
 // PARK[kind] = { s: [width x, height, depth z] of the model at scale 1, far: m, big: casts into every shadow cascade,
-//   flat: lies on the slope of the ground, c: colliders in model metres: [x, z, r, h] a round thing, [x0, z0, x1, z1, h] a block }
+//   flat: lies on the slope of the ground, c: colliders in model metres: [x, z, r, h] a round thing, [x0, z0, x1, z1, h] a block, { p: [[x, z] …], h } any outline,
+//   base: height of its origin, m a.s.l., for a thing that is one of a kind }
 import { SPORT } from './sport.js';
 import { GATES } from './gates.js';
+import { TUNNEL } from './tunnel.js';
 const box = (w, d, h) => [-w / 2, -d / 2, w / 2, d / 2, h];
 /** Courtyards behind a locked gate (OSM ways): no route and no walk leads in (pipeline/people/build.py, src/robot/graph.js).
  *  342162505: the yard of the Gymnase de la Cité (Mercerie) beside the Escaliers des Grandes-Roches; 342162508: the 3 m of path that lead to its gate only.
  *  119191776…: four stubs of path in the park of the Olympic Museum, 6 to 8 m long, that end at a statue, which stands on their end (laser 2025, OSM). */
-export const CLOSED_WAYS = new Set([342162505, 342162508, 1191917768, 1191917769, 1191917770, 1191917771]);
+export const CLOSED_WAYS = new Set([342162505, 342162508, 1191917768, 1191917769, 1191917770, 1191917771, 44314699]);      // (the last: the drive to the Tribunal fédéral, its lift gate shut)
 export const PARK = {
   ...SPORT,
   ...GATES,
+  ...TUNNEL,
   chessBoard: { s: [3.15, 0.02, 3.15], far: 160, flat: true, c: [] },
   chessSet: { s: [3.15, 0.7, 3.15], far: 130, c: [box(3, 3, 0.5)] },
   pingPong: { s: [2.74, 0.9, 1.53], far: 220, c: [box(2.74, 1.53, 0.9)] },
@@ -24,6 +27,13 @@ export const PARK = {
   starMast4: { s: [2.52, 10.15, 2.52], far: 520, big: true, c: [[0, 0, 0.14, 10]] },
   croixRing: { s: [7.76, 3.24, 7.76], far: 420, big: true, c: [[0, 0, 3.2, 0.84]] },      // the island of the roundabout at the Croix-d'Ouchy (w20)
   woodSeat: { s: [0.8, 0.8, 0.7], far: 160, c: [box(0.78, 0.6, 0.45)] },      // the single wooden seats at the Avenue des Jordils (w19)
+  // single things of small places (w21, spot-models.js)
+  ivyTub: { s: [1.3, 1.75, 1.3], far: 200, c: [[0, 0, 0.48, 1]] },
+  loungeSeat: { s: [1.46, 1, 1.4], far: 200, c: [[-0.72, -0.55, 0.72, 0.52, 0.42], [-0.72, 0.52, 0.72, 0.86, 0.95]] },
+  arrowBlock: { s: [0.68, 3.45, 0.68], far: 300, c: [box(0.68, 0.68, 1)] },
+  boulder: { s: [1.44, 0.6, 0.92], far: 200, c: [[0, 0, 0.55, 0.55]] },
+  timberHut: { s: [4.7, 2.65, 2.3], far: 400, c: [box(4.7, 2.3, 2.65), [-3.06, -1.1, -2.44, -0.4, 0.85]] },
+  liftGate: { s: [5.7, 1.75, 7.7], far: 300, c: [box(5.7, 0.6, 0.14), [-1.31, -0.18, -0.29, 0.18, 1.12], [-1, 0.18, -0.92, 3.87, 1.1], [-0.3, -3.87, -0.22, -0.18, 1.1], [1.23, -0.15, 1.59, 0.15, 1.75], [2.15, 0, 0.05, 2]] },
   meetingZone: { s: [1.02, 2.5, 0.08], far: 240, c: [[-0.51, -0.04, -0.43, 0.04, 2.4], [0.43, -0.04, 0.51, 0.04, 2.4]] },
   dryBasin: { s: [6.2, 0.36, 6.2], far: 260, big: true, c: [] },      // the empty basins at the Rue du Bugnon: origin on the floor, 0.33 m under the paving
   cornerSeat: { s: [3.2, 0.25, 3.2], far: 200, c: [[-1.5, -1.48, 0.1, -0.74, 0.24], [0.1, -1.47, 0.45, -0.66, 0.24], [0.55, -1.2, 1.2, -0.55, 0.24], [0.66, -0.45, 1.47, -0.1, 0.24], [0.74, -0.1, 1.48, 1.5, 0.24]] },
@@ -168,9 +178,10 @@ export function parkPoint(it, u, v) {
   return [it.x + u * it.sx * c - v * it.sz * s, it.z + u * it.sx * s + v * it.sz * c];
 }
 
-/** Colliders of one thing: { circle: [x, z, r], h } or { ring: [x, z, …], h }. */
+/** Colliders of one thing: { circle: [x, z, r], h } or { ring: [[x, z] …], h }; `bed`: the soil inside an outline, where trees and shrubs may stand. */
 export function parkSolids(it) {
   return PARK[it.kind].c.map((q) => {
+    if (q.p) return { ring: q.p.map(([u, v]) => parkPoint(it, u, v)), h: q.h * it.sy, outline: true, bed: q.bed?.map(([u, v]) => parkPoint(it, u, v)) };
     if (q.length === 4) return { circle: [...parkPoint(it, q[0], q[1]), q[2] * Math.max(it.sx, it.sz)], h: q[3] * it.sy };
     const [x0, z0, x1, z1, h] = q;
     return { ring: [[x0, z0], [x1, z0], [x1, z1], [x0, z1]].map(([u, v]) => parkPoint(it, u, v)), h: h * it.sy };

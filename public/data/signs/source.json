@@ -141,11 +141,7 @@
     4,
     0
    ],
-   "la-poste": [
-    4,
-    0
-   ],
-   "swisscom": [
+   "holy-cow": [
     4,
     0
    ],
@@ -161,15 +157,11 @@
     3,
     0
    ],
-   "holy-cow": [
-    3,
-    0
-   ],
-   "import-parfumerie": [
-    3,
-    0
-   ],
    "interdiscount": [
+    3,
+    0
+   ],
+   "la-poste": [
     3,
     0
    ],
@@ -186,6 +178,10 @@
     0
    ],
    "sunrise": [
+    3,
+    0
+   ],
+   "swisscom": [
     3,
     0
    ],
@@ -237,7 +233,7 @@
     2,
     0
    ],
-   "hm": [
+   "import-parfumerie": [
     2,
     0
    ],
@@ -246,6 +242,10 @@
     0
    ],
    "longchamp": [
+    2,
+    0
+   ],
+   "maje": [
     2,
     0
    ],
@@ -457,6 +457,10 @@
     1,
     0
    ],
+   "hm": [
+    1,
+    0
+   ],
    "hunkemoller": [
     1,
     0
@@ -470,6 +474,10 @@
     1
    ],
    "intimissimi": [
+    1,
+    0
+   ],
+   "jack-jones": [
     1,
     0
    ],
@@ -544,10 +552,6 @@
    "lush": [
     0,
     1
-   ],
-   "maje": [
-    1,
-    0
    ],
    "mango": [
     1,
@@ -673,6 +677,10 @@
     1,
     0
    ],
+   "sushi shop": [
+    0,
+    1
+   ],
    "swarovski": [
     1,
     0
@@ -752,21 +760,20 @@
   "paillasse": 6,
   "mcdonald's": 5,
   "denner": 4,
-  "la-poste": 4,
-  "swisscom": 4,
   "caritas": 4,
   "ateapic": 4,
   "bcv": 3,
   "mccafé": 3,
   "interdiscount": 3,
+  "la-poste": 3,
   "sunrise": 3,
   "starbucks": 3,
+  "swisscom": 3,
   "update fitness": 3,
   "sun store": 3,
   "zadig-voltaire": 3,
   "christ": 3,
   "ochsner-shoes": 3,
-  "import-parfumerie": 3,
   "globus": 3,
   "coop pronto": 2,
   "avec": 2,
@@ -777,15 +784,16 @@
   "longchamp": 2,
   "boss": 2,
   "benu": 2,
+  "import-parfumerie": 2,
   "banque cantonale vaudoise": 2,
-  "h&m": 2,
-  "claire's": 2,
   "sun-store": 2,
+  "claire's": 2,
   "amplifon": 2,
   "dosenbach": 2,
   "fust": 2,
   "lidl": 2,
   "holy cow!": 2,
+  "maje": 2,
   "wir": 1,
   "migros bank": 1,
   "subway": 1,
@@ -795,9 +803,9 @@
   "transa": 1,
   "five-guys": 1,
   "pathé": 1,
-  "marionnaud": 1,
   "brezelkönig": 1,
   "la poste": 1,
+  "marionnaud": 1,
   "let's go fitness": 1,
   "crédit agricole": 1,
   "intimissimi": 1,
@@ -873,11 +881,12 @@
   "pharmacieplus": 1,
   "nespresso": 1,
   "polestar": 1,
+  "zara": 1,
   "dior": 1,
   "kookai": 1,
+  "h&m": 1,
   "pkz": 1,
   "fielmann": 1,
-  "zara": 1,
   "rituals": 1,
   "c&a": 1,
   "visilab": 1,
@@ -896,10 +905,10 @@
   "ouranos": 1,
   "pimkie": 1,
   "hunkemoller": 1,
+  "jack-jones": 1,
   "jld": 1,
   "caffè spettacolo": 1,
-  "sandro": 1,
-  "maje": 1
+  "sandro": 1
  },
  "pois": 2345
 }

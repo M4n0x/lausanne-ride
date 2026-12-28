@@ -17,7 +17,7 @@ const meta = JSON.parse(read('signs.json'));
 const data = parseSigns(new Uint8Array(zlib.gunzipSync(read('signs.bin.gz'))));
 /** What the game takes away for the models (every layer visited), and the signs it leaves out with it (src/world/signs/index.js). */
 const models = heroes(await Heightfield.load());
-const leftOut = models.then((H) => hiddenSigns(data, H.hidden, partsById(H.parts, true), isHiddenAt));
+const leftOut = models.then((H) => hiddenSigns(data, H.hidden, partsById(H.parts, true), isHiddenAt, null, partsById(H.parts.filter((p) => p?.noShops), true)));
 
 test('signs data: sizes within budget', () => {
   const bytes = ['signs.bin.gz', 'signs.json'].reduce((a, f) => a + fs.statSync(new URL(f, DIR)).size, 0);

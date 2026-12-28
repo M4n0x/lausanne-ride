@@ -2,7 +2,7 @@
 // position, normal, uv (leaf atlas; wood points at its opaque patch), color (r = baked ambient occlusion; wood: gb = bark
 // coordinates: turn 0..1 and distance along the tube) and leaf (1 = leaf card, wood = −(bark layer + tube radius)).
 import * as THREE from 'three';
-import { CROWN_BASE, LIFT, SPECIES_COUNT } from './format.js';
+import { CROWN_BASE, SPECIES_COUNT } from './format.js';
 
 export const BARK = { plane: 0, furrow: 1, flaky: 2, birch: 3, pine: 4, cedar: 5 }; // layers of materials/trees-bark
 export const ATLAS = [4, 3]; // columns, rows of materials/trees-foliage; the last tile is an opaque patch
@@ -250,34 +250,17 @@ export function leafBottom(g) {
   return y;
 }
 
-/** Stretch the stem and squeeze the crown so that no leaf sits below `base`. A bough goes up as a whole (w20: stretched like the stem, the lowest
- *  one of a cedar hung from the foot of the trunk like a hammock). */
-function raise(g, base) {
-  const p = g.attributes.position, leaf = g.attributes.leaf, lowest = leafBottom(g);
-  if (lowest >= base) return g;
-  const low = Math.max(lowest, 0.08); // poplar boughs reach the ground: the foot of the trunk must stay there
-  g.computeBoundingBox();
-  const top = g.boundingBox.max.y;
-  const col = g.attributes.color, foot = 0.055; // the root flare keeps its shape
-  for (let i = 0; i < p.count; i++) {
-    const y = p.getY(i), wood = leaf.getX(i) < 0;
-    let to = y;
-    if (y > low) to = base + (y - low) * (top - base) / (top - low);
-    else if (!wood) to = base;
-    else if (i >= g.userData.stem) to = base - (low - y);
-    else if (y > foot) to = foot + (y - foot) * (base - foot) / (low - foot);
-    p.setY(i, to);
-    if (wood) col.setZ(i, col.getZ(i) + to - y); // bark keeps its scale
-  }
+/** What the vertex shader needs to raise the crown (format.js `raised`): the lowest leaf, + 1 for boughs and twigs, + 2 for leaves. Those of a poplar reach the ground: some of its trunk stays. */
+function setRise(g) {
+  const low = Math.max(leafBottom(g), 0.08), leaf = g.attributes.leaf, rise = new Float32Array(leaf.count);
+  for (let i = 0; i < leaf.count; i++) rise[i] = low + (leaf.getX(i) > 0 ? 2 : i >= g.userData.stem ? 1 : 0);
+  g.setAttribute('rise', new THREE.BufferAttribute(rise, 1));
+  g.userData.low = low;
   return g;
 }
 
-/** lod 0 = near, 1 = mid → one geometry per species and variant: index = species * VARIANTS + variant, then the same again per lift level. */
-export const createModels = (lod) =>
-  LIFT.flatMap((base) => Array.from({ length: SPECIES_COUNT * VARIANTS }, (_, i) => {
-    const g = model(Math.floor(i / VARIANTS), lod, i % VARIANTS);
-    return base ? raise(g, base) : g;
-  }));
+/** lod 0 = near, 1 = mid -> one geometry per species and variant: index = species * VARIANTS + variant. */
+export const createModels = (lod) => Array.from({ length: SPECIES_COUNT * VARIANTS }, (_, i) => setRise(model(Math.floor(i / VARIANTS), lod, i % VARIANTS)));
 
 /** Directions a crown is seen from (viewOrders). */
 export const SIDES = 6;

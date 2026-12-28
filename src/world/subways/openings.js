@@ -4,13 +4,14 @@ import { parseSubways, SUBWAYS_FILE } from './layout.js';
 import { roomsOf, through } from './cut.js';
 import { THICK } from '../walls/format.js';
 import { opening } from '../roads/vault.js';
+import { wallBodies, houseBodies } from '../hero-palud/car-parks-plan.js';
 
 /** The rooms of all subways (cut.js), [] without data */
 export const loadRooms = (assets) => assets.loadJSON(SUBWAYS_FILE).then((j) => roomsOf(parseSubways(j)), () => []);
 /** ... with the feet of their stairs: for the houses */
-export const loadHouseRooms = (assets) => assets.loadJSON(SUBWAYS_FILE).then((j) => roomsOf(parseSubways(j), true), () => []);
+export const loadHouseRooms = (assets) => assets.loadJSON(SUBWAYS_FILE).then((j) => roomsOf(parseSubways(j), true), () => []).then((r) => [...r, ...houseBodies()]);   // (w20: and the mouths of two car parks)
 /** ... and the open vault of the Pont Bessières: for the walls only (the bridge itself is built round it, it would lose its face) */
-export const loadWallRooms = (assets) => loadRooms(assets).then((r) => [...r, opening()]);
+export const loadWallRooms = (assets) => loadRooms(assets).then((r) => [...r, opening(), ...wallBodies()]);   // (w20: and the mouths of the car parks)
 
 /** walls: of parseWalls(); rooms: of roomsOf() */
 export const withOpenings = (walls, rooms) => (rooms.length ? walls.flatMap((w) => part(w, rooms)) : walls);

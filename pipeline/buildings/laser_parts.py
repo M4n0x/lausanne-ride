@@ -17,7 +17,6 @@ import gzip
 import json
 import os
 import pickle
-import struct
 import sys
 from collections import Counter
 from multiprocessing import get_context
@@ -31,6 +30,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import build as B  # noqa: E402
 import laser as L  # noqa: E402
+sys.path.append(os.path.join(HERE, '..', 'trees'))
+from trees_file import stems  # noqa: E402
 
 OUT, HAND = os.path.join(HERE, 'laser_parts.json'), os.path.join(HERE, 'laser_parts_hand.json')
 CELL = 0.5
@@ -278,9 +279,7 @@ def setup():
     R = [(T, rp) for b in A for _, T, rp in B.drawn_roofs(b) if len(T)]
     S['roofs'], S['rtree'] = [T for T, _ in R], shapely.STRtree([rp for _, rp in R])
     pub = lambda f: os.path.join(B.ROOT, 'public', 'data', f)  # noqa: E731
-    t = gzip.open(pub('trees/trees.bin.gz')).read()
-    n = struct.unpack_from('<I', t, 4)[0]
-    S['trees'] = shapely.STRtree([shapely.Point(*(v / 10 for v in struct.unpack_from('<hh', t, 8 + 11 * k))) for k in range(n)])
+    S['trees'] = shapely.STRtree(shapely.points(stems(pub('trees/trees.bin.gz'))))
     S['paths'] = shapely.STRtree([shapely.LineString(np.array(q[1:]).reshape(-1, 2)) for q in json.load(gzip.open(pub('terrain/doorpaths.json.gz')))['paths']])
     c = np.array(json.load(open(pub('traffic/parked.json')))['cars'], float).reshape(-1, 4)
     S['cars'] = shapely.STRtree([shapely.Point(x / 10, z / 10).buffer(1.0) for x, z in c[:, :2]])

@@ -26,6 +26,10 @@ const json = (p) => JSON.parse(read(p)), bytes = (p) => { const b = read(p); ret
 export const STEEP = 0.35, LEAST = 0.6;                     // m: a smaller one is no pit
 const DRIVABLE = /^(primary|secondary|tertiary|residential|unclassified|living_street|service|busway|bus_guideway)(_link)?$/;
 const LANE = 0.2, HOUSE = 0.1, DOOR = 1.3, DOCK = 1.2, STEP = 0.07, CELL = 0.1, FAR = 1.7;
+// (w22) The row on the lake side of the Quai de Belgique and the Quai d'Ouchy stands in islands of grass between the cycle path and the walking path. Laid flat, photos of September 2023 show
+// 49 of them: from 1.65 to 3.35 m behind the kerb (`path`: what stays free for the cyclists), 5 to 7 m long; the laser of 2025 is brighter there than on the paving. `far`: how far to look for room.
+export const ISLAND = { w: 1.7, h: 6.2, far: 3.5, from: 4, to: 6.5, west: -345, east: 522, path: 1.6 };
+export const onIsland = (ways, t) => t.x > ISLAND.west && t.x < ISLAND.east && ways.some((w) => { for (let i = 0; i + 3 < w.pts.length; i += 2) { const [a, b, c, d] = w.pts.slice(i, i + 4), e = c - a, f = d - b, l = Math.hypot(e, f), u = ((t.x - a) * e + (t.z - b) * f) / l, s = Math.sign(e) * (e * (t.z - b) - f * (t.x - a)) / l; if (u >= -0.5 && u <= l + 0.5 && s > ISLAND.from && s < ISLAND.to) return true; } return false; });
 
 /** Buckets of things by 8 m cells */
 function buckets() {
@@ -93,10 +97,9 @@ export async function scene() {
 export const HARD = new Set(['asphalt', 'sidewalk', 'pavers', 'slabs', 'curb', 'ground asphalt', 'ground paving']);
 const turn = (s) => { const a = Math.round(Math.atan2(s[2] - s[0], -(s[3] - s[1])) / Math.PI * 256); return (((a % 256) + 256) % 256) * Math.PI / 256; };        // of the line, half turn, in the steps of the file
 const least = (list, x, z, max, of = (s) => s) => { let b = null, d = max; for (const q of list) { const e = near(of(q), x, z); if (e < d) { d = e; b = q; } } return b; };
-const N = Math.round(2 * FAR / CELL), mid = N / 2;
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const S = await scene(), { trees, hf } = S, count = {}, inLanes = [], groups = new Map(), all = [];
+  const S = await scene(), { trees, hf } = S, quay = S.W.roads.ways.filter((w) => !w.tunnel && w.kind === 'tertiary' && /^Quai (de Belgique|d'Ouchy)$/.test(w.name || '')), count = {}, inLanes = [], groups = new Map(), all = [];
   trees.forEach((t, i) => {
     const own = t.sunk < 0 ? 'terrace' : S.under(t);
     count[own] = (count[own] || 0) + 1;
@@ -108,19 +111,19 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const heading = turn(kerb ?? way?.s ?? wall ?? [0, 0, 0, -1]);
     const key = `${way?.name ?? `yard ${Math.floor(t.x / 60)},${Math.floor(t.z / 60)}`}/${own}`;
     // what is free round the trunk, in the pit's own axes: sums over the grid, so that a rectangle is one look
-    const c = Math.cos(heading), s = Math.sin(heading), sum = new Int32Array((N + 1) * (N + 1));
+    const island = onIsland(quay, t), mid = Math.round((island ? ISLAND.far : FAR) / CELL), N = 2 * mid, path = island && kerb ? Math.min(ISLAND.path, near(kerb, t.x, t.z) - 0.35) : 0, c = Math.cos(heading), s = Math.sin(heading), sum = new Int32Array((N + 1) * (N + 1));
     for (let b = 0; b < N; b++) for (let a = 0, row = 0; a < N; a++) {
       const u = (a + 0.5 - mid) * CELL, v = (b + 0.5 - mid) * CELL;
-      if (Math.max(Math.abs(u), Math.abs(v)) > 0.2 && S.blocked(t.x + c * u + s * v, t.z + s * u - c * v, t, own)) row++;     // (the trunk itself stands where it stands)
+      if (Math.max(Math.abs(u), Math.abs(v)) > 0.2 && ((path > 0 && near(kerb, t.x + c * u + s * v, t.z + s * u - c * v) < path) || S.blocked(t.x + c * u + s * v, t.z + s * u - c * v, t, own))) row++;     // (the trunk itself stands where it stands)
       sum[(b + 1) * (N + 1) + a + 1] = sum[b * (N + 1) + a + 1] + row;
     }
-    const e = { t, i, own, heading, sum, big: Math.min(2, Math.max(1.2, 0.9 + 0.055 * t.height)) };
+    const e = { t, i, own, heading, sum, mid, island, big: Math.min(2, Math.max(1.2, 0.9 + 0.055 * t.height)) };
     all.push(e); if (!groups.has(key)) groups.set(key, []); groups.get(key).push(e);
   });
 
   /** The best rectangle round the trunk of at most w x h m: large, and the trunk near its middle. -> reach [left, right, back, ahead] in cells */
-  const fit = ({ sum }, w, h) => {
-    let best = null, score = -Infinity; const at = (a, b) => sum[(mid + b) * (N + 1) + mid + a];
+  const fit = ({ sum, mid }, w, h) => {
+    let best = null, score = -Infinity; const at = (a, b) => sum[(mid + b) * (2 * mid + 1) + mid + a];
     const W2 = Math.round(w / CELL), H2 = Math.round(h / CELL), from = 2, a1 = Math.min(mid, W2 - from), b1 = Math.min(mid, H2 - from);
     for (let l = from; l <= a1; l++) for (let r = from; r <= Math.min(a1, W2 - l); r++) for (let b = from; b <= b1; b++) for (let f = from; f <= Math.min(b1, H2 - b); f++) {
       const q = (l + r) * (b + f) - 1.2 * Math.abs(l - r) - 1.2 * Math.abs(b - f) - 1.5 * Math.abs(l + r - b - f);
@@ -129,7 +132,18 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     return best;
   };
   const some = (list, p) => list.sort((a, b) => a - b)[Math.floor(p * (list.length - 1))], pits = [], none = [];
+  let islands = 0;
+  for (const list of groups.values()) for (let k = list.length - 1; k >= 0; k--) {
+    const e = list[k]; if (!e.island) continue;
+    for (let h = ISLAND.h; h >= 2; h -= 0.4) {
+      const reach = fit(e, ISLAND.w, h), rise = reach && lay(e, reach.map((v) => v * CELL));
+      if (!rise || (reach[0] + reach[1]) * CELL < 0.9) continue;
+      pits.push({ tree: e.i, heading: e.heading, reach: reach.map((v) => v * CELL), look: FILL.grass, rise }); list.splice(k, 1); islands++; break;
+    }
+  }
+  console.log({ islands });
   for (const [key, list] of groups) {
+    if (!list.length) continue;
     const big = some(list.map((e) => e.big), 0.5), R = list.map((e) => fit(e, big, big)), ok = R.filter(Boolean);
     const w = some(ok.map((r) => (r[0] + r[1]) * CELL), 0.4) ?? 0, h = some(ok.map((r) => (r[2] + r[3]) * CELL), 0.4) ?? 0;     // what most trees of the street have room for
     let hash = 7; for (const ch of key) hash = (Math.imul(hash, 31) + ch.charCodeAt(0)) >>> 0;

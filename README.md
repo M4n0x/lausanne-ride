@@ -42,7 +42,8 @@ comes from open data or is drawn by us.
 - **City:** about 2,800 buildings from swissBUILDINGS3D, with roof colours from the aerial photos and chimneys and dormers from the laser survey.
   Façades follow each building's construction period from the federal building register: old-town
   houses with shutters, Belle Époque stone, interwar render, post-war concrete, modern glass, with
-  shopfronts and interiors behind the glass. Hand-built models of the landmarks: the cathedral with
+  shopfronts and interiors behind the glass. About 220 fronts have the colour, storeys and shutters that
+  open street photos show. Hand-built models of the landmarks: the cathedral with
   its towers, buttresses and the Portail Montfalcon, the covered Escaliers du Marché, the Fontaine de la Justice, the Hôtel de
   Ville, the Palais de Rumine, Château Saint-Maire, Église Saint-Laurent, Saint-François, the Gare,
   the Flon warehouses with the Fnac, Tour Bel-Air, the Interface Flon, the Château d'Ouchy, the Beau-Rivage Palace,
@@ -50,15 +51,16 @@ comes from open data or is drawn by us.
   Anglaise and the mudac / Photo Elysée cube at Plateforme 10. Since then about 30 more, measured in the laser points
   of 2025 and drawn after free photos: the Tribunal fédéral, the Palais de justice, the Parliament, the Académie, the
   Tour de l'Ale, the Basilique Notre-Dame and other churches, the synagogue, the Opéra, the Capitole with its neon sign,
-  the Casino de Montbenon, the Lausanne Palace, the Savoy, the Hôtel de la Paix, the pool of Mon-Repos, the CHUV with its
+  the Casino de Montbenon, the Lausanne Palace, the Savoy, the Hôtel de la Paix, the pool of Mon-Repos, the Piscine de Montchoisi with its grandstand of 1942, the CHUV with its
   neighbours, the Pavillon thaïlandais in the Parc du Denantou, and the glass-roofed Galerie Saint-François, which you can ride through.
 - **Places as they are today:** the Place de la Riponne with the wooden stage and the painted ground it has had since 2025, the
   Olympic countdown clock in Ouchy, which counts for real, the low wall along the Quai de Belgique with its steps down to the lake, the chess
   boards, the swimming docks and the famous bench with its view, the station's south entrance on the Rue du Simplon,
-  the gravel works by the lake with their crane, and 48 school buildings that look like schools.
+  the gravel works by the lake with their crane, the terminus of the new tram on the Place de l'Europe under the Passerelle
+  Lucy-Dutoit, the planters and the play hexagon on the Place du Tunnel, the arcades at the Riponne, and 48 school buildings that look like schools.
 - **Streets:** roads, squares and stairs from OpenStreetMap, at the height the laser survey gives them.
   The kerbs and pavements of all 80 km of streets are measured in the laser points of 2025, the paint on them (bus and
-  cycle lanes, crossings, arrows, stop lines) in those and on the aerial photo, mark by mark. 91 bridges and footbridges, among them the Grand-Pont's stone arches,
+  cycle lanes, crossings, arrows, stop lines) in those, on the aerial photo and on street photos of autumn 2024, mark by mark. 91 bridges and footbridges, among them the Grand-Pont's stone arches,
   the Pont Chauderon and the Pont Bessières.
   About 3,600 retaining walls and tunnel portals, 63 km of them, hold the banks along the steep streets, most of them
   found in the terrain survey because no map has them. 465 flights of stairs and 12 subways for people on foot join the
@@ -69,7 +71,9 @@ comes from open data or is drawn by us.
   signs, post boxes, hydrants and more.
 - **Transport:** tl buses and trolleybuses on their real lines with real destinations ("2 Désert"),
   stopping at the real stops under their overhead wires. The M2 and the M1 where they run in the
-  open, tram line 5, and SBB trains at the Gare. Eleven kinds of cars, parked and moving, with drivers, indicators and wheels that steer.
+  open, tram line 5 on its concrete bed, and SBB trains at the Gare. Eleven kinds of cars with drivers, indicators and wheels that steer;
+  4,700 more stand in their measured parking places, beside 1,000 scooters and motorbikes. Where a street is too narrow for two, they take turns. You can ride into a dozen car parks, and under
+  the roof of the filling station at Saint-François.
 - **Shops:** about 3,350 signs from OpenStreetMap and Overture places: Migros, Coop, pharmacies,
   banks, cafés, hotels, the Pathé. About 140 well-known brands show their real logo, to help you find
   your way; the logos are trademarks of their owners and only depict the real shops (sources and
@@ -133,7 +137,7 @@ The game was built by a fleet of AI agents (Claude Code), each with one small jo
 npm install
 npm run dev          # http://127.0.0.1:5173/  (?skipIntro, ?robot=1, ?spawn=dock:gare, ?fps=120, ?debug)
 npm run explore      # http://127.0.0.1:4400/?report: ride and fly, mark what looks wrong
-npm test             # node:test, about 1,225 tests
+npm test             # node:test, about 1,950 tests
 npm run build        # static site in dist/ (deployed to GitHub Pages by .github/workflows/pages.yml)
 ```
 

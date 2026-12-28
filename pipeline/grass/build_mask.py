@@ -22,6 +22,8 @@ from pyproj import Transformer
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / 'metro'))
 from wells import STAIRWELLS, UNDERPASSES, footprint  # noqa: E402
+sys.path.append(str(pathlib.Path(__file__).resolve().parents[1] / 'trees'))
+from trees_file import columns  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 OUT = ROOT / 'public/data/grass'
@@ -382,7 +384,7 @@ def main():
     (OUT / 'tiles.bin.gz').write_bytes(tz)
     sys.path.insert(0, str(ROOT / 'pipeline/cover'))
     from garden import plants
-    gb = b''.join(struct.pack('<4h3B', *(round(v * 10) for v in p[:4]), round(p[4] * 50), round(p[5] * 100), p[6] + 1) for p in plants())
+    gb = b''.join(struct.pack('<4h3B', *(round(v * 10) for v in p[:4]), round(p[4] * 50), min(255, round(p[5] * 100)), p[6] + 1) for p in plants())
     (OUT / 'gardens.bin.gz').write_bytes(gzip.compress(gb, 9, mtime=0))
     meta = {
         'gardens': 'gardens.bin.gz', 'gardenPlants': len(gb) // 11, 'gardenFormat': '11 B: a hedge record, then u8 kind (1 box, 2 rose, 3 shrub, 4 dome, 5 flowers, 6 perennials, 7 pale grasses)',
@@ -403,15 +405,11 @@ def main():
 CROWN_BASE = [0.4, 0.2, 0.22, 0.24, 0.3, 0.08, 0.1, 0.52, 0.18, 0.36, 0.04]
 
 def load_trees():
-    b = gzip.decompress((ROOT / 'public/data/trees/trees.bin.gz').read_bytes())
-    assert b[:4] == b'CMT2'
-    n = struct.unpack_from('<I', b, 4)[0]
-    a = np.frombuffer(b, np.uint8, n * 11, 8).reshape(n, 11)
+    a = columns(ROOT / 'public/data/trees/trees.bin.gz')
     xz = a[:, :4].copy().view('<i2').astype(np.float64) / 10
     h = a[:, 4] / 4.0
-    sp, lift = a[:, 6] & 15, (a[:, 6] >> 4) & 3                      # species byte: + 16 × lift, + 128 on paving
-    cb = np.maximum(np.array(CROWN_BASE)[np.minimum(sp, 10)], np.array([0, 0.3, 0.48, 0.68])[lift])
-    return xz, h, a[:, 5] / 10.0 * 1.1, h * cb   # xz, top, crownR, crownBase (lifted crowns clear the street)
+    cb = np.where(a[:, 11] > 0, a[:, 11] / 100, np.array(CROWN_BASE)[np.minimum(a[:, 6], 10)])
+    return xz, h, a[:, 5] / 10.0 * 1.1, h * cb - np.where(a[:, 11] > 0, 0, 0.9)  # xz, top, crownR, crownBase (format.js)
 
 def seg_dist(px, pz, s):
     ax, az, bx, bz = s[:4]
@@ -436,7 +434,7 @@ def drop_crown_edges(hedges, chm):
         bad = None
         for k in kd.query_ball_point([mx_, mz_], 30):
             d = seg_dist(txz[k, 0], txz[k, 1], sgm)
-            if d < cr[k] + w / 2 - 0.3 and cb[k] < h + 1.2:
+            if d < cr[k] + w / 2 - 0.3 and cb[k] < h + 0.3:
                 bad = 'collider'; break
         if bad is None:
             # band w/2 .. w/2 + 1.2 m around the axis (0.5 m grid)

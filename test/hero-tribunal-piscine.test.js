@@ -2,6 +2,8 @@
 // The heights were read from the survey once and written down here ([u, c, height] in the frame of the building); reads public/data only.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { gunzipSync } from 'node:zlib';
 import { assets } from '../src/core/assets.js';
 import { Heightfield } from '../src/core/heightfield.js';
 import { CollisionWorld } from '../src/physics/collision.js';
@@ -135,4 +137,40 @@ test('Tribunal fédéral: up the stairs into the portico; columns, pedestals and
   for (const u of P.cols) assert.ok(world.collide(...at(F, [u, P.c]), 0.3, P.floor).hit, `column at ${u}`);
   for (const s of [-1, 1]) for (const [q, what] of [[[s * (S.half + 0.2), 10], 'pedestal'], [[s * (S.out - 0.2), 10], 'pedestal'], [[s * 30, 0.7], 'wing'], [[s * 55.65, -10], 'side']]) assert.ok(world.collide(...at(F, q), 0.3, 530).hit, what);
   assert.ok(world.collide(...at(F, [0, 1.9]), 0.3, P.floor).hit, 'door');
+});
+
+// Report 148 ("wall is weird"): two crude walls of rubble stood on the pavement beside the wide steps down to the avenue. In reality the steps lie between broad stone sides in three stages, each with a pier
+// at its head; beside them two paved courts are cut into the lawn, and the terrace with the car parks ends in a parapet. Heights from the laser survey of 2025.
+const LOWER = [
+  [-21.1, 32.4, 525.88], [21.2, 32.4, 525.89], [-21.1, 29.6, 526.78], [21.2, 29.6, 526.8], [-21.1, 26.7, 527.68], [21.1, 26.7, 527.71], [-21.2, 24.2, 529.78], [21.05, 24.2, 529.8], [-25.6, 33.4, 525.44], [25.6, 33.4, 525.45],
+  [-29.87, 36, 524.97], [-29.87, 39.4, 524.5], [29.8, 36, 525.0], [-42, 24.8, 528.52], [42, 24.8, 528.55], [-61, 23.3, 529.78], [60.8, 23.4, 529.76], [-62.2, 20.8, 528.46], [-21.2, 34.4, 523.8], [21.2, 34.4, 523.95],
+];
+test('Tribunal fédéral, beside the wide steps: stone sides in three stages, piers, court walls and parapets as in the laser survey, near and far', () => {
+  for (const lod of ['near', 'far']) for (const [u, c, y] of LOWER) near(top(M.tribunal[lod], ...at(M.tribunal.F, [u, c])), y, 0.05, `${lod}, u ${u}, c ${c}`);
+  for (const s of [-1, 1]) for (const u of TF.lower.cubes.u) near(top(M.tribunal.near, ...at(M.tribunal.F, [s * u, TF.lower.cubes.c])), 528.09, 0.03, 'stone cube');
+});
+
+test('Tribunal fédéral: the crude walls of the map are gone, nothing stands in the courts', () => {
+  const walls = JSON.parse(gunzipSync(fs.readFileSync(new URL('../public/data/walls/walls.json.gz', import.meta.url)))).walls; assert.ok(walls.length > 1000);
+  for (const id of [586628239, 586628240]) assert.ok(!walls.some((w) => String(w.id).includes(id)), `wall ${id} still stands`);
+  const inCourt = (x, z) => { const [u, , c] = M.tribunal.F.inv([x, 0, z]); return Math.abs(u) > 22.5 && Math.abs(u) < 29 && c > 34.2 && c < 40; };
+  for (const w of walls) if (!w.g) for (let i = 0; i < w.p.length; i += 4) assert.ok(!inCourt(w.p[i], w.p[i + 1]), `wall ${w.id} in the court`);
+});
+
+test('Tribunal fédéral: from the avenue into both courts and up both flights; sides, court walls, parapets, piers and cubes stop', () => {
+  const F = M.tribunal.F, y = (q, ref = 526) => world.groundAt(...at(F, q), ref).y;
+  for (const s of [-1, 1]) { const h = ride(F, [[s * 25, 41.5], [s * 25, 35], [s * 28, 36.5], [s * 25, 41.5]], y([s * 25, 41.5]), 'court'); for (const g of h) assert.ok(g > 523.2 && g < 524.3, `court at ${g.toFixed(2)}`); }
+  for (const u of [-19.5, -13.2, 0, 13.2, 19.5]) near(ride(F, [[u, 37], [u, 17]], y([u, 37]), 'flights')[0], 527.7, 0.15, 'terrace');
+  const no = (q, h, what) => assert.ok(world.collide(...at(F, q), 0.3, h).hit, `${what} at ${q}`);
+  for (const s of [-1, 1]) {
+    for (const c of [26, 29, 32]) no([s * 20.1, c], y([s * 19.5, c]), 'side of the steps'); no([s * 26, 34.0], 523.5, 'back of the court'); no([s * 29.35, 36], 523.6, 'outer wall of the court'); no([s * 21, 25.5], 527, 'pier');
+    for (const u of [25, 40, 55]) { no([s * u, 25.3], 526.7, 'parapet from the lawn'); no([s * u, 24.3], 527.65, 'parapet from the car park'); } for (const u of TF.lower.cubes.u) no([s * u, TF.lower.cubes.c], 527.67, 'stone cube');
+  }
+});
+
+test('Tribunal fédéral: the ground is cut out for the courts, the lawn behind them and the terrace lie higher', () => {
+  const F = M.tribunal.F, g = (u, c) => hf.getHeight(...at(F, [u, c]));
+  for (const u of [23, 25, 27, 29]) for (const c of [34.3, 36, 38]) { near(g(-u, c), 523.5, 0.2, `west court, u ${u}, c ${c}`); near(g(u, c), 523.97, 0.25, `east court, u ${u}, c ${c}`); }
+  for (const s of [-1, 1]) for (const u of [24, 27]) assert.ok(g(s * u, 32.5) > 524.75, `lawn behind the court: ${g(s * u, 32.5).toFixed(2)}`);
+  for (const s of [-1, 1]) for (const u of [30, 40, 50]) { near(g(s * u, 23.9), 527.65, 0.12, `car park, u ${s * u}`); assert.ok(g(s * u, 25.6) < 527.0, `lawn before the parapet, u ${s * u}: ${g(s * u, 25.6).toFixed(2)}`); }
 });

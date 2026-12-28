@@ -6,13 +6,15 @@ import { STREET_MODELS, STREET_MATERIALS } from './street-models.js';
 import { RING_MODELS, RING_MATERIALS } from './ring-models.js';
 import { SPORT_MODELS, SPORT_MATERIALS } from './sport-models.js';
 import { GATE_MODELS, GATE_MATERIALS } from './gate-models.js';
+import { TUNNEL_MODELS, TUNNEL_MATERIALS } from './tunnel-models.js';
+import { SPOT_MODELS, SPOT_MATERIALS } from './spot-models.js';
 import { BLOCKS, CLOCK } from './countdown.js';
 import { gratefulWoman, guillaumeTell, generalOnHorse as guisan, limb as bend } from './monuments.js';
 import { STATUES, STATUE_MATERIALS } from './statues.js';
 
 /** Materials added to geometry.js M: [hex, roughness, metalness, layer, emissive] */
 export const PARK_MATERIALS = {
-  ...QUAY_MATERIALS, ...STREET_MATERIALS, ...RING_MATERIALS, ...SPORT_MATERIALS, ...GATE_MATERIALS, ...STATUE_MATERIALS,
+  ...QUAY_MATERIALS, ...STREET_MATERIALS, ...RING_MATERIALS, ...SPORT_MATERIALS, ...GATE_MATERIALS, ...TUNNEL_MATERIALS, ...SPOT_MATERIALS, ...STATUE_MATERIALS,
   patina: ['#5f7d70', 0.6, 0.35], bronzeD: ['#3f3a30', 0.42, 0.6], ironD: ['#26282a', 0.5, 0.5], croco: ['#2b5a47', 0.38, 0.1],
   steelB: ['#b9bfc2', 0.28, 0.9], marble: ['#cfc8b8', 0.7, 0, 2], sandstone: ['#a89c84', 0.85, 0, 2], jura: ['#dcc698', 0.82, 0], juraD: ['#d3b480', 0.82, 0], larch: ['#fff0d2', 0.7, 0, 1], paleWood: ['#d6c8b0', 0.78, 0],
   pRed: ['#b5302a', 0.45, 0], pYellow: ['#e3b326', 0.45, 0], pBlue: ['#2f6da8', 0.45, 0], pGreen: ['#4c8a4a', 0.45, 0], pPink: ['#c9698f', 0.45, 0],
@@ -87,7 +89,7 @@ function chessSet(k) { // a game under way, taken pieces beside the board
     const mat = c === c.toUpperCase() ? 'pieceW' : 'pieceB', t = c.toUpperCase();
     if (!k.hi) { k.cyl(mat, 0.05, 0.12, t === 'P' ? 0.42 : 0.6, x, (t === 'P' ? 0.42 : 0.6) / 2, z, 16); return; }
     const outline = PIECE[t === 'N' ? 'R' : t].map(([r, y]) => [r, t === 'N' ? y * 0.45 : y]);
-    k.add(new THREE.LatheGeometry(outline.map(([r, y]) => new THREE.Vector2(r, y)), t === 'P' ? 7 : 8).translate(x, 0.015, z), mat);
+    k.add(new THREE.LatheGeometry(outline.map(([r, y]) => new THREE.Vector2(r, y)), 6).translate(x, 0.015, z), mat);
     if (t === 'N') { const s = mat === 'pieceW' ? 1 : -1; limb(k, mat, [x, 0.15, z + 0.03 * s], [x, 0.44, z], 0.09, 0.06, 6); limb(k, mat, [x, 0.45, z + 0.03 * s], [x, 0.36, z - 0.15 * s], 0.065, 0.035, 6); }
     if (t === 'K') { k.box(mat, 0.03, 0.12, 0.03, x, 0.74, z); k.box(mat, 0.09, 0.03, 0.03, x, 0.75, z); }
   };
@@ -135,7 +137,7 @@ function corolla(k) {
     if (k.hi) k.tube('petalW', Array.from({ length: S + 1 }, (_, j) => at(j / S)), 0.015, 5, 3); else for (let j = 1; j < S; j++) k.bar('petalW', at(j / S), at((j + 1) / S), 0.03, 4);
   }
   // leaves on both faces of it, thick over the tub, thinner towards the rim
-  const n = k.hi ? 830 : 300, size = k.hi ? 0.141 : 0.22, pos = [], other = [];
+  const n = k.hi ? 680 : 300, size = k.hi ? 0.156 : 0.22, pos = [], other = [];
   let q = 7; const rnd = () => (q = (q * 16807) % 2147483647) / 2147483647;
   for (let i = 0; i < n; i++) {
     const t = 0.16 + 0.84 * Math.pow(rnd(), 0.58), [r, y] = onFunnel(t), a = rnd() * TAU, w = 0.6 + rnd() * 0.7;
@@ -414,5 +416,5 @@ function flagMast(k) {
 function stele(k) { foot(k, 'stoneD', 1.05, 0.5, 0.1); block(k, 'marble', 0.85, 1.55, 0.26, 0.08, 0, 0, 0.04); k.box('bronzeD', 0.5, 0.55, 0.012, 0, 1.0, -0.135); }
 function stoneBall(k) { k.ball('stoneD', 0.425, 0, 0.4, 0, 20); }
 
-export const PARK_MODELS = { ...STATUES, ...QUAY_MODELS, ...STREET_MODELS, ...RING_MODELS, ...SPORT_MODELS, ...GATE_MODELS, chessBoard, chessSet, pingPong, picnicTable, boulesFrame, seatWall, woodSeat, meetingZone, dryBasin, cornerSeat, yardGate, yardWall, roundSeat, corolla, swing, nestSwing, playTower, climbNet, slide, springRider, seesaw, roundabout, playHouse, beams, sandpit,
+export const PARK_MODELS = { ...STATUES, ...QUAY_MODELS, ...STREET_MODELS, ...RING_MODELS, ...SPORT_MODELS, ...GATE_MODELS, ...TUNNEL_MODELS, ...SPOT_MODELS, chessBoard, chessSet, pingPong, picnicTable, boulesFrame, seatWall, woodSeat, meetingZone, dryBasin, cornerSeat, yardGate, yardWall, roundSeat, corolla, swing, nestSwing, playTower, climbNet, slide, springRider, seesaw, roundabout, playHouse, beams, sandpit,
   hillSlide, maypole, parallelBars, highBar, wallBars, infoBoard, binoculars, bookBooth, flowerClock, generalOnHorse, archerAndSon: guillaumeTell,   gratefulWoman, voluptuousWoman, totemPole, heavyTorso, parkLamp,   mosaicSnake, greenEngine, wireRock, steelStar, windArc, countdownClock, discMast, bronzeWing, bronzeColumn, flameBowl, flagMast, stele, stoneBall };

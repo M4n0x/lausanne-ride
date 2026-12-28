@@ -25,8 +25,9 @@ for (const c of cars) if (c.bay) {
   let d = 1.2;
   for (const p of places) { const e = Math.hypot(p.x - c.x, p.z - c.z); if (e < d) { d = e; c.room = p; } }
 }
-const res = validateParked(cars, env.check);
 const deg = (h) => ((Math.round((h * 180) / Math.PI) % 360) + 360) % 360;
+// (tried as the file will hold it, to 0.1 m and 1 degree: 208 cars had passed and stood over a limit once they were rounded)
+const res = validateParked(cars, env.check, (c) => ({ ...c, x: Math.round(c.x * 10) / 10, z: Math.round(c.z * 10) / 10, heading: (deg(c.heading) * Math.PI) / 180 }));
 parked.cars = res.cars.flatMap((c) => [Math.round(c.x * 10), Math.round(c.z * 10), deg(c.heading), c.type * 16 + c.colour]);
 // rounding to 0.1 m / 1° may nudge a car back over a limit: re-check after quantisation, drop those
 const inBays = (gone = null) => res.cars.filter((c, i) => c.bay && !gone?.has(i)).length;       // (they stay the first ones)

@@ -3,7 +3,7 @@
 //   explorer  — random rides to random targets incl. off-road cuts and square crossings
 //   docks     — from each dock's spawn pose to its 3 nearest docks
 // planner.next(state) -> { route (densified), id, teleport?: { x, z, heading, y }, meta } | null
-import { dijkstra, routeFromEdges, wayRoute, joinRoutes, densify, offroad, pointInRing } from './graph.js';
+import { dijkstra, routeFromEdges, wayRoute, joinRoutes, densify, aside, offroad, pointInRing } from './graph.js';
 
 const headingTo = (dx, dz) => Math.atan2(dx, -dz);
 const G = {};
@@ -155,7 +155,7 @@ export function createCoveragePlanner(graph, { world, bothDirs = true, filter = 
           }
           if (best < 0) return null;
           pending.delete(best);
-          const r = densify(wayRoute(graph, best >> 1, (best & 1) ? -1 : 1), 2);
+          const r = aside(densify(wayRoute(graph, best >> 1, (best & 1) ? -1 : 1), 2), world);
           if (r.length < 2) continue;
           const a = r[0], b = r[1];
           planner.escapes++;
@@ -187,7 +187,7 @@ export function createCoveragePlanner(graph, { world, bothDirs = true, filter = 
           planner.teleports++;
         }
         pending.delete(t);
-        const r = densify(route, 2);
+        const r = aside(densify(route, 2), world);
         if (r.length < 2) continue;
         const w = graph.ways[t >> 1];
         return { route: r, id: `roads-${routeNo++}`, task: t, teleport, meta: { way: w.id, name: w.name, kind: w.kind, dir: (t & 1) ? -1 : 1 } };
@@ -298,7 +298,7 @@ export function createExplorerPlanner(graph, { world, heightfield, rng, rides = 
           }
         }
         if (!route) continue;
-        const d = densify(route, 2);
+        const d = aside(densify(route, 2), world);
         if (d.length < 3) continue;
         planner.legs[kind]++;
         leg++;
@@ -339,7 +339,7 @@ export function createDocksPlanner(graph, docks, { world, heightfield, nearest =
         const res = dijkstra(graph, s, (u) => u === t, 50000);
         if (!res) { planner.results.push({ from: a.id, to: b.id, status: 'no-route' }); continue; }
         const route = joinRoutes(out ? line([...out, graph.nodes[s]]) : offroad(A, graph.nodes[s], graph.nodes[s].y), routeFromEdges(graph, s, res.edges), back ? line([graph.nodes[t], ...back.reverse()]) : offroad(graph.nodes[t], B));
-        const d = densify(route, 2);
+        const d = aside(densify(route, 2), world);
         return { route: d, id: `dock-${a.id}->${b.id}`, teleport: { x: A.x, z: A.z, heading: A.heading, y: NaN }, meta: { from: a.id, to: b.id, length: d[d.length - 1].s } };
       }
       return null;
