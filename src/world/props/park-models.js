@@ -409,9 +409,13 @@ function flameBowl(k) {
   k.lathe('stone', [[0.25, 0.25], [0.3, 0.38], [0.68, 0.62], [0.72, 0.85], [0.55, 0.86], [0.3, 0.7]], 28); k.lathe('ironD', [[0.62, 0.84], [0.5, 0.95], [0.001, 0.98]], 20);
   k.lathe('glow', [[0.12, 0.95], [0.17, 1.05], [0.09, 1.25], [0.001, 1.5]], 9);
 }
-function flagMast(k) {
-  k.cyl('white', 0.04, 0.08, 8.9, 0, 4.05, 0, 12); for (let i = 0; i < 3; i++) k.box('white', 0.57, 1.05, 0.012, 0.33 + i * 0.52, 7.8, Math.sin(i * 1.6) * 0.06, { ry: Math.cos(i * 1.6) * -0.12 });
-  ['pBlue', 'ironD', 'pRed', 'pYellow', 'pGreen'].forEach((c, i) => k.add(new THREE.TorusGeometry(0.15, 0.022, 3, k.hi ? 16 : 8).scale(1, 1, 3).translate(0.5 + (i < 3 ? i * 0.34 : (i - 2.5) * 0.34), i < 3 ? 7.88 : 7.72, 0.02), c));
+function flagMast(k) { // white civic flagpole with finial and halyard (animated Olympic cloth in props/index.js)
+  k.cyl('white', 0.04, 0.08, 8.9, 0, 4.05, 0, 12, true);
+  k.ball('brushed', 0.065, 0, 8.54, 0, 10);
+  if (!k.hi) return;
+  k.cyl('galv', 0.09, 0.095, 0.06, 0, 0.03, 0, 12);
+  k.bar('white', [0.065, 1.4, 0], [0.048, 8.42, 0], 0.005, 4); // halyard
+  k.box('galv', 0.03, 0.16, 0.04, 0.072, 1.4, 0);               // cleat
 }
 function stele(k) { foot(k, 'stoneD', 1.05, 0.5, 0.1); block(k, 'marble', 0.85, 1.55, 0.26, 0.08, 0, 0, 0.04); k.box('bronzeD', 0.5, 0.55, 0.012, 0, 1.0, -0.135); }
 function stoneBall(k) { k.ball('stoneD', 0.425, 0, 0.4, 0, 20); }

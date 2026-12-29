@@ -8,7 +8,7 @@ import { Heightfield } from '../src/core/heightfield.js';
 import { CollisionWorld } from '../src/physics/collision.js';
 import { Builder } from '../src/world/hero-palud/geom.js';
 import { KNOWN, knownParts } from '../src/world/hero-palud/known.js';
-import { PL } from '../src/world/hero-palud/palace.js';
+import { PL, palaceFlags } from '../src/world/hero-palud/palace.js';
 import { partsById, inRing, triangleInRings } from '../src/world/buildings/hide.js';
 import { lod2ById } from '../pipeline/hero-flon/lod2.mjs';
 
@@ -172,7 +172,12 @@ test('Lausanne Palace: front as on the photos (report 82): clean ashlar over a b
   const over = (u, y) => red.filter((t) => t.v.every((p) => Math.abs(p[0] - u) < 1.1 && Math.abs(p[1] - y) < 0.9)), mid = PL.pavilion.mid; // round over the arched windows of the second floor, flat on the first
   assert.ok(over(mid, PL.floors[2] + 2.4).length > 40, `round awning: ${over(mid, PL.floors[2] + 2.4).length}`); const flat = over(mid, PL.floors[1] + 2.3).length; assert.ok(flat > 3 && flat < 12, `flat awning: ${flat}`);
   const rail = paint.filter((t) => Math.max(...t.col) < 0.03 && t.v.every((p) => p[0] > mid - 3.8 && p[0] < mid + 3.8 && p[1] > PL.floors[1] - 0.05 && p[1] < PL.floors[1] + 1 && p[2] > 1.2)); assert.ok(rail.length > 150, `scrolled rail: ${rail.length}`);
-  const flags = paint.filter((t) => t.v.every((p) => p[2] > 5 && p[1] > PL.porch.y1 + 0.2) && Math.abs(t.ny) < 0.5 && Math.max(...t.col) > 0.1 && area(t) > 0.2); for (const u of [41.5, 43.2, 46.85, 48.8]) assert.ok(flags.some((t) => t.v.every((p) => p[0] > u - 0.1 && p[0] < u + 1)), `flag at ${u}`);
+  const flags = palaceFlags();
+  assert.deepEqual(flags.map((f) => f.pattern), ['ch', 'vd', 'white', 'navy']);
+  for (const [i, u] of [41.5, 43.2, 46.85, 48.8].entries()) {
+    const p = F.inv(flags[i].anchor);
+    assert.ok(Math.abs(p[0] - u) < 0.05 && p[2] > 5 && p[1] > PL.porch.y1 + 2.0, `flag at ${u}: ${p}`);
+  }
 });
 
 test('Royal Savoy (report 113): own roofs with chimneys and turrets, the stone gate on the avenue as in the laser, its pillars stop the rider and its drive is free', async () => {

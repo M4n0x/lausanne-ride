@@ -29,7 +29,10 @@ import { buildSynagogue } from './synagogue.js';
 import { buildChurch, CH } from './churches.js';
 import { coHide } from './croix.js';
 import { buildJustice } from './justice.js';
-import { buildTribunal } from './tribunal.js';
+import { buildTribunal, tribunalFlags } from './tribunal.js';
+import { palaceFlags } from './palace.js';
+import { savoyFlags } from './savoy-roof.js';
+import { createFlagMaterial, createFlagSet } from '../flags/cloth.js';
 import { buildPiscine, pmHide } from './piscine.js';
 import { buildMontchoisi } from './montchoisi.js';
 import { buildCasino } from './casino.js';
@@ -419,6 +422,22 @@ export default {
     makePool();
     const horloge = data.horloge?.block != null ? createHorloge(THREE, mats.paint) : null; // hands and figures of the Horloge de la Palud
     if (horloge) { horloge.mesh.updateMatrixWorld(true); root.add(horloge.mesh); }
+    // Animated cloth flags on hero-palud landmarks (Tribunal fédéral, Lausanne Palace, Royal Savoy)
+    const flagMats = createFlagMaterial(THREE, 'hero-palud:flags:cloth');
+    const flagSets = [];
+    for (const [key, specs] of [
+      ['tribunal', data.tribunal ? tribunalFlags() : []],
+      ['palace', data.palace ? palaceFlags() : []],
+      ['savoy', data.savoy ? savoyFlags(KNOWN.savoy.frame()) : []],
+    ]) {
+      if (!specs.length) continue;
+      const set = createFlagSet(THREE, specs, flagMats, { name: `hero-palud:${key}:flags`, shadows: shadows(), nearShadow: true });
+      set.mesh.userData.shadow = true;
+      set.mesh.updateMatrixWorld(true);
+      root.add(set.mesh);
+      const b = buildings.find((q) => q.key === key);
+      flagSets.push({ set, mesh: set.mesh, b, far: Math.max(...specs.map((s) => s.far ?? 800)) });
+    }
     scene.add(root);
     let disposed = false;
     (async () => {
@@ -485,6 +504,14 @@ export default {
           if (b.proxy) b.proxy.visible = wantNear;
           if (wantNear) calls += b.near.children.length;
         }
+        for (const f of flagSets) {
+          const d = f.b ? cam.distanceTo(f.b.center) : 0;
+          f.mesh.visible = d < f.far;
+          if (f.mesh.visible) {
+            f.set.tick(dt, ctx.camera, ctx.time);
+            calls++;
+          }
+        }
         showFar();
         for (const m of pool.meshes) if (m.visible) calls++;
         stats.drawCalls = calls;
@@ -503,6 +530,7 @@ export default {
         root.traverse((o) => { if (o.isBatchedMesh) o.dispose(); else if (o.isMesh) o.geometry.dispose(); });
         for (const m of oldPools) m.dispose();
         for (const m of Object.values(mats)) { m.userData.disposed = true; m.dispose(); }
+        flagMats.dispose();
         proxyMat.dispose();
       },
     };

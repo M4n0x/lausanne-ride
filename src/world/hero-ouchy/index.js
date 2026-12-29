@@ -23,6 +23,8 @@ import { createMaterials } from './materials.js';
 import { panes } from '../hero-palud/glass.js';
 import { run } from '../../core/slice.js';
 import { DATA_FILE } from './colliders.js';
+import { beaurivageFlags } from './beaurivage.js';
+import { createFlagMaterial, createFlagSet } from '../flags/cloth.js';
 import { SHADOW_NEAR_LAYER, SHADOW_PROXY_LAYER } from '../sky/math.js';
 
 export const NEAR_DIST = 150; // m from the building's bounding circle (per building: b.nearDist)
@@ -172,6 +174,11 @@ export default {
     proxy.castShadow = shadows();
     root.add(proxy);
     farB.length = 0;
+    const brFlags = items.some((it) => it.b.key === 'beaurivage') ? beaurivageFlags() : [];
+    const flagMats = brFlags.length ? createFlagMaterial(THREE, 'hero-ouchy:flags:cloth') : null;
+    const flagSet = flagMats ? createFlagSet(THREE, brFlags, flagMats, { name: 'hero-ouchy:beaurivage:flags', shadows: shadows(), nearShadow: true }) : null;
+    const flagMesh = flagSet?.mesh ?? null;
+    if (flagMesh) root.add(flagMesh);
     scene.add(root);
 
     const setVisible = (set, i, on) => { for (const j of set.own?.[i] ?? [i]) for (const m of MATS) { const id = set.ids[j][m]; if (id !== undefined) set.byMat[m].setVisibleAt(id, on); } };
@@ -198,10 +205,10 @@ export default {
     })();
 
     const offQuality = ctx.events?.on?.('quality', (q) => {
-      for (const o of [...far.meshes, ...(near?.meshes ?? []), proxy]) o.castShadow = !!q.shadows;
+      for (const o of [...far.meshes, ...(near?.meshes ?? []), proxy, ...(flagMesh ? [flagMesh] : [])]) o.castShadow = !!q.shadows;
     });
     const cam = new THREE.Vector3();
-    const update = () => {
+    const update = (dt = 0) => {
       ctx.camera.getWorldPosition(cam);
       let tris = 0;
       items.forEach((it, i) => {
@@ -214,9 +221,13 @@ export default {
           setVisible(far, i, show && !want);
           if (near) setVisible(near, i, show && want);
         }
+        if (it.b.key === 'beaurivage' && flagMesh) {
+          flagMesh.visible = show && d < 900;
+          if (flagMesh.visible) flagSet.tick(dt, ctx.camera, ctx.time);
+        }
         if (show) tris += want ? it.nearTris : it.farTris;
       });
-      stats.drawCalls = far.meshes.length + (near ? near.meshes.length : 0);
+      stats.drawCalls = far.meshes.length + (near ? near.meshes.length : 0) + (flagMesh?.visible ? 1 : 0);
       stats.triangles = Math.round(tris);
     };
     // dev / before-after shots: ctx.heroOuchy.show('beaurivage', false) puts the generic building back
@@ -244,6 +255,8 @@ export default {
         if (typeof offQuality === 'function') offQuality();
         scene.remove(root);
         for (const bm of [...far.meshes, ...(near?.meshes ?? [])]) bm.dispose();
+        if (flagMesh) flagMesh.geometry.dispose();
+        if (flagMats) flagMats.dispose();
         proxy.geometry.dispose();
         M.dispose();
         for (const id of ids) ctx.hiddenBuildings?.delete(id);

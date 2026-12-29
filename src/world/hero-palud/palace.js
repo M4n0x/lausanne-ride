@@ -8,6 +8,7 @@
 import { box, bandAlong, hash, inscription, makeFrame, mix, revolve, rgb, subFrame } from './geom.js';
 import { wall, band, railing } from './kit.js';
 import { front, rectRing, spin } from './fronts.js';
+import { FLAG_MODE } from '../flags/geometry.js';
 
 const L = Math.hypot(90.2, 4.0), T = [-90.2 / L, -4.0 / L];
 export const PL = {
@@ -82,13 +83,30 @@ function porch(ctx) {
   B.use('paint'); inscription(B, F, 'LAVSANNE-PALACE', m, y2 + 0.18, 0.54, c1 + 0.04, K.gold);
   quadF(B, F, [[u0, P.y0, c0], [u1, P.y0, c0], [u1, P.y0, c1], [u0, P.y0, c1]], K.coffer, [0, -1, 0]); if (near) { for (const c of [1.0, 2.3, 3.6, 4.7]) box(B, F, u0 + 0.1, u1 - 0.1, P.y0 - 0.12, P.y0, c, c + 0.18, K.trim, 'fbd'); for (let i = 0; i <= 6; i++) { const u = u0 + 0.3 + ((u1 - u0 - 0.6) * i) / 6; box(B, F, u - 0.09, u + 0.09, P.y0 - 0.12, P.y0, 0.7, c1, K.trim, 'lrd'); } }
   B.use('paint'); box(B, F, u0, u1, P.y1, P.y1 + 0.55, P.c - 0.95, P.c - 0.35, mix(K.green, [0, 0, 0], 0.35), 'ft'); boxes(ctx, F, u0, u1, P.y1 + 0.55, P.c - 0.9, 0.45); boxes(ctx, F, u0, u1, P.y1 + 0.2, P.c - 0.4, 0.5);
-  // red carpet over the three steps, flags on slanting poles
+  // red carpet over the three steps, slanting flag poles (animated cloth specs in palaceFlags())
   for (const i of [0, 1, 2]) { B.use('stone'); box(B, F, m - 1.5, m + 1.5, P.floor - 0.5, P.floor + 0.05 + i * 0.13, 0.3, PL.pavilion.c + 0.95 - i * 0.28, K.greyT, 'flrt'); B.use('paint'); box(B, F, m - 0.8, m + 0.8, P.floor, P.floor + 0.06 + i * 0.13, 0.3, PL.pavilion.c + 0.96 - i * 0.28, K.carpet, 'ft'); }
-  for (const [u, a, b, swiss] of [[41.5, rgb('#b8252c'), rgb('#b8252c'), true], [43.2, K.white, rgb('#2f7d46')], [46.85, K.white, K.white], [48.8, rgb('#28356f'), rgb('#28356f')]]) {
-    const p = [u, P.y1 + 0.4, P.c - 0.5], q = [u, P.y1 + 3.1, P.c + 1.5]; if (near) for (const d of [[0.03, 0], [0, 0.03]]) B.oquad(F(p[0] - d[0], p[1] - d[1], p[2]), F(p[0] + d[0], p[1] + d[1], p[2]), F(q[0] + d[0], q[1] + d[1], q[2]), F(q[0] - d[0], q[1] - d[1], q[2]), K.iron, F.dir(d[1] ? 1 : 0, 0, d[1] ? 0 : 1));
-    const at = (t, s, h) => [u + s, p[1] + (q[1] - p[1]) * t - h, p[2] + (q[2] - p[2]) * t], face = (t0, t1, s0, s1, h0, h1, col) => { const v = [at(t0, s0, h0), at(t1, s1, h0), at(t1, s1, h1), at(t0, s0, h1)].map((x) => F(...x)); for (const n of [1, -1]) B.oquad(...v, col, F.dir(n, 0, 0)); };
-    face(0.45, 1, 0.05, 0.7, 0, 0.85, a); face(0.45, 1, 0.05, 0.7, 0.85, 1.7, b); if (swiss && near) for (const e of [0.02, -0.02]) { face(0.68, 0.77, 0.32 + e, 0.43 + e, 0.4, 1.3, K.white); face(0.6, 0.85, 0.23 + e, 0.52 + e, 0.7, 1.0, K.white); }
+  for (const [u] of PALACE_FLAGS) {
+    const p = [u, P.y1 + 0.4, P.c - 0.5], q = [u, P.y1 + 3.1, P.c + 1.5];
+    if (near) {
+      for (const d of [[0.03, 0], [0, 0.03]]) B.oquad(F(p[0] - d[0], p[1] - d[1], p[2]), F(p[0] + d[0], p[1] + d[1], p[2]), F(q[0] + d[0], q[1] + d[1], q[2]), F(q[0] - d[0], q[1] - d[1], q[2]), K.iron, F.dir(d[1] ? 1 : 0, 0, d[1] ? 0 : 1));
+      box(B, F, u - 0.055, u + 0.055, q[1] - 0.055, q[1] + 0.055, q[2] - 0.055, q[2] + 0.055, K.gold, 'fblrtd'); // gilt finial tip
+    }
   }
+}
+
+const PALACE_FLAGS = [[41.5, 'ch'], [43.2, 'vd'], [46.85, 'white'], [48.8, 'navy']];
+/** Animated cloth-flag specs for the four slanting poles over the Lausanne Palace entrance portico. */
+export function palaceFlags() {
+  const F = plFrame(), P = PL.porch;
+  const down = F.dir(0, -2.7, -2.0);
+  const fly = F.dir(-0.55, -0.50, 0.67); // orthogonal to the slanted pole, draping gently downward and downwind
+  return PALACE_FLAGS.map(([u, pattern]) => ({
+    anchor: F(u, P.y1 + 0.4 + 2.7 * 0.96 - 0.025, P.c - 0.5 + 2.0 * 0.96),
+    fly, down,
+    width: 1.45, height: 1.45,
+    pattern, mode: FLAG_MODE.SLANT,
+    segU: 18, segV: 14, far: 450,
+  }));
 }
 
 export function buildPalace(B, { lod = 'near' } = {}) {

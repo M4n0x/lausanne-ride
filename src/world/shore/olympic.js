@@ -3,6 +3,7 @@
 // middle ones have a row of spouts each, the lowest one jets. Lines and heights: laser survey 2025 (rims and water within 0.15 m), aerial photo;
 // stone, colours, spouts, jets, the name: photos 2006 to 2023. Assumed: how the spouts spread (37 with the jets) and the steps behind the wall.
 import { OF, off, path } from './olympic-plan.js';
+import { FLAG_MODE } from '../flags/geometry.js';
 import earcut from 'earcut';
 import { hex, mul } from '../hero-lakeside/kit.js';
 import { COURT, canalRing } from '../hero-lakeside/olympic-court.js';
@@ -137,22 +138,25 @@ function signs(k, near) {
 }
 export const letters = ['LE', 'MUSEE', 'OLYMPIQUE'].every((t) => [...t].every((c) => GLYPHS[c]));
 
-/** Four white masts, 13 m: Switzerland, Vaud, Lausanne, the Olympic flag, hanging in folds. */
+/** Four white masts, 13 m: Switzerland, Vaud, Lausanne, the Olympic flag (animated cloth specs in olympicFlags()). */
 function flags(k, near) {
-  for (const [x, z, id] of OF.flags) {
-    k.lathe('paint', x, z, [[0.085, OF.foot], [0.05, OF.mast], [0.001, OF.mast + 0.05]], near ? 8 : 4, C.mast);
-    const n = near ? 6 : 1, W = 1.25, H = 1.9, y1 = OF.mast - 0.15, P = (i, v) => { const t = i / n, a = 0.35; return [x + 0.07 + W * t * Math.cos(a) * (1 - 0.25 * v), y1 - H * v - 0.45 * t * (1 + 0.2 * v), z + W * t * Math.sin(a) + (near ? 0.11 * Math.sin(i * 2.1 + v * 1.5) * t ** 0.5 : 0)]; };
-    const bands = { ch: [[0, 1, C.flagRed]], vd: [[0, 0.5, C.white], [0.5, 1, C.flagGreen]], lsne: [[0, 0.4, C.white], [0.4, 1, C.flagRed]], ioc: [[0, 1, C.white]] }[id];
-    const both = (a, b, c, d, col) => { for (const s of [1, -1]) k.quad('paint', a, b, c, d, col, [-0.34 * s, 0, 0.94 * s]); };
-    for (let i = 0; i < n; i++) for (const [v0, v1, col] of bands) both(P(i, v0), P(i + 1, v0), P(i + 1, v1), P(i, v1), col);
-    if (!near) continue;
-    for (const s of [1, -1]) {
-      const Q = (t, v) => { const i = Math.min(n - 1, Math.floor(t * n)), f = t * n - i, a = P(i, v), b = P(i + 1, v); return [a[0] + (b[0] - a[0]) * f - 0.34 * 0.02 * s, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f + 0.94 * 0.02 * s]; };
-      const patch = (t0, t1, v0, v1, col) => { for (let i = Math.floor(t0 * n + 1e-6); i < t1 * n - 1e-6; i++) { const a = Math.max(t0, i / n), b = Math.min(t1, (i + 1) / n); k.quad('paint', Q(a, v0), Q(b, v0), Q(b, v1), Q(a, v1), col, [-0.34 * s, 0, 0.94 * s]); } };
-      if (id === 'ch') { patch(0.2, 0.8, 0.42, 0.58, C.white); patch(0.4, 0.6, 0.3, 0.42, C.white); patch(0.4, 0.6, 0.58, 0.7, C.white); }
-      if (id === 'ioc') for (const [a, v, col] of RINGS) for (let i = 0; i < 10; i++) { const p = (j, r) => Q(0.24 + a * 0.2 + r * Math.cos(j * 0.62832), 0.45 - v * 0.13 + r * 0.66 * Math.sin(j * 0.62832)); k.quad('paint', p(i, 0.08), p(i + 1, 0.08), p(i + 1, 0.1), p(i, 0.1), C[col], [-0.34 * s, 0, 0.94 * s]); }
-    }
+  for (const [x, z] of OF.flags) {
+    k.lathe('paint', x, z, [[0.085, OF.foot], [0.05, OF.mast - 0.04], [0.072, OF.mast + 0.02], [0.001, OF.mast + 0.09]], near ? 8 : 4, C.mast);
+    if (near) k.strut('paint', [x + 0.065, OF.foot + 1.4, z], [x + 0.055, OF.mast - 0.1, z], 0.01, C.white);
   }
+}
+
+/** Animated cloth-flag specs for the four Olympic Museum fountain masts (Switzerland, Vaud, Lausanne, IOC). */
+export function olympicFlags() {
+  return OF.flags.map(([x, z, id]) => ({
+    anchor: [x, OF.mast - 0.12, z],
+    width: id === 'ioc' ? 2.15 : 1.65,
+    height: id === 'ioc' ? 1.43 : 1.65,
+    pattern: id,
+    mode: FLAG_MODE.HOIST,
+    offset: 0.065,
+    far: 700,
+  }));
 }
 
 /** Two textures, one tile TILE m wide: grooves in white stone; the same with water running down (the layer moves it). { size, map (RGBA sRGB), normal (RGBA) } */

@@ -6,6 +6,7 @@
 // Frame: u along the front to the east, y up, c outward to the lake.
 import { rgb, frame, subtractRects } from './geom.js';
 import { strokes, strokeQuad, textWidth } from '../../core/letters.js';
+import { FLAG_MODE } from '../flags/geometry.js';
 
 const A = 0.0905, O = [-265, 690], T = [Math.cos(A), -Math.sin(A)], NV = [Math.sin(A), Math.cos(A)];
 export const lakeAt = (u, c) => [O[0] + T[0] * u + NV[0] * c, O[1] + T[1] * u + NV[1] * c];
@@ -101,9 +102,7 @@ export function* lakeFront(B, b, near, { STONE, ROOF }) {
       cornice(u0, u1, 399.2, c, 0.35, false); cornice(u0, u1, 403.55, c, 0.75, true);
       stone(K.stone); box(u0 + 0.9, u1 - 0.9, 403.55, 403.95, c - 0.1, c + 0.3, []);
       const n = near ? 26 : 9, st = (u1 - u0 - 2.4) / n; for (let k = 0; k < n; k++) { const m = u0 + 1.2 + (k + 0.5) * st, w = st * 0.42; B.poly([[-w, 0], [w, 0], [w, 0.12], [w * 0.5, 0.27], [0, 0.31], [-w * 0.5, 0.27], [-w, 0.12]].map(([a, y]) => F(m + a, 403.95 + y, c + 0.3)), N); B.poly([[-w, 0], [w, 0], [0, 0.31]].map(([a, y]) => F(m + a, 403.95 + y, c + 0.2)), neg(N)); }
-      for (const u of L.poles) { box(u - 0.45, u + 0.45, 403.55, 404.6, c - 0.55, c + 0.35, []); box(u - 0.52, u + 0.52, 404.6, 404.72, c - 0.62, c + 0.42, []); const q = F(u, 0, c - 0.1); B.cyl(q[0], q[2], 404.72, 405.05, 0.3, 0.12, near ? 10 : 6); paint(K.white); B.cyl(q[0], q[2], 405, L.pole, 0.06, 0.04, near ? 6 : 4); }
-      const [ug, ur] = L.poles, y0 = L.pole - 1.75, cc = c - 0.1, flag = (u, a, e, f, g, col, o = 0) => { paint(col); for (const d of [N, neg(N)]) B.quad(F(u + a, y0 + f, cc + o * Math.sign(d[2])), F(u + e, y0 + f, cc + o * Math.sign(d[2])), F(u + e, y0 + g, cc + o * Math.sign(d[2])), F(u + a, y0 + g, cc + o * Math.sign(d[2])), d); };
-      flag(ug, 0.06, 1.66, 0.8, 1.6, K.white); flag(ug, 0.06, 1.66, 0, 0.8, K.green); flag(ur, 0.06, 1.66, 0, 1.6, K.red); flag(ur, 0.36, 1.36, 0.64, 0.96, K.white, 0.01); flag(ur, 0.7, 1.02, 0.3, 1.3, K.white, 0.01); // the flags of the canton and of the country
+      for (const u of L.poles) { box(u - 0.45, u + 0.45, 403.55, 404.6, c - 0.55, c + 0.35, []); box(u - 0.52, u + 0.52, 404.6, 404.72, c - 0.62, c + 0.42, []); const q = F(u, 0, c - 0.1); B.cyl(q[0], q[2], 404.72, 405.05, 0.3, 0.12, near ? 10 : 6); paint(K.white); B.cyl(q[0], q[2], 405, L.pole, 0.06, 0.04, near ? 6 : 4); B.cyl(q[0], q[2], L.pole, L.pole + 0.12, 0.065, 0.01, near ? 6 : 4); }
       stone(K.pale); box(p.balcony[0] + 0.3, p.balcony[1] - 0.3, 398.2, 399.0, c, c + 0.1);
       paint(K.letter); const text = 'BEAU RIVAGE', h = 0.46, k = 5.6 / textWidth(text, h); if (near) for (const l of strokes(text, h)) B.poly(strokeQuad(l, h * 0.17).map(([a, y]) => F(7.45 + a * k, L.name - 0.1 + y, c + 0.13)), N);
     } else {
@@ -179,4 +178,18 @@ function* dome(B, near, { STONE, ROOF, stone, paint, glass }) {
   yield;
   const c = (y, z, r, s) => { B.set('roof', K.zinc, ROOF.zinc, 0); B.cyl(D.x, D.z, y, z, r, s, near ? 16 : 8); };
   c(395.4, 395.6, 5.6, 5.5); c(395.6, 395.75, 5.5, D.drum); c(395.6, 397.0, D.drum, D.drum - 0.2); c(397.0, 397.35, D.drum - 0.2, 5.05); c(397.35, D.top, 5.05, 4.9); c(D.top, D.cap, 4.9, 1.7); c(D.cap, 399.0, 0.95, 0.75); c(399.0, 399.25, 1.0, 0.95); c(399.25, 400.3, 0.8, 0.3); c(400.3, 401.2, 0.3, 0.1); c(401.2, D.spire + 2.2, 0.07, 0.03);
+}
+
+/** Animated cloth-flag specs for the Canton of Vaud and Swiss flags atop the Beau-Rivage Palace lakefront. */
+export function beaurivageFlags() {
+  const [ug, ur] = LAKE.poles, cc = 5.2;
+  return [[ug, 'vd'], [ur, 'ch']].map(([u, pattern]) => {
+    const [x, z] = lakeAt(u, cc);
+    return {
+      anchor: [x, LAKE.pole - 0.12, z],
+      width: 1.65, height: 1.65,
+      pattern, mode: FLAG_MODE.HOIST, offset: 0.055,
+      segU: 20, segV: 14, far: 900,
+    };
+  });
 }

@@ -8,9 +8,10 @@ import { run, slice } from '../../core/slice.js';
 import { SHADOW_NEAR_LAYER } from '../sky/math.js';
 import { castFirst, nearSunLine, orderCells } from '../sky/casters.js';
 import { SHORE_FILE, away, drawn, splashes, stones } from './layout.js';
-import { MATS, buildAll, blockGeometry } from './geometry.js';
-import { RUN, TILE, grooveTexture } from './olympic.js';
+import { MATS, OLYMPIC, buildAll, blockGeometry } from './geometry.js';
+import { RUN, TILE, grooveTexture, olympicFlags } from './olympic.js';
 import { poolMaterial, jetMesh, poolTick } from '../water/pool.js';
+import { createFlagMaterial, createFlagSet } from '../flags/cloth.js';
 
 const PBR = { // set, tile (m), mean albedo (linear): the vertex colour is the real albedo
   stone: { set: 'props-limestone', tile: 1.8, mean: [0.396, 0.371, 0.311] },
@@ -74,7 +75,7 @@ export default {
     const { THREE, scene, events } = ctx, root = new THREE.Group(), hf = ctx.heightfield;
     root.name = 'layer:shore';
     scene.add(root);
-    let alive = true, started = false, mats = null, block = null;
+    let alive = true, started = false, mats = null, block = null, flagMats = null, flagSet = null;
     const items = [], stats = { groups: {}, blocks: 0, triangles: 0 };
     let water = null;
 
@@ -112,6 +113,14 @@ export default {
         stats.groups[name] = Math.round(kit.triangles);
         stats.triangles += Math.round(kit.triangles);
         await slice();
+      }
+      // Animated cloth flags on the four masts of the Olympic Museum fountain
+      const oFlags = olympicFlags();
+      if (oFlags.length) {
+        flagMats = createFlagMaterial(THREE, 'shore:flags:cloth');
+        flagSet = createFlagSet(THREE, oFlags, flagMats, { name: 'shore:fountain-olympic:flags', shadows: !!ctx.quality?.shadows, nearShadow: true });
+        root.add(flagSet.mesh);
+        items.push({ mesh: flagSet.mesh, at: [-42, 765], from: 0, reach: OLYMPIC.reach, cast: true });
       }
       const S = stones(data, ground), cells = new Map();
       await slice();
@@ -183,7 +192,7 @@ export default {
     return {
       object3D: root, stats,
       get fountains() { return water; },   // for the sound (audio/street.js)
-      update() {
+      update(dt = 0) {
         poolTick(ctx.time);
         const c = ctx.camera.position;
         const on = !!ctx.quality?.shadows;
@@ -193,12 +202,14 @@ export default {
           mesh.visible = drawn(d, item);
           mesh.castShadow = on && cast && d < 250;
         }
+        if (flagSet) flagSet.tick(dt, ctx.camera, ctx.time);
         if (block) arrange();
       },
       dispose() {
         alive = false;
         if (typeof off === 'function') off();
         for (const { mesh } of items) { mesh.geometry.dispose(); mesh.dispose?.(); if (mesh.name === 'pool:jets') mesh.material.dispose(); }
+        if (flagMats) flagMats.dispose();
         for (const m of Object.values(mats ?? {})) { m.userData.disposed = true; if (m === mats.flute || m === mats.curtain) { m.map.dispose(); m.normalMap.dispose(); } m.dispose(); }
         if (block) { block.near.geometry.dispose(); block.near.material.dispose(); block.near.dispose(); block.far.dispose(); }
         scene.remove(root);

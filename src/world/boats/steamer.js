@@ -179,11 +179,14 @@ export function buildSteamer(opts = {}, lod = 0) {
       ...[1, -1].flatMap((s) => [[[0, 15, zf + 1.1], [s * bs(0.27), f(0.27), at(0.27)]], [[0, 14, zm + 0.8], [s * bs(0.8), yU, at(0.8)]]])]) b.tube([p, q], 0.018, 3, PART.ROPE, H); // stays
     b.tube([[0, yD(0.995) + 0.2, za], [0, yD(0.995) + 5.6, za + 0.6]], (k) => [0.08, 0.04][k], 6, PART.VARNISH, H);  // ensign staff
     b.tube([[0, f(0.003), zb], [0, f(0.003) + 4.4, zb - 0.1]], (k) => [0.06, 0.035][k], 6, PART.SWHITE, H);           // jackstaff
-    // flags fly aft; aux = 10 + distance from the hoist (shader flutter)
-    // flag uv travels in the morph attribute (the steamer never morphs)
+    // flags fly aft; aux = 10 + distance from the hoist (shader cloth flutter)
+    // flag (u, v, width) travels in the morph attribute (the steamer never morphs)
     const flag = (x0, yTop, z0, wdt, hgt, part) => {
       const fp = (u, v) => [0, yTop - hgt * (1 - v), z0 + wdt * u];
-      b.grid(fp, range(0, 1, lod ? 2 : 8), range(0, 1, lod ? 1 : 4), part, H, { aux: (p) => 10 + (p[2] - z0), g: (u, v) => { const p = fp(u, v); return [p[0] + u, p[1] + v, p[2]]; } });
+      b.grid(fp, range(0, 1, lod ? 3 : 18), range(0, 1, lod ? 2 : 12), part, H, {
+        aux: (p) => 10 + (p[2] - z0),
+        g: (u, v) => { const p = fp(u, v); return [p[0] + u, p[1] + v, p[2] + wdt]; },
+      });
     };
     flag(0, yD(0.995) + 5.5, za + 0.62, 2.0, 2.0, PART.FLAG_CH);     // Swiss ensign (square)
     flag(0, f(0.003) + 4.3, zb - 0.08, 1.5, 1.0, PART.FLAG_VD);      // Vaud jack

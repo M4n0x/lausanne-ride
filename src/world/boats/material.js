@@ -21,7 +21,7 @@ export const PART_TABLE = {
   [PART.ROPE]: ['#dbd5c4', 0.9, 0], [PART.FENDER]: ['#e2e3df', 0.45, 0], [PART.BLACK]: ['#1e1f21', 0.5, 0],
   [PART.VARNISH]: ['#6a3f22', 0.3, 0], [PART.SWHITE]: ['#e6e4dd', 0.42, 0], [PART.WINDOWS]: ['#e6e4dd', 0.42, 0],
   [PART.PADDLE]: ['#e6e4dd', 0.42, 0], [PART.FUNNEL]: ['#cdb07a', 0.55, 0], [PART.FUNNEL_TOP]: ['#1b1b1b', 0.6, 0],
-  [PART.GOLD]: ['#b8923f', 0.35, 1], [PART.FLAG_CH]: ['#d52b1e', 0.75, 0], [PART.FLAG_VD]: ['#1f7a3a', 0.75, 0],
+  [PART.GOLD]: ['#b8923f', 0.35, 1], [PART.FLAG_CH]: ['#c8102e', 0.86, 0], [PART.FLAG_VD]: ['#10853e', 0.86, 0],
   [PART.RAIL]: ['#e6e4dd', 0.42, 0], [PART.RED]: ['#b0302a', 0.6, 0], [PART.PILE]: ['#6f6b62', 0.85, 0],
   [PART.SDECK]: ['#9c8768', 0.78, 0], [PART.CONCRETE]: ['#a7a39a', 0.88, 0], [PART.PONTOON_SIDE]: ['#7d7a73', 0.8, 0],
   [PART.SIGN]: ['#1c3561', 0.4, 0], [PART.ROCK]: ['#a39d90', 0.9, 0], [PART.GREEN]: ['#1f6b38', 0.45, 0],
@@ -49,6 +49,7 @@ varying vec3 vLocalN;
 varying vec3 vHull;
 varying vec3 vCover;
 varying vec2 vFlagUV;
+varying float vFlagAO;
 varying float vSeed;
 varying float vFinish;
 mat3 bobR = mat3(1.0);
@@ -85,6 +86,31 @@ vec2 boatSwing(vec2 xz) {
   }
   return xz;
 }
+vec3 boatFlagOff(float u, float v, float W, float seed) {
+  float uc = clamp(u, 0.0, 1.0), vc = 1.0 - clamp(v, 0.0, 1.0); // vc = 0 at top, 1 at bottom
+  float gust = clamp(0.66 + 0.22 * sin(uTime * 0.55 + seed * 1.7) + 0.14 * sin(uTime * 1.31 + seed * 3.9), 0.30, 1.15);
+  float env = pow(max(uc, 1e-6), 1.15);
+  float whip = uc * uc * uc;
+  float spd = (4.8 + 2.6 * gust) / sqrt(max(W * 0.55, 0.65));
+  // Rich ~1.75-wavelength diagonal billowing folds + secondary cross-ripple + fly-edge snap
+  float ph1 = uc * 10.6 - vc * 3.1 - uTime * spd + seed * 6.2831;
+  float ph2 = uc * 18.2 + vc * 3.8 - uTime * spd * 1.63 + seed * 11.7;
+  float ph3 = uc * 28.5 - vc * 5.2 - uTime * spd * 2.31 + seed * 19.3;
+  float amp = W * (0.145 + 0.075 * gust);
+  float wave = sin(ph1) + 0.44 * sin(ph2) + 0.22 * whip * sin(ph3);
+  float dx = amp * env * wave;
+  float yaw = 0.14 * sin(uTime * 0.48 + seed * 5.3) + 0.07 * sin(uTime * 1.17 + seed * 9.1);
+  dx += W * uc * sin(yaw);
+  // Natural gravity drape + curved trailing-edge vertical S-ripple
+  float sag = 0.36 - 0.21 * gust;
+  float dy = -sag * W * (0.38 * uc + 0.62 * uc * uc) * (0.82 + 0.36 * vc)
+           + amp * 0.26 * env * (cos(ph1 * 0.92 + 0.6) + 0.35 * sin(ph2 + 1.1));
+  // Inextensible arc-length contraction + dynamic fly-edge trailing curl
+  float slopeE = amp / max(W, 0.5);
+  float curlZ = -0.055 * W * uc * uc * (0.5 + 0.5 * cos(ph1 * 2.0 + vc * 2.2));
+  float dz = -W * uc * min(0.32, 0.48 * sag * sag * uc + 3.2 * slopeE * slopeE * env) + curlZ;
+  return vec3(dx, dy, dz);
+}
 `;
 
 const BEGIN_VERTEX = /* glsl */`
@@ -102,9 +128,8 @@ vec3 transformed = position + aMorph * iInfo.x;
 }
 transformed.xz = boatSwing(transformed.xz);
 if (aAux >= 10.0) {
-  float dd = aAux - 10.0;
-  transformed.x += dd * (0.07 * sin(dd * 2.1 - uTime * 6.0 + iInfo.y) + 0.03 * sin(dd * 4.3 - uTime * 9.0));
-  transformed.y -= dd * 0.04 * (1.0 + sin(uTime * 1.3));
+  float fW = max(aMorph.z, 1.0);
+  transformed += boatFlagOff(aMorph.x, aMorph.y, fW, iInfo.y + aPart * 0.37);
 }
 vLocal = transformed;
 vPart = aPart;
@@ -155,6 +180,7 @@ varying vec3 vLocalN;
 varying vec3 vHull;
 varying vec3 vCover;
 varying vec2 vFlagUV;
+varying float vFlagAO;
 varying float vSeed;
 varying float vFinish;
 float bHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -268,13 +294,25 @@ if (bPart == ${PART.HULL} && (bFin & 1) != 0) {
   if (slot > 0.5) { bCol = vec3(0.03, 0.03, 0.035); bRough = 0.8; } // open slots of the paddle box, like a fan
   if (gold > 0.5) { bCol = vec3(0.5, 0.36, 0.12); bMet = 1.0; bRough = 0.35; }
   bH = 0.004 * gold;
-} else if (bPart == ${PART.FLAG_CH}) {
-  vec2 uv = vFlagUV; // u along the fly, v up; the Swiss cross: arms 1/5 wide, 6/5 the width long... (square flag)
-  vec2 c = abs(uv - 0.5);
-  bool cross = (c.x < 0.1 && c.y < 0.3) || (c.y < 0.1 && c.x < 0.3);
-  if (cross) bCol = vec3(0.9, 0.9, 0.88);
-} else if (bPart == ${PART.FLAG_VD}) {
-  if (vFlagUV.y > 0.5) bCol = vec3(0.9, 0.9, 0.88);
+} else if (bPart == ${PART.FLAG_CH} || bPart == ${PART.FLAG_VD}) {
+  vec2 uv = vFlagUV; // u along the fly, v up
+  if (bPart == ${PART.FLAG_CH}) {
+    // Official Swiss federal cross: arm width 6/32, total span 20/32 (calibrated outdoor cloth white)
+    vec2 c = abs(uv - 0.5);
+    bool cross = (c.x < 0.09375 && c.y < 0.3125) || (c.y < 0.09375 && c.x < 0.3125);
+    if (cross) bCol = vec3(0.78, 0.76, 0.70);
+  } else if (uv.y > 0.5) {
+    bCol = vec3(0.78, 0.76, 0.70);
+  }
+  // Woven bunting grain, hoist heading tape and stitched hem (anti-aliased via fwidth)
+  float fPx = max(length(dFdx(uv)), length(dFdy(uv)));
+  float fFine = 1.0 - smoothstep(0.001, 0.005, fPx);
+  float fw = (sin(uv.x * 420.0) * 0.5 + sin(uv.y * 420.0) * 0.5) * 0.016 * fFine;
+  float hem = 1.0 - smoothstep(0.015, 0.024, min(min(1.0 - uv.x, uv.y), 1.0 - uv.y));
+  float tape = 1.0 - smoothstep(0.024, 0.032, uv.x);
+  bCol = mix(bCol, vec3(0.74, 0.72, 0.67), tape * 0.85);
+  bCol *= (1.0 + fw) * (1.0 - 0.04 * hem);
+  bH = 0.0;
 } else if (bPart == ${PART.RAIL}) {
   if (vAux > 0.93) bCol = uPartCol[${PART.VARNISH}].rgb, bRough = 0.3;
 } else if (bPart == ${PART.SWHITE} || bPart == ${PART.SUPER}) {
@@ -324,6 +362,16 @@ export function createBoatMaterial(THREE, { paddle = [0, 0, 1], pivots = [-1.2, 
     Object.assign(sh.uniforms, uniforms);
     sh.vertexShader = VERT_HEAD + sh.vertexShader
       .replace('#include <beginnormal_vertex>', `vec3 objectNormal = normalize(normal + aMorphN * iInfo.x);
+vFlagAO = 1.0;
+if (aAux >= 10.0) {
+  float fW = max(aMorph.z, 1.0), fH = aPart == ${PART.FLAG_CH}.0 ? fW : fW * 0.667, fSeed = iInfo.y + aPart * 0.37;
+  float u0 = max(0.0, aMorph.x - 0.015), u1 = min(1.0, aMorph.x + 0.015);
+  float v0 = max(0.0, aMorph.y - 0.015), v1 = min(1.0, aMorph.y + 0.015);
+  vec3 du = (vec3(0.0, 0.0, fW * (u1 - u0)) + boatFlagOff(u1, aMorph.y, fW, fSeed) - boatFlagOff(u0, aMorph.y, fW, fSeed));
+  vec3 dv = (vec3(0.0, fH * (v1 - v0), 0.0) + boatFlagOff(aMorph.x, v1, fW, fSeed) - boatFlagOff(aMorph.x, v0, fW, fSeed));
+  objectNormal = normalize(cross(du, dv));
+  vFlagAO = clamp(1.0 - 0.32 * (1.0 - abs(objectNormal.x)), 0.70, 1.0);
+}
 objectNormal.xz = boatSwing(objectNormal.xz);
 vLocalN = objectNormal;
 boatBob(instanceMatrix[3].xyz);`)
@@ -337,9 +385,22 @@ boatBob(instanceMatrix[3].xyz);`)
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = bMet;')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + GLASS_EMISSIVE)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-{ vec2 dH = vec2(dFdx(bH), dFdy(bH)) * 40.0; normal = boatPerturb(-vViewPosition, normal, dH, faceDirection); }`);
+{ vec2 dH = vec2(dFdx(bH), dFdy(bH)) * 40.0; normal = boatPerturb(-vViewPosition, normal, dH, faceDirection); }`)
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+#if NUM_DIR_LIGHTS > 0
+if (vAux >= 10.0) {
+  reflectedLight.indirectDiffuse *= vFlagAO;
+  vec3 fSun = directionalLights[0].direction;
+  float fBack = saturate(-dot(normal, fSun));
+  float fFwd = pow(saturate(dot(-geometryViewDir, fSun)), 3.0);
+  float fLum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
+  vec3 fGlow = diffuseColor.rgb * mix(vec3(1.22), vec3(0.92), smoothstep(0.35, 0.78, fLum));
+  reflectedLight.directDiffuse += fGlow * directionalLights[0].color * RECIPROCAL_PI * (0.38 * fBack + 0.25 * fFwd * (0.3 + 0.7 * fBack)) * vFlagAO;
+  reflectedLight.directSpecular *= 0.22;
+}
+#endif`);
   };
-  mat.customProgramCacheKey = () => 'boats-v3';
+  mat.customProgramCacheKey = () => 'boats-v5';
 
   // shadow pass: same hiding, swing, bob and railing holes
   const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide });

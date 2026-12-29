@@ -2,6 +2,7 @@
 // dormers with curved hoods, chimneys of red and pale bands, the white letters over the garden. Owner: hero-palud. Every edge, ridge and chimney: 2025 laser survey; look: photos (savoy.js).
 import { box, planeFan, inscription } from './geom.js';
 import { spin, edge } from './fronts.js';
+import { FLAG_MODE } from '../flags/geometry.js';
 
 export const RF = {
   // eaves rectangle [u0, u1, c0, c1]; the flank rises inside it by FLANK, then the hipped top to the ridge
@@ -92,8 +93,17 @@ export function roofs(ctx, F, SV, K) {
     for (let i = 0; i + 1 < P.length; i++) { const p = R(...P[i]), q = R(...P[i + 1]); for (let k = 0; k < 4; k++) { const n = [[0, -1], [1, 0], [0, 1], [-1, 0]][k]; quad(p[k], p[(k + 1) % 4], q[(k + 1) % 4], q[k], i ? K.tileDark : K.tile, F.dir(n[0] * 2, 1, n[1] * 2)); } }
     quad(...R(1, 441.8), K.soffit, [0, -1, 0], 'paint'); B.F = F; B.use('stone'); B.pat = -1; box(B, F, a + 0.75, b - 0.75, 441.3, 441.8, c + 0.75, d - 0.75, K.trim, 'fblr');
     for (const [run, w] of [[[[a, d], [b, d]], hv], [[[b, d], [b, c]], hu], [[[b, c], [a, c]], hv], [[[a, c], [a, d]], hu]]) { const Q = edge(F, run), m = w === hv ? hu : hv; dormer(ctx, Q, K, m, { w: 0.95, y0: 443.6, h: 1.25, d: 1.3 }); if (near) { B.F = Q; B.use('roof'); B.pat = 0; for (const t of [-1, 1]) B.otri(Q(m, 449.3, -3.4), Q(m + t * 0.35, 448.6, -3.4), Q(m, 449.1, -4.2), K.tileDark, Q.dir(t, 1, 0)); } }
-    spin(ctx, F, u, v, [[0.32, 451.9], [0.36, 452.2], [0.16, 452.5], [0.2, 452.9], [0.05, 453.3], [0.04, 461.0]], K.zinc, 6);
-    B.F = F; B.use('paint'); B.pat = 0; const n = near ? 6 : 1, wave = (i) => 0.16 * Math.sin((i / n) * 5), cloth = (x0, x1, y0, y1, e, col) => { for (let i = 0; i < n; i++) { const p = i / n, q = (i + 1) / n, X = (t) => u + 0.06 + 2.3 * t, g = [Math.max(p, x0), Math.min(q, x1)]; if (g[1] <= g[0]) continue; const w = (t) => { const f = t * n - i; return wave(i) + (wave(i + 1) - wave(i)) * f; }; B.oquad(F(X(g[0]), y0 - g[0] * 0.5, v + w(g[0]) + e), F(X(g[1]), y0 - g[1] * 0.5, v + w(g[1]) + e), F(X(g[1]), y1 - g[1] * 0.5, v + w(g[1]) + e), F(X(g[0]), y1 - g[0] * 0.5, v + w(g[0]) + e), col, F.dir(0, 0, e || 1)); } };
-    cloth(0, 1, 458.5, 460.8, 0, K.red); if (near) for (const e of [-0.02, 0.02]) { cloth(0.25, 0.75, 459.42, 459.88, e, K.white); cloth(0.4, 0.6, 458.95, 460.35, e, K.white); } }
+    spin(ctx, F, u, v, [[0.32, 451.9], [0.36, 452.2], [0.16, 452.5], [0.2, 452.9], [0.05, 453.3], [0.04, 461.0]], K.zinc, 6); }
   for (const [u, c, t] of RF.chimneys) chimney(ctx, F, K, u, c, t);
+}
+
+/** Animated cloth-flag spec for the Swiss flag flying atop the Royal Savoy tower finial. */
+export function savoyFlags(F) {
+  const [x, , z] = F(33.4, 0, -7.825);
+  return [{
+    anchor: [x, 460.85, z],
+    width: 2.3, height: 2.3,
+    pattern: 'ch', mode: FLAG_MODE.HOIST, offset: 0.055,
+    segU: 22, segV: 14, far: 1000,
+  }];
 }

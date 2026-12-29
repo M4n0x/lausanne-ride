@@ -356,15 +356,10 @@ function mast(k) { // Place de la Navigation: pale concrete column carrying a cu
     k.box('lens', 0.1, 0.012, 0.15, x, y - 0.072, 0);
   }
 }
-function flagpole(k, cloth) { // Place de la Navigation: white mast with a tall vertical banner
+function flagpole(k) { // Place de la Navigation: white mast with horizontal banner arm (animated cloth in props/index.js)
   k.cyl('white', 0.04, 0.075, 8.6, 0, 4.3, 0, 12);
   k.ball('galv', 0.07, 0, 8.66, 0, 8);
   k.bar('galv', [0, 8.35, 0], [0.82, 8.35, 0], 0.018);
-  // banner with a slight billow, two-sided
-  for (let i = 0; i < 4; i++) {
-    const z = Math.sin(i * 1.7) * 0.07;
-    k.box(cloth, 0.78, 1.0, 0.012, 0.44, 7.82 - i, z, { rx: Math.cos(i * 1.7) * 0.08 });
-  }
 }
 function graniteBlock(k) { // the square stone posts along Ouchy
   k.box('stone', 0.34, 0.72, 0.34, 0, 0.36, 0, { r: 0.03 });

@@ -11,6 +11,8 @@ import { createText } from './text.js';
 import { PARK, parkPoint } from './parks.js';
 import { createCountdown } from './countdown.js';
 import { poolMaterial, jetMesh, poolTick } from '../water/pool.js';
+import { FLAG_MODE } from '../flags/geometry.js';
+import { createFlagClusters } from '../flags/cloth.js';
 import { slice } from '../../core/slice.js';
 import { SHADOW_NEAR_LAYER } from '../sky/math.js';
 
@@ -151,6 +153,48 @@ function merged(name, chunks, material, maxDist, maxVerts) {
   };
 }
 
+/** Extract animated cloth-flag specs from prop placements (Ouchy banners, Place du Port cubes, Olympic flag masts). */
+export function propFlagSpecs(items) {
+  const out = [];
+  for (const [model, x, y, z, heading, scale] of items) {
+    const sx = Array.isArray(scale) ? scale[0] : scale;
+    const sy = Array.isArray(scale) ? scale[1] : 1;
+    const c = Math.cos(heading), s = Math.sin(heading);
+    if (model === 'bannerRed' || model === 'bannerBlue') {
+      out.push({
+        anchor: [x + 0.08 * sx * c, y + 8.75 * sy, z + 0.08 * sx * s],
+        fly: [c, 0, s], down: [0, -1, 0],
+        width: 0.84 * sx, height: 5.2 * sy,
+        mastGap: 0.08 * sx, poleRadius: 0.052 * sx,
+        pattern: model, mode: FLAG_MODE.BANNER, far: 600,
+      });
+    } else if (model === 'flagCube') {
+      out.push({
+        anchor: [x + 0.06 * sx * c, y + 7.40 * sy, z + 0.06 * sx * s],
+        fly: [c, 0, s], down: [0, -1, 0],
+        width: 0.88 * sx, height: 4.0 * sy,
+        mastGap: 0.06 * sx, poleRadius: 0.042 * sx,
+        pattern: 'cubeBlue', mode: FLAG_MODE.BANNER, far: 420,
+      });
+    } else if (model === 'flagMast') {
+      out.push({
+        anchor: [x, y + 8.42 * sy, z],
+        width: 1.86 * sx, height: 1.24 * sy, // official 3:2 Olympic flag ratio
+        pattern: 'ioc', mode: FLAG_MODE.HOIST, offset: 0.055 * sx, far: 500,
+      });
+    } else if (model === 'flagWhite' || model === 'flagRed') {
+      out.push({
+        anchor: [x + 0.05 * sx * c, y + 8.34 * sy, z + 0.05 * sx * s],
+        fly: [c, 0, s], down: [0, -1, 0],
+        width: 0.78 * sx, height: 4.0 * sy,
+        mastGap: 0.05 * sx, poleRadius: 0.036 * sx,
+        pattern: model === 'flagRed' ? 'wine' : 'white', mode: FLAG_MODE.BANNER, far: 600,
+      });
+    }
+  }
+  return out;
+}
+
 export default {
   name: 'props',
   async load(ctx) {
@@ -184,6 +228,8 @@ export default {
     const signals = createSignals(data, ground);
     const lettering = createText(data, ground);
     const clocks = items.filter(([m]) => m === 'countdownClock').map(([, x, y, z, heading]) => createCountdown({ x, z, heading }, y));
+    const flagSpecs = propFlagSpecs(items);
+    const flags = flagSpecs.length ? createFlagClusters(THREE, flagSpecs, { name: 'props:flags', shadows: !!ctx.quality?.shadows }) : null;
 
     const root = new THREE.Group();
     root.name = 'layer:props';
@@ -195,6 +241,7 @@ export default {
     }
     pools.mesh.receiveShadow = shadows;
     root.add(pane, signals.mesh, lettering.mesh, pools.mesh, jets, ...clocks.map((q) => q.object3D));
+    if (flags) root.add(flags.group);
     ctx.scene.add(root);
 
     const frustum = new THREE.Frustum(), pv = new THREE.Matrix4(), sphere = new THREE.Sphere();
@@ -238,12 +285,14 @@ export default {
       count: batch.count + small.count,
       update(dt, c) {
         // the sky layer enables this layer on the camera; until then the mesh stays on layer 0
-        if (c.camera.layers.isEnabled(SHADOW_NEAR_LAYER)) small.mesh.layers.set(SHADOW_NEAR_LAYER);
+        const nearLayer = c.camera.layers.isEnabled(SHADOW_NEAR_LAYER);
+        if (nearLayer) small.mesh.layers.set(SHADOW_NEAR_LAYER);
         if (!textures && c.state !== 'loading') textures = loadTextures().catch((e) => console.warn('[props] textures', e));
         pane.visible = c.camera.position.y - c.focus.y < 250;
         refresh(c.camera);
         signals.update(c.time);
         poolTick(c.time);
+        if (flags) flags.update(dt, c.camera, c.time, !!c.quality?.shadows, nearLayer);
         lettering.mesh.visible = pane.visible;
         for (const q of clocks) q.update(c.camera);
       },
@@ -253,6 +302,7 @@ export default {
         small.mesh.dispose();
         for (const m of [walls.mesh, fences.mesh, pane]) m.geometry.dispose();
         pools.mesh.dispose(); poolMat.dispose(); jets.geometry.dispose(); jets.material.dispose();
+        if (flags) flags.dispose();
         glass.dispose();
         signals.mesh.geometry.dispose();
         signals.mesh.material.dispose();

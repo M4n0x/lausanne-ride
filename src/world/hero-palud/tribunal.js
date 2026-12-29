@@ -8,6 +8,7 @@
 // - in front: stairs between two pedestals with lamps. The wide flights down to the avenue belong to the stairs layer (pipeline/stairs/by_hand.json);
 //   their stepped sides with the piers, the walls of the two paved courts beside them and the parapets of the terrace stand here (report 148)
 import { box, rectOutline, wallWithHoles, moulding, revolve, planeFan, subFrame, makeFrame, inscription, rgb, hash } from './geom.js';
+import { FLAG_MODE } from '../flags/geometry.js';
 
 const A = (35.245 * Math.PI) / 180;
 export const TF = {
@@ -240,14 +241,18 @@ function attic(B, F, near) {
   B.oquad(p(a[0], V.eave), p(a[1], V.eave), p(r[1], V.ridge), p(r[0], V.ridge), K.sheet, up); B.oquad(p(a[3], V.eave), p(a[2], V.eave), p(r[1], V.ridge), p(r[0], V.ridge), K.sheet, up); B.otri(p(a[1], V.eave), p(a[2], V.eave), p(r[1], V.ridge), K.sheet, up); B.otri(p(a[0], V.eave), p(a[3], V.eave), p(r[0], V.ridge), K.sheet, up);
   box(B, F, -V.u, V.u, Q.floor, V.eave, V.c0, V.c1, K.gravel, 'fblr');
   if (near) { for (const s of [-1, 1]) box(B, F, s * 8.6 - 0.75, s * 8.6 + 0.75, Q.floor, 554.8, -2.6, 0.2, K.gravel, 'fblrt');
-    const [x, , z] = F(0, 0, TF.pole.c); revolve(B, x, z, [[0.09, Q.floor], [0.05, TF.pole.top - 0.1], [0.1, TF.pole.top - 0.06], [0.02, TF.pole.top]], 7, K.white, { cap: false }); flag(B, F); } else box(B, F, -0.05, 0.05, Q.floor, TF.pole.top, TF.pole.c - 0.05, TF.pole.c + 0.05, K.white, 'fr');
+    const [x, , z] = F(0, 0, TF.pole.c); revolve(B, x, z, [[0.09, Q.floor], [0.05, TF.pole.top - 0.1], [0.1, TF.pole.top - 0.06], [0.02, TF.pole.top]], 7, K.white, { cap: false }); } else box(B, F, -0.05, 0.05, Q.floor, TF.pole.top, TF.pole.c - 0.05, TF.pole.c + 0.05, K.white, 'fr');
   B.use('stone');
 }
-/** The flag of the Confederation: red square of 3.2 m with the white cross, hanging in light folds from the pole towards the left. */
-function flag(B, F) {
-  const s = 3.2, n = 16, y1 = TF.pole.top - 0.35, at = (i, j) => { const a = i / n, b = j / n; return F(-0.06 - a * s * 0.86, y1 - b * s - 0.5 * a * a * s * 0.5, TF.pole.c + 0.28 * Math.sin(a * 7 + b * 1.6) * a); };
-  const cross = (i, j) => { const x = Math.abs(i + 0.5 - n / 2) / n, y = Math.abs(j + 0.5 - n / 2) / n; return (x < 0.1 && y < 0.32) || (y < 0.1 && x < 0.32); };
-  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) B.quad(at(i, j + 1), at(i + 1, j + 1), at(i + 1, j), at(i, j), cross(i, j) ? K.white : K.red);
+/** Animated cloth-flag spec for the Confederation flag atop the Tribunal fédéral (3.2 m Swiss square). */
+export function tribunalFlags() {
+  const F = tfFrame(), [x, , z] = F(0, 0, TF.pole.c);
+  return [{
+    anchor: [x, TF.pole.top - 0.25, z],
+    width: 3.2, height: 3.2,
+    pattern: 'ch', mode: FLAG_MODE.HOIST, offset: 0.065,
+    segU: 24, segV: 16, far: 1200,
+  }];
 }
 
 function roofs(B, F, near) {

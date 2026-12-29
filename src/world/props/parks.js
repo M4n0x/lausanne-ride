@@ -109,7 +109,7 @@ export const PARK = {
   bronzeColumn: { s: [1.4, 3, 0.9], far: 350, c: [box(1.4, 0.9, 2.8)] },
   frog: { s: [0.95, 1.02, 1.15], far: 200, c: [[0, 0, 0.45, 0.9]] },                                                                 // Le crapaud de Bourg
   flameBowl: { s: [5.4, 1.15, 5.4], far: 300, c: [[0, 0, 2.6, 1]] },
-  flagMast: { s: [1.7, 8.5, 0.2], far: 500, c: [[0, 0, 0.1, 8]] },
+  flagMast: { s: [0.18, 8.6, 0.18], far: 500, c: [[0, 0, 0.1, 8]] },
   stele: { s: [0.9, 1.7, 0.3], far: 200, c: [box(0.9, 0.3, 1.6)] },
   stoneBall: { s: [0.85, 0.82, 0.85], far: 150, c: [[0, 0, 0.4, 0.8]] },
   // ---- the harbour front of Ouchy (quay-models.js, places: pipeline/props/quay.json)

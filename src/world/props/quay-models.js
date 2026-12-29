@@ -31,16 +31,14 @@ function wingLamp(k) { // a white pole; a spot below throws its light up at a ti
   for (const s of [-1, 1]) k.box('white', 1.35, 0.035, 0.62, 0, 5.1 + s * 0.055, s * 0.3, { rx: -0.16 - s * 0.05 });
   k.bar('white', [0, 4.8, 0], [0, 5.1, 0], 0.035, 6);
 }
-const bannerMast = (col) => (k) => { // Drapeaux d'Ouchy: tall masts with a lamp at the top and a long banner
+const bannerMast = (col) => (k) => { // Drapeaux d'Ouchy: tall masts with a lamp at the top and a crossbar (animated cloth in props/index.js)
   k.cyl('galv', 0.038, 0.062, 9, 0, 4.5, 0, 12, true);
   k.cyl('galv', 0.13, 0.05, 0.2, 0, 9.08, 0, 12); // the lamp
-  const n = k.hi ? 6 : 2, H = 5.2, at = (i) => [Math.sin(i * 1.9 / n * 6) * 0.05 * (i ? 1 : 0), 8.75 - (H * i) / n];
-  for (let i = 0; i < n; i++) {
-    const [z0, y0] = at(i), [z1, y1] = at(i + 1), a = Math.atan2(z1 - z0, y0 - y1);
-    k.box('clothW', 0.84, H / n + 0.004, 0.012, 0.5, (y0 + y1) / 2, (z0 + z1) / 2, { rx: -a });
-    if (i > 0 && i < n - 1) k.box(col, 0.3, H / n * 0.92, 0.018, 0.52, (y0 + y1) / 2, (z0 + z1) / 2, { rx: -a });
-  }
   k.bar('galv', [0, 8.76, 0], [0.92, 8.76, 0], 0.014, 5);
+  if (k.hi) {
+    k.cyl('galv', 0.052, 0.052, 0.04, 0, 8.76, 0, 10);
+    k.cyl('galv', 0.062, 0.062, 0.03, 0, 3.55, 0, 10); // lower guide ring for the banner
+  }
 };
 function monolith(k) { // split slabs of dark stone, one on the other
   const n = k.hi ? 13 : 1, h = 2.75 / n;
@@ -61,12 +59,11 @@ function quayMast(k) { // bare flag pole with its halyard
   k.bar('white', [0.075, 1.2, 0], [0.045, 7.4, 0], 0.005, 4);
   k.box('galv', 0.05, 0.16, 0.04, 0.075, 1.2, 0);
 }
-function flagCube(k) { // a banner on a cube of concrete
+function flagCube(k) { // a banner mast on a cube of concrete (animated cloth in props/index.js)
   k.box('concrete', 0.95, 0.75, 0.95, 0, 0.145, 0, { r: 0.03 });
   k.cyl('brushed', 0.03, 0.05, 7, 0, 4, 0, 10, true);
+  k.ball('brushed', 0.045, 0, 7.51, 0, 8);
   k.bar('brushed', [0, 7.42, 0], [0.95, 7.42, 0], 0.014, 5);
-  const n = k.hi ? 6 : 2;
-  for (let i = 0; i < n; i++) k.box(i < n / 2 ? 'flagBl' : 'clothW', 0.88, 4 / n + 0.004, 0.012, 0.5, 7.4 - (4 * (i + 0.5)) / n, Math.sin(i * 1.3) * 0.03);
 }
 function discLamp(k) { // a post with a round disc on top that throws the light down
   k.cyl('poleG', 0.045, 0.06, 4, 0, 2, 0, 12, true);
