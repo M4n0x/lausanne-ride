@@ -3,8 +3,46 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Lausanne Ride — Ça monte</title>
-    <meta name="description" content="Fly over Lausanne, land on a bike, and ride from the lake at Ouchy up to the cathedral. Built from open Swiss geodata." />
+    <title>Lausanne Ride : Lausanne à vélo en 3D, jeu en ligne gratuit</title>
+    <meta name="description" content="Montez à vélo d’Ouchy à la cathédrale dans une Lausanne en 3D, avec des histoires à découvrir. Gratuit, sans installation, sur ordinateur avec clavier." />
+    <link rel="canonical" href="https://m4n0x.github.io/lausanne-ride/" />
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="./favicon-96.png" type="image/png" sizes="96x96" />
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+    <!-- What a shared link shows. The apps run no script and need whole addresses. Picture: tools/share-shot.mjs; test: test/share.test.js -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Lausanne Ride" />
+    <meta property="og:title" content="Lausanne Ride : Lausanne à vélo, en 3D" />
+    <meta property="og:description" content="Montez d’Ouchy à la cathédrale, avec des histoires à découvrir en route. Gratuit, dans le navigateur de votre ordinateur." />
+    <meta property="og:url" content="https://m4n0x.github.io/lausanne-ride/" />
+    <meta property="og:image" content="https://m4n0x.github.io/lausanne-ride/share.jpg" />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Une personne à vélo sur le Grand-Pont, sous la cathédrale de Lausanne" />
+    <meta property="og:locale" content="fr_CH" />
+    <meta property="og:locale:alternate" content="de_CH" />
+    <meta property="og:locale:alternate" content="en_GB" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": ["VideoGame", "WebApplication"],
+        "name": "Lausanne Ride",
+        "alternateName": "Lausanne Ride — Ça monte",
+        "url": "https://m4n0x.github.io/lausanne-ride/",
+        "image": "https://m4n0x.github.io/lausanne-ride/share.jpg",
+        "description": "Un jeu de vélo en 3D dans Lausanne, d’Ouchy à la cathédrale, construit à partir de données ouvertes suisses.",
+        "inLanguage": ["fr", "de", "en"],
+        "applicationCategory": "GameApplication",
+        "operatingSystem": "Windows, macOS, Linux",
+        "browserRequirements": "WebGL 2",
+        "gamePlatform": "Web browser",
+        "playMode": "https://schema.org/SinglePlayer",
+        "contentLocation": { "@type": "City", "name": "Lausanne", "sameAs": "https://www.wikidata.org/wiki/Q807" },
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "CHF" }
+      }
+    </script>
     <link rel="stylesheet" href="./src/style.css" />
     <link rel="preload" as="image" href="./data/opening.webp" fetchpriority="high" />
     <script>
@@ -29,6 +67,12 @@
   </head>
   <body>
     <div id="app"></div>
+    <noscript>
+      <h1>Lausanne Ride</h1>
+      <p>Un jeu de vélo en 3D dans Lausanne : d’Ouchy, au bord du lac, jusqu’à la cathédrale. Gratuit, sur ordinateur. Activez JavaScript pour jouer.</p>
+      <p lang="de">Ein 3D-Velospiel in Lausanne: von Ouchy am See hinauf zur Kathedrale. Gratis, am Computer. Zum Spielen JavaScript einschalten.</p>
+      <p lang="en">A 3D bike game in Lausanne: from the lake at Ouchy up to the cathedral. Free, on a computer. Turn on JavaScript to play.</p>
+    </noscript>
     <script type="module" src="./src/main.js"></script>
   </body>
 </html>

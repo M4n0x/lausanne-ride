@@ -453,6 +453,7 @@ a tilting horizon makes people sick, a tilting bar brings the outer sleeve up in
 - New ride (pause menu): `src/world/forget.js` forgets the place, the stories found and the docks discovered, then the page reloads; settings stay.
 - Map station teleport (`src/ui/minimap.js`, `src/ui/map-layout.js`, pure, `test/minimap.test.js`): clicking the small minimap or pressing M opens the large map; discovered stations (red squares) sit above landmark labels (labels avoid station squares) and act as buttons that teleport straight to that station and collapse the map, with hover/focus tooltips for both discovered and undiscovered stations. Checked in the real game by `tools/station-check.mjs`.
 - The picture under the loading screen is the first frame of the live scene (`public/data/opening.webp`): take it again when the lakefront has changed, `node tools/opening-shot.mjs --url <built page>`.
+- What a shared link shows (head of `index.html`, `public/share.jpg`, the icons; `test/share.test.js`): `node tools/share-shot.mjs --url <built page>`. Apps keep a picture by its address, so a new one needs a new file name. The addresses in the head are whole ones: they change with the site's address.
 - Start screen, mouse, knock, tower, coming back and new ride in the real game: `node tools/welcome-check.mjs --base <url> --lang fr`.
 
 ### 5.7 Keys (KeyboardEvent.code — one owner per key)
