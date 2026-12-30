@@ -61,6 +61,10 @@ export default {
   'cr.pbr.who': 'ambientCG et Poly Haven', 'cr.pbr': 'Textures des matériaux, CC0 (domaine public) : voir public/data/materials/*/source.json',
   'cr.sentinel': 'Images lointaines, CC BY 4.0. Contient des données Copernicus Sentinel 2016 modifiées',
 
+  'phone.title': 'À jouer sur un ordinateur', 'phone.text': 'Montez à vélo du lac à la cathédrale, dans une Lausanne en 3D. Le vélo se pilote au clavier.',
+  'phone.send': 'M’envoyer le lien', 'phone.copy': 'Copier le lien', 'phone.copied': 'Lien copié', 'phone.type': 'ou tapez :',
+  'phone.try': 'Essayer ici quand même', 'phone.try.note': 'Avec un clavier, 50 Mo.', 'phone.alt': 'Une personne à vélo sur le Grand-Pont, sous la cathédrale de Lausanne', // ui/phone.js
+
   'problem.webgl': 'Ce jeu a besoin de WebGL 2, qui n’est pas disponible dans ce navigateur ou qui est bloqué.',
   'problem.try': 'Essayez avec une version récente de Chrome, Edge, Firefox ou Safari sur un ordinateur, avec l’accélération matérielle activée.',
   'problem.lost': 'Le pilote graphique s’est arrêté. Rechargez la page ou redémarrez le navigateur.',

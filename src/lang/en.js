@@ -62,6 +62,10 @@ export default {
   'cr.pbr.who': 'ambientCG and Poly Haven', 'cr.pbr': 'PBR material textures, CC0 (public domain): see public/data/materials/*/source.json',
   'cr.sentinel': 'Distant imagery, CC BY 4.0 — contains modified Copernicus Sentinel data 2016',
 
+  'phone.title': 'Play it on a computer', 'phone.text': 'Ride from the lake up to the cathedral, through Lausanne in 3D. The bike is ridden with the keyboard.',
+  'phone.send': 'Send me the link', 'phone.copy': 'Copy the link', 'phone.copied': 'Link copied', 'phone.type': 'or type:',
+  'phone.try': 'Try it here anyway', 'phone.try.note': 'With a keyboard, 50 MB.', 'phone.alt': 'A cyclist on the Grand-Pont, below the cathedral of Lausanne', // ui/phone.js
+
   'problem.webgl': 'This game needs WebGL 2, which isn’t available in this browser or was blocked.',
   'problem.try': 'Try a recent Chrome, Edge, Firefox or Safari on a desktop computer, with hardware acceleration turned on.',
   'problem.lost': 'The graphics driver stopped. Reload the page or restart the browser.',

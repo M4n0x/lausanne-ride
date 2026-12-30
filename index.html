@@ -44,12 +44,21 @@
       }
     </script>
     <link rel="stylesheet" href="./src/style.css" />
-    <link rel="preload" as="image" href="./data/opening.webp" fetchpriority="high" />
     <script>
+      // A phone gets a page of its own (src/ui/phone.js), and none of the 50 MB of the game: it is ridden with a keyboard. A phone: a finger is
+      // what one points with, and there is no mouse, or the screen is small (some phones have a pen, which counts as a mouse).
+      (function () {
+        var is = function (q) { return !!window.matchMedia && matchMedia(q).matches; };
+        window.__caPhone = is('(pointer: coarse)') && (!is('(any-pointer: fine)') || Math.min(screen.width, screen.height) < 600);
+        var picture = document.createElement('link');
+        picture.rel = 'preload'; picture.as = 'image'; picture.fetchPriority = 'high';
+        picture.href = window.__caPhone ? './phone.webp' : './data/opening.webp';
+        document.head.appendChild(picture);
+      })();
       // Perf: the terrain heightfield gates every layer, so start it before the game modules have
       // downloaded. src/core/assets.js picks these responses up (window.__caPreload) instead of fetching again.
       (function () {
-        if (!window.fetch) return;
+        if (!window.fetch || window.__caPhone) return;
         var P = (window.__caPreload = {});
         var get = function (rel, prio) {
           var p = fetch('./data/' + rel, prio ? { priority: prio } : undefined);
@@ -73,6 +82,6 @@
       <p lang="de">Ein 3D-Velospiel in Lausanne: von Ouchy am See hinauf zur Kathedrale. Gratis, am Computer. Zum Spielen JavaScript einschalten.</p>
       <p lang="en">A 3D bike game in Lausanne: from the lake at Ouchy up to the cathedral. Free, on a computer. Turn on JavaScript to play.</p>
     </noscript>
-    <script type="module" src="./src/main.js"></script>
+    <script type="module" src="./src/start.js"></script>
   </body>
 </html>

@@ -35,6 +35,7 @@ and describe the needed change in your final report.
 
 ```
 index.html, src/main.js            bootstrap, state machine, loop (orchestrator)
+src/start.js                       what loads first: the game, or the page for phones (src/ui/phone.js)
 src/core/                          config, geo, assets, heightfield, events (orchestrator)
 src/physics/collision.js           CollisionWorld (orchestrator; bike agent may fix internals)
 src/physics/bike-physics.js        pure bike simulation (bike agent)
@@ -453,7 +454,10 @@ a tilting horizon makes people sick, a tilting bar brings the outer sleeve up in
 - New ride (pause menu): `src/world/forget.js` forgets the place, the stories found and the docks discovered, then the page reloads; settings stay.
 - Map station teleport (`src/ui/minimap.js`, `src/ui/map-layout.js`, pure, `test/minimap.test.js`): clicking the small minimap or pressing M opens the large map; discovered stations (red squares) sit above landmark labels (labels avoid station squares) and act as buttons that teleport straight to that station and collapse the map, with hover/focus tooltips for both discovered and undiscovered stations. Checked in the real game by `tools/station-check.mjs`.
 - The picture under the loading screen is the first frame of the live scene (`public/data/opening.webp`): take it again when the lakefront has changed, `node tools/opening-shot.mjs --url <built page>`.
-- What a shared link shows (head of `index.html`, `public/share.jpg`, the icons; `test/share.test.js`): `node tools/share-shot.mjs --url <built page>`. Apps keep a picture by its address, so a new one needs a new file name. The addresses in the head are whole ones: they change with the site's address.
+- What a shared link shows (head of `index.html`, `public/share.jpg`, the icons; `test/share.test.js`): `node tools/share-shot.mjs --url <built page>` (also the picture of the page for phones). Apps keep a picture by its address, so a new one needs a new file name. The addresses in the head are whole ones: they change with the site's address.
+- Phones (`src/ui/phone.js`, `test/phone.test.js`): the game is ridden with a keyboard and loads about 50 MB, so a phone gets a page of 0.2 MB with the link to take along to a computer.
+  The script in the head of `index.html` decides (`window.__caPhone`) and `src/start.js` loads one or the other: nothing of the game may be imported by `start.js` or `phone.js` directly.
+  In a real browser: `node tools/phone-check.mjs --base <url>`.
 - Start screen, mouse, knock, tower, coming back and new ride in the real game: `node tools/welcome-check.mjs --base <url> --lang fr`.
 
 ### 5.7 Keys (KeyboardEvent.code — one owner per key)

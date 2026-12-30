@@ -61,6 +61,10 @@ export default {
   'cr.pbr.who': 'ambientCG und Poly Haven', 'cr.pbr': 'Texturen der Materialien, CC0 (gemeinfrei): siehe public/data/materials/*/source.json',
   'cr.sentinel': 'Bilder der Ferne, CC BY 4.0. Enthält veränderte Copernicus-Sentinel-Daten 2016',
 
+  'phone.title': 'Am Computer spielen', 'phone.text': 'Mit dem Velo vom See hinauf zur Kathedrale, durch Lausanne in 3D. Gefahren wird mit der Tastatur.',
+  'phone.send': 'Link an mich senden', 'phone.copy': 'Link kopieren', 'phone.copied': 'Link kopiert', 'phone.type': 'oder eintippen:',
+  'phone.try': 'Trotzdem hier versuchen', 'phone.try.note': 'Mit Tastatur, 50 MB.', 'phone.alt': 'Eine Person auf dem Velo auf dem Grand-Pont, unter der Kathedrale von Lausanne', // ui/phone.js
+
   'problem.webgl': 'Dieses Spiel braucht WebGL 2. Das ist in diesem Browser nicht vorhanden oder blockiert.',
   'problem.try': 'Versuchen Sie es mit einem aktuellen Chrome, Edge, Firefox oder Safari am Computer, mit eingeschalteter Hardwarebeschleunigung.',
   'problem.lost': 'Der Grafiktreiber ist abgestürzt. Laden Sie die Seite neu oder starten Sie den Browser neu.',
