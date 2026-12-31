@@ -22,6 +22,7 @@ from pyproj import Transformer
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from wells import STAIRWELLS  # noqa: E402
+import profile_m2  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 RAW = os.path.join(ROOT, 'data-raw/metro/overpass.json')
@@ -754,6 +755,8 @@ def main():
     out_lines = []
     for L in LINES:
         tracks = [build_track(rels[r] if isinstance(r, int) else tram_rel(int(r[4:]), ways, els), ways, L) for r in L['rel']]
+        if L['kind'] == 'm2':
+            profile_m2.lay(tracks)          # tunnels and stations: the line as built
         out_lines.append(dict(id=L['id'], name=L['name'], kind=L['kind'], colour=L['colour'], headway=L['headway'],
                               dwell=L['dwell'], vmax=L['vmax'], tracks=tracks))
         for k, tr in enumerate(tracks):

@@ -18,7 +18,9 @@ in the browser, by the colliders; the robot loads it at boot).
    - Heights: open ground = DTM (min over ±1.2 m, median-filtered); bridges = linear between their ends,
      except the Bessières deck (500.2–500.6 m, under the road deck at 509.5) and the deck over the Avenue
      Edouard-Dapples (422.3 → 421.2 m, from the parallel footbridge's deck); approaches ramp up at ≤ 10 %.
-     Tunnels: linear between anchors, kept up to 7 m under the surface (hidden anyway).
+     Tunnels and stations of the m2: the line as built, `profile_m2.py` (published slopes and heights, floors measured in the laser points; its head says what is
+     guessed), since one can ride along; `test/metro-profile.test.js` holds slopes, depths and platforms. Tunnels of the m1 and the tram: linear between anchors,
+     kept up to 7 m under the surface (hidden anyway).
    - `entrances[]`: hand-checked list `ENTRANCES` in build.py (OSM `subway_entrance` / lift / building ids in `osm`,
      Commons photos listed in `reports/metro/README.md` and `reports/fix-w14/metro/README.md`). `kind`: door,
      edicule, lift, station (houses of their own: Grancy, Jordils, the hall of CHUV), shelter (Ours), totem; `heading` = outward; `hide` = generic building ids
