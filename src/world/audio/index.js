@@ -79,6 +79,8 @@ export default {
     offs.push(ctx.events.on('voice', ({ on }) => { talking = on; }));
 
     return {
+      /** for sounds of other layers (world/metro/ride/sound.js): null while there is no sound */
+      graph: () => (enabled && ac?.state === 'running' ? graph : null),
       update(dt) {
         if (!ac || !enabled || ctx.state === 'loading' || ctx.state === 'warmup') return;
         build();

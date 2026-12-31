@@ -3,7 +3,7 @@
 // The rails in metro.json are straight pieces of 4 m in the open and up to 25 m in the tunnels: from outside nobody sees it, through a front window every joint
 // is a jolt. Here they are laid anew every 2 m, rounded over 2 x ROUND m. Everything of the ride (tunnel, stations, train, eyes) goes by these.
 import { Track, F_OPEN, F_CORE } from '../track.js';
-import { STATIONS } from './stations-plan.js';
+import { STATIONS, DOORS, NOSE } from './stations-plan.js';
 import { stopOf } from './journey.js';
 
 const STEP = 2, ROUND = 11;
@@ -53,12 +53,18 @@ export function* layLine(S) { // in small pieces (core/slice.js)
     /** where the nose on track k is, along track 0 */
     along(k, s) { if (!k) return s; down.at(s, p); return up.project(p.x, p.z).s; },
   };
-  L.rooms = STATIONS.map((q, i) => { const mid = stopOf(S, 0, q.name).s - S.len / 2; return { i, mid, mids: [mid, L.along(1, stopOf(S, 1, q.name).s - S.len / 2)], s0: Math.max(0, mid + q.span[0]), s1: mid + q.span[1] }; });
   L.open = up.runs(VIS, 0).filter(([a]) => a < LAST);
+  L.rooms = STATIONS.map((q, i) => {
+    const mid = stopOf(S, 0, q.name).s - S.len / 2, mids = [mid, L.along(1, stopOf(S, 1, q.name).s - S.len / 2)];
+    const mouth = Math.max(0, ...L.open.map(([, b]) => b - outOf(b) + 0.6).filter((b) => b < mid)); // the trains down the hill stop a few metres lower: room for them too
+    return { i, mid, mids, s0: Math.max(mouth, Math.min(mid + q.span[0], mids[1] - 16.8)), s1: mid + q.span[1] };
+  });
+  /** where one waits at station i for a train of direction k, m along the line: at its front door, but in the hall */
+  L.wait = (i, k) => { const r = L.rooms[i], up = k ? -1 : 1; return Math.max(r.s0 + 2, Math.min(r.s1 - 2, r.mids[k] + up * (NOSE - DOORS[0] + 1.9))); };
   // tunnels: what is neither open nor a station
   L.tunnels = [];
   let from = 0;
-  for (const [a, b] of [...L.open.map(([a, b]) => (a > 2000 ? [a + outOf(a), b - outOf(b)] : [a, b])), ...L.rooms.map((r) => [r.s0, r.s1])].sort((x, y) => x[0] - y[0])) { if (a > from + 0.5) L.tunnels.push([from, a]); from = Math.max(from, b); }
+  for (const [a, b] of [...L.open.map(([a, b]) => [a + outOf(a), b - outOf(b)]), ...L.rooms.map((r) => [r.s0, r.s1])].sort((x, y) => x[0] - y[0])) { if (a > from + 0.5) L.tunnels.push([from, a]); from = Math.max(from, b); }
   L.tunnels.push([from, LAST]);
   /** m along the line to the nearest piece in the open (0: in it) */
   L.toOpen = (s) => L.open.reduce((d, [a, b]) => Math.min(d, s < a ? a - s : s > b ? s - b : 0), Infinity);

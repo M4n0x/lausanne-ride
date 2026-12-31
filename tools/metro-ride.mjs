@@ -18,13 +18,13 @@ const J = () => p.evaluate(() => { const r = window.__game.ctx.layers.metro.inte
 const until = async (fn, ms = 60000) => { const t = Date.now(); for (;;) { const j = await J(); if (j && fn(j)) return j; if (Date.now() - t > ms) { check('waited too long', false, JSON.stringify(j)); await shot('stuck'); await browser.close(); process.exit(1); } await p.waitForTimeout(60); } };
 await p.evaluate(() => { window.__gaps = []; let l = performance.now(); const f = (t) => { window.__gaps.push([Math.round(t), Math.round(t - l)]); l = t; requestAnimationFrame(f); }; requestAnimationFrame(f); });
 const long = async (what) => { const g = await p.evaluate(() => { const g = window.__gaps; window.__gaps = []; return g; }); const m = g.map((x) => x[1]).sort((a, b) => b - a); const mid = m[m.length >> 1]; check(`${what}: longest frames ${m.slice(0, 4).join(' ')} ms, usual ${mid} ms`, m[0] < 120); };
-const unplanned = await p.evaluate(() => window.__game.warm.unplanned.length);
 const { STATIONS } = await import('../src/world/metro/ride/stations-plan.js');
 const [x, z, h] = STATIONS[from].exit[0];
 if (has('plain')) { const [a, b, c] = STATIONS[to].exit[0]; await p.waitForTimeout(3000); await long('before'); await p.evaluate((q) => window.__game.teleport(...q), [a + Math.sin(c) * 3, b - Math.cos(c) * 3, c]); await p.waitForTimeout(3000); await long('a plain leap over the map'); console.log(JSON.stringify(await p.evaluate(() => window.__game.warm.unplanned))); await browser.close(); process.exit(0); }
 await p.evaluate(([a, b, c]) => window.__game.teleport(a, b, c), [x + Math.sin(h) * 4, z - Math.cos(h) * 4, h + Math.PI]);
 await p.waitForFunction(() => document.querySelector('.mr-hint.is-in'), null, { timeout: 30000 }).catch(() => check('hint at the entrance', false));
 await p.waitForTimeout(3000); await shot('1-hint'); await long('near the station');
+const unplanned = await p.evaluate(() => window.__game.warm.unplanned.length); // (the leap to the station over the map links three of its own: not ours)
 await p.keyboard.press('KeyU'); await until((j) => j.phase === 'platform' && !j.dark);
 for (let n = 0; n < 12; n++) { const j = await J(); if (j.to === to) break; await p.keyboard.press(j.to < to ? 'ArrowRight' : 'ArrowLeft'); await p.waitForTimeout(700); }
 await until((j) => j.phase === 'platform' && !j.dark); await p.waitForTimeout(400); await shot('2-platform'); await long('down');

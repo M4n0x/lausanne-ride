@@ -7,7 +7,7 @@ import { STATIONS, BEYOND, waysDown, wayAt, placeOutside, DOORS } from '../src/w
 import { createJourney, stopOf, forward, COMES_IN } from '../src/world/metro/ride/journey.js';
 import { loadWorld } from '../src/robot/load-world.js';
 import { run } from '../src/core/slice.js';
-import { layLine } from '../src/world/metro/ride/line.js';
+import { layLine, outOf } from '../src/world/metro/ride/line.js';
 import { buildTunnel, sectionsOf } from '../src/world/metro/ride/tunnel.js';
 import { stands } from '../src/world/ride.js';
 import { createBikeState, stepBike, STEP } from '../src/physics/bike-physics.js';
@@ -141,8 +141,8 @@ test('metro ride: one comes up in a free place, on the bike, and can ride off', 
     const free = (p) => { const y = c.groundAt(p.x, p.z, 1e4, {}).y; return stands(c, { ...p, y }); };
     const p = placeOutside(i, free);
     assert.ok(free(p), `${names[i]}: no free place`);
-    const [x, z] = STATIONS[i].exit.reduce((a, b) => (Math.hypot(a[0] - p.x, a[1] - p.z) < Math.hypot(b[0] - p.x, b[1] - p.z) ? a : b));
-    assert.ok(Math.hypot(p.x - x, p.z - z) < 9 && (p.x - x) * Math.sin(p.heading) - (p.z - z) * Math.cos(p.heading) > 1.5, `${names[i]}: in front of the door`);
+    const [x, z, h] = STATIONS[i].exit.reduce((a, b) => (Math.hypot(a[0] - p.x, a[1] - p.z) < Math.hypot(b[0] - p.x, b[1] - p.z) ? a : b));
+    assert.ok(Math.hypot(p.x - x, p.z - z) < 9 && (p.x - x) * Math.sin(h) - (p.z - z) * Math.cos(h) > 1.5, `${names[i]}: in front of the door`);
     const b = createBikeState(p, c), y0 = b.y;
     for (let t = 0; t < 2.5; t += STEP) stepBike(b, { throttle: 1, steer: 0, brake: false, boost: false }, STEP, c);
     assert.ok(Math.hypot(b.x - p.x, b.z - p.z) > 2, `${names[i]}: stuck, ${Math.hypot(b.x - p.x, b.z - p.z).toFixed(2)} m`);
@@ -178,4 +178,13 @@ test('metro ride: where a box of concrete meets a vault, nobody looks out past t
     }
   }
   assert.ok(changes >= 6, `${changes}`);
+});
+
+test('metro ride: one waits in the hall at every station, in both directions, and its hall ends before the open line', async () => {
+  const L = await run(layLine(S));
+  const mouths = L.open.map(([a, b]) => [a + outOf(a), b - outOf(b)]);
+  L.rooms.forEach((r, i) => {
+    for (const k of [0, 1]) { const s = L.wait(i, k); assert.ok(s >= r.s0 + 1.9 && s <= r.s1 - 1.9, `${names[i]} ${k}: ${s} in ${r.s0}-${r.s1}`); assert.ok(Math.abs(s - (r.mids[k] + (k ? -14.42 : 14.42))) < 7, `${names[i]} ${k}: at the front of the train`); }
+    for (const [a, b] of mouths) assert.ok(r.s1 < a || r.s0 > b, `${names[i]} reaches out of the tunnel`);
+  });
 });

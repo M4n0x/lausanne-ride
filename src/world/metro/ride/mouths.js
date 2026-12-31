@@ -56,15 +56,16 @@ export function createMouths(THREE, L, { reversed }) {
   veil.name = 'metro-ride:veil'; veil.frustumCulled = false; veil.renderOrder = VEIL; group.add(veil);
   return {
     object3D: group, list,
-    /** the eyes are at s along the line; → is the town to be drawn, and which mouth ends the view */
-    at(s, reach) {
-      const out = L.open.some((_, i) => s > list[2 * i].s - EDGE && s < list[2 * i + 1].s + EDGE);
+    /** the eyes are at s along the line (`aside`: on a platform; from there a mouth is only a glare behind the glass); → is the town to be drawn, and which mouth ends the view */
+    at(s, reach, aside = false) {
+      const out = !aside && L.open.some((_, i) => s > list[2 * i].s - EDGE && s < list[2 * i + 1].s + EDGE);
       veil.visible = !out;
       let best = null, d = reach;
       for (const m of list) { const q = (s - m.s) * m.into; m.plate.visible = out && q < 0 && q > -PLATE; if (!out && q >= 0 && q < d) { d = q; best = m; } }
-      u.uHow.value = best ? (best.shut ? 2 : 1) : 0;
+      const shut = aside || best?.shut;
+      u.uHow.value = best ? (shut ? 2 : 1) : 0;
       if (best) { u.uA.value.copy(best.a); u.uU.value.copy(best.u); u.uV.value.copy(best.v); u.uN.value.copy(best.n); }
-      return { town: out || (!!best && !best.shut), end: best?.shut ? best : null };
+      return { town: out || (!!best && !shut), end: shut ? best : null };
     },
     dispose() { group.traverse((m) => m.geometry?.dispose()); plate.dispose(); veil.material.dispose(); },
   };

@@ -12,7 +12,7 @@ import { placeCars } from '../trains.js';
 import { unitState } from '../sim.js';
 import { buildCar } from '../vehicles.js';
 import { createVehicleMaterial } from '../material.js';
-import { STATIONS, BEYOND, waysDown, wayAt, placeOutside, NOSE, DOORS, EDGE, FLOOR } from './stations-plan.js';
+import { STATIONS, BEYOND, waysDown, wayAt, placeOutside, EDGE, FLOOR } from './stations-plan.js';
 import { createJourney } from './journey.js';
 import { layLine, sideOf, trackAt } from './line.js';
 import { buildTunnel } from './tunnel.js';
@@ -104,7 +104,7 @@ export async function createMetroRide(ctx, data, { trains, clock, through }) {
     },
   });
   const look = () => ctx.player?.cameraRig?.look, model = () => ctx.player?.model, hud = () => document.getElementById('hud');
-  let mask = 0, dressed = null, riding = false;
+  let hush = 1, mask = 0, dressed = null, riding = false;
   const me = { x: 0, y: 0, z: 0, heading: 0, pitch: 0 }, cars = [], st = {}, p = {}, v = new THREE.Vector3(), eul = new THREE.Euler(0, 0, 0, 'YXZ'), q4 = new THREE.Quaternion(), m4 = new THREE.Matrix4(), one = new THREE.Vector3(1, 1, 1);
 
   /** the rider and the bike in the light of down here: twins of their meshes on the same bones, seen only from down here (core/warm.js links and draws them beforehand) */
@@ -143,6 +143,7 @@ export async function createMetroRide(ctx, data, { trains, clock, through }) {
         watch(dt); rs.speed = riding ? j.speed : 0; // (the display on the bar and at the lower left tells how fast the train is)
       },
       get below() { return below; },
+      get hush() { return below ? hush : 0; }, // how much of the street one does not hear (world/audio/)
     };
     j.enter(i);
   }
@@ -157,7 +158,7 @@ export async function createMetroRide(ctx, data, { trains, clock, through }) {
       return;
     }
     // on the platform, beside the front door, looking back along the train
-    const room = L.rooms[j.at], up = j.k ? -1 : 1, s = room.mids[j.k] + up * (NOSE - DOORS[0] + 1.9), side = sideOf(j.at, j.k), at = L.point(s, trackAt(L, s, j.k) + side * (EDGE + 1.75), FLOOR);
+    const up = j.k ? -1 : 1, s = L.wait(j.at, j.k), side = sideOf(j.at, j.k), at = L.point(s, trackAt(L, s, j.k) + side * (EDGE + 1.75), FLOOR);
     L.paths[0].at(s, p); const h = p.heading + (j.k ? 0 : Math.PI);
     L.paths[0].at(s + 4, p); const y1 = p.y; L.paths[0].at(s - 4, p);
     Object.assign(me, { x: at[0], y: at[1], z: at[2], heading: h + (side * up > 0 ? 1 : -1) * 0.16, pitch: Math.atan2(y1 - p.y, 8) * -up });
@@ -177,8 +178,8 @@ export async function createMetroRide(ctx, data, { trains, clock, through }) {
     if (camera.fov !== FOV) { camera.fov = FOV; camera.updateProjectionMatrix(); }
     camera.updateMatrixWorld();
     const s = riding ? L.along(j.k, j.s) : L.rooms[j.at].mid, open = L.toOpen(s), day = Math.max(0, Math.min(1, 1 - open / 10));
-    const eyes = riding ? s + (j.k ? 1 : -1) * 1.9 : L.rooms[j.at].mids[j.k] + (j.k ? -1 : 1) * (NOSE - DOORS[0] + 1.9);
-    const view = mouths.at(eyes, DAYLIGHT);
+    const eyes = riding ? s + (j.k ? 1 : -1) * 1.9 : L.wait(j.at, j.k);
+    const view = mouths.at(eyes, DAYLIGHT, !riding);
     camera.layers.mask = view.town ? mask | (1 << UNDER) : 1 << UNDER;
     for (const q of pieces) if (q.group) q.group.visible = !view.end || ((q.s0 + q.s1) / 2 - view.end.s) * view.end.into > 0;
     build(s, SEE);
@@ -189,15 +190,27 @@ export async function createMetroRide(ctx, data, { trains, clock, through }) {
     if (inHead) { const fx = Math.sin(inHead.h), fz = -Math.cos(inHead.h); u.uHead.value.set(inHead.x + fx * 7.6, inHead.y + 1, inHead.z + fz * 7.6, open > 0 ? 5 : 0); u.uAhead.value.set(fx, Math.sin(inHead.pitch), fz); }
     else if (j.s > -1e3 && !j.standing) { L.paths[j.k].at(Math.max(0, j.s), p); u.uHead.value.set(p.x, p.y + 1, p.z, 3); u.uAhead.value.set(Math.sin(p.heading), 0, -Math.cos(p.heading)); } else u.uHead.value.w = 0;
     board.show(`m2  ${j.k ? 'Ouchy' : BEYOND.at(-1)}`, j.standing ? names[j.next] : `Prochain arrêt: ${names[j.next]}`);
-    sound.update(dt, { j, riding, under: open > 0, day });
+    hush = riding ? 1 - 0.3 * day : 1;
+    heard.riding = riding; heard.speed = j.speed; heard.door = j.standing || riding ? j.door : 0; heard.day = day; heard.dark = j.dark;
+    if (!riding && j.s > -1e3) place(L.paths[j.k], j.s, heard); else { heard.dist = Infinity; heard.pan = 0; }
+    sound.update(dt, heard);
   }
+  const heard = { other: null }, passing = { speed: 0, dist: 0, pan: 0 };
+  /** how far and on which side of the eyes a train with its nose at s is → o */
+  function place(path, s, o) {
+    let d = Infinity;
+    for (let k = 0; k <= 3; k++) { path.at(Math.max(0, s - (S.len * k) / 3), p); const e = Math.hypot(p.x - camera.position.x, p.z - camera.position.z); if (e < d) { d = e; o.pan = ((p.x - camera.position.x) * Math.cos(yaw()) + (p.z - camera.position.z) * Math.sin(yaw())) / (e + 3) * 0.85; } }
+    o.dist = d; return o;
+  }
+  const yaw = () => me.heading + (look()?.yaw ?? 0);
   /** the trains near s, underground */
   function others(s, end) { // (none beyond a mouth that ends the view)
-    const d = u.uDoors.value.set(0, 0); let n = 0;
+    const d = u.uDoors.value.set(0, 0); let n = 0; heard.other = null;
     for (let i = 0; i < S.units; i++) {
       unitState(S, i, clock() + ln.shift, st);
       if (i === j.unit && riding && j.door > 0) { if (st.k === j.k || j.standing) { if (j.next === 0 || !j.k) d.x = Math.max(d.x, j.door); else d.y = Math.max(d.y, j.door); } }
       else if (st.door > 0) { if (st.k === 0 || st.stop === names[0]) d.x = Math.max(d.x, near(st, s) * st.door); else d.y = Math.max(d.y, near(st, s) * st.door); }
+      if (i !== j.unit && near(st, s) && st.speed > 0.3) { place(L.paths[st.k], st.s, passing); if (!heard.other || passing.dist < heard.other.dist) heard.other = { ...passing, speed: st.speed }; }
       if (!near(st, s) || (riding && i === j.unit) || n + 2 > CARS || (end && (L.along(st.k, st.s) - end.s) * end.into < 0)) continue;
       placeCars(L.paths[st.k], 'm2', st.s, cars2);
       cars2.forEach((c, k) => {

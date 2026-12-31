@@ -69,7 +69,7 @@ export function createEngine(graph, { random = Math.random } = {}) {
       set(buses.master.gain, paused || ctx.state === 'loading' || ctx.state === 'warmup' ? 0 : MASTER_GAIN, paused ? 0.03 : 0.3);
       set(buses.ride.gain, riding ? 1 : 0);
       set(buses.fx.gain, riding ? 1 : 0);
-      set(buses.ambient.gain, 1);
+      set(buses.ambient.gain, 1 - M.clamp(M.fin(p?.carried?.hush), 0, 1)); // (down in the metro the street is not heard)
       if (paused || ctx.state === 'loading' || ctx.state === 'warmup') return;
 
       // Camera speed drives the wind while flying.

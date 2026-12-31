@@ -232,7 +232,7 @@ export function createCity(graph, { random = Math.random } = {}) {
       dt = clamp(fin(dt), 0, 0.1);
       set(voices.gain, talking ? 0.18 : 1, talking ? 0.06 : 0.45);
       riding = ctx.state === 'ride';
-      set(buses.city.gain, CITY_GAIN, 0.3);
+      set(buses.city.gain, CITY_GAIN * (1 - clamp(fin(ctx.player?.carried?.hush), 0, 1)), 0.3);
       for (let i = 0; i < 3; i++) since[i] += dt;
       const cam = ctx.camera?.position;
       if (cam) {
