@@ -21,6 +21,7 @@ du Marché to the old town and the Cathédrale, 156 m above the lake. *Ça monte
 | Hold the mouse button and drag | look around, also up at the towers |
 | B | bell (your first ride starts with it) |
 | R | respawn at the last safe spot |
+| U | at an entrance of the m2: take the metro with your bike; then board, and get off at the next stop |
 | M | big map |
 | H | help |
 | N | sound on/off |

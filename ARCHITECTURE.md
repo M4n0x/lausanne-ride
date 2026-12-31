@@ -392,6 +392,17 @@ a tilting horizon makes people sick, a tilting bar brings the outer sleeve up in
   `src/world/subways/`: `layout.js` (lines, walls, lamps), `mesh.js` (light baked into the colours, 2 draw calls each, only within 90 m, no shadow pass),
   `cut.js` + `openings.js` (drawn houses and walls are cut open where they stand in one, while they load), `colliders.js`: tunnels with `own` floors, in
   which only walls with `own` count (`physics/collision.js inOwn`), because houses and walls over them reach down through them.
+- Riding the m2 (w24): `src/world/metro/ride/`, fetched by `metro/near.js` within 70 m of a way down, not before. `journey.js` is the whole journey as a pure state machine
+  (off, down, platform, board, ride, alight, up) on the trains of `metro/sim.js`: one boards the train that is also seen from the street. Only the clock of the line is ever put
+  forward, and only while the screen is dark or no train is in sight. `stations-plan.js`: the ten stations (Ouchy to CHUV), what is known and what is guessed of each, where one
+  comes up. `line.js` smooths the track and lays out halls and tunnels; `tunnel.js`, `station.js`, `cabin.js` build them (light baked into the colours, `kit.js`).
+  - What is drawn: everything below is on camera layer 12. Underground the camera sees only that layer, in the open and near a mouth the town as well. `mouths.js` puts the two
+    together at each mouth (town, then plates that wipe what the hill has there, then the rooms). Both ends of the bridge at Bessières are filled by the hill: from inside one
+    sees the glare of the day there until one is out.
+  - Hooks outside: `player.carried` (`player/bike.js`: something carries rider and bike, `state` waits at the entrance, so that is the place remembered); `ln.shift`, `ln.hidden`
+    (`metro/trains.js`); `through` (`metro/material.js`: the town's own dark plates in the mouths are left out); `carried.hush` and `audio.graph()` for the sounds (`ride/sound.js`).
+  - The heights of the line underground come from published figures and the laser (`pipeline/metro/profile_m2.py`; `test/metro-profile.test.js`).
+  - In a real browser: `node tools/metro-ride.mjs --base <url> --from 5 --to 8 --shots <folder>`; the sounds as clips: `node tools/metro-sounds.mjs --base <url> --out <folder>`.
 - Stairs in the open (w19): `pipeline/stairs/` measures every flight in the laser → `stairs/stairs.json`. Each is an opening in the ground:
   `Heightfield.pits` (`src/world/stairs/pits.js`) answers `getHeight()` there with the line through the middle of the treads, `terrain/geometry.js` leaves
   the opening out of the mesh, and paving is parted round it. Treads, sides, walls across the ends and rails (`src/world/stairs/mesh.js`) go
@@ -477,8 +488,10 @@ a tilting horizon makes people sick, a tilting bar brings the outer sleeve up in
 | F | fullscreen | hud |
 | Esc | pause menu | main toggles state 'paused'; hud draws the menu |
 | T | point to the nearest story | noelie |
+| U | at an entrance of the m2: go down; on the platform: board; on the train: get off at the next stop | metro (`metro/ride/`) |
 | P, V, G, L | only with `?report`: report, fly / ride, go to, list | report (listens first, so what is typed there never reaches the game) |
 Ignore key events when an `<input>`/`<select>` has focus or when `ctx.state` is `paused` (except Esc).
+Down in the m2 the ride listens first: ←/→ or A/D choose where to get off, Space skips to the next stop, R goes back up from the platform; W, S, C, E, T, Shift do nothing there.
 
 ### 5.8 Explore and report (`?report`, w19)
 `npm run explore` builds when needed and serves the game on http://127.0.0.1:4400/?report with a small API (`tools/explore-server.mjs`).

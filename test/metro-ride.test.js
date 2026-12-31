@@ -1,7 +1,7 @@
 // Riding along on the m2 (src/world/metro/ride/): the journey, the ways down, the places where one comes up again.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { buildSchedule, chooseTurn, unitState } from '../src/world/metro/sim.js';
 import { STATIONS, BEYOND, waysDown, wayAt, placeOutside, DOORS } from '../src/world/metro/ride/stations-plan.js';
 import { createJourney, stopOf, forward, COMES_IN } from '../src/world/metro/ride/journey.js';
@@ -187,4 +187,15 @@ test('metro ride: one waits in the hall at every station, in both directions, an
     for (const k of [0, 1]) { const s = L.wait(i, k); assert.ok(s >= r.s0 + 1.9 && s <= r.s1 - 1.9, `${names[i]} ${k}: ${s} in ${r.s0}-${r.s1}`); assert.ok(Math.abs(s - (r.mids[k] + (k ? -14.42 : 14.42))) < 7, `${names[i]} ${k}: at the front of the train`); }
     for (const [a, b] of mouths) assert.ok(r.s1 < a || r.s0 > b, `${names[i]} reaches out of the tunnel`);
   });
+});
+
+test('metro ride: nothing of it is in the first download, it is fetched near a station only', () => {
+  const src = new URL('../src/', import.meta.url), from = [];
+  for (const f of readdirSync(src, { recursive: true })) {
+    if (!f.endsWith('.js') || f.replaceAll('\\', '/').startsWith('world/metro/ride/')) continue;
+    const code = readFileSync(new URL(f.replaceAll('\\', '/'), src), 'utf8');
+    if (/(?:from|import)\s*'[^']*(?:metro|\.)\/ride\/[^']*'/.test(code)) from.push(f);
+    if (/import\(\s*'[^']*\/ride\/index\.js'\s*\)/.test(code)) assert.equal(f.replaceAll('\\', '/'), 'world/metro/near.js');
+  }
+  assert.deepEqual(from, []);
 });
