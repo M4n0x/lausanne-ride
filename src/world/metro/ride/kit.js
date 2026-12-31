@@ -24,12 +24,14 @@ export class Kit {
 /** Plates in the frame of the line: s along it, o to the right of track 0, y over its rails */
 export class LineKit extends Kit {
   constructor(L, light) { super(light); this.L = L; }
-  /** the strip between (o0, y0) and (o1, y1) from s0 to s1, in pieces of `step` */
+  /** the strip between a = (o, y) and b from s0 to s1, in pieces of `step`; (o, y, o', y'): it ends at another place than it begins */
   strip(s0, s1, a, b, c, kind = PLAIN, f = 1, step = 2, across = 0) {
     const n = Math.max(1, Math.ceil((s1 - s0) / step - 0.01)), wide = Math.hypot(b[0] - a[0], b[1] - a[1]), m = across ? Math.max(1, Math.ceil(wide / across)) : 1, L = this.L;
     for (let i = 0; i < n; i++) for (let k = 0; k < m; k++) {
-      const s = s0 + ((s1 - s0) * i) / n, e = s0 + ((s1 - s0) * (i + 1)) / n, g = k / m, h = (k + 1) / m, A = [a[0] + (b[0] - a[0]) * g, a[1] + (b[1] - a[1]) * g], B = [a[0] + (b[0] - a[0]) * h, a[1] + (b[1] - a[1]) * h];
-      this.quad([L.point(s, A[0], A[1]), L.point(e, A[0], A[1]), L.point(e, B[0], B[1]), L.point(s, B[0], B[1])], c, kind, [[s, wide * g], [e, wide * g], [e, wide * h], [s, wide * h]], f, [[s, ...A], [e, ...A], [e, ...B], [s, ...B]]);
+      const s = s0 + ((s1 - s0) * i) / n, e = s0 + ((s1 - s0) * (i + 1)) / n, g = k / m, h = (k + 1) / m;
+      const at = (p, t, c) => p[c] + ((p[c + 2] ?? p[c]) - p[c]) * t, P = (w, x, t) => [x, at(a, t, 0) + (at(b, t, 0) - at(a, t, 0)) * w, at(a, t, 1) + (at(b, t, 1) - at(a, t, 1)) * w];
+      const Q = [P(g, s, i / n), P(g, e, (i + 1) / n), P(h, e, (i + 1) / n), P(h, s, i / n)];
+      this.quad(Q.map((q) => L.point(...q)), c, kind, [[s, wide * g], [e, wide * g], [e, wide * h], [s, wide * h]], f, Q);
     }
   }
   /** a plate across the line at s: o0..o1, y0..y1 */

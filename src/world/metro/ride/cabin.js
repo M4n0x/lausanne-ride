@@ -63,12 +63,12 @@ export function buildCabin(display) {
   for (const d of DOOR.slice(1)) pole(0, d, FLOOR, TOP + 0.02, 0.022);
   for (const x of [-0.42, 0.42]) box(x - 0.014, x + 0.014, TOP - 0.17, TOP - 0.142, -5, 6.6, ALU, STEEL);
   // the front: a frame round the window, the desk under it, the head with the display
-  const zf = -7.42, wx = 1.0, y0 = 1.5, y1 = 2.82;
+  const zf = -7.42, wx = 1.0, y0 = 1.36, y1 = 2.82;
   for (const e of [-1, 1]) quad([e * wx, FLOOR, zf + 0.02], [e * (W + 0.02), FLOOR, Z0 + 0.1], [e * (W + 0.02), LINTEL + 0.2, Z0 + 0.1], [e * wx, y1 + 0.1, zf + 0.12], [0.2, 0.2, 0.21], PLAIN, undefined, 0.8);
   quad([-wx, FLOOR, zf], [wx, FLOOR, zf], [wx, y0, zf], [-wx, y0, zf], INK);
-  quad([-1.12, 1.44, -6.92], [1.12, 1.44, -6.92], [1.12, y0 + 0.02, zf], [-1.12, y0 + 0.02, zf], INK, PLAIN, undefined, 0.9);
-  quad([-1.12, FLOOR, -6.98], [1.12, FLOOR, -6.98], [1.12, 1.44, -6.92], [-1.12, 1.44, -6.92], [0.42, 0.43, 0.44]);
-  quad([-1.12, 1.41, -6.915], [1.12, 1.41, -6.915], [1.12, 1.45, -6.92], [-1.12, 1.45, -6.92], ALU, STEEL);
+  quad([-1.12, 1.3, -6.92], [1.12, 1.3, -6.92], [1.12, y0 + 0.02, zf], [-1.12, y0 + 0.02, zf], INK, PLAIN, undefined, 0.9);
+  quad([-1.12, FLOOR, -6.98], [1.12, FLOOR, -6.98], [1.12, 1.3, -6.92], [-1.12, 1.3, -6.92], [0.42, 0.43, 0.44]);
+  quad([-1.12, 1.27, -6.915], [1.12, 1.27, -6.915], [1.12, 1.31, -6.92], [-1.12, 1.31, -6.92], ALU, STEEL);
   quad([-W, y1, zf + 0.14], [W, y1, zf + 0.14], [W, TOP + 0.03, -6.98], [-W, TOP + 0.03, -6.98], [0.2, 0.2, 0.21], PLAIN, undefined, 0.8);
   // rounded corners of the pane
   for (const [sx, y, s] of [[-1, y0, 1], [1, y0, 1], [-1, y1, -1], [1, y1, -1]]) for (let i = 0; i < 4; i++) {

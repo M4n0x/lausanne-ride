@@ -6,6 +6,9 @@ import { buildSchedule, chooseTurn, unitState } from '../src/world/metro/sim.js'
 import { STATIONS, BEYOND, waysDown, wayAt, placeOutside, DOORS } from '../src/world/metro/ride/stations-plan.js';
 import { createJourney, stopOf, forward, COMES_IN } from '../src/world/metro/ride/journey.js';
 import { loadWorld } from '../src/robot/load-world.js';
+import { run } from '../src/core/slice.js';
+import { layLine } from '../src/world/metro/ride/line.js';
+import { buildTunnel, sectionsOf } from '../src/world/metro/ride/tunnel.js';
 import { stands } from '../src/world/ride.js';
 import { createBikeState, stepBike, STEP } from '../src/physics/bike-physics.js';
 
@@ -145,4 +148,34 @@ test('metro ride: one comes up in a free place, on the bike, and can ride off', 
     assert.ok(Math.hypot(b.x - p.x, b.z - p.z) > 2, `${names[i]}: stuck, ${Math.hypot(b.x - p.x, b.z - p.z).toFixed(2)} m`);
     assert.ok(Math.abs(b.y - y0) < 1.5, `${names[i]}: fell ${(b.y - y0).toFixed(1)} m`);
   }
+});
+
+test('metro ride: where a box of concrete meets a vault, nobody looks out past the wall', async () => {
+  const L = await run(layLine(S)); let changes = 0;
+  for (const [a, b] of L.tunnels) for (const q of sectionsOf(a, b)) {
+    if (q.s1 >= b) continue;
+    changes++;
+    const s = q.s1, tri = [];
+    for (const [f, t] of [[Math.max(a, s - 40), s], [s, Math.min(b, s + 40)]]) { const g = buildTunnel(L, f, t, [a, b]).arrays(); for (let i = 0; i < g.index.length; i++) tri.push(...g.position.subarray(g.index[i] * 3, g.index[i] * 3 + 3)); }
+    const hit = (o, d) => { // Moeller-Trumbore, both sides
+      for (let i = 0; i < tri.length; i += 9) {
+        const e = [tri[i + 3] - tri[i], tri[i + 4] - tri[i + 1], tri[i + 5] - tri[i + 2]], f = [tri[i + 6] - tri[i], tri[i + 7] - tri[i + 1], tri[i + 8] - tri[i + 2]];
+        const h = [d[1] * f[2] - d[2] * f[1], d[2] * f[0] - d[0] * f[2], d[0] * f[1] - d[1] * f[0]], n = e[0] * h[0] + e[1] * h[1] + e[2] * h[2]; if (Math.abs(n) < 1e-9) continue;
+        const r = [o[0] - tri[i], o[1] - tri[i + 1], o[2] - tri[i + 2]], u = (r[0] * h[0] + r[1] * h[1] + r[2] * h[2]) / n; if (u < -1e-4 || u > 1.0001) continue;
+        const c = [r[1] * e[2] - r[2] * e[1], r[2] * e[0] - r[0] * e[2], r[0] * e[1] - r[1] * e[0]], v = (d[0] * c[0] + d[1] * c[1] + d[2] * c[2]) / n; if (v < -1e-4 || u + v > 1.0001) continue;
+        if ((f[0] * c[0] + f[1] * c[1] + f[2] * c[2]) / n > 0) return true;
+      }
+      return false;
+    };
+    const T = L.tracks(s), lo = Math.min(...T) - 1.9, hi = Math.max(...T) + 1.9;
+    for (const from of [-9, 9]) {
+      if (s + from < a || s + from > b) continue;
+      const eye = L.point(s + from, 0, 2);
+      for (let i = 0; i <= 12; i++) for (const y of [3.3, 3.8, 4.2, 4.7, 5.2, 5.6]) { // up here no ray gets to the end of the pieces without meeting a wall
+        const p = L.point(s, lo + ((hi - lo) * i) / 12, y), d = p.map((v, c) => v - eye[c]);
+        assert.ok(hit(eye, d), `at ${s} seen from ${s + from}: open at ${i}/12, ${y} m`);
+      }
+    }
+  }
+  assert.ok(changes >= 6, `${changes}`);
 });

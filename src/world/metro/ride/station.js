@@ -83,7 +83,7 @@ export function buildStation(L, room, sheet) {
       }
       // the line over the door, a slanted white strip
       const p = sheet.line; k.quad([[-1, 0], [1, 0], [1, 1], [-1, 1]].map(([a, b]) => L.point(v + a * (d < 0 ? 1 : -1) * 0.95, scr + d * (0.03 + 0.07 * b), top + 0.07 + b * 0.32)), [1, 1, 1], 6, [[p.r[0], p.r[1]], [p.r[2], p.r[1]], [p.r[2], p.r[3]], [p.r[0], p.r[3]]], 1.5, [[v, scr, top], [v, scr, top], [v, scr, top], [v, scr, top]]);
-      if (i === 1 || i === 4) { const m = sheet[`>${id ? 'Ouchy' : 'Croisettes'}`], y = top + 0.75, o = e + d * 1.5; for (const f of [-1, 1]) { const P = (a, b) => L.point(v + 2.3, o + a * f, y + b); k.quad([P(-0.85, 0), P(0.85, 0), P(0.85, 0.3), P(-0.85, 0.3)], [1, 1, 1], 6, [[m.r[0], m.r[1]], [m.r[2], m.r[1]], [m.r[2], m.r[3]], [m.r[0], m.r[3]]], 2, [[v, o, y], [v, o, y], [v, o, y], [v, o, y]]); if (f < 0) break; } k.box(v + 2.27, v + 2.33, o - 0.02, o + 0.02, y + 0.3, H, GREY, STEEL); }
+      if (i === 1 || i === 4) { const m = sheet[`>${id ? 'Ouchy' : 'Croisettes'}`], y = top + 0.75, o = e + d * 1.5; { const f = id ? 1 : -1, P = (a, b) => L.point(v + 2.3, o + a * f, y + b); k.quad([P(-0.85, 0), P(0.85, 0), P(0.85, 0.3), P(-0.85, 0.3)], [1, 1, 1], 6, [[m.r[0], m.r[1]], [m.r[2], m.r[1]], [m.r[2], m.r[3]], [m.r[0], m.r[3]]], 2, [[v, o, y], [v, o, y], [v, o, y], [v, o, y]]); } k.box(v + 2.27, v + 2.33, o - 0.02, o + 0.02, y + 0.3, H, GREY, STEEL); }
     });
     // the row of tubes over the edge
     const o = e + d * 0.35;

@@ -39,7 +39,7 @@ export function createSurfaces(THREE, sheet) {
           if (vMat.x > 5.5 && vMat.x < 6.5) { vec4 t = texture2D(uSheet, vMat.yz); if (t.a < 0.3) discard; diffuseColor.rgb *= t.rgb; } else diffuseColor.rgb = rideSurface(diffuseColor.rgb);
           if (!lamp) {
             diffuseColor.rgb *= uGain;
-            if (uHead.w > 0.0) { vec3 d = vAt - uHead.xyz; float l = length(d), c = max(0.0, dot(d / max(l, 0.1), uAhead)); diffuseColor.rgb *= 1.0 + uHead.w * smoothstep(0.55, 0.97, c) / (1.0 + l * l * 0.0035); }
+            if (uHead.w > 0.0) { vec3 d = vAt - uHead.xyz; float l = length(d), c = max(0.0, dot(d / max(l, 0.1), uAhead)); float was = dot(diffuseColor.rgb, vec3(0.33)); diffuseColor.rgb *= 1.0 + uHead.w * (1.0 - smoothstep(0.012, 0.06, was)) * smoothstep(0.55, 0.97, c) / (1.0 + l * l * 0.0035); }
           }`);
       if (moving) tellMoving(sh);
     };

@@ -10,6 +10,9 @@ const STEP = 2, ROUND = 11;
 export const LAST = 3520;             // m on track 0: the tunnel behind the CHUV as far as one can look into it
 const VIS = F_OPEN | F_CORE;
 
+/** How far (m) the tunnel reaches out of a mouth at s here: rock and ivy at the ends of the bridge at Bessières hang out over the track */
+export const outOf = (s) => (s < 2000 ? 0.25 : s < 2270 ? 4.5 : 3.2);
+
 /** `inside`: its flags say "visible" where the line is NOT in the open: placeCars() (trains.js) then cuts a train at the mouths the other way round */
 export function smooth(tr) {
   const n = Math.floor(tr.length / STEP), pts = [], flags = [], p = {}, W = ROUND / STEP | 0;
@@ -51,11 +54,11 @@ export function* layLine(S) { // in small pieces (core/slice.js)
     along(k, s) { if (!k) return s; down.at(s, p); return up.project(p.x, p.z).s; },
   };
   L.rooms = STATIONS.map((q, i) => { const mid = stopOf(S, 0, q.name).s - S.len / 2; return { i, mid, mids: [mid, L.along(1, stopOf(S, 1, q.name).s - S.len / 2)], s0: Math.max(0, mid + q.span[0]), s1: mid + q.span[1] }; });
-  L.open = up.runs(VIS, 0).map(([a, b]) => [a, b]).filter(([a]) => a < LAST);
+  L.open = up.runs(VIS, 0).filter(([a]) => a < LAST);
   // tunnels: what is neither open nor a station
   L.tunnels = [];
   let from = 0;
-  for (const [a, b] of [...L.open, ...L.rooms.map((r) => [r.s0, r.s1])].sort((x, y) => x[0] - y[0])) { if (a > from + 0.5) L.tunnels.push([from, a]); from = Math.max(from, b); }
+  for (const [a, b] of [...L.open.map(([a, b]) => (a > 2000 ? [a + outOf(a), b - outOf(b)] : [a, b])), ...L.rooms.map((r) => [r.s0, r.s1])].sort((x, y) => x[0] - y[0])) { if (a > from + 0.5) L.tunnels.push([from, a]); from = Math.max(from, b); }
   L.tunnels.push([from, LAST]);
   /** m along the line to the nearest piece in the open (0: in it) */
   L.toOpen = (s) => L.open.reduce((d, [a, b]) => Math.min(d, s < a ? a - s : s > b ? s - b : 0), Infinity);
