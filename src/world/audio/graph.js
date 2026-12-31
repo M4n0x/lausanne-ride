@@ -69,6 +69,8 @@ export function createGraph(ac) {
   const squealA = osc('sawtooth', 2200, squealF);
   const squealB = osc('sine', 2233, squealF);
 
+  const scrubV = voice('bandpass', 700, 0.9, ride);
+
   const motorG = gain(0, ride);
   const motorF = filter('lowpass', 1400, 1, motorG);
   const motorA = osc('triangle', 220, motorF);
@@ -181,6 +183,7 @@ export function createGraph(ac) {
       coast, lake, street, wind: windV, lap: lapV, lapPan, hum: humV,
       tyre: { g: tyreG, f: tyreF, depth: bumpDepth, lfo: bumpLfo },
       squeal: { g: squealG, f: squealF, a: squealA, b: squealB },
+      scrub: scrubV,
       motor: { g: motorG, a: motorA, b: motorB },
     },
     stats: () => ({ persistentNodes: persistent, oneShots }),

@@ -102,3 +102,54 @@ test('turning, through Sam\'s eyes: both hands stay on the bar in the picture, a
     o.end();
   }
 });
+
+// ---------------------------------------------------------------------------------------------- braking
+test('braking: hard in a bend the back wheel slides out and the bike comes round further; straight on, slowly, or by the robot\'s brake it does not', () => {
+  const stop = (kmh, input, turn = 1) => { const w = flat(), s = at(kmh, w); ride(s, w, 0.7, { steer: turn, throttle: 1 }); const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)); let most = 0, jump = 0, last = s.heading + s.slide, h = s.heading, turned = 0, dist = 0; ride(s, w, 2.5, { steer: turn, ...input }, (b) => { most = Math.max(most, b.slide * (turn || 1)); jump = Math.max(jump, Math.abs(wrap(b.heading + b.slide - last))); last = b.heading + b.slide; turned += wrap(b.heading - h); h = b.heading; dist += Math.abs(b.speed) * STEP; assert.ok(Number.isFinite(b.x + b.z + b.heading)); }); return { most, jump, dist, turned: Math.abs(turned), s }; };
+  for (const turn of [1, -1]) {
+    const a = stop(28, { throttle: -1 }, turn), b = stop(28, { brake: true }, turn);
+    assert.ok(a.most > 0.25 && a.most < 0.6, `the back is ${(a.most * DEG).toFixed(0)}° out`); assert.ok(a.turned > 1.2 * b.turned, `round by ${(a.turned * DEG).toFixed(0)}° instead of ${(b.turned * DEG).toFixed(0)}°`);
+    assert.ok(a.jump < 0.06, `never at once: ${(a.jump * DEG).toFixed(1)}° in a step`); assert.ok(Math.abs(a.s.slide) < 0.01 && a.s.skid === 0, 'over when it stands'); assert.equal(b.most, 0, 'not with the robot\'s brake');
+    assert.ok(a.dist < 6, `stopped after ${a.dist.toFixed(1)} m`);
+  }
+  assert.equal(stop(28, { throttle: -1 }, 0).most, 0, 'straight on'); assert.equal(stop(11, { throttle: -1 }).most, 0, 'slowly');
+});
+
+test('braking: S held to a stop stands still for a moment; pressed again it walks the bike back at once', () => {
+  const w = flat(), s = at(28, w); let stood = null, back = null;
+  ride(s, w, 4, { throttle: -1 }, (b, t) => { if (stood === null && b.speed === 0) stood = t; if (back === null && b.speed < -0.01) back = t; });
+  assert.ok(stood < 1.4 && back - stood > 0.9, `stopped after ${stood?.toFixed(2)} s, went back ${(back - stood).toFixed(2)} s later`);
+  const a = at(28, w); ride(a, w, 1.5, { throttle: -1 }); ride(a, w, 0.05, {}); ride(a, w, 0.4, { throttle: -1 }); assert.ok(a.speed < -0.1, 'let go and pressed again');
+});
+
+test('braking, through Sam\'s eyes: the view dips and comes back; the horizon stays level, the hands in the picture; still for who asked for less motion', () => {
+  const dip = () => {
+    const o = sam({ speed: 28 / 3.6 }); o.go(0.8); const up = () => -Math.asin(o.camera.matrixWorld.elements[9]) * DEG, before = up(); let low = 9, roll = 0, high = -9;
+    o.go(1.3, { throttle: -1 }, (t) => { low = Math.min(low, up()); if (t > 1.1) high = Math.max(high, up()); roll = Math.max(roll, Math.abs(Math.asin(o.camera.matrixWorld.elements[1]) * DEG)); for (const n of ['L Hand', 'R Hand']) { const p = o.seen(n); assert.ok(p && Math.abs(p.x) < 0.9 && p.y > -1 && p.y < -0.35, `${n} at ${p?.y.toFixed(2)}`); } });
+    o.go(1); const after = up(); o.end(); return { down: before - low, after: Math.abs(after - before), roll, high: high - before };
+  };
+  const a = dip(); assert.ok(a.down > 1.6 && a.down < 4, `dips by ${a.down.toFixed(1)}°`); assert.ok(a.after < 0.3 && a.roll < 0.5, JSON.stringify(a));
+  globalThis.matchMedia = () => ({ matches: true }); try { assert.ok(dip().down < 0.3); } finally { delete globalThis.matchMedia; }
+});
+
+test('braking: rolling down a steep street with the brakes dragging, the view does not hang down', () => {
+  const w = new CollisionWorld({ getHeight: (x, z) => 1000 + 0.35 * z, lakeLevel: 372.13 }), o = sam({ w, speed: 11 }); o.go(3); assert.ok(o.st.braking); const e = o.camera.matrixWorld.elements, up = -Math.asin(e[9]) * DEG;
+  const c = sam({ w, speed: 11 }); globalThis.matchMedia = () => ({ matches: true }); let still; try { const d = sam({ w, speed: 11 }); d.go(3); still = -Math.asin(d.camera.matrixWorld.elements[9]) * DEG; d.end(); } finally { delete globalThis.matchMedia; }
+  assert.ok(Math.abs(up - still) < 0.5, `${up.toFixed(1)}° against ${still.toFixed(1)}°`); o.end(); c.end();
+});
+
+test('braking: the sliding wheel leaves a mark on the ground that fades; none without sliding', async () => {
+  const { createMarks } = await import('../src/player/marks.js'), marks = createMarks(THREE, { life: 5 }), drawn = () => marks.mesh.geometry.drawRange.count / 6;
+  for (let i = 0; i < 40; i++) { marks.roll({ x: i * 0.1, y: 2, z: 0 }, i >= 10 && i < 30 ? 1 : 0); marks.update(1 / 60); }
+  assert.ok(marks.length > 1.5 && marks.length < 2.2, `${marks.length.toFixed(2)} m of mark`); assert.ok(drawn() > 5);
+  const p = marks.mesh.geometry.attributes.position; for (let i = 0; i < drawn() * 4; i++) { assert.ok(p.getX(i) > 0.85 && p.getX(i) < 3.05 && Math.abs(p.getZ(i)) < 0.05 && p.getY(i) > 2 && p.getY(i) < 2.05, `${p.getX(i)}, ${p.getY(i)}, ${p.getZ(i)}`); }
+  for (let i = 0; i < 400; i++) marks.update(1 / 60); assert.equal(marks.length, 0, 'gone'); assert.equal(drawn(), 0);
+  // far more than there is room for: the oldest give way; a teleport is no mark
+  for (let i = 0; i < 5000; i++) marks.roll({ x: i * 0.1, y: 0, z: 0 }, 1); const full = marks.length; marks.roll({ x: 9000, y: 0, z: 0 }, 1); assert.ok(marks.length <= full + 0.01); marks.dispose();
+});
+
+test('braking: the tyre is heard, loud when it slides, quiet when it only brakes, silent in the air and standing', async () => {
+  const { scrub } = await import('../src/world/audio/mapping.js');
+  assert.ok(scrub(7, 1, true, true).gain > 3 * scrub(7, 0, true, true).gain && scrub(7, 0, true, true).gain > 0.01); assert.equal(scrub(7, 0, false, true).gain, 0); assert.equal(scrub(7, 1, true, false).gain, 0); assert.equal(scrub(0, 0, true, true).gain, 0);
+  assert.ok(Number.isFinite(scrub(NaN, NaN).gain + scrub(NaN, NaN).freq));
+});

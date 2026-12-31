@@ -120,6 +120,10 @@ export function createEngine(graph, { random = Math.random } = {}) {
       set(v.squeal.a.frequency, sq.freq);
       set(v.squeal.b.frequency, sq.freq * 1.015);
 
+      const sc = M.scrub(speed, s?.skid, braking, grounded);
+      set(v.scrub.g.gain, sc.gain, 0.04);
+      set(v.scrub.f.frequency, sc.freq, 0.05);
+
       const mo = M.motor(speed, riding && !!s?.boosting);
       set(v.motor.g.gain, mo.gain, 0.12);
       set(v.motor.a.frequency, mo.freq, 0.15);

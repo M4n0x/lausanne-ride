@@ -39,7 +39,13 @@ export function pedalRate(speed, pedalling = false) {
 export function squeal(speed, braking = false, grounded = true) {
   const v = Math.abs(fin(speed));
   const k = braking && grounded ? unit((v - 3.5) / 6) : 0;
-  return { gain: 0.045 * k, freq: 2100 + 30 * clamp(v, 0, 15) };
+  return { gain: 0.06 * k, freq: 2100 + 30 * clamp(v, 0, 15) };
+}
+
+/** The tyre on the ground: it rubs when one brakes, and scrapes when it slides (state.skid 0..1). */
+export function scrub(speed, skid = 0, braking = false, grounded = true) {
+  const v = Math.abs(fin(speed)), k = unit(fin(skid));
+  return { gain: grounded ? 0.05 * (braking ? unit((v - 1.5) / 6) : 0) * (1 - k) + 0.3 * k * unit(v / 4) : 0, freq: 620 + 500 * k + 28 * clamp(v, 0, 15) };
 }
 
 export function motor(speed, boosting = false) {

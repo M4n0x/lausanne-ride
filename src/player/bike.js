@@ -25,6 +25,7 @@
 import { castUpTo } from '../world/sky/casters.js';
 import { createBikeState, stepBike, respawnBike, placeBike, STEP } from '../physics/bike-physics.js';
 import { createKeyboard, stay } from './input.js';
+import { createMarks } from './marks.js';
 import { listen } from './secret.js';
 import { createPlaceholderModel } from './placeholder-model.js';
 import { createChaseCamera } from './chase-camera.js';
@@ -65,6 +66,8 @@ export async function createPlayer(ctx, spawn) {
   root.add(model.object3D);
   model.object3D.traverse((o) => { if (o.isMesh && o.castShadow) castUpTo(ctx, o, 0); });   // rider and bike stand in the finest shadow map while riding
   scene.add(root);
+  const marks = createMarks(THREE), rear = new THREE.Vector3();
+  scene.add(marks.mesh);
 
   const cameraRig = createRig(ctx);
   const keyboard = createKeyboard(window);
@@ -146,6 +149,7 @@ export async function createPlayer(ctx, spawn) {
       if (noInterp) { savePrev(); noInterp = false; } // teleport / respawn: no smear between positions
       syncRender(acc / STEP);
       model.update(renderState, dt);
+      if (model.getRear) { marks.roll(state.skid > 0.3 && state.grounded ? model.getRear(rear) : root.position, state.grounded && state.skid > 0.3 ? state.skid : 0); marks.update(dt || 0); }
       if (active) cameraRig.update(dt, renderState);
     },
   };

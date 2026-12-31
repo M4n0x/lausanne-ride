@@ -23,6 +23,8 @@
 //                  ground unless it drops away steeper than snapSlope (real ledges still launch).
 //   state.yVisOffset  render-only height offset (m) that absorbs kerbs / step risers / deck joints and
 //                  decays in ≈visualTau; physics y stays exact. Render at y + yVisOffset.
+//   state.skid 0..1, state.slide (rad, + = the nose further right than the way it goes): the back wheel slides. Draw the
+//                  bike at heading + slide, turned about its front wheel.
 //   state.recovered   count of fall-through fixes (stepped into a solid → back to the last free spot;
 //                  placed inside one → nearest free point ≤ recoverMax; under the ground → onto it).
 //   Wall contact: the velocity is projected onto the wall tangent, the heading turns smoothly toward it
@@ -61,7 +63,17 @@ export const PARAMS = {
   brakeDecel: 7.0,         // m/s² (S/↓ while moving, Space)
   reverseSpeed: 1.4,       // m/s walking the bike backwards (S held when stopped)
   reverseAccel: 1.6,
-  reverseDelay: 0.25,      // s stopped before S starts reversing
+  reverseDelay: 0.25,      // s stopped before S starts reversing…
+  reverseWait: 1.2,        // …or this long when it is still held from braking: who brakes wants to stand
+
+  // --- the back wheel slides: S (not input.brake, the robot's) hard in a bend ---
+  skidFrom: 4.4,           // m/s
+  skidSteer: 0.5,          // of the steering key's way
+  skidIn: 7, skidOut: 5,   // 1/s
+  skidTurn: 1.4,           // times the turn rate while it slides
+  slideMax: 0.5,           // rad the back comes out
+  slideRate: 7,            // 1/s
+  slideKeep: 0.6,          // of it is the new heading when the wheel grips again: the bike goes on where it points
   footSpeed: 0.3,          // m/s: slower than this and nothing pressed, a foot goes to the ground…
   footDecel: 1.2,          // …and stops the bike (m/s²); from then on it holds it on any slope
   maxSpeed: 26,            // hard cap (m/s)
@@ -166,13 +178,13 @@ export function createBikeState(spawn, world) {
   const g = world.groundAt(x, z, low === undefined ? Infinity : low + 0.05, {});
   const state = {
     x, y: g.y, z, heading, speed: 0, vy: 0, grounded: true,
-    steer: 0, lean: 0, leanV: 0, pitch: 0, pedalPhase: 0, wheelAngle: 0,
+    steer: 0, lean: 0, leanV: 0, skid: 0, slide: 0, pitch: 0, pedalPhase: 0, wheelAngle: 0,
     surface: g.kind, onDeck: !!g.onDeck, groundId: g.id ?? null,
     lastHit: null, splashed: false,
     // internals
     time: 0, yawRate: 0, slope: 0, airTime: 0, splashTimer: 0, splashAt: 0, stopTimer: 0, bounceT: 0,
     groundSteps: 0, pedalling: false, boosting: false,
-    pushing: false, braking: false, recovered: 0, yVisOffset: 0,
+    pushing: false, braking: false, heldBrake: false, recovered: 0, yVisOffset: 0,
     pushT: 0, pushExitT: 0, contactT: -1, contactNx: 0, contactNz: 0, contactTerrain: false, lastFree: null,
     contact2T: -1, contact2Nx: 0, contact2Nz: 0,
     bumpT: -1, bumpNx: 0, bumpNz: 0,
@@ -469,6 +481,17 @@ function gradeAhead(world, x, z, y, ux, uz, dist) {
   return Math.max((a - y) / (dist * 0.5), (b - y) / dist);
 }
 
+/** The back wheel slides out of the bend, or grips again. */
+function slip(state, sliding, v, dt) {
+  const P = PARAMS;
+  state.skid = clamp(state.skid + (sliding ? P.skidIn : -P.skidOut) * dt, 0, 1);
+  if (!state.skid && !state.slide) return;
+  const to = Math.sign(state.steer) * P.slideMax * state.skid * clamp((v - 0.5) / 5, 0, 1), was = state.slide;
+  state.slide += (to - was) * (1 - Math.exp(-P.slideRate * dt));
+  if (Math.abs(state.slide) < 1e-3 && !state.skid) state.slide = 0;
+  if (state.grounded && Math.abs(state.slide) < Math.abs(was)) state.heading = wrapPi(state.heading + (was - state.slide) * P.slideKeep);
+}
+
 function step1(state, input, dt, world) {
   const P = PARAMS;
   state.time += dt;
@@ -510,6 +533,9 @@ function step1(state, input, dt, world) {
     let yaw = (v * Math.tan(state.steer * steerMax(av))) / P.wheelbase;
     if (av > 0.1) { const cap = P.latAccelMax / av; yaw = clamp(yaw, -cap, cap); }
     if (av < P.pivotSpeed) yaw += state.steer * P.pivotRate * (1 - av / P.pivotSpeed);
+    const sliding = throttle < 0 && !scraping && !state.pushing && Math.abs(state.steer) > P.skidSteer && v > P.skidFrom * (state.skid > 0 ? 0.35 : 1);
+    slip(state, sliding, v, dt);
+    yaw *= 1 + (P.skidTurn - 1) * state.skid;
     if (scraping && av > 0.1) {
       // steering further into the wall we're scraping does nothing (no grinding / jitter)
       const sgn = v >= 0 ? 1 : -1;
@@ -524,6 +550,7 @@ function step1(state, input, dt, world) {
     hx = Math.sin(state.heading); hz = -Math.cos(state.heading);
   } else {
     state.yawRate *= Math.exp(-3 * dt);
+    slip(state, false, v, dt);
   }
 
   // ---------------------------------------------------------------- push mode (too steep to ride)
@@ -547,6 +574,7 @@ function step1(state, input, dt, world) {
   // ---------------------------------------------------------------- longitudinal
   state.stopTimer = av < 0.3 ? state.stopTimer + dt : 0;
   if (state.bounceT > 0) state.bounceT -= dt;
+  if (throttle >= 0) state.heldBrake = false;
   let reversing = false;
   let braking = false;
   state.pedalling = false; state.boosting = false;
@@ -573,7 +601,8 @@ function step1(state, input, dt, world) {
           state.pedalling = true; state.boosting = boost;
         }
       } else if (throttle < 0) {
-        if (v > 0.3 || (v >= 0 && state.stopTimer < P.reverseDelay)) { aRes += P.brakeDecel * -throttle; braking = v > 0.05; }
+        if (v > 3) state.heldBrake = true;
+        if (v > 0.3 || (v >= 0 && state.stopTimer < (state.heldBrake ? P.reverseWait : P.reverseDelay))) { aRes += P.brakeDecel * -throttle; braking = v > 0.05; }
         else {
           reversing = true;
           if (v > -P.reverseSpeed) aProp -= P.reverseAccel * -throttle;
