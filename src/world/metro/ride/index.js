@@ -189,7 +189,7 @@ export async function createMetroRide(ctx, data, { trains, clock, through }) {
     const inHead = riding ? cars[0] : null;
     if (inHead) { const fx = Math.sin(inHead.h), fz = -Math.cos(inHead.h); u.uHead.value.set(inHead.x + fx * 7.6, inHead.y + 1, inHead.z + fz * 7.6, open > 0 ? 5 : 0); u.uAhead.value.set(fx, Math.sin(inHead.pitch), fz); }
     else if (j.s > -1e3 && !j.standing) { L.paths[j.k].at(Math.max(0, j.s), p); u.uHead.value.set(p.x, p.y + 1, p.z, 3); u.uAhead.value.set(Math.sin(p.heading), 0, -Math.cos(p.heading)); } else u.uHead.value.w = 0;
-    board.show(`m2  ${j.k ? 'Ouchy' : BEYOND.at(-1)}`, j.standing ? names[j.next] : `Prochain arrêt: ${names[j.next]}`);
+    board.show(`m2  ${j.k ? 'Ouchy' : BEYOND.at(-1)}`, j.standing ? names[j.next] : `Prochain arrêt : ${names[j.next]}`);
     hush = riding ? 1 - 0.3 * day : 1;
     heard.riding = riding; heard.speed = j.speed; heard.door = j.standing || riding ? j.door : 0; heard.day = day; heard.dark = j.dark;
     if (!riding && j.s > -1e3) place(L.paths[j.k], j.s, heard); else { heard.dist = Infinity; heard.pan = 0; }
@@ -211,7 +211,7 @@ export async function createMetroRide(ctx, data, { trains, clock, through }) {
       if (i === j.unit && riding && j.door > 0) { if (st.k === j.k || j.standing) { if (j.next === 0 || !j.k) d.x = Math.max(d.x, j.door); else d.y = Math.max(d.y, j.door); } }
       else if (st.door > 0) { if (st.k === 0 || st.stop === names[0]) d.x = Math.max(d.x, near(st, s) * st.door); else d.y = Math.max(d.y, near(st, s) * st.door); }
       if (i !== j.unit && near(st, s) && st.speed > 0.3) { place(L.paths[st.k], st.s, passing); if (!heard.other || passing.dist < heard.other.dist) heard.other = { ...passing, speed: st.speed }; }
-      if (!near(st, s) || (riding && i === j.unit) || n + 2 > CARS || (end && (L.along(st.k, st.s) - end.s) * end.into < 0)) continue;
+      if (!near(st, s) || (riding && i === j.unit) || n + 2 > CARS || (end && beyond(st, end))) continue;
       placeCars(L.paths[st.k], 'm2', st.s, cars2);
       cars2.forEach((c, k) => {
         if (!c.visible) return;
@@ -223,6 +223,8 @@ export async function createMetroRide(ctx, data, { trains, clock, through }) {
     bodies.count = n; bodies.instanceMatrix.needsUpdate = info.needsUpdate = clip.needsUpdate = true;
   }
   const cars2 = [], eul2 = new THREE.Euler(0, 0, 0, 'YXZ');
+  /** all of it past the mouth `m` (a train may stand with its nose out in the open: at Bessières) */
+  const beyond = (x, m) => { const nose = L.along(x.k, x.s), tail = nose + (x.k ? S.len : -S.len); return (nose - m.s) * m.into < 0 && (tail - m.s) * m.into < 0; };
   const near = (x, s) => (Math.abs(L.along(x.k, Math.min(x.s, L.paths[x.k].length)) - s) < 330 ? 1 : 0);
 
   /** up on the street: a free place before the door, looking away from the house */
@@ -270,6 +272,7 @@ export async function createMetroRide(ctx, data, { trains, clock, through }) {
       still = best.t;
     },
     update(dt) {
+      if (j.phase !== 'off' && ctx.state !== 'ride' && ctx.state !== 'paused') j.stop(); // (somebody else has taken the camera)
       if (j.phase === 'off' || !ctx.player?.carried) {
         if (j.phase !== 'off') j.update(dt);
         const pos = ctx.player?.position, way = pos && ctx.state === 'ride' && j.phase === 'off' && !ctx.player.held?.() && !ctx.layers?.noelie?.greeting?.() ? wayAt(ways, pos.x, pos.y, pos.z) : null;

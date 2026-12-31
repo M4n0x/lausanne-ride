@@ -23,3 +23,5 @@
 .hud[data-metro] .hud-street, .hud[data-metro] .hud-prompt, .hud[data-metro] .hud-keyhint, .hud[data-metro] .sp-row { display: none; }
 .hud[data-state="paused"] ~ .mr .mr-panel, .hud[data-state="paused"] ~ .mr .mr-hint, .hud.is-nohud ~ .mr .mr-panel, .hud.is-nohud ~ .mr .mr-hint { opacity: 0; }
 .hud[data-metro] .hud-toasts { top: calc(var(--ui-m) + 13em); }
+.hud:has(.help:not([hidden])) ~ .mr .mr-panel, .hud:has(.help:not([hidden])) ~ .mr .mr-hint { opacity: 0; }
+.hud:has(.mm.is-large) ~ .mr .mr-panel { left: var(--ui-m); transform: none; width: min(44em, calc(100vw - 3 * var(--ui-m) - min(60em, 100vh - 2 * var(--ui-m) - 7em) * .84)); }
