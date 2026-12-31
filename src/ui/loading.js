@@ -36,8 +36,9 @@ const heightAt = (f) => {
 const TIPS = [
   [['W', '↑'], 'tip.pedal'],
   [['A', 'D'], 'tip.steer'],
+  [['S', '↓'], 'tip.brake'],
+  [['Space'], 'tip.jump'],
   [['Shift'], 'tip.assist'],
-  [['Space'], 'tip.brake'],
   [['drag'], 'tip.look'],
   [['H'], 'tip.all'],
 ];

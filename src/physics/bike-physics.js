@@ -5,7 +5,8 @@
 //   const event = stepBike(state, input, 1 / 120, world);   // -> null | 'splash' | 'respawn'
 //   respawnBike(state, world, 'key');                       // R key / stuck recovery
 //
-// input: { throttle −1..1 (W/S), steer −1..1 (A/D, + = right), brake: bool, boost: bool (e-assist), turbo: bool (its second gear) }
+// input: { throttle −1..1 (W/S), steer −1..1 (A/D, + = right), brake: bool, boost: bool (e-assist), turbo: bool (its second gear),
+//          hop: bool, true for the one step in which the key goes down }
 //
 // Conventions (ARCHITECTURE §3): heading = radians clockwise from north, dir = (sin h, 0, −cos h).
 //   state.y        feet / tyre-contact height (m a.s.l.)
@@ -18,13 +19,17 @@
 //   state.pushing  true while the rider walks the bike (pedalling into a slope / steps too steep to
 //                  ride, even with e-assist): ≈1.3 m/s (1.5 with Shift) on any grade up to pushMaxSlope.
 //                  Entered below pushEnterSpeed, left with hysteresis once the slope eases (or no throttle).
-//   state.braking  true while braking: Space, S while rolling forward, or dragging the brakes on a steep
+//   state.braking  true while braking: S while rolling forward, input.brake, or dragging the brakes on a steep
 //                  descent (speed capped by grade, see downCap*). Downhill the bike stays glued to the
 //                  ground unless it drops away steeper than snapSlope (real ledges still launch).
 //   state.yVisOffset  render-only height offset (m) that absorbs kerbs / step risers / deck joints and
 //                  decays in ≈visualTau; physics y stays exact. Render at y + yVisOffset.
 //   state.skid 0..1, state.slide (rad, + = the nose further right than the way it goes): the back wheel slides. Draw the
 //                  bike at heading + slide, turned about its front wheel.
+//   state.hops, state.landings, state.landV   counts, and how hard the last landing was (m/s into the ground). state.high: from a
+//                  hop until the wheels are on the ground again; grounded and high: standing on a bench or a planter.
+//                  A hop is half a metre: over kerbs, benches and low walls. Never over anything 0.65 m above the ground it stands
+//                  on, never onto a roof, into a fountain or a boat, and not over a low wall with a deep drop behind it.
 //   state.recovered   count of fall-through fixes (stepped into a solid → back to the last free spot;
 //                  placed inside one → nearest free point ≤ recoverMax; under the ground → onto it).
 //   Wall contact: the velocity is projected onto the wall tangent, the heading turns smoothly toward it
@@ -60,7 +65,7 @@ export const PARAMS = {
   turboCadenceMax: 22.75,  // → ≈22.2 m/s (80 km/h) flat
   rolling: 0.1,            // m/s² rolling resistance
   drag: 0.0034,            // 1/m  (≈ ½ρ·CdA / m)
-  brakeDecel: 7.0,         // m/s² (S/↓ while moving, Space)
+  brakeDecel: 7.0,         // m/s² (S/↓ while moving, input.brake)
   reverseSpeed: 1.4,       // m/s walking the bike backwards (S held when stopped)
   reverseAccel: 1.6,
   reverseDelay: 0.25,      // s stopped before S starts reversing…
@@ -100,6 +105,20 @@ export const PARAMS = {
   wallRiseProbe: 1.6,      // m ahead for the "does it keep rising" test
   launchTol: 1.5,          // m/s: ground falling away faster than ballistic by this → airborne
   maxFall: 60,
+
+  // --- hop (Space) ---
+  hopHeight: 0.5,          // m riding…
+  hopStill: 0.28,          // …and standing (all of it from hopFrom on)
+  hopFrom: 2,              // m/s
+  hopBuffer: 0.14,         // s a key pressed too early waits for the wheels to touch down
+  hopLate: 0.1,            // s after rolling off an edge one can still hop
+  hopRoom: 1.85,           // m kept free between the feet and a tunnel's ceiling
+  hopCatch: 0.12,          // m: a wheel that comes down this much too low on a bench's edge still gets up onto it
+  hopClears: 0.5,          // m: however high one flies, only what is lower than this (+ BODY_CLEARANCE) over the ground there is cleared
+  dropFrom: 1.2,           // m: a wall is not hopped over when the ground behind it lies deeper than this…
+  dropPerMetre: 0.7,       // …and this much for each metre it is away (a slope one could ride)
+  levelRate: 14,           // 1/s: in the air the pedals go level, so that the rider can stand on both
+  airPitch: 0.035,         // rad per m/s upwards: the front wheel leaves the ground first, both touch it together (state.nose, a part of state.pitch)
 
   // --- impacts ---
   headOnSin: 0.94,         // impact angle > ≈70° from the wall surface = head-on (stop + bounce)
@@ -162,7 +181,7 @@ const wrap2Pi = (a) => { a %= TAU; return a < 0 ? a + TAU : a; };
 const headingOf = (dx, dz) => Math.atan2(dx, -dz);
 
 // scratch objects (no per-step allocation; module-level is fine: steps are synchronous)
-const G0 = {}, G1 = {}, G2 = {}, C0 = {}, V0 = {}, V1 = {}, V2 = {};
+const G0 = {}, G1 = {}, G2 = {}, C0 = {}, C1 = {}, C2 = {}, V0 = {}, V1 = {}, V2 = {};
 const BODY = [[0, PARAMS.radius], [PARAMS.wheelbase / 2, PARAMS.wheelRadius], [-PARAMS.wheelbase / 2, PARAMS.wheelRadius]]; // m ahead of the middle, radius
 
 /** Front-wheel angle (rad) of a steering key held down, at v m/s: the tightest bend there is, never more than it takes (what is over it would be a stretch of the key that does nothing). */
@@ -188,6 +207,7 @@ export function createBikeState(spawn, world) {
     pushT: 0, pushExitT: 0, contactT: -1, contactNx: 0, contactNz: 0, contactTerrain: false, lastFree: null,
     contact2T: -1, contact2Nx: 0, contact2Nz: 0,
     bumpT: -1, bumpNx: 0, bumpNz: 0,
+    hopT: 0, hopped: false, high: false, base: g.y, topY: -Infinity, hops: 0, landings: 0, landV: 0, nose: 0,
     safe: [], safeTimer: 0,
     spawn: { x, y: low, z, heading },
     respawns: 0, splashes: 0, hits: 0,
@@ -272,7 +292,7 @@ function awayFromWater(world, s, from, fallback) {
 
 function recordSafe(state, world) {
   const P = PARAMS;
-  if (!state.grounded || state.surface === 'water') return;
+  if (!state.grounded || state.high || state.surface === 'water') return;
   const last = state.safe[state.safe.length - 1];
   if (last && Math.hypot(last.x - state.x, last.z - state.z) < 1.5) return; // not moving: keep the older sample
   const r = P.safeWaterClearance;
@@ -492,9 +512,45 @@ function slip(state, sliding, v, dt) {
   if (state.grounded && Math.abs(state.slide) < Math.abs(was)) state.heading = wrapPi(state.heading + (was - state.slide) * P.slideKeep);
 }
 
+/** Speed upwards (m/s) of a hop from y; 0: no room for one. */
+function hopSpeed(state, y, ceil) {
+  const P = PARAMS, k = clamp(Math.abs(state.speed) / P.hopFrom, 0, 1);
+  const h = Math.min(P.hopStill + (P.hopHeight - P.hopStill) * k, ceil - y - P.hopRoom);
+  return h > 0.03 ? Math.sqrt(2 * P.g * h) : 0;
+}
+
+/** Off the ground. from: height of the wheels, base: of the ground under them (lower on a bench). */
+function takeOff(state, from, base, vy) {
+  state.topY = state.high && from > base ? from : -Infinity; state.base = base;
+  state.vy = vy; state.grounded = false; state.hopped = state.high = true;
+  state.hopT = 0; state.airTime = 0; state.groundSteps = 0; state.hops++;
+}
+
+/** Does the ground fall away deep in direction (ux, uz) from (x, z)? Into the lake one may jump. */
+function deepAhead(world, x, z, base, ux, uz) {
+  const P = PARAMS;
+  for (const d of DEEP) {
+    const g = world.groundAt(x + ux * d, z + uz * d, base, G1);
+    if (g.kind !== 'water' && base - g.y > P.dropFrom + P.dropPerMetre * d) return true;
+  }
+  return false;
+}
+const DEEP = [0.9, 1.4, 2, 2.7, 3.5];
+
+/** Ground, or the bench under someone who hopped (state.high) → out, out.base: the ground under it. */
+function under(state, world, x, z, y, out) {
+  if (!state.high) { world.groundAt(x, z, y, out); out.base = out.y; return out; }
+  world.groundAt(x, z, Math.max(state.base, y - PARAMS.hopClears), out); // a platform is no lower for someone in the air
+  out.base = out.y;
+  const top = state.grounded ? world.topAt(x, z, y) : state.vy <= 0 ? world.topAt(x, z, y + PARAMS.hopCatch) : -Infinity;
+  if (top > out.y) { out.y = top; if (out.kind === 'water') out.kind = 'terrain'; }
+  return out;
+}
+
 function step1(state, input, dt, world) {
   const P = PARAMS;
   state.time += dt;
+  if (input.hop) state.hopT = P.hopBuffer; else if (state.hopT > 0) state.hopT -= dt;
 
   if (state.splashed) {
     state.splashTimer -= dt;
@@ -680,8 +736,31 @@ function step1(state, input, dt, world) {
     }
   }
 
+  // in the air after a hop: what one could not ride up one does not fly up either
+  const air = state.high && !state.grounded;
+  if (air && Math.abs(v) > 1e-5) {
+    const sgn = v > 0 ? 1 : -1, ux = hx * sgn, uz = hz * sgn, a = P.wallProbe;
+    if (steepAhead(world, x0, z0, state.base, ux, uz) && world.groundAt(x0 + ux * a, z0 + uz * a, state.base, G1).y > y0) {
+      const n = slopeNormal(world, x0 + ux * a, z0 + uz * a, state.base, ux, uz, N0);
+      impact(state, n.x, n.z, 'terrain', null, dt);
+      mx = 0; mz = 0;
+    }
+  }
+
   let nx = x0 + mx, nz = z0 + mz;
-  const c = world.collide(nx, nz, P.radius, y0, C0);
+  const feet = air ? Math.max(Math.min(state.topY, y0), Math.min(y0, state.base + P.hopClears)) : y0;
+  let c = world.collide(nx, nz, P.radius, feet, C0, state.high ? state.base : feet, y0);
+  if (state.high && (mx || mz)) { // over something that stops who rides: not if it stands there because of the drop behind it
+    const at = state.base - 0.12, low = world.collide(nx, nz, P.radius, at, C1, at, y0), // (the edge itself, no higher than a kerb, too)
+      ml = Math.hypot(mx, mz), ux = mx / ml, uz = mz / ml;
+    const over = low.hit && (deepAhead(world, nx, nz, state.base, ux, uz) || state.base - world.groundAt(nx, nz, state.base, G1).y > P.dropFrom + P.dropPerMetre); // (or a gap right at the railing)
+    if (over || (low.hit && deepAhead(world, nx, nz, state.base, -low.nx, -low.nz))) {
+      const dot = mx * low.nx + mz * low.nz;
+      if (!world.collide(x0, z0, P.radius, at, C2, at, y0).hit) c = low;
+      else if (over) c = Object.assign(C2, { hit: true, x: x0, z: z0, dx: -mx, dz: -mz, nx: -ux, nz: -uz, kind: low.kind, id: low.id }); // already over it (a bench at the edge)
+      else if (dot < 0) c = Object.assign(C2, { hit: true, x: nx - low.nx * dot, z: nz - low.nz * dot, dx: -low.nx * dot, dz: -low.nz * dot, nx: low.nx, nz: low.nz, kind: low.kind, id: low.id }); // along it, not across
+    }
+  }
   if (c.hit) {
     nx = c.x; nz = c.z;
     // the total push-out is a stable normal at corners (two walls → their bisector, no flip-flop)
@@ -699,21 +778,31 @@ function step1(state, input, dt, world) {
   }
 
   // ---------------------------------------------------------------- vertical
-  let g = world.groundAt(nx, nz, y0, G0);
-  let event = null;
+  let g = under(state, world, nx, nz, y0, G0);
+  if (air && (mx || mz)) { // nor down onto a car or a shed that stands right behind the edge
+    const p = world.insideSolid(nx, nz, g.base), ml = Math.hypot(mx, mz);
+    if (p && !p.stand && !world.insideSolid(x0, z0, state.base)) { nx = x0; nz = z0; impact(state, -mx / ml, -mz / ml, p.kind, p.id, dt); g = under(state, world, nx, nz, y0, G0); }
+  }
+  let event = null, landed = 0;
   const wasGrounded = state.grounded;
   if (state.grounded) {
     if (g.y - y0 > P.stepUp) { // can't get up there (pushed against a ledge) → stay put
       nx = x0; nz = z0;
-      g = world.groundAt(nx, nz, y0, G0);
+      g = under(state, world, nx, nz, y0, G0);
       state.speed = 0;
     }
+    const up = state.hopT > 0 && !pushing && g.kind !== 'water' ? hopSpeed(state, Math.max(y0, g.y), g.ceil) : 0;
     // vy while grounded follows the slope (not raw Δy/dt: kerbs and deck joints would inject spikes)
     const vyG = (g.y - y0) / dt;
     const vyBall = state.vy - P.g * dt;
     const moved = Math.hypot(nx - x0, nz - z0);
     const snap = moved * P.snapSlope + 0.002; // ground falling away gently: stay glued to it
-    if (state.groundSteps >= 2 && vyG < vyBall - P.launchTol && y0 - g.y > snap) {
+    if (up) {
+      const from = Math.max(y0, g.y);
+      if (from > y0) state.yVisOffset = clamp(state.yVisOffset - (from - y0), -P.stepUp - 0.1, P.stepUp + 0.1);
+      takeOff(state, from, g.base, state.vy + up);
+      state.y = from + state.vy * dt;
+    } else if (state.groundSteps >= 2 && vyG < vyBall - P.launchTol && y0 - g.y > snap) {
       state.grounded = false; state.airTime = 0; state.groundSteps = 0;
       state.vy = vyBall;
       state.y = y0 + state.vy * dt;
@@ -723,22 +812,32 @@ function step1(state, input, dt, world) {
     }
   } else {
     state.airTime += dt;
+    if (state.hopT > 0 && !state.hopped && state.airTime < P.hopLate) { // just rolled off an edge
+      const up = hopSpeed(state, y0, g.ceil), t = state.airTime;
+      if (up) { takeOff(state, y0, g.base, state.vy + P.g * t + up); state.airTime = t; }
+    }
     state.vy = Math.max(-P.maxFall, state.vy - P.g * dt);
     let yNew = y0 + state.vy * dt;
+    if (state.high && state.vy > 0 && yNew + P.hopRoom > g.ceil) { yNew = Math.max(g.y, Math.min(y0, g.ceil - P.hopRoom)); state.vy = 0; }
     if (yNew <= g.y) {
       if (g.y - y0 > P.stepUp) { // flew into the side of a slope / ledge: block horizontally
         nx = x0; nz = z0;
         state.speed = -state.speed * 0.1;
-        g = world.groundAt(nx, nz, y0, G0);
+        g = under(state, world, nx, nz, y0, G0);
       }
     }
     if (yNew <= g.y) {
       const impactVy = -state.vy;
+      if (state.high && g.y - yNew > P.kerbMin) state.yVisOffset = clamp(state.yVisOffset - (g.y - yNew), -P.stepUp - 0.1, P.stepUp + 0.1);
+      landed = Math.max(impactVy, 1e-6); state.hopped = false;
       state.y = g.y; state.grounded = true; state.groundSteps = 0;
       state.vy = 0;
       state.speed *= 1 - Math.min(0.4, Math.max(0, impactVy - 3) * P.landingLoss);
     } else state.y = yNew;
   }
+  state.base = g.base;
+  if (state.high && state.grounded && !(g.y > g.base)) { state.high = false; state.topY = -Infinity; }
+  else if (state.high && state.grounded) state.topY = g.y;
 
   // ---------------------------------------------------------------- recovery: never inside a solid / under the ground
   {
@@ -794,7 +893,7 @@ function step1(state, input, dt, world) {
       if (fixed) state.recovered++;
     }
     // below the surface we stand on (should not happen, but never leave the rider under the ground)
-    const gNow = world.groundAt(nx, nz, state.y + P.stepUp, G2);
+    const gNow = world.groundAt(nx, nz, state.high ? Math.max(state.base, state.y - P.hopClears) : state.y + P.stepUp, G2);
     if (state.y < gNow.y - 0.05 && gNow.y - state.y < P.stepUp + 0.05) {
       state.y = gNow.y; g = world.groundAt(nx, nz, state.y, G0);
       if (!state.grounded) { state.grounded = true; state.vy = 0; state.groundSteps = 0; }
@@ -820,7 +919,8 @@ function step1(state, input, dt, world) {
 
   state.x = nx; state.z = nz;
   if (state.grounded) {
-    state.slope = slopeAlong(world, nx, nz, state.y, Math.sin(state.heading), -Math.cos(state.heading));
+    state.slope = state.high ? 0 : slopeAlong(world, nx, nz, state.y, Math.sin(state.heading), -Math.cos(state.heading));
+    if (landed) { state.landings++; state.landV = Math.max(0, landed + state.speed * state.slope); }
     state.vy = clamp(state.speed * state.slope / Math.sqrt(1 + state.slope * state.slope), -P.maxFall, P.maxFall);
   }
   state.surface = g.kind; state.onDeck = !!g.onDeck; state.groundId = g.id ?? null;
@@ -836,13 +936,16 @@ function step1(state, input, dt, world) {
   // ---------------------------------------------------------------- visuals: lean / pitch / wheels
   const vv = state.speed;
   const latA = vv * state.yawRate;
-  const leanT = state.grounded && !state.pushing ? clamp(Math.atan2(latA, P.g), -P.maxLean, P.maxLean) : state.grounded ? 0 : state.lean;
+  const leanT = state.grounded && !state.pushing ? clamp(Math.atan2(latA, P.g), -P.maxLean, P.maxLean) : state.grounded ? 0 : state.high ? 0.5 * state.lean : state.lean;
   state.leanV += (P.leanRate * P.leanRate * (leanT - state.lean) - 2 * P.leanRate * state.leanV) * dt;
   state.lean += state.leanV * dt;
-  const pitchT = state.grounded ? clamp(Math.atan(state.slope), -P.maxPitch, P.maxPitch) : clamp(state.pitch, -P.maxPitch, P.maxPitch);
+  const noseT = state.high && !state.grounded ? P.airPitch * clamp(state.vy, 0, 4) : 0;
+  const pitchT = state.grounded ? clamp(Math.atan(state.slope), -P.maxPitch, P.maxPitch) : state.high ? clamp(Math.atan(state.slope) + noseT, -P.maxPitch, P.maxPitch) : clamp(state.pitch, -P.maxPitch, P.maxPitch);
   state.pitch += (pitchT - state.pitch) * (1 - Math.exp(-P.pitchRate * dt));
+  state.nose += (noseT - state.nose) * (1 - Math.exp(-P.pitchRate * dt));
   state.wheelAngle = wrap2Pi(state.wheelAngle + (vv / P.wheelRadius) * dt);
   if (state.pedalling) state.pedalPhase = wrap2Pi(state.pedalPhase + Math.max(vv * P.crankPerMetre, 4) * dt);
+  else if (state.high && !state.grounded) { const d = Math.PI / 2 - state.pedalPhase; state.pedalPhase = wrap2Pi(state.pedalPhase + (d - Math.PI * Math.round(d / Math.PI)) * (1 - Math.exp(-P.levelRate * dt))); }
 
   // ---------------------------------------------------------------- safe positions
   state.safeTimer += dt;

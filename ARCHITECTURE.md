@@ -232,8 +232,14 @@ steer, lean, pitch, pedalPhase, wheelAngle, surface, onDeck, lastHit, splashed`.
 Wave-4 additions (also mirrored in `player.renderState`): `pushing` (rider walks the bike up ground
 too steep to ride, ~1.3 m/s, 1.5 with boost), `braking`, `recovered` (count of solid/ground
 recoveries), `yVisOffset` / `yPhysics` (render-only kerb smoothing; physics y stays exact).
-`input`: `{ throttle −1..1, steer −1..1, brake, boost }`; when `inputOverride` is an object the
-keyboard is ignored and it is used instead (autopilot).
+`input`: `{ throttle −1..1, steer −1..1, brake, boost, hop }`; when `inputOverride` is an object the
+keyboard is ignored and it is used instead (autopilot). `brake` is the robot's: riders brake with S / ↓ (`throttle < 0`). `hop` is true for one step.
+How it rides (`test/riding.test.js`):
+- Turning: `steerMax(v)` is the front wheel's angle for a key held down. The rider stays over the leaning bike with a level head (`OVER` in `rider/pose.js`).
+- Braking: `src/player/kick.js` makes the view dip. Hard in a bend the back wheel slides (`state.skid`, `state.slide`), leaves a mark (`src/player/marks.js`) and brings the bike round. Only with S / ↓.
+- Hop: half a metre (`state.high`, `hops`, `landings`, `landV`). It clears what is at most 0.65 m above the ground there: kerbs, benches, low walls, no railing. One can
+  land on the polygons in `STAND` (`collision.js`: benches, planters). What is `hard` (roofs, fountains, boats, anything round and wide) stops who hops as it stops who
+  rides, and so does a low wall with a deep drop behind it (`deepAhead`); into the lake one may jump. All low walls of the real city: `test/hop-city.test.js`.
 Pure physics in `src/physics/bike-physics.js`: `createBikeState(spawn, world)`,
 `stepBike(state, input, dt, world)` — fixed 1/120 s steps, deterministic, Node-safe.
 
@@ -465,7 +471,7 @@ a tilting horizon makes people sick, a tilting bar brings the outer sleeve up in
 |---|---|---|
 | W/↑, S/↓, A/D/←/→ | pedal, brake/reverse, steer | bike |
 | Shift | e-assist | bike |
-| Space | brake (during the flyover: skip intro) | bike / flyover |
+| Space | hop (during the flyover: skip intro) | bike / flyover |
 | Enter | skip intro | flyover |
 | R | respawn at last safe spot | bike |
 | C | cycle camera (first-person / chase / cinematic) | bike-model (camera rig) |

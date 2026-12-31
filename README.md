@@ -12,10 +12,10 @@ du Marché to the old town and the Cathédrale, 156 m above the lake. *Ça monte
 | Key | Action |
 |---|---|
 | W / ↑ | pedal |
-| S / ↓ | brake, then reverse |
+| S / ↓ | brake, then reverse; hard in a bend the back wheel slides |
 | A / D, ← / → | steer |
 | Shift | e-assist |
-| Space | brake (during the flyover: skip the intro) |
+| Space | jump: over kerbs, steps, benches and low walls (during the flyover: skip the intro) |
 | E | at a story post, hear its story again |
 | C | camera: first person / behind the bike / cinematic (your choice is remembered) |
 | Hold the mouse button and drag | look around, also up at the towers |

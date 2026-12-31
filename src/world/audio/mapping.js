@@ -79,6 +79,8 @@ export function wayRoughness(w) {
 
 /** While Noélie talks the tyres rumble less on cobbles, so that she is understood at speed too; asphalt stays as it is. */
 export const behindHer = (rough) => 1 - 0.6 * unit(fin(rough));
+/** How hard a landing sounds, 0..1, from the speed into the ground (m/s): a kerb nothing, a hop (3.1) a soft thud, down some steps a knock. */
+export const land = (v) => (fin(v) < 1 ? 0 : clamp(0.08 + (fin(v) - 1) / 11, 0, 1));
 /** How hard a hit sounds, 0..1: the speed into the wall. lastHit = { speed, angle } of bike-physics (angle π/2: head-on). Leaning along a wall is silent. */
 export function knock(hit) {
   const into = fin(hit?.speed) * Math.sin(clamp(fin(hit?.angle), 0, Math.PI / 2));

@@ -346,7 +346,7 @@ export function createCameraRig(ctx) {
     const near = 1 - clamp((d - 1.1) / 3, 0, 1); // close to a wall: go higher, look down more
     // looking up, the camera goes down so that the rider stays in the picture; looking down, up
     const h = 1.75 + 0.05 * v + 1.2 * near - (look.pitch > 0 ? 0.9 : 2.6) * look.pitch;
-    const slope = clamp(fin(state.pitch), -0.5, 0.5) * Math.cos(look.yaw);
+    const slope = clamp(fin(state.pitch) - fin(state.nose), -0.5, 0.5) * Math.cos(look.yaw);
     outPos.set(state.x + bx * d, yF + h - Math.tan(slope) * d * 0.55, state.z + bz * d);
     const ahead = (2.2 + 0.25 * v) * (1 - 0.55 * near); // boxed in close: aim nearer so the rider stays in frame
     const lat = chase.lat * Math.max(0, Math.cos(look.yaw));
@@ -407,7 +407,8 @@ export function createCameraRig(ctx) {
   const SLIDES = 0.35;   // how much of the slide of the back wheel the view turns with
   const LEVEL = 0.12;    // how much of the bike's lean the horizon takes: all of it, or half, makes people sick
   const BESIDE = { up: 0.07, turn: 0.1 }; // rad: walking beside the bike, less down than riding, a little towards it
-  const fp = { height: 0, ox: 0, oz: 0, ok: false, roll: 0, push: 0, ahead: 0 };
+  const LOOSE = 0.12;    // in the air the head follows the bike up and down, all but this much of it
+  const fp = { height: 0, y: 0, air: false, ox: 0, oz: 0, ok: false, roll: 0, push: 0, ahead: 0 };
   const barAt = new THREE.Vector3(), NECK = new THREE.Vector3(0, 0.15, -0.11); // from where the neck turns to the eyes
   const FP = pose();
   function firstStep(dt, state, snap) {
@@ -427,6 +428,9 @@ export function createCameraRig(ctx) {
     // pedalling and torso sway stay filtered. Height keeps the old 25/s damping (kerbs, steps, bob).
     const k = snap || !fp.ok ? 1 : 1 - Math.exp(-25 * dt), bx = fin(state.x), bz = fin(state.z);
     fp.ox += (tmp.x - bx - fp.ox) * k; fp.oz += (tmp.z - bz - fp.oz) * k;
+    const fly = state.grounded === false, y = fin(state.y);
+    if (!snap && fp.ok && (fly || fp.air)) fp.height += (y - fp.y) * (1 - LOOSE); // a hop is the bike's own travel too: else the bar comes up into the picture and drops out of it
+    fp.y = y; fp.air = fly;
     fp.height += (tmp.y - fp.height) * k;
     fp.ok = true;
     // Turning the head brings the camera to the real eyes: beside and below them there is a body it must not be in.
@@ -442,7 +446,7 @@ export function createCameraRig(ctx) {
     FP.pos.add(tmp.copy(NECK).applyEuler(eul.set(look.pitch, -look.yaw, 0, 'YXZ')).sub(NECK).applyAxisAngle(UP, -h));
     const rollT = -fin(state.lean) * LEVEL;
     fp.roll += (rollT - fp.roll) * (snap ? 1 : 1 - Math.exp(-8 * dt));
-    eul.set(clamp(clamp(fin(state.pitch), -0.6, 0.6) * 0.7 - AHEAD.down - NODS.eyes * kick.nod + BESIDE.up * pu + look.pitch, -1.3, 1.2),
+    eul.set(clamp(clamp(fin(state.pitch) - 0.8 * fin(state.nose), -0.6, 0.6) * 0.7 - AHEAD.down - NODS.eyes * kick.nod + BESIDE.up * pu + look.pitch, -1.3, 1.2),
       -h - clamp(fin(state.steer), -1, 1) * 0.12 - fin(state.slide) * SLIDES - BESIDE.turn * pu - look.yaw, fp.roll * Math.cos(look.yaw), 'YXZ');
     FP.quat.setFromEuler(eul);
     FP.fov = baseFov + AHEAD.wide;

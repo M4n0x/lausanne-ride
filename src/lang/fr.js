@@ -3,7 +3,7 @@ export default {
   'lang': 'Langue', 'on': 'Oui', 'off': 'Non', 'compass': 'N NE E SE S SO O NO', 'decimal': ',', 'key.space': 'Espace', 'key.drag': 'Glisser',
 
   'ld.loading': 'Chargement de {title}', 'ld.start': 'C’est parti', 'ld.ready': 'Prêt', 'ld.go': 'En selle', 'ld.goon': 'Reprendre la route', 'ld.was': 'Histoires : {n} sur {total}', 'ld.lake': 'le lac',
-  'tip.pedal': 'Pédaler', 'tip.steer': 'Tourner', 'tip.assist': 'Assistance', 'tip.brake': 'Freiner', 'tip.look': 'Regarder autour', 'tip.all': 'Commandes',
+  'tip.pedal': 'Pédaler', 'tip.steer': 'Tourner', 'tip.assist': 'Assistance', 'tip.brake': 'Freiner', 'tip.jump': 'Sauter', 'tip.look': 'Regarder autour', 'tip.all': 'Commandes',
   'load.heightfield': 'Le relief', 'load.terrain': 'Le relief et les vues aériennes', 'load.imagery': 'Les vues aériennes', 'load.buildings': 'Les bâtiments',
   'load.roads': 'Les rues et les ponts', 'load.trees': 'Les arbres', 'load.grass': 'L’herbe', 'load.water': 'Le lac', 'load.boats': 'Les bateaux', 'load.shore': 'La rive',
   'load.docks': 'Les stations de vélos', 'load.sky': 'Le ciel et la lumière', 'load.clouds': 'Les nuages', 'load.boundary': 'Les limites de la ville', 'load.horizon': 'Les Alpes', 'load.props': 'Le mobilier urbain',
@@ -23,7 +23,7 @@ export default {
 
   'ctl.title': 'Commandes', 'ctl.riding': 'À vélo', 'ctl.town': 'En ville', 'ctl.screen': 'À l’écran',
   'ctl.pedal': 'Pédaler', 'ctl.back': 'Freiner, puis reculer à pied', 'ctl.left': 'Tourner à gauche', 'ctl.right': 'Tourner à droite',
-  'ctl.assist': 'Assistance électrique : à maintenir quand ça monte', 'ctl.brake': 'Freiner', 'ctl.respawn': 'Retour au dernier endroit sûr',
+  'ctl.assist': 'Assistance électrique : à maintenir quand ça monte', 'ctl.jump': 'Sauter : trottoirs, marches, bancs, murets', 'ctl.respawn': 'Retour au dernier endroit sûr',
   'ctl.again': 'Réécouter une histoire', 'ctl.bell': 'Sonner : Noélie répond', 'ctl.ask': 'Montrer l’histoire la plus proche',
   'ctl.camera': 'Caméra : vue du cycliste, suivi, cinéma', 'ctl.look': 'Regarder autour : maintenir le bouton de la souris et glisser',
   'cam.chase': 'Caméra : suivi', 'cam.first': 'Caméra : vue du cycliste', 'cam.cinematic': 'Caméra : cinéma', 'turbo.on': 'Mode TDAH activé : 80 km/h avec Shift', 'turbo.off': 'Mode TDAH désactivé',
