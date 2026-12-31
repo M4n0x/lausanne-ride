@@ -93,16 +93,22 @@ export function createRiderPose(THREE, rest) {
     return s;
   }
 
+  // In a bend the bike tips over under the rider: hips with it, chest less, head almost level. Bent forward and turned towards
+  // the bar the trunk would even fall further into the bend than the bike: that is taken out first.
+  const OVER = { pelvis: 0.08, low: 0.14, mid: 0.24, chest: 0.32, head: 0.74 }; // share of the bike's tip they do not take part in
+  /** Roll for a part turned by `yaw` and bent forward by `lean`, so that it stands `share` of T.tip further up than the bike. */
+  const upright = (T, share, yaw, lean) => Math.asin(clamp((Math.tan(share * T.tip) * Math.cos(lean) - Math.sin(lean) * Math.sin(yaw)) / (Math.cos(lean) * Math.cos(yaw)), -0.7, 0.7)) * T.RI;
   function spine(T, extra, twist) {
     const { E, RI, PU, F, ph, t } = T;
     const lean = (T.lean + extra) * RI, breathe = 0.006 * Math.sin(t * 1.7) * (1 - 0.6 * E);
     const yaw = -(T.chestYaw + twist) * RI, sway = 0.05 * E * Math.sin(ph) * RI, roll = (0.035 * E * Math.cos(ph) + 0.02 * F) * RI;
     const walkYaw = 0.1 * T.WA * PU * Math.sin(T.W);
-    eul(q[I.Pelvis], T.upright, yaw * 0.12 + sway - 0.12 * PU + walkYaw, roll * 0.5, lean * 0.3 + 0.02 * PU);
+    const over = (share, turn, bent) => upright(T, share, yaw * turn, lean * bent);
+    eul(q[I.Pelvis], T.upright, yaw * 0.12 + sway - 0.12 * PU + walkYaw, roll * 0.5 + over(OVER.pelvis, 0.12, 0.3), lean * 0.3 + 0.02 * PU);
     p[I.Pelvis].copy(hipV);
-    eul(q[I.Spine], T.upright, yaw * 0.4 + sway * 0.5 - 0.2 * PU + walkYaw * 0.4, roll, lean * 0.82 + 0.06 * PU);
-    eul(q[I.Spine1], T.upright, yaw * 0.72 - 0.3 * PU, roll, lean * 1.05 + 0.14 * PU + breathe);
-    eul(q[I.Spine2], T.upright, yaw - 0.38 * PU - walkYaw * 0.4, roll, lean * 1.22 + 0.2 * PU + breathe);
+    eul(q[I.Spine], T.upright, yaw * 0.4 + sway * 0.5 - 0.2 * PU + walkYaw * 0.4, roll + over(OVER.low, 0.4, 0.82), lean * 0.82 + 0.06 * PU);
+    eul(q[I.Spine1], T.upright, yaw * 0.72 - 0.3 * PU, roll + over(OVER.mid, 0.72, 1.05), lean * 1.05 + 0.14 * PU + breathe);
+    eul(q[I.Spine2], T.upright, yaw - 0.38 * PU - walkYaw * 0.4, roll + over(OVER.chest, 1, 1.22), lean * 1.22 + 0.2 * PU + breathe);
     for (const [b, a] of SPINE) follow(b, a);
   }
   const SPINE = [['Spine', 'Pelvis'], ['Spine1', 'Spine'], ['Spine2', 'Spine1']];
@@ -173,7 +179,7 @@ export function createRiderPose(THREE, rest) {
   }
 
   /**
-   * T: { push 0–1 linear in time (PU eased), RI riding 0–1, PU pushing 0–1, E effort, F foot down, lean (rad), chestYaw, look, upright (−pitch while pushing),
+   * T: { push 0–1 linear in time (PU eased), RI riding 0–1, PU pushing 0–1, E effort, F foot down, lean (rad), tip (how far the bike tips over, right +, rad), chestYaw, look, upright (−pitch while pushing),
    *   bob, back (hips back when braking), pull (brake), ph, W, WA, t, pushHip, ground (Vector3: the planted foot), pitch,
    *   hands [Matrix4, Matrix4] (grip frames), steer (Quaternion), dt, moving }
    */
@@ -246,7 +252,7 @@ export function createRiderPose(THREE, rest) {
     chestInv.copy(q[I.Spine2]).invert();
     st.reach[0] = shoulder(side[0], T, side[0].wr); st.reach[1] = shoulder(side[1], T, side[1].wr);
     // head: looks where the bike goes, level
-    eul(q[I.Head], T.upright, -T.look * RI - 0.05 * PU, 0, 0.05 + 0.1 * T.E * RI + T.nod);
+    { const down = 0.05 + 0.1 * T.E * RI + T.nod; eul(q[I.Head], T.upright, -T.look * RI - 0.05 * PU, upright(T, OVER.head, -T.look * RI, down), down); }
     q[I.Neck].copy(q[I.Spine2]).slerp(q[I.Head], 0.55);
     follow('Neck', 'Spine2'); follow('Head', 'Neck');
 
@@ -302,6 +308,8 @@ export function createRiderPose(THREE, rest) {
           const a = sn * i * 0.09, c = clear(vc.copy(cen).addScaledVector(ex, Math.cos(a)).addScaledVector(et, Math.sin(a)), sho, ga, gb);
           if (c > best) { best = c; th = a; }
         }
+        // just as far as it takes: in whole steps the elbow would jump while the trunk turns
+        if (best >= 1) { let a = th - Math.sign(th) * 0.09, b = th; for (let i = 0; i < 6; i++) { const m = (a + b) / 2; if (clear(vc.copy(cen).addScaledVector(ex, Math.cos(m)).addScaledVector(et, Math.sin(m)), sho, ga, gb) < 1) a = m; else b = m; } th = b; }
         el.copy(cen).addScaledVector(ex, Math.cos(th)).addScaledVector(et, Math.sin(th));
       }
       dirU.subVectors(el, sho); dirF.subVectors(wr, el);

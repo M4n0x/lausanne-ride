@@ -12,3 +12,14 @@ test('held: no key moves the bike, not even down a hill, and it says that somebo
     assert.ok(Math.hypot(state.x, state.z) < 0.02, `${JSON.stringify(keys)}: ${state.x} ${state.z}`);
   }
 });
+
+test('keyboard: S and the arrow brake, Space is one hop for each press and no brake; what was pressed in the menu does nothing on the ride', async () => {
+  const { createKeyboard } = await import('../src/player/input.js'), on = {}, doc = globalThis.document; globalThis.document = { activeElement: null, addEventListener() {}, removeEventListener() {} };
+  try {
+    const k = createKeyboard({ addEventListener: (t, f) => { on[t] = f; }, removeEventListener() {} }), key = (type, code, more = {}) => on[type]({ code, preventDefault() {}, ...more }), input = {};
+    key('keydown', 'Space'); k.read(input); assert.equal(input.brake, false); assert.equal(k.consume('Space'), true); assert.equal(k.consume('Space'), false);
+    key('keydown', 'Space', { repeat: true }); assert.equal(k.consume('Space'), false, 'held down'); key('keyup', 'Space');
+    key('keydown', 'KeyS'); k.read(input); assert.equal(input.throttle, -1); key('keyup', 'KeyS'); key('keydown', 'ArrowDown'); k.read(input); assert.equal(input.throttle, -1); key('keyup', 'ArrowDown');
+    key('keydown', 'Space'); k.clear(); assert.equal(k.consume('Space'), false, 'pressed before the ride'); k.dispose();
+  } finally { globalThis.document = doc; }
+});

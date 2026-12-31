@@ -3,7 +3,7 @@ export default {
   'lang': 'Sprache', 'on': 'Ein', 'off': 'Aus', 'compass': 'N NO O SO S SW W NW', 'decimal': '.', 'key.space': 'Leertaste', 'key.drag': 'Ziehen',
 
   'ld.loading': '{title} wird geladen', 'ld.start': 'Es geht los', 'ld.ready': 'Bereit', 'ld.go': 'Losfahren', 'ld.goon': 'Weiterfahren', 'ld.was': '{n} von {total} Geschichten', 'ld.lake': 'der See',
-  'tip.pedal': 'Treten', 'tip.steer': 'Lenken', 'tip.assist': 'E-Antrieb', 'tip.brake': 'Bremsen', 'tip.look': 'Umschauen', 'tip.all': 'Steuerung',
+  'tip.pedal': 'Treten', 'tip.steer': 'Lenken', 'tip.assist': 'E-Antrieb', 'tip.brake': 'Bremsen', 'tip.jump': 'Springen', 'tip.look': 'Umschauen', 'tip.all': 'Steuerung',
   'load.heightfield': 'Gelände', 'load.terrain': 'Gelände und Luftbilder', 'load.imagery': 'Luftbilder', 'load.buildings': 'Häuser',
   'load.roads': 'Strassen und Brücken', 'load.trees': 'Bäume', 'load.grass': 'Gras', 'load.water': 'Der See', 'load.boats': 'Schiffe', 'load.shore': 'Das Ufer',
   'load.docks': 'Velostationen', 'load.sky': 'Himmel und Licht', 'load.clouds': 'Wolken', 'load.boundary': 'Stadtgrenze', 'load.horizon': 'Die Alpen', 'load.props': 'Laternen, Bänke, Brunnen',
@@ -23,7 +23,7 @@ export default {
 
   'ctl.title': 'Steuerung', 'ctl.riding': 'Auf dem Velo', 'ctl.town': 'In der Stadt', 'ctl.screen': 'Anzeige',
   'ctl.pedal': 'In die Pedale treten', 'ctl.back': 'Bremsen, dann rückwärts schieben', 'ctl.left': 'Nach links lenken', 'ctl.right': 'Nach rechts lenken',
-  'ctl.assist': 'E-Antrieb: gedrückt halten, wenn es bergauf geht', 'ctl.brake': 'Bremsen', 'ctl.respawn': 'Zurück zum letzten sicheren Ort',
+  'ctl.assist': 'E-Antrieb: gedrückt halten, wenn es bergauf geht', 'ctl.jump': 'Springen: über Randsteine, Stufen, Bänke, Mäuerchen', 'ctl.respawn': 'Zurück zum letzten sicheren Ort',
   'ctl.again': 'Eine Geschichte nochmals hören', 'ctl.bell': 'Klingeln: Noélie antwortet', 'ctl.ask': 'Die nächstgelegene Geschichte zeigen',
   'ctl.camera': 'Kamera: Ich-Sicht, Verfolger, Kino', 'ctl.look': 'Umschauen: Maustaste gedrückt halten und ziehen',
   'cam.chase': 'Kamera: Verfolger', 'cam.first': 'Kamera: Ich-Sicht', 'cam.cinematic': 'Kamera: Kino', 'turbo.on': 'ADHS-Modus ein: 80 km/h mit Shift', 'turbo.off': 'ADHS-Modus aus',

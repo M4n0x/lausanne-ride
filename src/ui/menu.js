@@ -14,7 +14,7 @@ export const CONTROLS = [
     [['A', '←'], 'ctl.left'],
     [['D', '→'], 'ctl.right'],
     [['Shift'], 'ctl.assist'],
-    [['Space'], 'ctl.brake'],
+    [['Space'], 'ctl.jump'],
     [['R'], 'ctl.respawn'],
   ]],
   ['ctl.town', [

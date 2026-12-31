@@ -69,6 +69,8 @@ export function createGraph(ac) {
   const squealA = osc('sawtooth', 2200, squealF);
   const squealB = osc('sine', 2233, squealF);
 
+  const scrubV = voice('bandpass', 700, 0.9, ride);
+
   const motorG = gain(0, ride);
   const motorF = filter('lowpass', 1400, 1, motorG);
   const motorA = osc('triangle', 220, motorF);
@@ -144,6 +146,20 @@ export function createGraph(ac) {
       [0.012, 0.05, 0.095, 0.15].forEach((d, i) => burst(t + d, { freq: 1900 + 620 * ((i * 7) % 3), q: 7, peak: (0.2 * k) / (1 + 0.6 * i), decay: 0.05 }));
       if (k > 0.55) { tone(t + 0.02, 2350, 0.05 * k, 0.4, 0.002); tone(t + 0.02, 2350 * 2.76, 0.014 * k, 0.15, 0.002); }
     },
+    /** Off the ground: the tyres let go, a short breath of air. */
+    hop() {
+      const t = now();
+      burst(t, { type: 'lowpass', freq: 260, to: 620, q: 0.8, peak: 0.16, attack: 0.012, decay: 0.07, bus: ride });
+      burst(t + 0.03, { freq: 900, to: 1700, q: 0.7, peak: 0.035, attack: 0.05, decay: 0.14, bus: ride });
+    },
+    /** Back on it: two tyres a moment apart, then chain and mudguards. force 0..1 */
+    land(force = 0.27) {
+      const t = now(), k = Math.min(1, Math.max(0, fin(force)));
+      if (!(k > 0)) return;
+      [0, 0.028].forEach((d, i) => burst(t + d, { type: 'lowpass', freq: 300 + 160 * k - 60 * i, to: 65, q: 0.9, peak: (0.2 + 0.55 * k) * (i ? 0.6 : 1), attack: 0.002, decay: 0.1 + 0.1 * k, bus: ride }));
+      tone(t, 72, 0.06 + 0.2 * k, 0.12, 0.002);
+      [0.02, 0.055, 0.1].forEach((d, i) => burst(t + d, { freq: 2300 + 540 * ((i * 5) % 3), q: 6, peak: (0.03 + 0.1 * k) / (1 + 0.7 * i), decay: 0.035, bus: ride }));
+    },
     station() {
       const t = now();
       [659.25, 830.61, 987.77, 1318.5].forEach((f, i) => tone(t + i * 0.11, f, 0.11, 0.7, 0.01));
@@ -181,6 +197,7 @@ export function createGraph(ac) {
       coast, lake, street, wind: windV, lap: lapV, lapPan, hum: humV,
       tyre: { g: tyreG, f: tyreF, depth: bumpDepth, lfo: bumpLfo },
       squeal: { g: squealG, f: squealF, a: squealA, b: squealB },
+      scrub: scrubV,
       motor: { g: motorG, a: motorA, b: motorB },
     },
     stats: () => ({ persistentNodes: persistent, oneShots }),

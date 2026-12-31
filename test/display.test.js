@@ -50,7 +50,7 @@ test('display: one screen on the bike, it turns with the handlebar, and is gone 
   m.update({ speed: 0.5 }, DT); const a = at(), up = new THREE.Vector3(0, 0, 1).transformDirection(screen.matrixWorld);
   assert.ok(Math.abs(a.x) < 0.002, 'in the middle'); assert.ok(up.y > 0.5 && up.z > 0.5, `it looks up and back to the rider, ${up.toArray().map((v) => v.toFixed(2))}`);
   const side = () => { at(); return new THREE.Vector3(1, 0, 0).transformDirection(screen.matrixWorld); }, was = side();
-  m.update({ speed: 0.5, steer: 1 }, DT); assert.ok(side().angleTo(was) > 0.3, 'it turns with the bar');
+  for (let i = 0; i < 30; i++) m.update({ speed: 0.5, steer: 1 }, DT); assert.ok(side().angleTo(was) > 0.3, 'it turns with the bar');
   m.dispose(); assert.equal(m.object3D.getObjectByName('bike-display'), undefined);
 });
 

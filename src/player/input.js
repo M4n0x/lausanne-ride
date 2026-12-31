@@ -1,7 +1,7 @@
 // Keyboard → bike input. Uses KeyboardEvent.code (layout-independent: WASD stays WASD on AZERTY/QWERTZ).
 //   KeyW / ArrowUp      pedal            KeyS / ArrowDown   brake, then walk backwards when stopped
 //   KeyA / ArrowLeft    steer left       KeyD / ArrowRight  steer right
-//   ShiftLeft/Right     e-assist         Space              brake
+//   ShiftLeft/Right     e-assist         Space              hop (edge-triggered: one press, one hop)
 //   KeyR                respawn at the last safe position (edge-triggered, see consume())
 // Keys are ignored while an <input>/<textarea>/<select>/contenteditable has focus, and when a
 // browser/OS modifier (Ctrl/Cmd/Alt) is held, so Cmd+R etc. keep working.
@@ -46,16 +46,16 @@ export function createKeyboard(target = window) {
   const has = (a, b) => down.has(a) || down.has(b);
   return {
     down,
-    /** Fill a bike input object { throttle, steer, brake, boost } from the held keys. */
+    /** Fill a bike input object { throttle, steer, brake, boost } from the held keys (no key is `brake`: S and ↓ do it). */
     read(input) {
       if (isTyping()) { down.clear(); }
       input.throttle = (has('KeyW', 'ArrowUp') ? 1 : 0) - (has('KeyS', 'ArrowDown') ? 1 : 0);
       input.steer = (has('KeyD', 'ArrowRight') ? 1 : 0) - (has('KeyA', 'ArrowLeft') ? 1 : 0);
-      input.brake = down.has('Space');
+      input.brake = false;
       input.boost = has('ShiftLeft', 'ShiftRight');
       return input;
     },
-    /** True once per physical key press (e.g. consume('KeyR')). */
+    /** True once per physical key press (consume('KeyR'), consume('Space')). */
     consume(code) { const p = pressed.has(code); pressed.delete(code); return p; },
     clear,
     dispose() {

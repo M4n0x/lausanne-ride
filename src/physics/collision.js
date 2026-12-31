@@ -22,6 +22,12 @@ export const BODY_HEIGHT = 1.8;      // rider height used for vertical overlap t
 // the street over the tunnel, the terrain wins as usual. Every road tunnel has ≥ 3.9 m of headroom.
 export const TUNNEL_REACH = 2.6;
 
+// What a hop may get over or land on (bike-physics.js): low walls, railings and thin posts are cleared when they are lower than the feet, benches and
+// planters can be stood on. `hard`: everything else (roofs, fountains, boats, loose props) stops the rider as if he were on the ground.
+const STAND = new Set(['park', 'metro:stop:bench', 'metro:stop:seat']);
+const CLEARED = new Set(['wall', 'railing', 'fence']);
+const THIN = 0.35;                   // m: a round thing wider than this is a basin or a tub, not a post
+
 const CELL_BITS = 13;
 const CELL_OFF = 4096;
 const key = (ix, iz) => ((ix + CELL_OFF) << CELL_BITS) | (iz + CELL_OFF);
@@ -122,7 +128,7 @@ export class CollisionWorld {
 
   /** Vertical wall segment. opts: { yMin=-Inf, yMax=+Inf, kind='wall', id } */
   addWall(x0, z0, x1, z1, opts = {}) {
-    const w = { x0, z0, x1, z1, yMin: opts.yMin ?? -Infinity, yMax: opts.yMax ?? Infinity, kind: opts.kind ?? 'wall', id: opts.id ?? null, own: !!opts.own, _q: 0 };
+    const w = { x0, z0, x1, z1, yMin: opts.yMin ?? -Infinity, yMax: opts.yMax ?? Infinity, kind: opts.kind ?? 'wall', id: opts.id ?? null, own: !!opts.own, hard: opts.hard ?? !CLEARED.has(opts.kind ?? 'wall'), _q: 0 };
     const idx = this.walls.push(w) - 1;
     if (w.id !== null && this._gone.has(w.id)) return idx;
     this._cellsFor(Math.min(x0, x1), Math.min(z0, z1), Math.max(x0, x1), Math.max(z0, z1), (k) => this._bucket(k).walls.push(idx));
@@ -146,14 +152,14 @@ export class CollisionWorld {
       if (x < minX) minX = x; if (x > maxX) maxX = x;
       if (z < minZ) minZ = z; if (z > maxZ) maxZ = z;
     }
-    const poly = { ring: Float64Array.from(flat.slice(0, 2 * n)), minX, minZ, maxX, maxZ, yMin: opts.yMin ?? -Infinity, yMax: opts.yMax ?? Infinity, kind, id: opts.id ?? null, _q: 0 };
+    const poly = { ring: Float64Array.from(flat.slice(0, 2 * n)), minX, minZ, maxX, maxZ, yMin: opts.yMin ?? -Infinity, yMax: opts.yMax ?? Infinity, kind, id: opts.id ?? null, stand: kind === 'prop' && STAND.has(opts.id), _q: 0 };
     const idx = this.polys.push(poly) - 1;
     if (poly.id !== null && this._gone.has(poly.id)) return idx;
     this._cellsFor(minX, minZ, maxX, maxZ, (k) => this._bucket(k).polys.push(idx));
     if (opts.walls !== false) {
       for (let i = 0; i < n; i++) {
         const j = (i + 1) % n;
-        this.addWall(flat[2 * i], flat[2 * i + 1], flat[2 * j], flat[2 * j + 1], { yMin: poly.yMin, yMax: poly.yMax, kind, id: poly.id });
+        this.addWall(flat[2 * i], flat[2 * i + 1], flat[2 * j], flat[2 * j + 1], { yMin: poly.yMin, yMax: poly.yMax, kind, id: poly.id, hard: !poly.stand });
       }
     }
     return idx;
@@ -166,7 +172,7 @@ export class CollisionWorld {
 
   /** Round obstacle (trunk, post). opts: { yMin, yMax, kind='prop', id } */
   addCircle(x, z, r, opts = {}) {
-    const c = { x, z, r, yMin: opts.yMin ?? -Infinity, yMax: opts.yMax ?? Infinity, kind: opts.kind ?? 'prop', id: opts.id ?? null, _q: 0 };
+    const c = { x, z, r, yMin: opts.yMin ?? -Infinity, yMax: opts.yMax ?? Infinity, kind: opts.kind ?? 'prop', id: opts.id ?? null, hard: r > THIN, _q: 0 };
     const idx = this.circles.push(c) - 1;
     this._cellsFor(x - r, z - r, x + r, z + r, (k) => this._bucket(k).circles.push(idx));
     return idx;
@@ -386,12 +392,30 @@ export class CollisionWorld {
     return o.yMax > yFeet + BODY_CLEARANCE && o.yMin < yFeet + BODY_HEIGHT;
   }
 
+  _stops(o, yFeet, yLow, yTop) {
+    return o.yMin < yTop + BODY_HEIGHT && (o.yMax > yFeet + BODY_CLEARANCE || (o.hard && o.yMax > yLow + BODY_CLEARANCE));
+  }
+
+  /** Top of the highest bench or planter under (x, z) that feet at yRef are on or over; −Infinity: none. */
+  topAt(x, z, yRef) {
+    const b = this.grid.get(key(Math.floor(x / this.cell), Math.floor(z / this.cell)));
+    let top = -Infinity;
+    if (b) for (const idx of b.polys) {
+      const p = this.polys[idx];
+      if (!p.stand || p.yMax <= top || p.yMax > yRef + BODY_CLEARANCE || x < p.minX || x > p.maxX || z < p.minZ || z > p.maxZ) continue;
+      if (pointInRing(x, z, p.ring)) top = p.yMax;
+    }
+    return top;
+  }
+
   /**
    * Push a circle (x, z, radius) at feet height yFeet out of walls and circles.
    * Returns { hit, x, z, dx, dz, nx, nz, kind, id } where (x, z) is the corrected position,
    * (nx, nz) the normal of the deepest contact (pointing away from the obstacle).
+   * For someone who hops: yLow, the ground under them (what is `hard` stops them as if they stood there), and yTop, their real feet (what
+   * stands between those and yFeet counts too: a railing does not end where the ground falls away under it).
    */
-  collide(x, z, radius, yFeet, out = {}) {
+  collide(x, z, radius, yFeet, out = {}, yLow = yFeet, yTop = yFeet) {
     let cx = x, cz = z;
     const own = this.inOwn(x, z, yFeet);
     let hit = false, bestDepth = 0, nX = 0, nZ = 0, kind = null, id = null;
@@ -407,7 +431,7 @@ export class CollisionWorld {
         for (const idx of b.walls) {
           const w = this.walls[idx];
           if (w._q === q) continue; w._q = q;
-          if ((own && !w.own) || !this._verticalHit(w, yFeet)) continue;
+          if ((own && !w.own) || !this._stops(w, yFeet, yLow, yTop)) continue;
           const dx = w.x1 - w.x0, dz = w.z1 - w.z0;
           const l2 = dx * dx + dz * dz;
           let t = l2 > 0 ? ((cx - w.x0) * dx + (cz - w.z0) * dz) / l2 : 0;
@@ -427,7 +451,7 @@ export class CollisionWorld {
         for (const idx of b.circles) {
           const o = this.circles[idx];
           if (o._q === q) continue; o._q = q;
-          if (own || !this._verticalHit(o, yFeet)) continue;
+          if (own || !this._stops(o, yFeet, yLow, yTop)) continue;
           let ex = cx - o.x, ez = cz - o.z;
           const rr = radius + o.r;
           const d2 = ex * ex + ez * ez;

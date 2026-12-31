@@ -177,7 +177,7 @@
   margin: clamp(12px, 2vh, 22px) 0 0;
   padding: clamp(10px, 1.5vh, 14px) 0 0;
   border-top: 1px solid rgba(246, 243, 238, .28);
-  display: grid; grid-template-columns: repeat(6, auto);
+  display: grid; grid-template-columns: repeat(7, auto);
   justify-content: space-between; column-gap: 16px;
   font-size: clamp(12px, .92vw, 15px);
   color: rgba(246, 243, 238, .88);

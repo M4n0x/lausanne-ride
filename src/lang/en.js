@@ -4,7 +4,7 @@ export default {
   'lang': 'Language', 'on': 'On', 'off': 'Off', 'compass': 'N NE E SE S SW W NW', 'decimal': '.', 'key.space': 'Space', 'key.drag': 'Drag',
 
   'ld.loading': 'Loading {title}', 'ld.start': 'Starting', 'ld.ready': 'Ready', 'ld.go': 'Ride', 'ld.goon': 'Continue ride', 'ld.was': '{n} of {total} stories', 'ld.lake': 'the lake',
-  'tip.pedal': 'Pedal', 'tip.steer': 'Steer', 'tip.assist': 'E-assist', 'tip.brake': 'Brake', 'tip.look': 'Look around', 'tip.all': 'All controls',
+  'tip.pedal': 'Pedal', 'tip.steer': 'Steer', 'tip.assist': 'E-assist', 'tip.brake': 'Brake', 'tip.jump': 'Jump', 'tip.look': 'Look around', 'tip.all': 'All controls',
   'load.heightfield': 'Terrain', 'load.terrain': 'Terrain and aerial imagery', 'load.imagery': 'Aerial imagery', 'load.buildings': 'Buildings',
   'load.roads': 'Streets and bridges', 'load.trees': 'Trees', 'load.grass': 'Grass', 'load.water': 'The lake', 'load.boats': 'Boats', 'load.shore': 'The shore',
   'load.docks': 'Bike stations', 'load.sky': 'Sky and light', 'load.clouds': 'Clouds', 'load.boundary': 'City limits', 'load.horizon': 'The Alps', 'load.props': 'Street furniture',
@@ -24,7 +24,7 @@ export default {
 
   'ctl.title': 'Controls', 'ctl.riding': 'Riding', 'ctl.town': 'Around town', 'ctl.screen': 'Interface',
   'ctl.pedal': 'Pedal', 'ctl.back': 'Brake, then walk back', 'ctl.left': 'Steer left', 'ctl.right': 'Steer right',
-  'ctl.assist': 'E-assist: hold for a push uphill', 'ctl.brake': 'Brake', 'ctl.respawn': 'Back to the last safe spot',
+  'ctl.assist': 'E-assist: hold for a push uphill', 'ctl.jump': 'Jump: kerbs, steps, benches, low walls', 'ctl.respawn': 'Back to the last safe spot',
   'ctl.again': 'Hear a story again', 'ctl.bell': 'Ring the bell: Noélie answers', 'ctl.ask': 'Point to the nearest story',
   'ctl.camera': 'Camera: first person, chase, cinematic', 'ctl.look': 'Look around: hold the mouse button and drag',
   'cam.chase': 'Camera: chase', 'cam.first': 'Camera: first person', 'cam.cinematic': 'Camera: cinematic', 'turbo.on': 'ADHD mode on: 80 km/h with Shift', 'turbo.off': 'ADHD mode off',

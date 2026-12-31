@@ -25,6 +25,7 @@
 import { castUpTo } from '../world/sky/casters.js';
 import { createBikeState, stepBike, respawnBike, placeBike, STEP } from '../physics/bike-physics.js';
 import { createKeyboard, stay } from './input.js';
+import { createMarks } from './marks.js';
 import { listen } from './secret.js';
 import { createPlaceholderModel } from './placeholder-model.js';
 import { createChaseCamera } from './chase-camera.js';
@@ -65,12 +66,14 @@ export async function createPlayer(ctx, spawn) {
   root.add(model.object3D);
   model.object3D.traverse((o) => { if (o.isMesh && o.castShadow) castUpTo(ctx, o, 0); });   // rider and bike stand in the finest shadow map while riding
   scene.add(root);
+  const marks = createMarks(THREE), rear = new THREE.Vector3();
+  scene.add(marks.mesh);
 
   const cameraRig = createRig(ctx);
   const keyboard = createKeyboard(window);
   const input = { throttle: 0, steer: 0, brake: false, boost: false };
   const position = new THREE.Vector3(state.x, state.y, state.z);
-  let active = false;
+  let active = false, hop = false, hopping = false; // hop: asked for, until a physics step has taken it (fast screens draw pictures without one)
   let acc = 0;
   let noInterp = true;
 
@@ -102,7 +105,7 @@ export async function createPlayer(ctx, spawn) {
 
     setActive(v) {
       active = !!v;
-      acc = 0;
+      acc = 0; hop = false;
       if (active) keyboard.clear();
     },
 
@@ -136,18 +139,22 @@ export async function createPlayer(ctx, spawn) {
         if (ov && typeof ov === 'object') {
           input.throttle = ov.throttle ?? 0; input.steer = ov.steer ?? 0;
           input.brake = !!ov.brake; input.boost = !!ov.boost;
-          keyboard.consume('KeyR');
+          if (ov.hop && !hopping) hop = true;
+          hopping = !!ov.hop;
+          keyboard.consume('KeyR'); keyboard.consume('Space');
         } else {
           keyboard.read(input);
           const held = !!this.held?.();
           this.wants = held && stay(input);
           if (keyboard.consume('KeyR') && !held) this.respawn('key');
+          hop = (keyboard.consume('Space') || hop) && !held;
         }
         input.turbo = this.turbo;
         acc += Math.max(0, dt || 0);
         let n = 0;
         while (acc >= STEP && n < MAX_STEPS_PER_FRAME) {
           savePrev();
+          input.hop = hop; hop = false;
           const ev = stepBike(state, input, STEP, collision);
           if (ev === 'respawn') noInterp = true;
           if (ev) emit(ev);
@@ -158,6 +165,7 @@ export async function createPlayer(ctx, spawn) {
       if (noInterp) { savePrev(); noInterp = false; } // teleport / respawn: no smear between positions
       syncRender(acc / STEP);
       model.update(renderState, dt);
+      if (model.getRear) { marks.roll(state.skid > 0.3 && state.grounded ? model.getRear(rear) : root.position, state.grounded && state.skid > 0.3 ? state.skid : 0); marks.update(dt || 0); }
       if (active) cameraRig.update(dt, renderState);
     },
   };

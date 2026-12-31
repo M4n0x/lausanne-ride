@@ -11,7 +11,7 @@ export function createEngine(graph, { random = Math.random } = {}) {
   const gusts = createGusts(random);
   let t = 0, tickPhase = 0, pedalPhase = 0, slowTimer = 0;
   let shore = Infinity, rough = 0, probe = null, probeRoads = null;
-  let hits = null, knockAt = -1, talkedAt = -Infinity;
+  let hits = null, hops = null, landings = null, knockAt = -1, talkedAt = -Infinity;
   let tolled = false, lastCam = null, camSpeed = 0, lastBell = -1;
 
   function shoreDistance(hf, x, z) {
@@ -83,6 +83,10 @@ export function createEngine(graph, { random = Math.random } = {}) {
         const k = hits !== null && s.hits > hits && t - knockAt > 0.35 ? M.knock(s.lastHit) : 0;
         if (k) { knockAt = t; sounds.crash(k); }
         hits = M.fin(s.hits);
+        if (hops !== null && s.hops > hops) sounds.hop();
+        const l = landings !== null && s.landings > landings ? M.land(s.landV) : 0;
+        if (l) sounds.land(l);
+        hops = M.fin(s.hops); landings = M.fin(s.landings);
       }
 
       const speed = riding ? M.fin(s?.speed) : 0;
@@ -119,6 +123,10 @@ export function createEngine(graph, { random = Math.random } = {}) {
       set(v.squeal.g.gain, sq.gain, 0.05);
       set(v.squeal.a.frequency, sq.freq);
       set(v.squeal.b.frequency, sq.freq * 1.015);
+
+      const sc = M.scrub(speed, s?.skid, braking, grounded);
+      set(v.scrub.g.gain, sc.gain, 0.04);
+      set(v.scrub.f.frequency, sc.freq, 0.05);
 
       const mo = M.motor(speed, riding && !!s?.boosting);
       set(v.motor.g.gain, mo.gain, 0.12);
