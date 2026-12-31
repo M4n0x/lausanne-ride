@@ -18,15 +18,22 @@ const isBored = (s) => BORED.some(([a, b]) => s > a && s < b);
 const UP = 2.6, ARCH = 8;         // m where the arch begins; its plates
 const DARK = [0.2, 0.195, 0.185], MID = [0.33, 0.32, 0.3], BEAM = [0.2, 0.115, 0.07], STRIP = [0.46, 0.45, 0.42];
 
-/** the track itself, also through stations */
-export function layTrack(k, s0, s1, lo, hi, tracks) {
+/** the track itself, also through stations. `rails`(s): m to the right of track 0 of every track there, in the same order everywhere */
+export function layTrack(k, s0, s1, lo, hi, rails) {
   k.strip(s0, s1, [lo, -0.16], [hi, -0.16], DARK, CONCRETE, 1, 2, 1.6);
   for (let s = s0; s < s1 - 0.01; s += 4) {
-    const e = Math.min(s1, s + 4);
-    for (const m of tracks((s + e) / 2)) {
-      for (const d of [-1, 1]) { k.box(s, e, m + d * 1 - 0.15, m + d * 1 + 0.15, -0.16, 0, BEAM, STEEL); k.box(s, e, m + d * 1.3 - 0.05, m + d * 1.3 + 0.05, 0.02, 0.2, [0.3, 0.29, 0.28], STEEL); }
-      k.box(s, e, m - 0.22, m + 0.22, -0.16, -0.05, STRIP, CONCRETE);
-    }
+    const e = Math.min(s1, s + 4), A = rails(s), B = rails(e);
+    A.forEach((m, i) => {
+      const n = B[i] ?? m;
+      if (i && Math.abs(m - A[0]) + Math.abs(n - B[0]) < 0.015) return; // the two are one
+      const beam = (d, w, y0, y1, c, kind) => { // from m to n: tracks part and meet
+        const l = (y) => [m + d - w, y, n + d - w, y], r = (y) => [m + d + w, y, n + d + w, y];
+        k.strip(s, e, l(y0), l(y1), c, kind, 0.9, 4); k.strip(s, e, r(y0), r(y1), c, kind, 0.9, 4); k.strip(s, e, l(y1), r(y1), c, kind, 1, 4);
+        k.across(s, m + d - w, m + d + w, y0, y1, c, kind, 0.8); k.across(e, n + d - w, n + d + w, y0, y1, c, kind, 0.8);
+      };
+      for (const d of [-1, 1]) { beam(d, 0.15, -0.16, 0, BEAM, STEEL); beam(d * 1.3, 0.05, 0.02, 0.2, [0.3, 0.29, 0.28], STEEL); }
+      beam(0, 0.22, -0.16, -0.05, STRIP, CONCRETE);
+    });
   }
 }
 
@@ -64,7 +71,7 @@ export function buildTunnel(L, s0, s1, whole = [s0, s1]) {
       k.quad(P.map((v) => L.point(...v)), MID, CONCRETE, P.map((v) => [v[1], v[2]]), 1, P);
     }
   }
-  layTrack(k, s0, s1, Math.min(lo(s0), lo(s1)), Math.max(hi(s0), hi(s1)), L.tracks);
+  layTrack(k, s0, s1, Math.min(lo(s0), lo(s1)), Math.max(hi(s0), hi(s1)), L.rails);
   for (let i = first; i <= last; i++) {
     const at = i * LAMPS; if (at < s0 || at >= s1) continue;
     const w = i % 2 ? lo(at) + 0.07 : hi(at) - 0.07, d = i % 2 ? 0.06 : -0.06;

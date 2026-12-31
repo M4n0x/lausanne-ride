@@ -8,7 +8,8 @@ import { createJourney, stopOf, forward, COMES_IN } from '../src/world/metro/rid
 import { loadWorld } from '../src/robot/load-world.js';
 import { run } from '../src/core/slice.js';
 import { layLine, outOf } from '../src/world/metro/ride/line.js';
-import { buildTunnel, sectionsOf } from '../src/world/metro/ride/tunnel.js';
+import { buildTunnel, layTrack, sectionsOf } from '../src/world/metro/ride/tunnel.js';
+import { LineKit, STEEL } from '../src/world/metro/ride/kit.js';
 import { stands } from '../src/world/ride.js';
 import { createBikeState, stepBike, STEP } from '../src/physics/bike-physics.js';
 
@@ -178,6 +179,16 @@ test('metro ride: where a box of concrete meets a vault, nobody looks out past t
     }
   }
   assert.ok(changes >= 6, `${changes}`);
+});
+
+test('metro ride: a rail goes on where the last piece of it ends, also where two tracks become one', async () => {
+  const L = await run(layLine(S)), from = new Set(), ends = [], key = (s, o, y) => `${s.toFixed(2)} ${Math.round(o * 50)} ${y}`;
+  class Rails extends LineKit {
+    strip(s0, s1, a, b, c, kind) { if (kind !== STEEL) return; for (const [o, y, o1 = o] of [a, b]) { for (const d of [-0.02, 0, 0.02]) from.add(key(s0, o + d, y)); ends.push([s1, o1, y]); } }
+    across() {}
+  }
+  const k = new Rails(L);
+  for (const [a, b] of L.tunnels) { from.clear(); ends.length = 0; layTrack(k, a, b, -5, 5, L.rails ?? L.tracks); for (const [s, o, y] of ends) if (s < b - 0.01 && !(s > 58 && s < 67 && o > 1.5)) assert.ok(from.has(key(s, o, y)), `at ${s.toFixed(1)} m a rail stops ${o.toFixed(2)} m beside the track`); }
 });
 
 test('metro ride: one waits in the hall at every station, in both directions, and its hall ends before the open line', async () => {

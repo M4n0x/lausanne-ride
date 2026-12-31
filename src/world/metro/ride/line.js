@@ -48,6 +48,8 @@ export function* layLine(S) { // in small pieces (core/slice.js)
     aside(s) { const i = Math.max(0, Math.min(off.length - 1.001, s / 4)), k = i | 0; return off[k] + (off[k + 1] - off[k]) * (i - k); },
     /** m to the right of track 0 of every track there */
     tracks(s) { const a = L.aside(s), t = Math.abs(a) < 0.6 ? [a / 2] : [a, 0]; if (s < 62) t.push(3); return t.sort((x, y) => x - y); },
+    /** the same for laying rails: always in the same order, and both to where they are one (tracks(): the room they need) */
+    rails(s) { return s < 62 ? [0, L.aside(s), 3] : [0, L.aside(s)]; },
     /** the point o m to the right of track 0 and y over its rails */
     point(s, o, y, out = []) { up.at(s, p); if (s < 0) { p.x += Math.sin(p.heading) * s; p.z -= Math.cos(p.heading) * s; } out[0] = p.x + Math.cos(p.heading) * o; out[1] = p.y + y; out[2] = p.z + Math.sin(p.heading) * o; return out; },
     /** where the nose on track k is, along track 0 */
