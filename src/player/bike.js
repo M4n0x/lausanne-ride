@@ -97,6 +97,7 @@ export async function createPlayer(ctx, spawn) {
 
   const player = {
     state, position, object3D: root, input, inputOverride: null, held: null, wants: false, turbo: false,
+    carried: null, // something carries rider and bike (the m2, world/metro/ride/): { place(dt, renderState), look(dt, renderState), stop() }; `state` waits where it was
     model, cameraRig, renderState, keyboard,
 
     setActive(v) {
@@ -106,6 +107,7 @@ export async function createPlayer(ctx, spawn) {
     },
 
     teleport(x, z, heading = 0) {
+      this.carried?.stop();
       placeBike(state, collision, x, z, heading);
       acc = 0; savePrev(); noInterp = true;
       syncRender(1);
@@ -113,12 +115,22 @@ export async function createPlayer(ctx, spawn) {
     },
 
     respawn(reason = 'key') {
+      this.carried?.stop();
       respawnBike(state, collision, reason);
       noInterp = true;
       emit('respawn', reason);
     },
 
     update(dt) {
+      if (this.carried) {
+        this.carried.place(dt, renderState);
+        if (this.carried) {
+          root.position.set(renderState.x, renderState.y, renderState.z); root.rotation.y = -renderState.heading; position.copy(root.position);
+          model.update(renderState, dt); this.carried.look(dt, renderState);
+          keyboard.clear(); acc = 0; noInterp = true;
+          return;
+        }
+      }
       if (active) {
         const ov = this.inputOverride;
         if (ov && typeof ov === 'object') {

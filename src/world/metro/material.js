@@ -234,9 +234,9 @@ export function createStaticMaterial(THREE, atlas, onRoad = false) {
   const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.8, metalness: 0 });
   mat.name = onRoad ? 'metro:track' : 'metro:static';
   if (onRoad) Object.assign(mat, { polygonOffset: true, polygonOffsetFactor: ROAD_OFFSET, polygonOffsetUnits: ROAD_OFFSET });
-  const uAtlas = { value: atlas };
+  const uAtlas = { value: atlas }, uThrough = (mat.userData.through = { value: 0 }); // 1: one rides through the tunnels (ride/): their mouths are no longer closed
   mat.onBeforeCompile = (shader) => {
-    shader.uniforms.uAtlas = uAtlas;
+    shader.uniforms.uAtlas = uAtlas; shader.uniforms.uThrough = uThrough;
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>
         attribute vec4 aRM; attribute vec2 aUv;
@@ -248,12 +248,13 @@ export function createStaticMaterial(THREE, atlas, onRoad = false) {
         mvPosition.xyz *= 1.0 - ${ROAD_PULL.toFixed(5)}; gl_Position = projectionMatrix * mvPosition;`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
-        uniform sampler2D uAtlas;
+        uniform sampler2D uAtlas; uniform float uThrough;
         varying vec4 vRM; varying vec2 vSUv; varying vec3 vWPos;
         float sh(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
         float sn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
           return mix(mix(sh(i), sh(i + vec2(1, 0)), f.x), mix(sh(i + vec2(0, 1)), sh(i + vec2(1, 1)), f.x), f.y); }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
+        if (vRM.z < -0.5 && uThrough > 0.5) discard;
         vec3 signEmit = vec3(0.0);
         if (vSUv.x >= 0.0) {
           vec4 t = texture2D(uAtlas, vSUv);

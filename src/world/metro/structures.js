@@ -220,7 +220,7 @@ const C = {
 // roughness, metalness, grime, emissive
 const RM = {
   concrete: [0.88, 0, 1, 0], metal: [0.42, 0.85, 0.3, 0], rail: [0.55, 0.8, 0.6, 0], railHead: [0.25, 0.95, 0, 0], tramRail: [0.38, 0.75, 0, 0],
-  ballast: [0.97, 0, 0.6, 0], dark: [0.95, 0, 0, 0], grating: [0.6, 0.6, 0.4, 0], paint: [0.5, 0.2, 0.3, 0],
+  ballast: [0.97, 0, 0.6, 0], dark: [0.95, 0, 0, 0], mouth: [0.95, 0, -1, 0], grating: [0.6, 0.6, 0.4, 0], paint: [0.5, 0.2, 0.3, 0],
 };
 
 export class MeshBuilder {
@@ -606,13 +606,13 @@ function portal(B, p) {
   }
   // recess: dark walls + ceiling going up to 9 m in
   const D = p.depth ?? 9;
-  B.quad(Q(-mouth, y0, 0), Q(-mouth, y0, D), Q(-mouth, p.y + mh, D), Q(-mouth, p.y + mh, 0), C.black, RM.dark);
-  B.quad(Q(mouth, y0, D), Q(mouth, y0, 0), Q(mouth, p.y + mh, 0), Q(mouth, p.y + mh, D), C.black, RM.dark);
-  B.quad(Q(-mouth, p.y + mh, 0), Q(-mouth, p.y + mh, D), Q(mouth, p.y + mh, D), Q(mouth, p.y + mh, 0), C.black, RM.dark);
-  B.quad(Q(-mouth, p.y + mh, D), Q(-mouth, y0, D), Q(mouth, y0, D), Q(mouth, p.y + mh, D), C.black, RM.dark);
+  B.quad(Q(-mouth, y0, 0), Q(-mouth, y0, D), Q(-mouth, p.y + mh, D), Q(-mouth, p.y + mh, 0), C.black, RM.mouth);
+  B.quad(Q(mouth, y0, D), Q(mouth, y0, 0), Q(mouth, p.y + mh, 0), Q(mouth, p.y + mh, D), C.black, RM.mouth);
+  B.quad(Q(-mouth, p.y + mh, 0), Q(-mouth, p.y + mh, D), Q(mouth, p.y + mh, D), Q(mouth, p.y + mh, 0), C.black, RM.mouth);
+  B.quad(Q(-mouth, p.y + mh, D), Q(-mouth, y0, D), Q(mouth, y0, D), Q(mouth, p.y + mh, D), C.black, RM.mouth);
   // floor of the recess (the terrain may be cut away inside: metro.json `holes`)
   const o = -(p.out ?? 0);
-  B.quad(Q(-mouth, p.y - 0.12, o), Q(mouth, p.y - 0.12, o), Q(mouth, p.y - 0.12, D), Q(-mouth, p.y - 0.12, D), C.black, RM.dark);
+  B.quad(Q(-mouth, p.y - 0.12, o), Q(mouth, p.y - 0.12, o), Q(mouth, p.y - 0.12, D), Q(-mouth, p.y - 0.12, D), C.black, RM.mouth);
   // side wing walls back into the slope
   B.box(p.x + rx * (hw - 0.2) - fx * 2, y0, p.z + rz * (hw - 0.2) - fz * 2, h, 0.4, 4, y1 - y0 - 0.3, C.concrete, RM.concrete);
   B.box(p.x - rx * (hw - 0.2) - fx * 2, y0, p.z - rz * (hw - 0.2) - fz * 2, h, 0.4, 4, y1 - y0 - 0.3, C.concrete, RM.concrete);

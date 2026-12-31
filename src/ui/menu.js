@@ -21,6 +21,7 @@ export const CONTROLS = [
     [['E'], 'ctl.again'],
     [['B'], 'ctl.bell'],
     [['T'], 'ctl.ask'],
+    [['U'], 'ctl.metro'],
     [['C'], 'ctl.camera'],
     [['drag'], 'ctl.look'],
     [['Space'], 'ctl.skip'],

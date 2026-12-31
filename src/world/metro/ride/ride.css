@@ -1,0 +1,25 @@
+/* The m2 from inside: hint at the entrance, the line with its stops, the dark between two places. Owner: metro agent. Tokens: ui/base.css */
+.mr { position: fixed; inset: 0; pointer-events: none; font-size: clamp(13px, 1.05vw, 16px); z-index: 20; }
+.mr-dark { position: absolute; inset: 0; background: #050506; opacity: 0; }
+.mr-hint { position: absolute; left: 50%; bottom: calc(var(--ui-m) + 3.4em); transform: translate(-50%, 12px); display: flex; align-items: center; gap: .8em; background: var(--ui-ink); color: var(--ui-paper); padding: .7em 1.2em .7em .8em; font-size: 1.15em; opacity: 0; transition: opacity .25s, transform .25s; white-space: nowrap; }
+.mr-hint.is-in { opacity: 1; transform: translate(-50%, 0); }
+.mr-m2 { background: #c2186a; color: #fff; padding: .1em .4em; font-weight: 700; }
+.mr-panel { position: absolute; left: 50%; bottom: var(--ui-m); transform: translate(-50%, 16px); width: min(46em, calc(100vw - 24em)); min-width: 30em; background: var(--ui-paper); padding: .9em 1.1em .8em; opacity: 0; transition: opacity .25s, transform .25s; }
+.mr-panel.is-in { opacity: 1; transform: translate(-50%, 0); }
+.mr-head { display: flex; align-items: baseline; gap: .7em; font-size: 1.15em; }
+.mr-head .mr-when { margin-left: auto; color: var(--ui-ink-2); font-size: .85em; font-variant-numeric: tabular-nums; }
+.mr-line { position: relative; display: flex; margin: .9em 0 .2em; }
+.mr-line::before { content: ""; position: absolute; left: 3.5%; right: 3.5%; top: .5em; height: .25em; background: #c2186a; }
+.mr-stop { position: relative; flex: 1; display: flex; flex-direction: column; align-items: center; gap: .35em; font-size: .72em; color: var(--ui-ink-2); text-align: center; line-height: 1.15; min-width: 0; }
+.mr-stop i { width: 1.35em; height: 1.35em; border-radius: 50%; background: var(--ui-paper); border: .28em solid #c2186a; }
+.mr-stop.is-past i { border-color: #d9a3bd; }
+.mr-stop.is-at i { background: var(--ui-ink); border-color: var(--ui-ink); }
+.mr-stop.is-to { color: var(--ui-ink); }
+.mr-stop.is-to i { background: var(--ui-red); border-color: var(--ui-red); box-shadow: 0 0 0 .25em var(--ui-paper), 0 0 0 .5em var(--ui-red); }
+.mr-beyond { flex: .9; opacity: .5; } .mr-beyond i { border-color: var(--ui-ink-2); }
+.mr-note { font-size: .8em; color: var(--ui-ink-2); min-height: 1.2em; margin-top: .35em; }
+.mr-keys { display: flex; flex-wrap: wrap; gap: .4em 1.2em; margin-top: .5em; font-size: .85em; }
+.mr-keys span.mr-k { display: inline-flex; align-items: center; gap: .4em; } .mr-keys .is-off { opacity: .35; }
+.hud[data-metro] .hud-street, .hud[data-metro] .hud-prompt, .hud[data-metro] .hud-keyhint, .hud[data-metro] .sp-row { display: none; }
+.hud[data-state="paused"] ~ .mr .mr-panel, .hud[data-state="paused"] ~ .mr .mr-hint, .hud.is-nohud ~ .mr .mr-panel, .hud.is-nohud ~ .mr .mr-hint { opacity: 0; }
+@media (max-width: 1100px) { .mr-panel { bottom: calc(var(--ui-m) + 10em); width: calc(100vw - 2 * var(--ui-m)); } }

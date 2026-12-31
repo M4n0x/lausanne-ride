@@ -126,7 +126,7 @@ export default {
       get here() { return tracker.here; },
       lit: tracker.lit, sees,
       update(dt, ctx) {
-        if (ctx.state === 'ride' && ctx.player?.position) {
+        if (ctx.state === 'ride' && ctx.player?.position && !ctx.player.carried) {
           tracker.update(dt, ctx.player.position);
           const l = tracker.here, may = l && !tracker.lit(l) && her()?.settings?.voice && her().has(l.id) && !her().telling() ? l : null;
           if (may !== again) ctx.events.emit('post', { landmark: again = may });

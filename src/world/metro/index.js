@@ -19,6 +19,7 @@ import { createTrains } from './trains.js';
 import { createStaticMaterial, createGlassMaterial, createWireMaterial } from './material.js';
 import { bandKey, createSignAtlas, signKey, signKeys, signSlots, tileUv, wideUv } from './signs.js';
 import { unitState as unitStateImport } from './sim.js';
+import { watchStations } from './near.js';
 import { meshStop, NEAR_AT, FAR_AT } from './stops.js';
 import { createStopsAtlas } from './stops-atlas.js';
 
@@ -139,7 +140,7 @@ async function build(ctx, root, data, q) {
   let pinned = q?.has('metroTime') ? Number(q.get('metroTime')) : null;
   const tStart = Date.now() / 1000 - (ctx.time ?? 0);
   await slice();
-  const trains = createTrains(ctx, data, { nearLayer: near, clock: () => pinned ?? tStart + (ctx.time ?? 0) });
+  const clock = () => pinned ?? tStart + (ctx.time ?? 0), trains = createTrains(ctx, data, { nearLayer: near, clock }), stations = watchStations(ctx, data, { trains, clock, through: staticMat.userData.through });
   for (const m of trains.meshes) root.add(m);
   const tBuild = performance.now() - t0;
   if (ctx.timings?.layers) ctx.timings.layers.metroBuild = Math.round(tBuild);
@@ -150,6 +151,7 @@ async function build(ctx, root, data, q) {
   const origUpdate = trains.update;
   function update(dt) {
     const a = performance.now();
+    stations.update(dt);
     origUpdate(dt);
     opaque.castShadow = !!ctx.quality?.shadows;
     for (const s of stops) {
@@ -181,11 +183,12 @@ async function build(ctx, root, data, q) {
   }
 
   return {
-    trains, plan, update, setClock, findTime,
+    trains, plan, update, setClock, findTime, stations,
     stats: () => ({ ...trains.stats(), staticTriangles: S.opaque.triangles + S.track.triangles, glassTriangles: S.glass.index.length / 3,
       wireSegments: S.wires.index.length / 6, buildMs: Math.round(tBuild), cpuMs: +cpu.toFixed(3),
       drawCalls: 4 + stops.filter((s) => s.full.visible || s.plain.visible).length + trains.meshes.filter((m) => m.count > 0).length }),
     dispose() {
+      stations.dispose();
       for (const id of hide) hidden.delete(id);
       opaque.geometry.dispose(); track?.geometry.dispose(); staticMat.dispose(); trackMat.dispose(); stopMat.dispose(); stopAtlas?.dispose?.();
       for (const s of stops) { s.full.geometry.dispose(); s.plain.geometry.dispose(); }

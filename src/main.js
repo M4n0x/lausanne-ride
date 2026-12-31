@@ -396,7 +396,7 @@ function adaptNearPlane() {
   const gy = ctx.heightfield.getHeight(camera.position.x, camera.position.z);
   const agl = Math.max(0, camera.position.y - gy);
   // In first person the rider's own sleeve is closer than 0.25 m (reversed depth loses no precision to a nearer plane).
-  const own = renderer.capabilities.reversedDepthBuffer && ctx.state === 'ride' && ctx.player?.cameraRig?.inHead && ctx.player.model.rider?.on ? 0.06 : 0.25;
+  const own = renderer.capabilities.reversedDepthBuffer && ctx.state === 'ride' && (ctx.player?.cameraRig?.inHead || ctx.player?.carried) && ctx.player.model.rider?.on ? 0.06 : 0.25;
   const near = Math.min(40, own < 0.25 ? own : Math.max(0.25, agl * 0.02));
   if (Math.abs(near - lastNear) / lastNear > 0.15) {
     camera.near = near; lastNear = near; camera.updateProjectionMatrix();
@@ -428,7 +428,7 @@ function frame(timestamp) {
   if (ctx.state === 'flyover' && flyover) {
     if (flyover.update(go)) startRide();
   } else if (ctx.state === 'ride' && ctx.player) {
-    if (go > 0) autopilot?.update?.(go);
+    if (go > 0 && !ctx.player.carried) autopilot?.update?.(go);
     ctx.player.update(go);
     if (go > 0) ride.update(go, ctx.player.state, ctx.player.held?.() === true);
   }

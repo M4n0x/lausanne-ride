@@ -51,7 +51,7 @@ export function createTrains(ctx, data, { nearLayer = null, clock: clockFn = nul
   const lines = data.lines.map((L) => {
     const turn = chooseTurn(L);
     const S = buildSchedule(L, { turnB: turn.turnB });
-    return { L, S, type: L.kind };
+    return { L, S, type: L.kind, shift: 0, hidden: -1 }; // ride/: s its clock is ahead, the unit one sits in
   });
   const meshes = {};
   const types = [...new Set(lines.map((l) => l.type))];
@@ -100,7 +100,8 @@ export function createTrains(ctx, data, { nearLayer = null, clock: clockFn = nul
       const { S, type } = ln;
       const M = meshes[type];
       for (let u = 0; u < S.units; u++) {
-        unitState(S, u, clock, st);
+        if (u === ln.hidden) continue;
+        unitState(S, u, clock + ln.shift, st);
         const tr = S.tracks[st.k];
         const p = tr.at(Math.max(0, st.s - S.len / 2), {});
         const vis = unitVisible(tr, st.s, S.len, 1);
