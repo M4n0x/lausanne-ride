@@ -10,6 +10,7 @@ import { WALKS } from './avatars.js';
 import { SHADOW_NEAR_LAYER } from '../sky/math.js';
 
 export const CAP = 600;
+const HALL = 48; // more on the platforms of the metro (metro/ride/passengers.js)
 export const DATA_FILE = 'people/people.bin.gz';
 export const AVATAR_FILE = 'people/avatars.bin.gz';
 
@@ -17,12 +18,12 @@ export default {
   name: 'people',
   async load(ctx) {
     const { THREE, scene, events } = ctx;
-    let guest = null;
+    let guest = null, hall = null, walk = null;
     const root = new THREE.Group();
     root.name = 'layer:people';
     scene.add(root);
     ctx.camera?.layers.enable(SHADOW_NEAR_LAYER); // our mesh lives there (near-cascade shadows); the sky does the same
-    const renderer = createPeopleRenderer(ctx, root, CAP + 1);
+    const renderer = createPeopleRenderer(ctx, root, CAP + 1, HALL);
     let crowd = null, disposed = false, loading = false;
     let cpuMs = 0, clips = null;
 
@@ -33,7 +34,7 @@ export default {
       loading = true;
       try {
         const [net, model] = await Promise.all([test ? null : ctx.assets.loadBinary(DATA_FILE), ctx.assets.loadBinary(AVATAR_FILE, { priority: 'low' }).then((b) => renderer.load(b))]);
-        clips = model.clips;
+        clips = model.clips; walk = model.stride;
         if (!disposed) crowd = test ? lineup(ctx, model, sp) : createCrowd(ctx, net, { cap: CAP, guests: 1, ...model, makeLook, benches: ctx.layers?.props?.data?.benches });
       } catch (err) { console.warn('[people]', err); }
     };
@@ -50,6 +51,11 @@ export default {
        * walk, or null: stands), time (s, for waving), wave (0..1), look0, look1 (looks.js) }. Read every frame.
        */
       set guest(g) { guest = g; },
+      /** The people of a metro hall, arrays like those of the crowd, or null; drawn by the mesh of hallMesh(adapt) (render.js twin()). */
+      set hall(c) { hall = c; },
+      hallMesh: (adapt) => renderer.twin(adapt),
+      /** what a crowd elsewhere needs to move them: { clips, stride, makeLook }, or null while they are not there yet */
+      get kit() { return clips && renderer.stats.ready ? { clips, stride: walk, makeLook } : null; },
       get ready() { return !!crowd && renderer.stats.ready; },
       get stats() { return { ...renderer.stats, live: crowd?.live ?? 0, cpuMs, ...(crowd?.counts || {}) }; },
       update(dt) {
@@ -58,7 +64,7 @@ export default {
         const view = renderer.computeView(ctx.camera);
         crowd.update(Math.min(dt, 0.1), ctx, view);
         if (!test) placeGuest(crowd, CAP, guest, clips);
-        renderer.update(crowd, view);
+        renderer.update(crowd, view, hall);
         cpuMs = cpuMs * 0.95 + (performance.now() - t0) * 0.05;
       },
       dispose() {

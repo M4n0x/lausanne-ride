@@ -79,9 +79,3 @@ export function buildTunnel(L, s0, s1, whole = [s0, s1]) {
   }
   return k;
 }
-
-/** the wall round a tunnel's mouth where it meets a wider room: from (lo, hi, TOP) out to (a, b, h) */
-export function frame(k, L, s, a, b, h, c, y0 = -0.16) {
-  const lo = Math.min(...L.tracks(s)) - WALL, hi = Math.max(...L.tracks(s)) + WALL;
-  k.across(s, a, lo, y0, h, c, CONCRETE); k.across(s, hi, b, y0, h, c, CONCRETE); k.across(s, lo, hi, TOP, h, c, CONCRETE);
-}

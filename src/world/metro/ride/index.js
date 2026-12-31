@@ -19,11 +19,13 @@ import { buildTunnel } from './tunnel.js';
 import { buildStation } from './station.js';
 import { buildCabin, BOARD, STAND } from './cabin.js';
 import { createSurfaces, lampLit } from './surface.js';
+import { withSaloon } from './saloon.js';
 import { createTwins } from './twins.js';
 import { createMouths, collars, ROOMS, NEAR } from './mouths.js';
 import { createSheet, createBoard } from './signs.js';
 import { createPanel } from './panel.js';
 import { createRideSound } from './sound.js';
+import { createPassengers, CROWD } from './passengers.js';
 import { SHARE } from './kit.js';
 
 const UNDER = 12;                 // the camera layer of everything down here
@@ -41,7 +43,7 @@ export async function createMetroRide(ctx, data, { trains, clock, through }) {
   const sheet = createSheet(THREE), board = createBoard(THREE);
   await slice();
   const { u, make } = createSurfaces(THREE, sheet.texture), gain = { value: 1 }, level = { value: SHARE };
-  const wall = make('room'), pane = make('pane', { transparent: true, opacity: 0.16, depthWrite: false }), inCar = make('cabin', { gain, head: { value: new THREE.Vector4() }, moving: true });
+  const wall = make('room', { gate: true }), pane = make('pane', { gate: true, transparent: true, opacity: 0.16, depthWrite: false }), inCar = make('cabin', { gain, head: { value: new THREE.Vector4() }, moving: true });
   const mesh = (a, mat, name) => {
     const g = new THREE.BufferGeometry();
     for (const [n, size] of [['position', 3], ['color', 3], ['aMat', 3], ['aSlide', 4]]) g.setAttribute(n, new THREE.BufferAttribute(a[n], size));
@@ -59,13 +61,24 @@ export async function createMetroRide(ctx, data, { trains, clock, through }) {
   await slice();
 
   // ------------------------------------------------------------------ the trains, as far as they are underground
-  const bodyMat = lampLit(createVehicleMaterial(THREE, 'm2', { interior: { value: 1.2 } }), level), b = buildCar('m2'), bodyGeo = new THREE.BufferGeometry();
+  const bodyMat = withSaloon(lampLit(createVehicleMaterial(THREE, 'm2', { interior: { value: 1.2 } }), level)), b = buildCar('m2'), bodyGeo = new THREE.BufferGeometry();
   for (const [n, a, size] of [['position', b.position, 3], ['normal', b.normal, 3], ['aZFlat', b.zFlat, 1], ['aNormalFlat', b.normalFlat, 3], ['aPart', b.part, 1]]) bodyGeo.setAttribute(n, new THREE.BufferAttribute(a, size));
   bodyGeo.setIndex(new THREE.BufferAttribute(b.index, 1));
   const info = new THREE.InstancedBufferAttribute(new Float32Array(CARS * 4), 4), clip = new THREE.InstancedBufferAttribute(new Float32Array(CARS * 2), 2);
   info.setUsage(THREE.DynamicDrawUsage); clip.setUsage(THREE.DynamicDrawUsage); bodyGeo.setAttribute('iInfo', info); bodyGeo.setAttribute('iClip', clip);
   const bodies = under(new THREE.InstancedMesh(bodyGeo, bodyMat, CARS)); bodies.name = 'metro-ride:trains'; bodies.frustumCulled = false; bodies.renderOrder = ROOMS; bodies.count = 0; bodies.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   root.add(bodies);
+
+  // ------------------------------------------------------------------ who waits there: drawn by the renderer of the people in the streets
+  const people = () => ctx.layers?.people, crowdLevel = { value: SHARE }, folk = people()?.hallMesh?.((m) => lampLit(m, crowdLevel));
+  if (folk) { under(folk); folk.renderOrder = ROOMS; root.add(folk); }
+  let passengers = null;
+  const soft = (() => { // a dark patch under everybody's feet, and under the bike: nothing down here casts a shadow
+    const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), f = g.createRadialGradient(32, 32, 0, 32, 32, 32); f.addColorStop(0, 'rgba(0,0,0,.62)'); f.addColorStop(0.45, 'rgba(0,0,0,.34)'); f.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = f; g.fillRect(0, 0, 64, 64);
+    const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide }), CROWD + 1);
+    m.name = 'metro-ride:patches'; m.frustumCulled = false; m.renderOrder = ROOMS; m.count = 0; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); root.add(under(m)); return m;
+  })();
+  await slice();
 
   // ------------------------------------------------------------------ rooms and tunnels, built as they come near
   const pieces = L.rooms.map((r) => ({ s0: r.s0, s1: r.s1, room: r }));
@@ -79,6 +92,7 @@ export async function createMetroRide(ctx, data, { trains, clock, through }) {
       slice().then(() => {
         if (over) return;
         const p = todo[0], g = (p.group = new THREE.Group()), at = p.room ? buildStation(L, p.room, tiles) : { solid: buildTunnel(L, p.s0, p.s1, p.whole) };
+        p.places = at.places;
         g.name = `metro-ride:${p.room ? names[p.room.i] : Math.round(p.s0)}`;
         g.add(mesh(at.solid.arrays(), wall, 'solid')); if (at.glass) { const m = mesh(at.glass.arrays(), pane, 'glass'); g.add(m); }
         root.add(g);
@@ -88,6 +102,8 @@ export async function createMetroRide(ctx, data, { trains, clock, through }) {
     return !todo.length;
   }
   const tiles = sheet.tiles;
+  /** a new object is held back (its layers empty) until the driver has it ready (core/warm.js): the screen stays dark as long */
+  const shown = (g) => (g.userData.asked = (g.userData.asked ?? 0) + 1) > 3 && g.children.every((m) => m.layers.mask); // (it is held back in the first frame, not at once)
 
   // ------------------------------------------------------------------ the journey
   const mouths = createMouths(THREE, L, { reversed: ctx.renderer.capabilities.reversedDepthBuffer }); under(mouths.object3D); root.add(mouths.object3D);
@@ -95,7 +111,7 @@ export async function createMetroRide(ctx, data, { trains, clock, through }) {
   const panel = createPanel(), sound = createRideSound(ctx);
   let still = null;
   const j = createJourney({
-    S, names, time: () => still ?? clock() + ln.shift, push: (s) => { ln.shift += s; }, ready: (i) => build(L.rooms[i].mid, 240),
+    S, names, time: () => still ?? clock() + ln.shift, push: (s) => { ln.shift += s; }, ready: (i) => build(L.rooms[i].mid, 240) && shown(pieces[i].group),
     on(what, i) {
       sound.on(what, i);
       if (what === 'platform') { look()?.reset(); inside(false); }
@@ -165,10 +181,10 @@ export async function createMetroRide(ctx, data, { trains, clock, through }) {
     const view = mouths.at(eyes, DAYLIGHT, !riding);
     camera.layers.mask = view.town ? mask | (1 << UNDER) : 1 << UNDER;
     for (const q of pieces) if (q.group) q.group.visible = !view.end || ((q.s0 + q.s1) / 2 - view.end.s) * view.end.into > 0;
-    build(s, SEE);
+    gates(eyes); build(s, SEE);
     gain.value += ((riding ? 1 + (OPEN_GAIN - 1) * day : 1) - gain.value) * (1 - Math.exp(-5 * dt));
-    level.value = SHARE * (riding ? 1.05 * gain.value : 1);
-    others(s, view.end);
+    level.value = SHARE * (riding ? 1.05 * gain.value : STATIONS[j.at].bright);
+    const i = nearest(s); others(s, view.end, i); wait(dt, i);
     const inHead = riding ? cars[0] : null;
     if (inHead) { const fx = Math.sin(inHead.h), fz = -Math.cos(inHead.h); u.uHead.value.set(inHead.x + fx * 7.6, inHead.y + 1, inHead.z + fz * 7.6, open > 0 ? 5 : 0); u.uAhead.value.set(fx, Math.sin(inHead.pitch), fz); }
     else if (j.s > -1e3 && !j.standing) { L.paths[j.k].at(Math.max(0, j.s), p); u.uHead.value.set(p.x, p.y + 1, p.z, 3); u.uAhead.value.set(Math.sin(p.heading), 0, -Math.cos(p.heading)); } else u.uHead.value.w = 0;
@@ -186,13 +202,35 @@ export async function createMetroRide(ctx, data, { trains, clock, through }) {
     o.dist = d; return o;
   }
   const yaw = () => me.heading + (look()?.yaw ?? 0);
-  /** the trains near s, underground */
-  function others(s, end) { // (none beyond a mouth that ends the view)
+  /** the mouths near the eyes, for the test in the material of the rooms (surface.js) */
+  function gates(s) {
+    let n = 0;
+    for (const m of mouths.list) if (n < 2 && Math.abs(m.s - s) < 320) {
+      u.uGateA.value[n].copy(m.a); u.uGateU.value[n].copy(m.u).divideScalar(m.u.lengthSq()); u.uGateV.value[n].copy(m.v).divideScalar(m.v.lengthSq());
+      L.paths[0].at(m.s, p); u.uGateN.value[n++].set(Math.sin(p.heading) * m.into, 0, -Math.cos(p.heading) * m.into);
+    }
+    u.uGates.value = n;
+  }
+  /** the hall one is in or comes to, or -1 */
+  const nearest = (s) => { let i = 0; for (const q of L.rooms) if (Math.abs(q.mid - s) < Math.abs(L.rooms[i].mid - s)) i = q.i; return Math.abs(L.rooms[i].mid - s) < 150 ? i : -1; };
+  /** the people of hall i, and the dark patches at their feet */
+  function wait(dt, i) {
+    const src = people()?.kit; if (!passengers && src) passengers = createPassengers(L, src);
+    let n = 0; const e = soft.instanceMatrix.array, patch = (x, y, z, a, b, w, l) => { e.set([b[0] * w, b[1] * w, b[2] * w, 0, 0, 1, 0, 0, a[0] * l, a[1] * l, a[2] * l, 0, x, y + 0.012, z, 1], n++ * 16); };
+    if (passengers && folk) {
+      passengers.update(Math.min(dt, 0.1), i, pieces[i]?.places, [u.uDoors.value.x, u.uDoors.value.y]); people().hall = passengers.crowd; if (i >= 0) crowdLevel.value = SHARE * STATIONS[i].bright;
+      const c = passengers.crowd, f = c.floor; for (let k = 0; k < c.n; k++) if (c.active[k] && (f[k * 6] || f[k * 6 + 2])) patch(c.x[k], c.y[k], c.z[k], f.subarray(k * 6, k * 6 + 3), f.subarray(k * 6 + 3, k * 6 + 6), 0.85, 0.85);
+    }
+    if (!riding) { const h = me.heading, t = Math.tan(me.pitch); patch(me.x, me.y, me.z, [Math.sin(h), t, -Math.cos(h)], [Math.cos(h), 0, Math.sin(h)], 0.75, 2.2); }
+    soft.count = n; soft.instanceMatrix.needsUpdate = true;
+  }
+  /** the trains near s, underground; the doors of hall i go with those of the train in it */
+  function others(s, end, i0) { // (none beyond a mouth that ends the view)
     const d = u.uDoors.value.set(0, 0); let n = 0; heard.other = null;
     for (let i = 0; i < S.units; i++) {
       unitState(S, i, clock() + ln.shift, st);
       if (i === j.unit && riding && j.door > 0) { if (st.k === j.k || j.standing) { if (j.next === 0 || !j.k) d.x = Math.max(d.x, j.door); else d.y = Math.max(d.y, j.door); } }
-      else if (st.door > 0) { if (st.k === 0 || st.stop === names[0]) d.x = Math.max(d.x, near(st, s) * st.door); else d.y = Math.max(d.y, near(st, s) * st.door); }
+      else if (st.door > 0) { if (st.k === 0 || st.stop === names[0]) d.x = Math.max(d.x, isAt(st, i0) * st.door); else d.y = Math.max(d.y, isAt(st, i0) * st.door); }
       if (i !== j.unit && near(st, s) && st.speed > 0.3) { place(L.paths[st.k], st.s, passing); if (!heard.other || passing.dist < heard.other.dist) heard.other = { ...passing, speed: st.speed }; }
       if (!near(st, s) || (riding && i === j.unit) || n + 2 > CARS || (end && beyond(st, end))) continue;
       placeCars(L.paths[st.k], 'm2', st.s, cars2);
@@ -208,6 +246,7 @@ export async function createMetroRide(ctx, data, { trains, clock, through }) {
   const cars2 = [], eul2 = new THREE.Euler(0, 0, 0, 'YXZ');
   /** all of it past the mouth `m` (a train may stand with its nose out in the open: at Bessières) */
   const beyond = (x, m) => { const nose = L.along(x.k, x.s), tail = nose + (x.k ? S.len : -S.len); return (nose - m.s) * m.into < 0 && (tail - m.s) * m.into < 0; };
+  const isAt = (x, i) => (x.stop === names[i] ? 1 : 0);
   const near = (x, s) => (Math.abs(L.along(x.k, Math.min(x.s, L.paths[x.k].length)) - s) < 330 ? 1 : 0);
 
   /** up on the street: a free place before the door, looking away from the house */
@@ -221,6 +260,7 @@ export async function createMetroRide(ctx, data, { trains, clock, through }) {
     for (const m of trains.meshes) m.renderOrder = 0;
     const pl = ctx.player; if (pl?.carried) pl.carried = null;
     dress(false); inside(false); through.value = 0; bodies.count = 0;
+    if (people()) people().hall = null; passengers?.update(0, -1);
     if (mask) { camera.layers.mask = mask; mask = 0; }
     pl?.model?.setFirstPerson?.(!!pl.cameraRig?.inHead && ctx.state !== 'debug', camera, false); look()?.reset();
     const el = hud(); if (el) delete el.dataset.metro;
@@ -269,7 +309,7 @@ export async function createMetroRide(ctx, data, { trains, clock, through }) {
     },
     dispose() {
       over = true; j.stop(); window.removeEventListener('keydown', onKey, true); panel.dispose(); sound.dispose(); mouths.dispose(); scene.remove(root);
-      root.traverse((m) => m.geometry?.dispose()); for (const m of [wall, pane, inCar, litMat, bodyMat]) m.dispose(); twins.dispose(); sheet.texture.dispose(); board.texture.dispose();
+      folk?.removeFromParent(); root.traverse((m) => m.geometry?.dispose()); for (const m of [wall, pane, inCar, litMat, bodyMat, folk?.material, soft.material]) m?.dispose(); soft.material.map.dispose(); twins.dispose(); sheet.texture.dispose(); board.texture.dispose();
     },
   };
 }

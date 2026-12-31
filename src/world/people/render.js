@@ -18,7 +18,9 @@ const UNIT = 1 / 16000;
 
 const toLinear = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
 
-export function createPeopleRenderer(ctx, root, cap) {
+/** cap: people of the crowd; hall: how many more there may be under the ground (update(), third argument) */
+export function createPeopleRenderer(ctx, root, crowdCap, hall = 0) {
+  const cap = crowdCap + hall;
   const { THREE, renderer } = ctx;
   const gl = renderer.getContext();
   const multi = gl.getExtension('WEBGL_multi_draw');
@@ -73,7 +75,18 @@ export function createPeopleRenderer(ctx, root, cap) {
     r.info.update(P.elements, gl.TRIANGLES, 1);
   }
   mesh.onAfterRender = (r, scene, camera, geometry, mat) => { if (mat === material) draw(r, passes[0]); };
-  mesh.onAfterShadow = (r, object, camera, shadowCamera, geometry, mat) => { if (mat === depthMaterial) draw(r, passes[1]); };
+  mesh.onAfterShadow = (r, object, camera, shadowCamera, geometry, mat) => { if (mat === depthMaterial && !below) draw(r, passes[1]); };
+
+  // ---- the people of a metro hall: the list of the shadows is theirs as long as somebody is down there (nobody sees those shadows then)
+  let below = false; const twins = [];
+  /** → a mesh that draws them, in a material made from ours by `adapt` (metro/ride/surface.js); its owner puts it into the scene and disposes of it */
+  function twin(adapt) {
+    const m = adapt(material), old = m.onBeforeCompile, t = new THREE.Mesh(mesh.geometry, m);
+    m.extensions = material.extensions; m.onBeforeCompile = (sh, r) => { old.call(m, sh, r); sh.uniforms.uPass = { value: 1 }; };
+    t.name = 'people:below'; t.frustumCulled = false; t.matrixAutoUpdate = false;
+    t.onAfterRender = (r) => { if (below) draw(r, passes[1]); };
+    twins.push(t); return t;
+  }
 
   // ---- model (from the worker)
   let model = null, atlas = null, layersLeft = Infinity, geometryReady = false;
@@ -108,7 +121,7 @@ export function createPeopleRenderer(ctx, root, cap) {
       const wrap = new THREE.ExternalTexture(tex); uniforms.uAtlas.value = wrap;
     }, () => {
       const old = mesh.geometry;
-      mesh.geometry = makeGeometry(m.attrs, m.index); old.dispose();
+      mesh.geometry = makeGeometry(m.attrs, m.index); for (const t of twins) t.geometry = mesh.geometry; old.dispose();
       for (const a of [...Object.values(mesh.geometry.attributes), mesh.geometry.index]) a.onUpload(function () { this.array = null; });
       m.attrs = m.index = null; geometryReady = true;
     });
@@ -160,8 +173,8 @@ export function createPeopleRenderer(ctx, root, cap) {
 
   // clothes: garment colour ÷ the photographed garment's mean brightness, decoded once per look
   const tint = new Float32Array(cap * 12), tintKey = new Float64Array(cap).fill(NaN);
-  function dress(i, look0, look1) {
-    const q = i * 4, a = look0[q], o = i * 12, key = a + look0[q + 1] * 64 + look0[q + 2] * 7919 + look0[q + 3] * 0.37 + look1[q];
+  function dress(i, from, look0, look1) {
+    const q = from * 4, a = look0[q], o = i * 12, key = a + look0[q + 1] * 64 + look0[q + 2] * 7919 + look0[q + 3] * 0.37 + look1[q];
     if (tintKey[i] === key) return;
     tintKey[i] = key;
     const A = model.avatars[a];
@@ -177,22 +190,23 @@ export function createPeopleRenderer(ctx, root, cap) {
   const bucketOf = new Int32Array(cap * 4), rowOf = new Int32Array(cap * 4);
   const wasAt = new Float32Array(cap * 3);
   const counts = new Int32Array(1024), firsts = new Int32Array(1024);
-  /** crowd: { n, active, x, y, z, h, s, animA, animB (clip id, frames, phase, weight), look0, look1 } (see crowd.js) */
-  function update(crowd, v) {
+  /** down: the people of a metro hall, the same shape, or null.
+   *  crowd: { n, active, x, y, z, h, s, animA, animB (clip id, frames, phase, weight), look0, look1 } (see crowd.js) */
+  function update(crowd, v, down = null) {
     if (queue.length) queue.shift()();
     stats.ready = geometryReady && layersLeft === 0;
-    passes[0].n = passes[1].n = 0;
+    passes[0].n = passes[1].n = 0; below = !!down;
     if (!stats.ready) return;
-    const { cx, cy, cz } = v, { n, active, x, y, z, h, s, animA, animB, look0, look1 } = crowd;
+    const { cx, cy, cz } = v;
     const D = people.image.data, clips = model.clipOf, E = model.entries;
     const r2 = LOD_RANGE.map((d) => ((small ? 0.6 : 1) * d / v.zoom) ** 2), sh2 = SHADOW_RANGE ** 2, bh2 = SHADOW_BEHIND ** 2;
     const lodCount = [0, 0, 0, 0];
     let rows = 0, m = [0, 0], culled = 0;
     const SHADOW_AT = cap * 2; // second half of bucketOf / rowOf
     const add = (p, entry, lod, row) => { const j = p * SHADOW_AT + m[p]++; bucketOf[j] = entry * 4 + lod; rowOf[j] = row; };
-    for (let i = 0; i < n; i++) {
+    const each = ({ n, active, x, y, z, h, s, animA, animB, look0, look1 }, base) => { for (let i = 0; i < n; i++) {
       if (!active[i]) continue;
-      const w = i * 3, mx = x[i] - wasAt[w], my = y[i] - wasAt[w + 1], mz = z[i] - wasAt[w + 2], near = mx * mx + my * my + mz * mz < 1; // (or they were elsewhere)
+      const w = (base + i) * 3, mx = x[i] - wasAt[w], my = y[i] - wasAt[w + 1], mz = z[i] - wasAt[w + 2], near = mx * mx + my * my + mz * mz < 1; // (or they were elsewhere)
       wasAt[w] = x[i]; wasAt[w + 1] = y[i]; wasAt[w + 2] = z[i];
       const px = x[i], py = y[i] + 0.9 * s[i], pz = z[i], dx = px - cx, dy = py - cy, dz = pz - cz, d2 = dx * dx + dy * dy + dz * dz;
       // inside / against the camera: never fill the screen with a torso (the crowd steers walkers out of its way)
@@ -200,28 +214,29 @@ export function createPeopleRenderer(ctx, root, cap) {
       const r = 1.1 * s[i];
       let inside = true;
       for (let k = 0; k < 6; k++) if (planes[k * 4] * px + planes[k * 4 + 1] * py + planes[k * 4 + 2] * pz + planes[k * 4 + 3] < -r) { inside = false; break; }
-      const casts = mesh.castShadow && d2 < (inside ? sh2 : bh2);
+      const casts = !below && mesh.castShadow && d2 < (inside ? sh2 : bh2);
       if (!inside && !casts) { culled++; continue; }
-      dress(i, look0, look1);
+      dress(base + i, i, look0, look1);
       const row = rows++, q = i * 4, o = row * PERSON_TEXELS * 4, a = look0[q], variant = look1[q + 1];
       const ca = clipFor(animA[q], variant, look1[q]), cb = clipFor(animB[q], variant, look1[q]);
       D[o] = x[i]; D[o + 1] = y[i]; D[o + 2] = z[i]; D[o + 3] = h[i];
       D[o + 4] = s[i]; D[o + 5] = a; D[o + 6] = model.col[a]; D[o + 7] = look1[q];
       D[o + 8] = clips[ca].row; D[o + 9] = clips[ca].frames; D[o + 10] = animA[q + 2]; D[o + 11] = 0;
       D[o + 12] = clips[cb].row; D[o + 13] = clips[cb].frames; D[o + 14] = animB[q + 2]; D[o + 15] = animB[q + 3];
-      for (let k = 0; k < 12; k++) D[o + 16 + k] = tint[i * 12 + k];
+      for (let k = 0; k < 12; k++) D[o + 16 + k] = tint[(base + i) * 12 + k];
       D[o + 28] = near ? mx : 0; D[o + 29] = near ? my : 0; D[o + 30] = near ? mz : 0;
       const bits = look1[q + 2];
       const thing = bits & BIT.PHONE ? model.phone : bits & BIT.BAG ? model.bag : -1, pack = bits & BIT.PACK ? model.pack[a] : -1;
       if (inside) {
         const lod = d2 < r2[0] ? 0 : d2 < r2[1] ? 1 : d2 < r2[2] ? 2 : 3;
-        lodCount[lod]++;
-        add(0, a, lod, row);
-        if (thing >= 0 && lod < 3) add(0, thing, 0, row);
-        if (pack >= 0) add(0, pack, 0, row);
+        const p = base ? 1 : 0; lodCount[lod]++;
+        add(p, a, lod, row);
+        if (thing >= 0 && lod < 3) add(p, thing, 0, row);
+        if (pack >= 0) add(p, pack, 0, row);
       }
       if (casts) { add(1, a, d2 < r2[1] ? 2 : 3, row); if (thing >= 0 && lodNear(d2, r2)) add(1, thing, 0, row); if (pack >= 0) add(1, pack, 0, row); }
-    }
+    } };
+    each(crowd, 0); if (down) each(down, crowdCap);
     // sort both lists by part: counts → first entry → fill
     const U = list.image.data;
     let at = 0, tris = 0;
@@ -254,7 +269,7 @@ export function createPeopleRenderer(ctx, root, cap) {
     material.dispose(); depthMaterial.dispose(); people.dispose(); list.dispose(); blank.dispose(); uniforms.uBones.value.dispose();
     if (atlas) gl.deleteTexture(atlas);
   }
-  return { load, update, computeView, dispose, setShadows, stats, mesh, compress, get model() { return model; } };
+  return { load, update, twin, computeView, dispose, setShadows, stats, mesh, compress, get model() { return model; } };
 }
 
 /** Clip table for crowd.js: `row` is the clip's id here (render.js finds the row for each skeleton and variant). */

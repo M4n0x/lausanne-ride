@@ -1,29 +1,24 @@
 // The ten stations of the m2 one can ride between: where one comes up, and what their platforms look like. Pure numbers (Node-safe).
 //
-// Seen in free photos (Commons, compared only, none is in the game): in every station the glass screen with doors along the edge in light aluminium, 2.2 m high,
-// a grey band over it with a slanted white strip at each door, a row of tubes over the edge, grey stone tiles, a light tactile field before each door, slatted
-// benches of orange-brown wood on steel legs, name plates in the magenta of the line. By station:
-//   Ouchy-Olympique  white concrete beams, windows under the roof, blue end walls      Délices   white, daylight from the side
-//   Lausanne-Gare    blue wall, ceiling of perforated metal, dark round columns; 12 %   Lausanne-Flon  ceiling of wooden slats, square columns with a strip of light, dark tiles
-//   Riponne          raw concrete, blue glass up on the wall                            CHUV      slanted ribs of concrete, daylight
 // Platforms: OSM outlines, m to the right of the track up the hill: `right` = depth of the platform towards the Croisettes, `left` = towards Ouchy; [from, to] along the
-// track from the stop. No photo found, so guessed after the others: Jordils, Bessières, Ours. Guessed everywhere: the height of the halls, where the stairs leave.
+// track from the stop. What stands on them: platform.js (the same in all stations); what makes each hall that station, and what is guessed: halls.js.
+// `h` height of the hall over the platform, `end` colour of the walls at its ends, `up` what one sees at the head of the stairs, light: `amb` everywhere, `tube` from the
+// row of tubes, `bright` all of it (daylit halls are brighter than deep ones).
 export const MAGENTA = [0.62, 0.05, 0.3];
 
-const grey = [0.5, 0.5, 0.48], white = [0.72, 0.72, 0.7], raw = [0.4, 0.39, 0.37], stone = [0.42, 0.42, 0.41];
 /** `exit`: [x, z, heading outward, heading one looks in if not outward: along the way, where a wall, steps or a hedge is opposite] of the door one comes up at
  *  (metro.json entrances and stairwells), best first */
 export const STATIONS = [
-  { name: 'Ouchy-Olympique', short: 'Ouchy', right: 3.1, left: 3.1, span: [-17, 17], h: 4.9, wall: white, end: [0.05, 0.12, 0.42], ceil: white, floor: stone, extra: 'beams', day: 0.35, exit: [[-581.9, 744.6, -1.357], [-589.3, 784.4, -2.909]] },
-  { name: 'Jordils', right: 3.9, left: 2.8, span: [-17, 17], h: 3.3, wall: white, end: white, ceil: grey, floor: stone, extra: null, day: 0.1, exit: [[-516.34, 490.6, -1.371]] },
-  { name: 'Délices', right: 2.3, left: 2.3, span: [-17, 20], h: 3.5, wall: [0.8, 0.8, 0.78], end: white, ceil: white, floor: stone, extra: 'windows', day: 0.45, exit: [[-459.87, 188.15, 2.3, 2.85], [-445.73, 188.78, -0.21]] },
-  { name: 'Grancy', right: 4.4, left: 4.2, span: [-17, 17], h: 4.1, wall: grey, end: grey, ceil: [0.6, 0.6, 0.57], floor: stone, extra: 'windows', day: 0.5, exit: [[-401.08, -85.2, -0.4, 0.22], [-387.72, -85.5, 1.784]] },
-  { name: 'Lausanne-Gare', short: 'Gare CFF', right: 2.6, left: 2.6, span: [-17, 22], h: 4.6, wall: [0.06, 0.16, 0.5], end: raw, ceil: [0.42, 0.43, 0.44], floor: stone, extra: 'round', day: 0, exit: [[-338, -372.97, -2.927], [-347.3, -374.99, -2.927], [-325.6, -370.27, -2.927]] },
-  { name: 'Lausanne-Flon', short: 'Flon', right: 6.4, left: 6.6, span: [-17, 17], h: 4.3, wall: grey, end: raw, ceil: [0.5, 0.3, 0.14], floor: [0.16, 0.16, 0.17], extra: 'square', day: 0, exit: [[-242.6, -708.1, 1.782], [-265.8, -685.5, 0.22], [-266.45, -716.2, -1.313]] },
-  { name: 'Riponne - Maurice Béjart', short: 'Riponne', right: 3.1, left: 3, span: [-17, 19], h: 4.7, wall: raw, end: raw, ceil: raw, floor: stone, extra: 'glass', day: 0, exit: [[-77.38, -967.36, 1.801, 0.1], [-80.23, -956.01, 1.801], [-113.1, -951.06, -2.73]] },
-  { name: 'Bessières', right: 4.1, left: 5.6, span: [-11.5, 20], h: 4.6, wall: raw, end: raw, ceil: grey, floor: stone, extra: 'windows', day: 0.2, exit: [[227.81, -724.87, 0.826], [241.86, -737.1, -2.316], [221.81, -731.16, -2.401]] },
-  { name: 'Ours', right: 3, left: 2.9, span: [-18, 17], h: 4.4, wall: white, end: raw, ceil: grey, floor: stone, extra: null, day: 0, exit: [[517.2, -776.3, 0.326]] },
-  { name: 'CHUV', right: 5.4, left: 5.4, span: [-17, 17], h: 5.2, wall: [0.55, 0.54, 0.51], end: raw, ceil: [0.5, 0.5, 0.47], floor: stone, extra: 'ribs', day: 0.4, exit: [[601.44, -1380.41, 0.078, -1.45], [590.27, -1381.28, 0.078], [574.15, -1320.6, -1.429]] },
+  { name: 'Ouchy-Olympique', short: 'Ouchy', right: 3.1, left: 3.1, span: [-17, 17], h: 4.9, end: [0.2, 0.25, 0.6], floor: [0.302, 0.291, 0.28], up: 'day', amb: 0.62, tube: 0.75, bright: 2.24, exit: [[-581.9, 744.6, -1.357], [-589.3, 784.4, -2.909]] },
+  { name: 'Jordils', right: 3.9, left: 2.8, span: [-17, 17], h: 3.2, end: [0.62, 0.62, 0.6], floor: [0.224, 0.185, 0.146], up: 'day', amb: 0.4, tube: 0.85, bright: 1.89, exit: [[-516.34, 490.6, -1.371]] },
+  { name: 'Délices', right: 2.3, left: 2.3, span: [-17, 20], h: 3.4, end: [0.74, 0.75, 0.75], floor: [0.168, 0.174, 0.185], up: 'day', amb: 0.65, tube: 0.6, bright: 2.66, exit: [[-459.87, 188.15, 2.3, 2.85], [-445.73, 188.78, -0.21]] },
+  { name: 'Grancy', right: 4.4, left: 4.2, span: [-17, 17], h: 4.1, end: [0.3, 0.3, 0.31], floor: [0.28, 0.274, 0.269], up: 'day', amb: 0.55, tube: 0.65, bright: 2.38, exit: [[-401.08, -85.2, -0.4, 0.22], [-387.72, -85.5, 1.784]] },
+  { name: 'Lausanne-Gare', short: 'Gare CFF', right: 2.6, left: 2.6, span: [-17, 22], h: 3.7, end: [0.33, 0.29, 0.26], floor: [0.258, 0.241, 0.224], up: 'lit', amb: 0.36, tube: 0.9, bright: 1.89, exit: [[-338, -372.97, -2.927], [-347.3, -374.99, -2.927], [-325.6, -370.27, -2.927]] },
+  { name: 'Lausanne-Flon', short: 'Flon', right: 6.4, left: 6.6, span: [-17, 17], h: 3.9, end: [0.4, 0.41, 0.43], floor: [0.202, 0.185, 0.174], up: 'lit', amb: 0.3, tube: 0.75, bright: 2.03, exit: [[-242.6, -708.1, 1.782], [-265.8, -685.5, 0.22], [-266.45, -716.2, -1.313]] },
+  { name: 'Riponne - Maurice Béjart', short: 'Riponne', right: 3.1, left: 3, span: [-17, 19], h: 5.2, end: [0.4, 0.4, 0.39], floor: [0.269, 0.269, 0.263], up: 'lit', amb: 0.3, tube: 1, bright: 1.75, exit: [[-77.38, -967.36, 1.801, 0.1], [-80.23, -956.01, 1.801], [-113.1, -951.06, -2.73]] },
+  { name: 'Bessières', right: 4.1, left: 5.6, span: [-11.5, 20], h: 4.6, end: [0.52, 0.52, 0.49], floor: [0.19, 0.19, 0.19], up: 'lit', amb: 0.42, tube: 0.85, bright: 2.03, exit: [[227.81, -724.87, 0.826], [241.86, -737.1, -2.316], [221.81, -731.16, -2.401]] },
+  { name: 'Ours', right: 3, left: 2.9, span: [-18, 17], h: 4.2, end: [0.55, 0.55, 0.53], floor: [0.269, 0.269, 0.269], up: 'lit', amb: 0.34, tube: 0.85, bright: 2.03, exit: [[517.2, -776.3, 0.326]] },
+  { name: 'CHUV', right: 5.4, left: 5.4, span: [-17, 17], h: 5.4, end: [0.46, 0.45, 0.42], floor: [0.336, 0.319, 0.325], up: 'lit', amb: 0.55, tube: 0.6, bright: 2.52, exit: [[601.44, -1380.41, 0.078, -1.45], [590.27, -1381.28, 0.078], [574.15, -1320.6, -1.429]] },
 ];
 /** The line goes on, the map does not. */
 export const BEYOND = ['Sallaz', 'Fourmi', 'Vennes', 'Croisettes'];
