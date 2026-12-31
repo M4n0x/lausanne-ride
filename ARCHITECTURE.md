@@ -401,19 +401,26 @@ a tilting horizon makes people sick, a tilting bar brings the outer sleeve up in
 - Riding the m2 (w24): `src/world/metro/ride/`, fetched by `metro/near.js` within 70 m of a way down, not before. `journey.js` is the whole journey as a pure state machine
   (off, down, platform, board, ride, alight, up) on the trains of `metro/sim.js`: one boards the train that is also seen from the street. Only the clock of the line is ever put
   forward, and only while the screen is dark or no train is in sight. `stations-plan.js`: the ten stations (Ouchy to CHUV), what is known and what is guessed of each, where one
-  comes up. `line.js` smooths the track and lays out halls and tunnels; `tunnel.js`, `station.js`, `cabin.js` build them (light baked into the colours, `kit.js`).
+  comes up. `line.js` smooths the track and lays out halls and tunnels; `tunnel.js`, `station.js` build them (light baked into the colours, `kit.js`).
+  In the halls it lays track 1 parallel to the platforms (on the map it strays by up to 0.4 m there).
   - What is drawn: everything below is on camera layer 12. Underground the camera sees only that layer, in the open and near a mouth the town as well. `mouths.js` puts the two
     together at each mouth (town, then plates that wipe what the hill has there, then the rooms). Both ends of the bridge at Bessières are filled by the hill: from inside one
     sees the glare of the day there until one is out.
   - The view is the street's own: `cameraRig.carry()` looks out of the rider's eyes in every mode, and the mode comes back afterwards. `twins.js`: rider and bike in the light down there,
     copies on the same bones; shape, textures and how much of the rider is seen follow the originals before every picture.
-  - Hooks outside: `player.carried` (`player/bike.js`: something carries rider and bike, `state` waits at the entrance, so that is the place remembered); `ln.shift`, `ln.hidden`
-    (`metro/trains.js`); `through` (`metro/material.js`: the town's own dark plates in the mouths are left out); `carried.hush` and `audio.graph()` for the sounds (`ride/sound.js`).
+  - The train (`src/world/metro/m2/`): `shape.js` all its measures, `body.js` the car from outside, `livery.js` its paint, lamps and what one sees through its windows from afar (seats, poles,
+    people, drawn per pixel without geometry). `ride/carriage.js`: the real saloon, `ride/fleet.js`: bodies, saloons and glass of all trains near the eyes, the ridden one among them;
+    within 70 m a train gets the real saloon, and flag 8 leaves its painted windows and doors out. `ride/aboard.js`: who sits and stands in it. Sizes, doors, windows and seats of both agree:
+    `test/metro-train.test.js`. `shape.js` and `ride/stations-plan.js` must keep the same doors.
+  - Views on board (key C, `ride/views.js`, pure): own eyes, from the saloon, from before the train. From outside, the part of the ridden train that is in the open is drawn by the town, in its
+    light (`ln.own`, `rest()` in `metro/trains.js`), the part underground by `fleet.js`.
+  - Hooks outside: `player.carried` (`player/bike.js`: something carries rider and bike, `state` waits at the entrance, so that is the place remembered); `ln.shift`, `ln.hidden`,
+    `ln.own` (`metro/trains.js`); `cameraRig.carry(dt, state, from)`: other eyes than the rider's; `through` (`metro/material.js`: the town's own dark plates in the mouths are left out); `carried.hush` and `audio.graph()` for the sounds (`ride/sound.js`).
   - The stations: `station.js` (light, end walls, stairs) puts together `platform.js` (what is the same everywhere: glass screen, band with the plan of the line, tubes, seats) and
     `halls.js` (the ten halls; its head says what photos show and what is guessed). Light is baked per plate; `uGates` (`surface.js`) keeps halls that are higher than the ground out of the
     picture from outside. `test/metro-halls.test.js`: what makes each hall that station, the way of the trains and the rider's place stay free.
   - People down there: `passengers.js` (pure) moves them, `people.hall` / `people.hallMesh()` draw them with the renderer of the street crowd, in the list of its shadow pass: that crowd
-    casts no shadows while one is below. `saloon.js`: the inside of a train behind its doors and windows, without geometry.
+    casts no shadows while one is below. Who gets on takes a place in the train (`aboard.js`) and rides along; who gets off had one.
   - The heights of the line underground come from published figures and the laser (`pipeline/metro/profile_m2.py`; `test/metro-profile.test.js`).
   - In a real browser: `node tools/metro-ride.mjs --base <url> --from 5 --to 8 --shots <folder>`; the sounds as clips: `node tools/metro-sounds.mjs --base <url> --out <folder>`.
 - Stairs in the open (w19): `pipeline/stairs/` measures every flight in the laser → `stairs/stairs.json`. Each is an opening in the ground:
@@ -504,7 +511,7 @@ a tilting horizon makes people sick, a tilting bar brings the outer sleeve up in
 | U | at an entrance of the m2: go down; on the platform: board; on the train: get off at the next stop | metro (`metro/ride/`) |
 | P, V, G, L | only with `?report`: report, fly / ride, go to, list | report (listens first, so what is typed there never reaches the game) |
 Ignore key events when an `<input>`/`<select>` has focus or when `ctx.state` is `paused` (except Esc).
-Down in the m2 the ride listens first: ←/→ or A/D choose where to get off, Space skips to the next stop, R goes back up from the platform; W, S, C, E, T, Shift do nothing there.
+Down in the m2 the ride listens first: ←/→ or A/D choose where to get off, Space skips to the next stop, R goes back up from the platform, C on board changes the view (own eyes, saloon, outside); W, S, E, T, Shift do nothing there.
 
 ### 5.8 Explore and report (`?report`, w19)
 `npm run explore` builds when needed and serves the game on http://127.0.0.1:4400/?report with a small API (`tools/explore-server.mjs`).

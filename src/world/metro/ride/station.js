@@ -17,7 +17,7 @@ export function buildStation(L, room, sheet) {
   const h = { L, q, room, sheet, s0, s1, mid, T, eL, eR, wL, wR, H, lo: wL, hi: wR, top: H, places: { seats: [], solids: [], lifts: [], stairs: [] }, spots: [], day: () => 0, under: () => H };
   h.sides = [[-1, eL, wL, 1], [1, eR, wR, 0]].map(([d, e, w, k]) => {
     const waits = [0, 1].filter((c) => sideOf(room.i, c) === d).map((c) => L.wait(room.i, c));
-    return { d, e, w, k: ouchy ? 0 : k, deep: Math.abs(w - e), set: ouchy ? (d < 0 ? 1 : 0) : k + 1, doors: DOORS.map((v) => (ouchy ? mid : room.mids[k]) + NOSE - v).sort((a, b) => a - b), clear: (s, half) => waits.every((v) => Math.abs(v - s) > half + 1.35) && s - half > s0 && s + half < s1 };
+    return { d, e, w, k: ouchy ? 0 : k, deep: Math.abs(w - e), set: ouchy ? (d < 0 ? 1 : 0) : k + 1, doors: DOORS.map((v) => (ouchy ? mid : room.mids[k]) + NOSE - v).filter((v) => v > s0 + 0.8 && v < s1 - 0.8).sort((a, b) => a - b), clear: (s, half) => waits.every((v) => Math.abs(v - s) > half + 1.35) && s - half > s0 && s + half < s1 };
   });
   const build = HALLS[room.i](h), tubes = [eL - TUBE.from, eR + TUBE.from];
   // the light: two rows of tubes, single lamps, daylight; plates that turn away from a lamp get less, corners are darker
@@ -43,6 +43,7 @@ export function buildStation(L, room, sheet) {
     if (blind) wallAt(a, b, -0.16, h.top); else wallAt(a, b, OVER, h.top);
     for (const { d, e, w } of h.sides) {
       const tun = d < 0 ? a : b, outer = d < 0 ? h.lo : h.hi, closed = L.toOpen(far < 0 ? s0 : s1) < 2, wide = Math.min(2.1, Math.abs(w - e) - 0.7), x1 = w - d * 0.06, x0 = x1 - d * wide, put = (o0, o1, y0, y1) => wallAt(Math.min(o0, o1), Math.max(o0, o1), y0, y1);
+      put(e, tun, -0.16, OVER); // the platform's own end, beside the track
       if (closed) { put(tun, outer, -0.16, h.top); continue; } // (a mouth is there: no room for stairs)
       put(tun, x0, -0.16, h.top); put(x0, x1, FLOOR + HEAD, h.top); put(x1, outer, -0.16, h.top); put(x0, x1, -0.16, FLOOR);
       stairs(s, far, Math.min(x0, x1), Math.max(x0, x1)); h.places.stairs.push({ d, far, s, o: (x0 + x1) / 2 });

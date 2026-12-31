@@ -5,17 +5,20 @@
 // per pixel in the shader (material.js) from the object-space position, so it stays sharp at 2 m.
 //
 // Types (reference photos in reports/metro/ref/, see reports/metro/README.md):
-//   m2   Be 8/8 (Alstom, rubber-tyred, 2 cars × 15.34 m, 2.45 m wide): rounded nose, big windscreen
+//   m2   Be 8/8 (Alstom, rubber-tyred, 2 cars × 15.34 m, 2.45 m wide): m2/body.js, m2/livery.js
 //   m1   Bem 4/6 (TSOL, 2 sections × 15.45 m, 2.65 m wide, pantograph), flat front
 //   tram Stadler Tramlink (45 m, 7 modules, 2.65 m wide, low floor), raked bulbous nose
 // The tram uses one geometry for every module: `aZFlat` / `aNormalFlat` give the flat-ended variant
 // (middle modules) selected per instance in the vertex shader.
 
+import { LEN, HW, BOTTOM, TOP } from './m2/shape.js';
+import { buildBody } from './m2/body.js';
+
 export const PART = { BODY: 0, UNDER: 1, METAL: 2, BELLOWS: 3, FACE: 4, WHEEL: 5 };
 
 export const TYPES = {
-  m2: { len: 15.34, w: 2.45, b: 0.42, h: 3.42, r: 0.3, rake: 0.26, rakeY: 1.35, rc: 0.28, nose: 0.8,
-    cars: [{ len: 15.34, cab: 'front' }, { len: 15.34, cab: 'rear' }], gap: 0.6, bogie: 2.6, pantograph: false },
+  m2: { len: LEN, w: 2 * HW, b: BOTTOM, h: TOP, // its shape: m2/
+    cars: [{ len: LEN, cab: 'front' }, { len: LEN, cab: 'rear' }], gap: 0.6, bogie: 2.6 },
   m1: { len: 15.45, w: 2.65, b: 0.62, h: 3.52, r: 0.3, rake: 0.16, rakeY: 1.3, rc: 0.32, nose: 0.7,
     // a double unit (2 × Bem 4/6) in service at peak, as photographed at Lausanne-Flon (211 + 214)
     cars: [{ len: 15.45, cab: 'front' }, { len: 15.45, cab: 'rear' }, { len: 15.45, cab: 'front' }, { len: 15.45, cab: 'rear' }],
@@ -120,6 +123,7 @@ function normals(pos, index, zOverride) {
 export function buildCar(type, L = TYPES[type].len) {
   const T = TYPES[type];
   const B = new Builder();
+  if (type === 'm2') return finish(B, buildBody(B));
   const half = profile(T);
   // full outline loop: right half bottom→top, then left half top→bottom (no duplicate centre points)
   const loop = half.map(([x, y]) => [x, y]);
@@ -182,8 +186,8 @@ export function buildCar(type, L = TYPES[type].len) {
   for (const bz of [zF + T.bogie + 0.3, zR - T.bogie]) {
     if (type === 'tram' && L < 6) break; // tram short modules hang between their neighbours (no bogie)
     B.box(-hw + 0.3, 0.2, bz - 1.1, hw - 0.3, Math.max(T.b, 0.5), bz + 1.1, PART.UNDER);
-    const wr = type === 'm2' ? 0.4 : type === 'm1' ? 0.36 : 0.24;
-    const wx = type === 'm2' ? 1.0 : 0.72;
+    const wr = type === 'm1' ? 0.36 : 0.24;
+    const wx = 0.72;
     for (const dz of [-0.85, 0.85]) {
       B.cylX(wx - 0.16, wx, wr, bz + dz, wr, PART.WHEEL);
       B.cylX(-wx, -wx + 0.16, wr, bz + dz, wr, PART.WHEEL);
@@ -205,17 +209,19 @@ export function buildCar(type, L = TYPES[type].len) {
     // roof boxes (traction / AC)
     B.box(-0.8, top - 0.05, pz + 1.0, 0.8, top + 0.32, pz + 3.0, PART.METAL);
   }
-  if (type === 'm2') {
-    B.box(-0.75, T.h - 0.05, -1.6, 0.75, T.h + 0.22, 1.6, PART.METAL); // AC unit
-  }
   if (type === 'tram' && L > 6.5) {
     B.box(-0.95, T.h - 0.05, -L / 2 + 1.8, 0.95, T.h + 0.28, L / 2 - 0.4, PART.BODY); // roof fairing
   }
+  return finish(B, { sideEnd, faceEnd });
+}
 
+/** `seams`: pairs of vertices of two surfaces that meet without an edge */
+function finish(B, { sideEnd, faceEnd, seams = [] }) {
   const position = Float32Array.from(B.pos);
   const zFlat = Float32Array.from(B.zf);
   const index = (B.n > 65535 ? Uint32Array : Uint16Array).from(B.index);
   const normal = normals(position, index);
+  for (const [a, b] of seams) { const n = [0, 1, 2].map((c) => normal[a * 3 + c] + normal[b * 3 + c]), l = Math.hypot(...n) || 1; for (const v of [a, b]) for (let c = 0; c < 3; c++) normal[v * 3 + c] = n[c] / l; }
   const normalFlat = normals(position, index, zFlat);
   return { position, normal, zFlat, normalFlat, part: Float32Array.from(B.part), index, triangles: index.length / 3,
     sideEnd, faceEnd };

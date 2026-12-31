@@ -1,5 +1,5 @@
 // Take the m2 (w24): down at a station, onto the simulated train one saw from the street, up again where one likes. Owner: metro agent.
-// Fetched by near.js when a station is near. What happens when: journey.js (pure). The rooms: line.js, tunnel.js, station.js, cabin.js. Words and keys: panel.js.
+// Fetched by near.js when a station is near. What happens when: journey.js (pure). The rooms: line.js, tunnel.js, station.js, the trains: fleet.js, carriage.js. Words and keys: panel.js.
 //
 // Underground nothing of the town is drawn: the camera looks at a layer of its own (UNDER) and sees the town as well only near a mouth or in the open. Every lamp
 // of the scene is on that layer too, so no shader changes when it switches. The state of the game stays 'ride': menu, map and settings work as on the street;
@@ -10,29 +10,28 @@ import { tellMoving } from '../../../render/moves.js';
 import { stands } from '../../ride.js';
 import { placeCars } from '../trains.js';
 import { unitState } from '../sim.js';
-import { buildCar } from '../vehicles.js';
-import { createVehicleMaterial } from '../material.js';
 import { STATIONS, BEYOND, waysDown, wayAt, placeOutside, EDGE, FLOOR } from './stations-plan.js';
 import { createJourney } from './journey.js';
 import { layLine, sideOf, trackAt } from './line.js';
 import { buildTunnel } from './tunnel.js';
 import { buildStation } from './station.js';
-import { buildCabin, BOARD, STAND } from './cabin.js';
+import { BOARD, STAND } from './carriage.js';
+import { createFleet } from './fleet.js';
 import { createSurfaces, lampLit } from './surface.js';
-import { withSaloon } from './saloon.js';
 import { createTwins } from './twins.js';
 import { createMouths, collars, ROOMS, NEAR } from './mouths.js';
 import { createSheet, createBoard } from './signs.js';
 import { createPanel } from './panel.js';
 import { createRideSound } from './sound.js';
-import { createPassengers, CROWD } from './passengers.js';
+import { createPassengers } from './passengers.js';
+import { VIEWS, saloonView, outsideView } from './views.js';
 import { SHARE } from './kit.js';
 
 const UNDER = 12;                 // the camera layer of everything down here
 const PIECE = 48, SEE = 420, KEEP = 700; // m: a piece of tunnel; built this far ahead; thrown away beyond
 const DAYLIGHT = 130;             // m from a mouth from which on the town is drawn as well
 const OPEN_GAIN = 2.6;            // how much brighter the car is in the open
-const CARS = 12;
+const CLOSE = 70;                 // m along the line: so near a train has its real saloon
 const OWN = new Set(['KeyU', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'KeyA', 'KeyD', 'KeyW', 'KeyS', 'Space', 'KeyR', 'KeyC', 'KeyE', 'KeyT', 'ShiftLeft', 'ShiftRight']);
 
 export async function createMetroRide(ctx, data, { trains, clock, through }) {
@@ -42,8 +41,8 @@ export async function createMetroRide(ctx, data, { trains, clock, through }) {
   const under = (o) => { o.traverse((m) => { m.layers.set(UNDER); }); return o; };
   const sheet = createSheet(THREE), board = createBoard(THREE);
   await slice();
-  const { u, make } = createSurfaces(THREE, sheet.texture), gain = { value: 1 }, level = { value: SHARE };
-  const wall = make('room', { gate: true }), pane = make('pane', { gate: true, transparent: true, opacity: 0.16, depthWrite: false }), inCar = make('cabin', { gain, head: { value: new THREE.Vector4() }, moving: true });
+  const { u, make } = createSurfaces(THREE, sheet.texture), gain = { value: 1 }, level = { value: SHARE }, hull = { value: SHARE }; // light: in the saloon, on the rider, on the trains
+  const wall = make('room', { gate: true }), pane = make('pane', { gate: true, transparent: true, opacity: 0.16, depthWrite: false });
   const mesh = (a, mat, name) => {
     const g = new THREE.BufferGeometry();
     for (const [n, size] of [['position', 3], ['color', 3], ['aMat', 3], ['aSlide', 4]]) g.setAttribute(n, new THREE.BufferAttribute(a[n], size));
@@ -54,20 +53,14 @@ export async function createMetroRide(ctx, data, { trains, clock, through }) {
 
   // ------------------------------------------------------------------ the car one stands in
   const line = sheet.tiles.line.r, car = new THREE.Group(); car.name = 'metro-ride:car'; car.rotation.order = 'YXZ';
-  car.add(mesh(buildCabin(line).arrays(), inCar, 'cabin'));
   const lit = new THREE.BufferGeometry(); lit.setAttribute('position', new THREE.Float32BufferAttribute(BOARD.flat(), 3)); lit.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2)); lit.setIndex([0, 1, 2, 0, 2, 3]);
   const litMat = new THREE.MeshBasicMaterial({ map: board.texture, fog: false, side: THREE.DoubleSide, color: new THREE.Color(0.45, 0.45, 0.45) }); litMat.onBeforeCompile = tellMoving; litMat.customProgramCacheKey = () => 'metro-ride-board';
   board.show('m2', ''); car.add(under(new THREE.Mesh(lit, litMat))); root.add(car); car.visible = false; car.traverse((m) => { m.renderOrder = NEAR; });
   await slice();
 
-  // ------------------------------------------------------------------ the trains, as far as they are underground
-  const bodyMat = withSaloon(lampLit(createVehicleMaterial(THREE, 'm2', { interior: { value: 1.2 } }), level)), b = buildCar('m2'), bodyGeo = new THREE.BufferGeometry();
-  for (const [n, a, size] of [['position', b.position, 3], ['normal', b.normal, 3], ['aZFlat', b.zFlat, 1], ['aNormalFlat', b.normalFlat, 3], ['aPart', b.part, 1]]) bodyGeo.setAttribute(n, new THREE.BufferAttribute(a, size));
-  bodyGeo.setIndex(new THREE.BufferAttribute(b.index, 1));
-  const info = new THREE.InstancedBufferAttribute(new Float32Array(CARS * 4), 4), clip = new THREE.InstancedBufferAttribute(new Float32Array(CARS * 2), 2);
-  info.setUsage(THREE.DynamicDrawUsage); clip.setUsage(THREE.DynamicDrawUsage); bodyGeo.setAttribute('iInfo', info); bodyGeo.setAttribute('iClip', clip);
-  const bodies = under(new THREE.InstancedMesh(bodyGeo, bodyMat, CARS)); bodies.name = 'metro-ride:trains'; bodies.frustumCulled = false; bodies.renderOrder = ROOMS; bodies.count = 0; bodies.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  root.add(bodies);
+  // ------------------------------------------------------------------ the trains, as far as they are underground, and the one that is ridden
+  const fleet = createFleet(THREE, { make, level: hull, plan: line }); for (const m of fleet.meshes) root.add(under(m));
+  await slice();
 
   // ------------------------------------------------------------------ who waits there: drawn by the renderer of the people in the streets
   const people = () => ctx.layers?.people, crowdLevel = { value: SHARE }, folk = people()?.hallMesh?.((m) => lampLit(m, crowdLevel));
@@ -75,7 +68,7 @@ export async function createMetroRide(ctx, data, { trains, clock, through }) {
   let passengers = null;
   const soft = (() => { // a dark patch under everybody's feet, and under the bike: nothing down here casts a shadow
     const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), f = g.createRadialGradient(32, 32, 0, 32, 32, 32); f.addColorStop(0, 'rgba(0,0,0,.62)'); f.addColorStop(0.45, 'rgba(0,0,0,.34)'); f.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = f; g.fillRect(0, 0, 64, 64);
-    const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide }), CROWD + 1);
+    const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide }), 97);
     m.name = 'metro-ride:patches'; m.frustumCulled = false; m.renderOrder = ROOMS; m.count = 0; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); root.add(under(m)); return m;
   })();
   await slice();
@@ -121,8 +114,8 @@ export async function createMetroRide(ctx, data, { trains, clock, through }) {
     },
   });
   const look = () => ctx.player?.cameraRig?.look, model = () => ctx.player?.model, hud = () => document.getElementById('hud');
-  let hush = 1, mask = 0, dressed = null, riding = false;
-  const me = { x: 0, y: 0, z: 0, heading: 0, pitch: 0 }, cars = [], st = {}, p = {}, v = new THREE.Vector3(), q4 = new THREE.Quaternion(), m4 = new THREE.Matrix4(), one = new THREE.Vector3(1, 1, 1);
+  let hush = 1, mask = 0, dressed = null, riding = false, seen = 0;   // seen: which of VIEWS, on board
+  const me = { x: 0, y: 0, z: 0, heading: 0, pitch: 0 }, cars = [], st = {}, p = {}, v = new THREE.Vector3();
 
   /** the rider and the bike in the light of down here (core/warm.js links and draws them beforehand) */
   const twins = createTwins({ layer: UNDER, order: NEAR, level }), pair = () => twins.of(model()?.object3D);
@@ -132,7 +125,7 @@ export async function createMetroRide(ctx, data, { trains, clock, through }) {
     pair(); dressed = [];
     model()?.object3D.traverse((m) => { if (!m.isMesh || m.userData.twin) return; dressed.push([m, m.layers.mask, m.renderOrder]); if (twins.has(m)) m.layers.mask = 0; else { m.layers.enable(UNDER); m.renderOrder = NEAR; } });
   }
-  function inside(on) { riding = on; through.value = 1; car.visible = on; ln.hidden = on ? j.unit : -1; }
+  function inside(on) { riding = on; seen = 0; through.value = 1; car.visible = on; ln.hidden = on ? j.unit : -1; ln.own = null; }
   function begin(i) {
     const pl = ctx.player, start = { ...pl.renderState };
     scene.traverse((o) => { if (o.isLight) o.layers.enable(UNDER); });
@@ -174,17 +167,19 @@ export async function createMetroRide(ctx, data, { trains, clock, through }) {
   }
   /** the eyes, the light, what of the world is drawn */
   function watch(dt, rs) {
-    ctx.player.cameraRig.carry?.(dt, rs);
+    const how = riding ? VIEWS[seen] : 'eyes', up = j.k ? -1 : 1;
+    let from = null; // where on the line the camera is, if not in the rider's head
+    ctx.player.cameraRig.carry?.(dt, rs, how === 'eyes' ? null : { first: how === 'outside', at: (l) => (from = how === 'saloon' ? saloonView(cars[0], l) : outsideView(L, j.k, j.s, l)) });
     twins.follow();
     const s = riding ? L.along(j.k, j.s) : L.rooms[j.at].mid, open = L.toOpen(s), day = Math.max(0, Math.min(1, 1 - open / 10));
-    const eyes = riding ? s + (j.k ? 1 : -1) * 1.9 : L.wait(j.at, j.k);
+    const eyes = !riding ? L.wait(j.at, j.k) : from?.s ?? s - up * (how === 'saloon' ? 5.3 : 1.9);
     const view = mouths.at(eyes, DAYLIGHT, !riding);
     camera.layers.mask = view.town ? mask | (1 << UNDER) : 1 << UNDER;
     for (const q of pieces) if (q.group) q.group.visible = !view.end || ((q.s0 + q.s1) / 2 - view.end.s) * view.end.into > 0;
     gates(eyes); build(s, SEE);
-    gain.value += ((riding ? 1 + (OPEN_GAIN - 1) * day : 1) - gain.value) * (1 - Math.exp(-5 * dt));
+    gain.value += ((riding ? 1 + ((how === 'outside' ? 1.15 : OPEN_GAIN) - 1) * day : 1) - gain.value) * (1 - Math.exp(-5 * dt));
     level.value = SHARE * (riding ? 1.05 * gain.value : STATIONS[j.at].bright);
-    const i = nearest(s); others(s, view.end, i); wait(dt, i);
+    const i = nearest(s), lamps = i < 0 ? 0 : Math.max(0, 1 - far(L.rooms[i], eyes) / 12); hull.value = SHARE * (1.05 + (STATIONS[Math.max(0, i)].bright - 1.05) * lamps); others(s, view.end, i, how === 'outside', view.town); wait(dt, i >= 0 && view.end && (L.rooms[i].mid - view.end.s) * view.end.into < 0 ? -1 : i); // (a hall beyond the mouth that ends the view is not drawn, nor who is in it)
     const inHead = riding ? cars[0] : null;
     if (inHead) { const fx = Math.sin(inHead.h), fz = -Math.cos(inHead.h); u.uHead.value.set(inHead.x + fx * 7.6, inHead.y + 1, inHead.z + fz * 7.6, open > 0 ? 5 : 0); u.uAhead.value.set(fx, Math.sin(inHead.pitch), fz); }
     else if (j.s > -1e3 && !j.standing) { L.paths[j.k].at(Math.max(0, j.s), p); u.uHead.value.set(p.x, p.y + 1, p.z, 3); u.uAhead.value.set(Math.sin(p.heading), 0, -Math.cos(p.heading)); } else u.uHead.value.w = 0;
@@ -218,32 +213,34 @@ export async function createMetroRide(ctx, data, { trains, clock, through }) {
     const src = people()?.kit; if (!passengers && src) passengers = createPassengers(L, src);
     let n = 0; const e = soft.instanceMatrix.array, patch = (x, y, z, a, b, w, l) => { e.set([b[0] * w, b[1] * w, b[2] * w, 0, 0, 1, 0, 0, a[0] * l, a[1] * l, a[2] * l, 0, x, y + 0.012, z, 1], n++ * 16); };
     if (passengers && folk) {
-      passengers.update(Math.min(dt, 0.1), i, pieces[i]?.places, [u.uDoors.value.x, u.uDoors.value.y]); people().hall = passengers.crowd; if (i >= 0) crowdLevel.value = SHARE * STATIONS[i].bright;
-      const c = passengers.crowd, f = c.floor; for (let k = 0; k < c.n; k++) if (c.active[k] && (f[k * 6] || f[k * 6 + 2])) patch(c.x[k], c.y[k], c.z[k], f.subarray(k * 6, k * 6 + 3), f.subarray(k * 6 + 3, k * 6 + 6), 0.85, 0.85);
+      passengers.update(Math.min(dt, 0.1), i, pieces[i]?.places, [u.uDoors.value.x, u.uDoors.value.y], trainsHere); people().hall = passengers.crowd; if (i >= 0) crowdLevel.value = SHARE * STATIONS[i].bright;
+      const c = passengers.crowd, f = c.floor; for (let k = 0; k < c.n; k++) if (c.active[k] && n < 96 && (f[k * 6] || f[k * 6 + 2])) patch(c.x[k], c.y[k], c.z[k], f.subarray(k * 6, k * 6 + 3), f.subarray(k * 6 + 3, k * 6 + 6), 0.85, 0.85);
     }
     if (!riding) { const h = me.heading, t = Math.tan(me.pitch); patch(me.x, me.y, me.z, [Math.sin(h), t, -Math.cos(h)], [Math.cos(h), 0, Math.sin(h)], 0.75, 2.2); }
     soft.count = n; soft.instanceMatrix.needsUpdate = true;
   }
   /** the trains near s, underground; the doors of hall i go with those of the train in it */
-  function others(s, end, i0) { // (none beyond a mouth that ends the view)
-    const d = u.uDoors.value.set(0, 0); let n = 0; heard.other = null;
+  function others(s, end, i0, outside, town) { // (none beyond a mouth that ends the view)
+    const d = u.uDoors.value.set(0, 0); heard.other = null; fleet.begin(camera.position); trainsHere.length = 0;
     for (let i = 0; i < S.units; i++) {
       unitState(S, i, clock() + ln.shift, st);
       if (i === j.unit && riding && j.door > 0) { if (st.k === j.k || j.standing) { if (j.next === 0 || !j.k) d.x = Math.max(d.x, j.door); else d.y = Math.max(d.y, j.door); } }
       else if (st.door > 0) { if (st.k === 0 || st.stop === names[0]) d.x = Math.max(d.x, isAt(st, i0) * st.door); else d.y = Math.max(d.y, isAt(st, i0) * st.door); }
       if (i !== j.unit && near(st, s) && st.speed > 0.3) { place(L.paths[st.k], st.s, passing); if (!heard.other || passing.dist < heard.other.dist) heard.other = { ...passing, speed: st.speed }; }
-      if (!near(st, s) || (riding && i === j.unit) || n + 2 > CARS || (end && beyond(st, end))) continue;
+      if (!near(st, s) || (riding && i === j.unit) || (end && beyond(st, end))) continue;
       placeCars(L.paths[st.k], 'm2', st.s, cars2);
-      cars2.forEach((c, k) => {
-        if (!c.visible) return;
-        eul2.set(c.pitch, -c.h, 0); bodies.setMatrixAt(n, m4.compose(v.set(c.x, c.y, c.z), q4.setFromEuler(eul2), one));
-        info.setXYZW(n, 1, st.door, k ? 4 : 2, (i * 7.31 + k * 1.7) % 10); if (c.clip) clip.setXY(n, c.clip[0], c.clip[1]); else clip.setXY(n, -99, 99);
-        n++;
-      });
+      const close = Math.abs(L.along(st.k, Math.max(0, st.s - S.len / 2)) - s) < CLOSE;
+      if (close) trainsHere.push({ unit: i, k: st.k, at: st.stop === null ? -1 : names.indexOf(st.stop), cars: cars2.map((c) => ({ ...c })), far: Math.abs(L.along(st.k, Math.max(0, st.s - S.len / 2)) - s) });
+      cars2.forEach((c, k) => { if (c.visible) fleet.add(c, { door: st.door, lamps: k ? 4 : 2, unit: i + 0.3 * k, saloon: close }); });
     }
-    bodies.count = n; bodies.instanceMatrix.needsUpdate = info.needsUpdate = clip.needsUpdate = true;
+    // the one that is ridden: from outside its body too, underground; what is in the open the town draws, in its light (trains.js)
+    if (riding) cars.forEach((c, k) => fleet.add(c, { door: j.door, lamps: k ? 4 : 2, unit: j.unit + 0.3 * k, body: outside && (!town || c.visible), saloon: true, gain: gain.value, clip: town ? c.clip : null, inside: null }));
+    ln.own = outside && town ? { unit: j.unit, door: j.door, cars } : null;
+    if (riding) trainsHere.push({ unit: j.unit, k: j.k, at: j.standing ? j.next : -1, cars, far: -1 }); trainsHere.sort((a, b) => a.far - b.far);
+    fleet.end();
   }
-  const cars2 = [], eul2 = new THREE.Euler(0, 0, 0, 'YXZ');
+  const trainsHere = []; // whose people one sees
+  const cars2 = [];
   /** all of it past the mouth `m` (a train may stand with its nose out in the open: at Bessières) */
   const beyond = (x, m) => { const nose = L.along(x.k, x.s), tail = nose + (x.k ? S.len : -S.len); return (nose - m.s) * m.into < 0 && (tail - m.s) * m.into < 0; };
   const isAt = (x, i) => (x.stop === names[i] ? 1 : 0);
@@ -259,7 +256,7 @@ export async function createMetroRide(ctx, data, { trains, clock, through }) {
   function lay() {
     for (const m of trains.meshes) m.renderOrder = 0;
     const pl = ctx.player; if (pl?.carried) pl.carried = null;
-    dress(false); inside(false); through.value = 0; bodies.count = 0;
+    dress(false); inside(false); through.value = 0; fleet.begin(camera.position); fleet.end();
     if (people()) people().hall = null; passengers?.update(0, -1);
     if (mask) { camera.layers.mask = mask; mask = 0; }
     pl?.model?.setFirstPerson?.(!!pl.cameraRig?.inHead && ctx.state !== 'debug', camera, false); look()?.reset();
@@ -276,7 +273,7 @@ export async function createMetroRide(ctx, data, { trains, clock, through }) {
     if (e.repeat) return;
     if (e.code === 'KeyU') { if (j.phase === 'ride') j.off(); else j.board(); }
     else if (e.code === 'ArrowRight' || e.code === 'KeyD') j.choose(1); else if (e.code === 'ArrowLeft' || e.code === 'KeyA') j.choose(-1);
-    else if (e.code === 'Space') j.leap(); else if (e.code === 'KeyR') j.leave();
+    else if (e.code === 'KeyC') { if (riding) { seen = (seen + 1) % VIEWS.length; look()?.reset(); } } else if (e.code === 'Space') j.leap(); else if (e.code === 'KeyR') j.leave();
   };
   window.addEventListener('keydown', onKey, true);
 
@@ -309,7 +306,7 @@ export async function createMetroRide(ctx, data, { trains, clock, through }) {
     },
     dispose() {
       over = true; j.stop(); window.removeEventListener('keydown', onKey, true); panel.dispose(); sound.dispose(); mouths.dispose(); scene.remove(root);
-      folk?.removeFromParent(); root.traverse((m) => m.geometry?.dispose()); for (const m of [wall, pane, inCar, litMat, bodyMat, folk?.material, soft.material]) m?.dispose(); soft.material.map.dispose(); twins.dispose(); sheet.texture.dispose(); board.texture.dispose();
+      folk?.removeFromParent(); root.traverse((m) => m.geometry?.dispose()); for (const m of [wall, pane, litMat, folk?.material, soft.material]) m?.dispose(); fleet.dispose(); soft.material.map.dispose(); twins.dispose(); sheet.texture.dispose(); board.texture.dispose();
     },
   };
 }

@@ -62,3 +62,45 @@ test('metro passengers: nobody jumps; elsewhere there is nobody', () => {
   for (let t = 0; t < 40; t += 0.05) { P.update(0.05, 6, PLACES[6], [t > 5 && t < 18 ? 1 : 0, 0]); for (const a of all(P.crowd)) { const b = at.get(a.i); if (b && b.t === t - 0.05) assert.ok(Math.hypot(a.s - b.s, a.o - b.o) < 0.15, `${Math.hypot(a.s - b.s, a.o - b.o)} m in one step`); at.set(a.i, { ...a, t }); } }
   P.update(0.05, -1, null, [0, 0]); assert.equal(all(P.crowd).length, 0);
 });
+
+// ------------------------------------------------------------------ in the trains (ride/aboard.js)
+import { PLACES as SPOTS, RIDERS, inWorld, inCar } from '../src/world/metro/ride/aboard.js';
+import { CROWD } from '../src/world/metro/ride/passengers.js';
+import { SEATS, DOORS as LEAVES, LEAF, HW } from '../src/world/metro/m2/shape.js';
+import { STAND } from '../src/world/metro/ride/carriage.js';
+import { placeCars } from '../src/world/metro/trains.js';
+import { stopOf } from '../src/world/metro/ride/journey.js';
+/** a train that stands at station i on track k */
+const train = (i, k, unit = 2) => ({ unit, k, at: i, cars: placeCars(L.paths[k], 'm2', stopOf(L.S, k, STATIONS[i].name).s).map((c) => ({ ...c })) });
+const riders = (c) => Array.from({ length: c.n - CROWD }, (_, i) => i + CROWD).filter((i) => c.active[i]);
+
+test('metro riders: places are on seats or on free floor, a body apart; the front is left to the rider with the bike', () => {
+  SPOTS.forEach((spots, k) => {
+    for (const p of spots) {
+      assert.ok(Math.abs(p.x) < HW - 0.3); if (p.sits) assert.ok(SEATS.some(([x, z, , up]) => !up && Math.hypot(x - p.x, z - p.z) < 0.1)); else for (const [x, z, , up] of SEATS) assert.ok(Math.hypot(x - p.x, z - p.z) > (up ? 0.38 : 0.45), `stands in a seat at ${p.x}, ${p.z}`);
+      for (const q of spots) if (q !== p) assert.ok(Math.hypot(p.x - q.x, p.z - q.z) > 0.42, `two in one place: ${[p.x, p.z, q.x, q.z]}`);
+      for (const d of LEAVES) assert.ok(Math.hypot(p.x, p.z - d) > 0.35, 'in a pole');
+      if (!k) assert.ok(p.z > STAND.z + 2.2, 'in front of or beside the rider');
+    }
+  });
+});
+
+test('metro riders: they go along with their train, each on their own floor, at any slope', () => {
+  const P = make(), a = train(5, 0), b = train(7, 1, 4); P.update(0.05, -1, null, [0, 0], [a, b]); const who = riders(P.crowd); assert.ok(who.length > 20 && who.length <= RIDERS, `${who.length}`);
+  for (const i of who) { const X = P.crowd.x[i], Z = P.crowd.z[i], t = [a, b].find((t) => inCar(t.cars, X, Z)), at = inCar(t.cars, X, Z), w = inWorld(t.cars[at.k], at.x, at.z); assert.ok(Math.abs(at.x) < 1.1 && Math.abs(w[1] - P.crowd.y[i]) < 0.08, `${at.x}, ${w[1] - P.crowd.y[i]}`); }
+  const x0 = P.crowd.x[who[0]], z0 = P.crowd.z[who[0]]; a.cars = placeCars(L.paths[0], 'm2', stopOf(L.S, 0, STATIONS[5].name).s - 60).map((c) => ({ ...c })); P.update(0.05, -1, null, [0, 0], [a, b]); assert.ok(Math.hypot(P.crowd.x[who[0]] - x0, P.crowd.z[who[0]] - z0) > 40); P.update(0.05, -1, null, [0, 0], []); assert.equal(riders(P.crowd).length, 0);
+});
+
+test('metro riders: who gets off was in the train, who gets on stays in it; nobody appears out of nothing and nobody jumps', () => {
+  for (const [i, k] of [[5, 0], [3, 1], [1, 0]]) {
+    const P = make(), t = train(i, k), name = STATIONS[i].name, c = P.crowd, face = (n) => [...c.look0.slice(n * 4, n * 4 + 4), c.look1[n * 4]].join(); still(P, i); P.update(0.05, i, PLACES[i], [0, 0], [t]);
+    const ids = (from, to) => { const m = new Map(); for (let n = from; n < to; n++) if (c.active[n]) m.set(face(n), [c.x[n], c.z[n]]); return m; }, was = ids(CROWD, c.n), hall = ids(0, CROWD); let last = new Map([...was, ...hall]), off = 0; const moved = new Set();
+    for (let s = 0; s < 40; s += 0.05) {
+      const v = s < 14 ? Math.min(1, s / 1.6) : Math.max(0, 1 - (s - 14) / 1.6); P.update(0.05, i, PLACES[i], k ? [0, v] : [v, 0], [t]); const now = new Map([...ids(CROWD, c.n), ...ids(0, CROWD)]);
+      if (s < 19) for (const [f, p] of now) { const q = last.get(f); if (q) { const d = Math.hypot(p[0] - q[0], p[1] - q[1]); assert.ok(d < 0.2, `${name}: ${d.toFixed(2)} m in one step at ${s.toFixed(2)} s`); if (d > 0.01) moved.add(f); } else assert.ok(!inCar(t.cars, ...p) || Math.abs(inCar(t.cars, ...p).x) > 2, `${name}: somebody appears in the train`); }
+      last = now;
+    }
+    const after = ids(CROWD, c.n); for (const f of was.keys()) if (!after.has(f)) off++;
+    const on = [...after.keys()].filter((f) => hall.has(f)).length; assert.ok(off >= 1 && on >= 1, `${name}: ${off} off, ${on} on`);
+  }
+});

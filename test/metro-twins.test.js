@@ -58,3 +58,15 @@ test('metro view: on the train one looks out as on the street, whatever view one
     assert.equal(train.rig.mode, mode);
   }
 });
+
+test('metro view: other eyes on the train (key C): the camera is where they say, the rider has a head again, and gets their own eyes back', () => {
+  const at = { ...RIDE, x: 12, y: 3, z: -40, heading: 0.7 }, m = createBikeModel(THREE), camera = new THREE.PerspectiveCamera(56, 16 / 9, 0.06, 1000), calls = []; m.rider.setModel(load()); m.rider.show();
+  const own = m.setFirstPerson; m.setFirstPerson = (v, ...r) => { calls.push(v); own(v, ...r); };
+  const rig = createCameraRig({ THREE, camera, scene: new THREE.Scene(), view: { mode: 'chase' }, player: { model: m }, heightfield: { getHeight: () => 0 }, events: { emit() {}, on() {} }, state: 'ride' });
+  rig.look.drag(600, 0); let turned = 0; const pose = { pos: [1, 2, 3], yaw: 0.5, pitch: -0.2, fov: 61 };
+  for (let i = 0; i < 60; i++) rig.carry(1 / 60, at, { first: false, at: (look) => { turned = look.yaw; return pose; } });
+  camera.updateMatrixWorld(); const d = camera.getWorldDirection(new THREE.Vector3()), e = [Math.sin(0.5) * Math.cos(0.2), -Math.sin(0.2), -Math.cos(0.5) * Math.cos(0.2)];
+  assert.deepEqual(camera.position.toArray(), [1, 2, 3]); assert.ok(d.distanceTo(new THREE.Vector3(...e)) < 1e-6); assert.equal(camera.fov, 61); assert.equal(calls.at(-1), false); assert.ok(Math.abs(turned) > 2.5, `one can turn all the way round, not ${turned}`);
+  rig.look.reset(); rig.look.drag(600, 0); for (let i = 0; i < 60; i++) rig.carry(1 / 60, at, { first: true, at: (look) => { turned = look.yaw; return pose; } }); assert.ok(turned < 1.91, 'not here');
+  rig.carry(1 / 60, at); assert.equal(calls.at(-1), true); assert.equal(rig.mode, 'chase');
+});

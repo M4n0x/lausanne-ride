@@ -32,6 +32,8 @@ await until((j) => j.phase === 'platform' && !j.dark); await p.waitForTimeout(40
 if ((await until((j) => j.standing || (j.s > -1e3 && j.wait < 3.5))).standing === false) await shot('3-train-comes');
 await until((j) => j.canBoard); await p.waitForTimeout(300); await shot('4-train-here'); await long('platform');
 await p.keyboard.press('KeyU'); await until((j) => j.phase === 'ride' && !j.dark); await p.waitForTimeout(500); await shot('5-inside'); await long('getting on');
+const eyes = () => p.evaluate(() => { const c = window.__game.ctx, a = c.camera.position, b = c.player.model.getEye(a.clone()); return +a.distanceTo(b).toFixed(2); }); // m from the camera to the rider's eyes
+for (const [name, min, max] of [['saloon', 2, 6], ['outside', 4, 14], ['eyes', 0, 0.5]]) { await p.keyboard.press('KeyC'); await p.waitForTimeout(900); const d = await eyes(); check(`view ${name}`, d >= min && d <= max, `${d} m`); await shot(`5-view-${name}`); await long(`view ${name}`); }
 let last = -1, tunnel = 0, open = 0;
 for (;;) {
   const j = await J(); if (j.phase !== 'ride') break;

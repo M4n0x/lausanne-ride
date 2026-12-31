@@ -34,7 +34,7 @@ export default {
   'metro.take': 'Mit der Metro fahren ab {name}', 'metro.towards': 'Richtung {name}', 'metro.here': 'Die Metro ist da',
   'metro.in': 'Nächste Metro in {s} s', 'metro.next': 'Nächster Halt: {name}', 'metro.edge': 'Die m2 fährt weiter bis Croisettes, aber diese Karte endet beim CHUV: Dort steigen alle aus.',
   'metro.board': 'Einsteigen', 'metro.off': 'Hier aussteigen', 'metro.offnext': 'Nächster Halt: aussteigen',
-  'metro.choose': 'Aussteigen: {name}', 'metro.leap': 'Zum nächsten Halt', 'metro.back': 'Zurück auf die Strasse',
+  'metro.choose': 'Aussteigen: {name}', 'metro.leap': 'Zum nächsten Halt', 'metro.back': 'Zurück auf die Strasse', 'metro.view': 'Ansicht wechseln',
   'help.or': 'oder', 'help.close': 'zum Schliessen',
   'help.1': 'Fahren Sie, wohin Sie wollen, in jeder Reihenfolge, von Ouchy am See bis hinauf zur Kathedrale.',
   'help.2': 'Jeder Kreis auf der Karte ist eine Geschichte. Fahren Sie hin, und Noélie erzählt sie Ihnen. Mit T zeigt sie Ihnen die nächstgelegene.',

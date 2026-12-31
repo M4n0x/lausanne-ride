@@ -35,14 +35,19 @@ export function smooth(tr) {
 export function* layLine(S) { // in small pieces (core/slice.js)
   const paths = [];
   for (const t of S.tracks) { paths.push(smooth(t)); yield; }
-  const [up, down] = paths;
-  const p = {}, off = [];                                      // m from track 0 to track 1, to the right (they run on the left), every 4 m
-  for (let s = 0; s <= LAST + 60; s += 4) {
-    up.at(s, p);
-    const q = down.project(p.x, p.z), rx = Math.cos(p.heading), rz = Math.sin(p.heading);
-    off.push((q.x - p.x) * rx + (q.z - p.z) * rz);
-    if (s % 80 === 0) yield;
+  const up = paths[0], p = {}, off = [];                       // m from track 0 to track 1, to the right (they run on the left), every 4 m
+  let last = null; // (the next point is beside the last one)
+  const apart = (x, z) => { const q = up.project(x, z, last); last = q.s; up.at(q.s, p); return [q.s, (x - p.x) * Math.cos(p.heading) + (z - p.z) * Math.sin(p.heading)]; };
+  function* measure() {
+    off.length = 0; last = null;
+    for (let s = 0; s <= LAST + 60; s += 4) {
+      up.at(s, p);
+      const { x, z, heading } = p, q = paths[1].project(x, z, last); last = q.s;
+      off.push((q.x - x) * Math.cos(heading) + (q.z - z) * Math.sin(heading));
+      if (s % 400 === 0) yield;
+    }
   }
+  yield* measure();
   const L = {
     S, paths,
     aside(s) { const i = Math.max(0, Math.min(off.length - 1.001, s / 4)), k = i | 0; return off[k] + (off[k + 1] - off[k]) * (i - k); },
@@ -53,14 +58,34 @@ export function* layLine(S) { // in small pieces (core/slice.js)
     /** the point o m to the right of track 0 and y over its rails */
     point(s, o, y, out = []) { up.at(s, p); if (s < 0) { p.x += Math.sin(p.heading) * s; p.z -= Math.cos(p.heading) * s; } out[0] = p.x + Math.cos(p.heading) * o; out[1] = p.y + y; out[2] = p.z + Math.sin(p.heading) * o; return out; },
     /** where the nose on track k is, along track 0 */
-    along(k, s) { if (!k) return s; down.at(s, p); return up.project(p.x, p.z).s; },
+    along(k, s) { if (!k) return s; paths[1].at(s, p); return up.project(p.x, p.z).s; },
   };
   L.open = up.runs(VIS, 0).filter(([a]) => a < LAST);
   L.rooms = STATIONS.map((q, i) => {
     const mid = stopOf(S, 0, q.name).s - S.len / 2, mids = [mid, L.along(1, stopOf(S, 1, q.name).s - S.len / 2)];
-    const mouth = Math.max(0, ...L.open.map(([, b]) => b - outOf(b) + 0.6).filter((b) => b < mid)); // the trains down the hill stop a few metres lower: room for them too
+    const mouth = Math.max(i ? 0 : -3, ...L.open.map(([, b]) => b - outOf(b) + 0.6).filter((b) => b < mid)); // the trains down the hill stop a few metres lower: room for them too, at Ouchy 1.6 m beyond where the line begins
     return { i, mid, mids, s0: Math.max(mouth, Math.min(mid + q.span[0], mids[1] - 16.8)), s1: mid + q.span[1] };
   });
+  /** In the halls track 1 runs along the platforms, `c` m from track 0: on the map the two draw together or apart there by up to 0.4 m, and the trains brushed an edge. */
+  function* straighten() {
+    const halls = L.rooms.slice(1).map(({ s0, s1 }) => {
+      let c = 0; for (let i = 0; i <= 16; i++) c += L.aside(s0 + ((s1 - s0) * i) / 16) / 17;
+      const near = [s0, s1].find((s) => L.toOpen(s) < 2); // a mouth: the rails of the town go on there
+      if (near !== undefined) c = Math.max(L.aside(near) - 0.15, Math.min(L.aside(near) + 0.15, c));
+      const side = (s, d) => { for (let m = 4; m < 50; m += 2) if (Math.abs(L.aside(s + d * m)) < 0.2) return { m: m + 18, one: true }; return { m: L.toOpen(s) < 30 ? 12 : 26 }; }; // how far on it goes back to its place
+      return { s0: s0 - 1, s1: s1 + 1, c, before: side(s0, -1), after: side(s1, 1) };
+    });
+    const d = paths[1], pts = []; last = null;
+    for (let i = 0; i < d.n; i++) {
+      let x = d.x[i], z = d.z[i]; const [s, o] = apart(x, z);
+      for (const h of halls) {
+        const by = s < h.s0 ? h.before : h.after, far = Math.max(0, h.s0 - s, s - h.s1) / by.m; if (far >= 1) continue;
+        const w = 1 - far * far * (3 - 2 * far), m = by.one ? h.c * w - o : (h.c - o) * w; x += Math.cos(p.heading) * m; z += Math.sin(p.heading) * m; // where two become one it is a new switch, as gentle as there is room
+      }
+      pts.push(x, z, d.y[i]); if (i % 200 === 0) yield;
+    }
+    paths[1] = new Track({ pts, flags: d.flags, stops: d.stops });
+  }
   /** where one waits at station i for a train of direction k, m along the line: at its front door, but in the hall */
   L.wait = (i, k) => { const r = L.rooms[i], up = k ? -1 : 1; return Math.max(r.s0 + 2, Math.min(r.s1 - 2, r.mids[k] + up * (NOSE - DOORS[0] + 1.9))); };
   // tunnels: what is neither open nor a station
@@ -70,6 +95,8 @@ export function* layLine(S) { // in small pieces (core/slice.js)
   L.tunnels.push([from, LAST]);
   /** m along the line to the nearest piece in the open (0: in it) */
   L.toOpen = (s) => L.open.reduce((d, [a, b]) => Math.min(d, s < a ? a - s : s > b ? s - b : 0), Infinity);
+  yield* straighten();
+  yield* measure();
   return L;
 }
 

@@ -1,5 +1,5 @@
 // Camera rig (wave 2). Owner: bike-model agent.
-//   createCameraRig(ctx) -> { update(dt, state), carry(dt, state), setMode(m), cycle(), snap(state), arrive(), mode, dispose() }
+//   createCameraRig(ctx) -> { update(dt, state), carry(dt, state, from), setMode(m), cycle(), snap(state), arrive(), mode, dispose() }
 // `state` = player renderState (interpolated x, y, z, heading + physics fields).
 //
 // Modes (KeyC cycles; ignored while typing, with modifiers, or unless ctx.state === 'ride'):
@@ -455,7 +455,7 @@ export function createCameraRig(ctx) {
 
   // ------------------------------------------------------------------ cinematic
   const cin = { push: { ox: 0, oz: 0 }, roof: { cover: 0, cap: Infinity }, a: 0, t: 0, center: new THREE.Vector3(), pos: new THREE.Vector3(), ok: false, dist: 8 };
-  const CP = pose();
+  const CP = pose(), EP = pose();
   const cLook = new THREE.Vector3();
   function cinStep(dt, state, snap) {
     if (snap || !cin.ok) { cin.a = fin(state.heading) + 2.4; cin.center.set(state.x, fin(state.y), state.z); }
@@ -609,9 +609,17 @@ export function createCameraRig(ctx) {
   }
 
   /** Carried along (the m2, world/metro/ride/): out of the rider's eyes as on the street, in every mode; the mode stays for afterwards (snap). Nothing to
-   *  smooth: what carries them runs evenly, and a height that lags would lift the bar on a steep line. */
-  function carry(dt, state) {
-    look.update(clamp(fin(dt), 0, 0.1), 0, { first: true });
+   *  smooth: what carries them runs evenly, and a height that lags would lift the bar on a steep line. `from`: out of other eyes, { first: only the head
+   *  turns, at(look) → { pos, yaw, pitch, fov } }. */
+  function carry(dt, state, from = null) {
+    look.update(clamp(fin(dt), 0, 0.1), 0, { first: from?.first ?? true });
+    if (from) {
+      const v = from.at(look); fp.ok = false;
+      EP.pos.set(...v.pos); EP.quat.setFromEuler(eul.set(v.pitch, -v.yaw, 0, 'YXZ')); EP.fov = v.fov;
+      ctx.player?.model?.setFirstPerson?.(false, camera, false);
+      apply(EP);
+      return;
+    }
     const p = firstStep(dt, state, true); fp.ok = false;
     ctx.player?.model?.setFirstPerson?.(true, camera, fp.ahead > AHEAD.chest);
     apply(p);

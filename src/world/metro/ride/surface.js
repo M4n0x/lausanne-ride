@@ -20,7 +20,7 @@ const SURFACE = /* glsl */`
     else if (k == 7) c *= (0.75 + 0.5 * rN(vec2(p.y / 0.12, 3.0))) * (0.9 + 0.2 * rV(vec2(p.x * 2.0, p.y * 60.0))) * (1.0 - 0.75 * rJ(p, vec2(60.0, 0.12), 0.012));
     else if (k == 8) { vec2 q = fract(p / 0.09) - 0.5; float f = fineness(p / 0.09, 1.0); c *= 1.0 - 0.85 * mix(0.25, 1.0 - smoothstep(0.24, 0.32, length(q)), f); }
     else if (k == 9) c *= 0.85 + 0.15 * smoothstep(0.0, 2.0, p.y);
-    else if (k == 10) { vec2 q = p / 0.055; c = mix(c, c * vec3(2.6, 2.0, 1.2), step(0.72, rN(q)) * fineness(q, 0.8)); }
+    else if (k == 10) { vec2 q = abs(fract(p / 0.021) - 0.5); c = mix(c * vec3(1.35, 1.35, 1.2), c * mix(vec3(1.0), vec3(6.0, 5.2, 2.2), step(max(q.x, q.y), 0.2)), fineness(p, 60.0)); }
     else if (k == 11) c *= 1.0 + (rN(p * 90.0) - 0.5) * 0.7 * fineness(p, 60.0);
     else if (k == 12) { vec2 q = vec2(p.x + 0.3 * mod(floor(p.y / 0.3), 2.0), p.y); c *= (0.95 + 0.1 * rN(q / vec2(0.6, 0.3))) * (0.94 + 0.12 * rV(p * 30.0) * fineness(p, 15.0)) * (0.93 + 0.14 * rV(p * 0.9)) * (1.0 - 0.4 * rJ(q, vec2(0.6, 0.3), 0.002, fwidth(p))); }
     else if (k == 13) { float r = floor(p.y / 0.36); vec2 q = vec2(p.x + 0.41 * r, p.y), e = vec2(0.82, 0.36); c *= (0.72 + 0.5 * rN(q / e)) * (0.8 + 0.4 * rV(p * 14.0) * fineness(p, 8.0)) * (1.0 - 0.45 * rJ(q, e, 0.008, fwidth(p))); }
@@ -36,7 +36,7 @@ const SURFACE = /* glsl */`
 export function createSurfaces(THREE, sheet) {
   const u = { uSheet: { value: sheet }, uDoors: { value: new THREE.Vector2() }, uHead: { value: new THREE.Vector4(0, 0, 0, 0) }, uAhead: { value: new THREE.Vector3(0, 0, -1) },
     uGates: { value: 0 }, uGateA: { value: [0, 1].map(() => new THREE.Vector3()) }, uGateU: { value: [0, 1].map(() => new THREE.Vector3()) }, uGateV: { value: [0, 1].map(() => new THREE.Vector3()) }, uGateN: { value: [0, 1].map(() => new THREE.Vector3()) } };
-  const make = (name, { gain = { value: 1 }, head = u.uHead, moving = false, gate = false, ...more } = {}) => {
+  const make = (name, { gain = { value: 1 }, head = u.uHead, moving = false, gate = false, cars = false, ...more } = {}) => {
     const m = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, side: THREE.DoubleSide, ...more });
     m.name = `metro-ride:${name}`;
     m.onBeforeCompile = (sh) => {
@@ -58,9 +58,13 @@ export function createSurfaces(THREE, sheet) {
             if (c < 0.0 && f > 0.2) { vec3 p = mix(cameraPosition, vAt, c / (c - f)) - uGateA[i]; float x = dot(p, uGateU[i]), y = dot(p, uGateV[i]); if (x < 0.0 || x > 1.0 || y < 0.0 || y > 1.0) discard; }
           }
           #include <color_fragment>`);
-      if (moving) tellMoving(sh);
+      if (cars) { // many cars at once (fleet.js): light, doors and the part one sees are each one's own
+        sh.vertexShader = sh.vertexShader.replace('attribute vec3 aMat;', 'attribute vec4 iInfo; attribute vec2 iClip; varying vec4 vCar; attribute vec3 aMat;').replace('if (aSlide.w > 0.5) transformed += aSlide.xyz * (aSlide.w > 1.5 ? uDoors.y : uDoors.x);', 'vCar = vec4(iInfo.x, position.z, iClip); if (aSlide.w > 2.5) transformed += aSlide.xyz * iInfo.y;').replace('modelMatrix * vec4', 'modelMatrix * instanceMatrix * vec4');
+        sh.fragmentShader = sh.fragmentShader.replace('varying vec3 vMat;', 'varying vec4 vCar; varying vec3 vMat;').replace('bool lamp =', 'if (vCar.y < vCar.z || vCar.y > vCar.w) discard;\n bool lamp =').replace('*= uGain', '*= vCar.x');
+      }
+      if (moving || cars) tellMoving(sh);
     };
-    m.customProgramCacheKey = () => `metro-ride-${moving ? 'm' : 's'}${gate ? 'g' : ''}`;
+    m.customProgramCacheKey = () => `metro-ride-${cars ? 'c' : moving ? 'm' : 's'}${gate ? 'g' : ''}`;
     return m;
   };
   return { u, make };

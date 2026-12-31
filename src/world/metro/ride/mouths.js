@@ -48,7 +48,7 @@ export function createMouths(THREE, L, { reversed }) {
         vec3 c = vec3(0.0);
         if (uHow > 0.5) {
           float t = dot(uA - cameraPosition, uN) / dot(vDir, uN); vec3 p = cameraPosition + vDir * t - uA; vec2 q = vec2(dot(p, uU) / dot(uU, uU), dot(p, uV) / dot(uV, uV));
-          if (t > 0.0 && q.x > 0.0 && q.x < 1.0 && q.y > 0.0 && q.y < 1.0) { if (uHow < 1.5) discard; c = mix(vec3(0.42, 0.43, 0.4), vec3(0.8, 0.88, 1.0), smoothstep(0.1, 0.9, q.y)) * 0.6; }
+          if (t > 0.0 && q.x > 0.0 && q.x < 1.0 && q.y > 0.0 && q.y < 1.0) { if (uHow < 1.5) discard; c = mix(mix(vec3(0.012, 0.0115, 0.0105), vec3(0.1, 0.108, 0.11), q.y * q.y * 3.0), vec3(0.36, 0.42, 0.5), smoothstep(0.5, 0.95, q.y)); } // the ground, haze, the sky
         }
         gl_FragColor = vec4(c, 1.0); gl_FragDepth = ${far};
       }`,

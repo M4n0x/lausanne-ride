@@ -10,7 +10,7 @@ import { WALKS } from './avatars.js';
 import { SHADOW_NEAR_LAYER } from '../sky/math.js';
 
 export const CAP = 600;
-const HALL = 48; // more on the platforms of the metro (metro/ride/passengers.js)
+const HALL = 96; // more on the platforms of the metro and in its trains (metro/ride/passengers.js: CROWD + RIDERS)
 export const DATA_FILE = 'people/people.bin.gz';
 export const AVATAR_FILE = 'people/avatars.bin.gz';
 

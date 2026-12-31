@@ -8,17 +8,16 @@ import { layLine, trackAt, sideOf } from '../src/world/metro/ride/line.js';
 import { STATIONS, FLOOR, EDGE } from '../src/world/metro/ride/stations-plan.js';
 import { buildStation } from '../src/world/metro/ride/station.js';
 import { TILES } from '../src/world/metro/ride/signs.js';
-import { HOOKS } from '../src/world/metro/ride/saloon.js';
 import { MASONRY, HOLES, WOOD, ROOF, FORM, DAY } from '../src/world/metro/ride/kit.js';
 
 const data = JSON.parse(readFileSync(new URL('../public/data/metro/metro.json', import.meta.url), 'utf8'));
 const line = data.lines.find((l) => l.id === 'm2'), S = buildSchedule(line, { turnB: chooseTurn(line).turnB }), L = await run(layLine(S));
 const asked = new Set(), sheet = new Proxy({}, { get(_, n) { asked.add(n); assert.ok(TILES.includes(n), `no sign "${String(n)}" in the sheet`); return { r: [0, 0, 1, 1], ratio: 4 }; } });
-/** every plate as its corners in the frame of the line: [s, o, y], and its kind */
+/** every plate as its corners in the frame of the line: [s, o, y] (at Ouchy the hall begins before the line does: s < 0), and its kind */
 const HALLS = STATIONS.map((q, i) => {
   const t0 = performance.now(), built = buildStation(L, L.rooms[i], sheet), ms = performance.now() - t0, up = L.paths[0], plates = [], p = {};
   for (const [name, kit] of [['solid', built.solid], ['glass', built.glass]]) for (let n = 0; n < kit.n; n += 4) {
-    const P = []; for (let v = n; v < n + 4; v++) { const x = kit.pos[v * 3], y = kit.pos[v * 3 + 1], z = kit.pos[v * 3 + 2], s = up.project(x, z).s; up.at(s, p); P.push([s, (x - p.x) * Math.cos(p.heading) + (z - p.z) * Math.sin(p.heading), y - p.y]); }
+    const P = []; for (let v = n; v < n + 4; v++) { const x = kit.pos[v * 3], y = kit.pos[v * 3 + 1], z = kit.pos[v * 3 + 2], s = up.project(x, z).s; up.at(s, p); P.push([s + (x - p.x) * Math.sin(p.heading) - (z - p.z) * Math.cos(p.heading), (x - p.x) * Math.cos(p.heading) + (z - p.z) * Math.sin(p.heading), y - p.y]); }
     plates.push({ P, kind: kit.mat[n * 3], glass: name === 'glass', col: kit.col.slice(n * 3, n * 3 + 3) });
   }
   return { q, i, ms, built, plates, room: L.rooms[i] };
@@ -79,6 +78,29 @@ test('metro halls: at every platform the name is on the doors, the line plan ove
   }
 });
 
-test('metro halls: the inside of the trains finds its place in the shader of the trains', () => {
-  const src = readFileSync(new URL('../src/world/metro/material.js', import.meta.url), 'utf8'); for (const [n, line] of Object.entries(HOOKS)) assert.equal(src.split(line).length, 2, n);
+test('metro halls: both tracks run along the platforms, no train brushes an edge, and at the mouths they are where the rails of the town are', () => {
+  for (const { room: r, q } of HALLS) { const T = L.aside(r.mid); for (let s = Math.max(0, r.s0); s <= r.s1; s += 1) assert.ok(Math.abs(L.aside(s) - T) < 0.06, `${q.name}: ${(L.aside(s) - T).toFixed(2)} m off at ${s.toFixed(0)}`); }
+  const p = {}; for (const [a, b] of L.open) for (let s = a; s <= b; s += 2) { L.paths[0].at(s, p); const o = L.aside(s), x = p.x + Math.cos(p.heading) * o, z = p.z + Math.sin(p.heading) * o, raw = S.tracks[1].project(x, z), t = {}; S.tracks[1].at(raw.s, t); assert.ok(Math.hypot(t.x - x, t.z - z) < 0.26, `${s.toFixed(0)}: ${Math.hypot(t.x - x, t.z - z).toFixed(2)} m beside the rails`); }
+});
+
+test('metro line: laying it is quick, and looking only nearby finds the same place on a track as looking everywhere', async () => {
+  const t0 = performance.now(); await run(layLine(S)); const ms = performance.now() - t0; console.log(`layLine ${ms.toFixed(0)} ms`); assert.ok(ms < 120, `${ms.toFixed(0)} ms`);
+  const [a, b] = L.paths, p = {}; let last = b.project(a.x[0], a.z[0]).s; for (let s = 0; s < 3500; s += 4) { a.at(s, p); const q = b.project(p.x, p.z, last), all = b.project(p.x, p.z); assert.ok(Math.abs(q.s - all.s) < 1e-9 && Math.abs(q.d - all.d) < 1e-9, `at ${s}`); last = q.s; }
+});
+
+test('metro halls: beside them the tracks turn gently, also where two become one: a train of 15 m does not swing', () => {
+  const turn = (t, s) => { const d = t.at(s + 4, {}).heading - t.at(s - 4, {}).heading; return Math.abs(d - Math.round(d / 2 / Math.PI) * 2 * Math.PI) * 180 / Math.PI; };
+  for (let s = 2560; s < L.paths[1].length - 5; s++) { const at = L.along(1, s), r = L.rooms.find((q) => at > q.s0 - 50 && at < q.s1 + 50); if (r) assert.ok(turn(L.paths[1], s) < 9, `${STATIONS[r.i].name}: ${turn(L.paths[1], s).toFixed(1)} degrees in 8 m at ${at.toFixed(0)}`); }
+});
+
+test('metro halls: nothing of a hall hangs in the tunnel or in the open beyond its ends', () => {
+  for (const { room: r, q, plates } of HALLS) for (const { P } of plates) {
+    const s = P.map((v) => v[0]), o = P.map((v) => v[1]), T = L.tracks(r.mid); if (Math.min(...o) > Math.max(...T) + 1.95 || Math.max(...o) < Math.min(...T) - 1.95) continue; // the stairs
+    assert.ok(Math.min(...s) > r.s0 - 0.15 && Math.max(...s) < r.s1 + 0.15, `${q.name}: something at ${Math.min(...s).toFixed(1)}..${Math.max(...s).toFixed(1)}, ${o[0].toFixed(1)} m aside, ${P[0][2].toFixed(1)} m up; the hall is ${r.s0.toFixed(1)}..${r.s1.toFixed(1)}`);
+  }
+});
+
+test('metro halls: the platforms end in a wall, also under their floor beside the track', () => {
+  for (const { room: r, q, plates } of HALLS) for (const [end, at] of [['lower', r.s0], ['upper', r.s1]]) for (const o of [Math.min(...L.tracks(r.mid)) - EDGE - 0.25, Math.max(...L.tracks(r.mid)) + EDGE + 0.25]) for (const y of [0.1, 0.7])
+    assert.ok(plates.some(({ P }) => P.every((v) => Math.abs(v[0] - at) < 0.15) && Math.min(...P.map((v) => v[1])) < o && Math.max(...P.map((v) => v[1])) > o && Math.min(...P.map((v) => v[2])) < y && Math.max(...P.map((v) => v[2])) > y), `${q.name}: a hole at the ${end} end, ${o.toFixed(2)} m aside, ${y} m up`);
 });

@@ -76,10 +76,11 @@ export class Track {
     return out;
   }
 
-  /** nearest point: {s, d, x, z} (brute force; build-time only) */
-  project(x, z) {
+  /** nearest point: {s, d, x, z} (brute force; build-time only). `about`: look only beside this s, 24 points either way */
+  project(x, z, about = null) {
     let best = { s: 0, d: Infinity, x: 0, z: 0 };
-    for (let i = 0; i < this.n - 1; i++) {
+    const mid = about === null ? 0 : this.seg(about), from = about === null ? 0 : Math.max(0, mid - 24), to = about === null ? this.n - 1 : Math.min(this.n - 1, mid + 24);
+    for (let i = from; i < to; i++) {
       const ax = this.x[i], az = this.z[i], dx = this.x[i + 1] - ax, dz = this.z[i + 1] - az;
       const L2 = dx * dx + dz * dz || 1e-9;
       const t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / L2));

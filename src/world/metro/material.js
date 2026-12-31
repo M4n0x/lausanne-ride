@@ -1,10 +1,10 @@
 import { tellMoving } from '../../render/moves.js';
+import { createM2Material } from './m2/livery.js';
 // Materials (browser only). Owner: metro agent.
 //
 // Vehicles: MeshStandardMaterial + a per-pixel livery drawn from the object-space position (vehicles.js frame:
 // x lateral, y up from rail top, z along the car, cab at −z). Liveries from the reference photos
-// (reports/metro/ref/): m2 Be 8/8 brushed silver, black window band, ultramarine cap on the cab and a blue
-// apron; m1 Bem 4/6 white with blue doors and a blue front apron; tram 5 Tramlink ultramarine cab ends,
+// (reports/metro/ref/): m2 Be 8/8: m2/livery.js; m1 Bem 4/6 white with blue doors and a blue front apron; tram 5 Tramlink ultramarine cab ends,
 // light-grey body, blue doors and a green pixel fade behind the cab. Windows are dark glossy glass lit
 // from inside (warm LED strips); doors slide open at stops (per-instance door state); head and tail lamps
 // follow the direction of travel. Per instance: iInfo = (length scale, door 0..1, flags, seed) with flags
@@ -12,15 +12,6 @@ import { tellMoving } from '../../render/moves.js';
 // iClip = visible z range in the car frame (the part inside a tunnel portal is discarded).
 
 const LIVERY = {
-  m2: /* glsl */`
-    const float HW = 1.225;
-    const float WB0 = 1.52; const float WB1 = 2.62;    // side window band
-    const float DY0 = 0.92; const float DY1 = 2.84;    // door
-    const float DW = 0.65;                              // half width of a double door
-    float doorCentre(float z, float L) { float c = z < -2.3 ? -4.55 : (z < 2.3 ? 0.05 : 4.65); return c; }
-    const vec3 BASE = vec3(0.70, 0.69, 0.65);
-    const vec3 BLUE = vec3(0.03, 0.05, 0.36);
-  `,
   m1: /* glsl */`
     const float HW = 1.325;
     const float WB0 = 1.62; const float WB1 = 2.72;
@@ -42,9 +33,10 @@ const LIVERY = {
 };
 
 export function createVehicleMaterial(THREE, type, { interior }) {
+  if (type === 'm2') return createM2Material(THREE, { interior });
   const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.45, metalness: 0.0 });
   mat.name = `metro:${type}`;
-  const T = type === 'm2' ? 0 : type === 'm1' ? 1 : 2;
+  const T = type === 'm1' ? 1 : 2;
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uInterior = interior;
     shader.vertexShader = shader.vertexShader
@@ -78,7 +70,7 @@ export function createVehicleMaterial(THREE, type, { interior }) {
         Surf S;
         {
           float L = 7.6 * vInfo.x;
-          ${type === 'm2' ? 'L = 15.34;' : type === 'm1' ? 'L = 15.45;' : ''}
+          ${type === 'm1' ? 'L = 15.45;' : ''}
           float flags = vInfo.z;
           float isMid = mod(flags, 2.0);
           float head = step(0.5, mod(floor(flags / 2.0), 2.0));
@@ -98,24 +90,7 @@ export function createVehicleMaterial(THREE, type, { interior }) {
           else if (part == 3) { S.col = vec3(0.045, 0.045, 0.048); S.rough = 0.85; float rib = step(0.5, fract(p.z * 14.0)); S.col *= 0.75 + 0.5 * rib; }
           else if (part == 4 && isMid < 0.5) {
             // ---------------- cab front
-            #if VTYPE == 0
-              // Be 8/8: white front, windscreen with rounded corners, blue band with the lamps, blue cap
-              S.col = BASE;
-              if (p.y > 2.92) S.col = BLUE;
-              float band = box2(vec2(p.x, p.y), vec2(-2.0, 0.7), vec2(2.0, 1.08), fw);
-              S.col = mix(S.col, BLUE, band);
-              if (p.y < 0.7) S.col = BASE * 0.85;
-              vec2 wq = vec2(ax, p.y - 2.12);
-              vec2 wd = max(abs(wq) - vec2(HW - 0.32, 0.6), 0.0);
-              float ws = 1.0 - smoothstep(0.17 - fw, 0.17 + fw, length(wd));
-              glass = ws;
-              float lb = box2(vec2(ax, p.y), vec2(0.45, 0.8), vec2(1.0, 0.98), fw);
-              S.col = mix(S.col, vec3(0.02), lb);
-              float hl = box2(vec2(ax, p.y), vec2(0.66, 0.84), vec2(0.92, 0.94), fw * 0.5);
-              S.emit += hl * (head * vec3(2.4, 2.3, 2.1) + tail * vec3(2.6, 0.05, 0.03));
-              // the number on the apron (small dark digits block)
-              S.col = mix(S.col, vec3(0.9), box2(vec2(p.x, p.y), vec2(-0.95, 0.72), vec2(-0.7, 0.8), fw) * 0.6);
-            #elif VTYPE == 1
+            #if VTYPE == 1
               S.col = BASE;
               float apron = box2(vec2(p.x, p.y), vec2(-2.0, 0.6), vec2(2.0, 1.14), fw);
               S.col = mix(S.col, BLUE, apron);
@@ -139,15 +114,7 @@ export function createVehicleMaterial(THREE, type, { interior }) {
           } else {
             // ---------------- body sides, roof, flat ends
             bool side = ax > HW - 0.06 && p.y < 2.9;
-            #if VTYPE == 0
-              // brushed aluminium: faint vertical grain
-              // blue cap over the cab running back along the cantrail, blue band low on the cab side
-              float cap = step(2.78 + 0.12 * smoothstep(0.0, 4.0, zc), p.y) * step(zc, 4.2 - 1.5 * step(3.1, p.y));
-              if (isMid < 0.5 && cap > 0.5) S.col = BLUE;
-              if (zc < 2.2 && isMid < 0.5 && p.y > 0.7 && p.y < 1.08) S.col = BLUE;
-              if (p.y < 0.7) S.col *= 0.8;
-              if (p.y > 3.25) S.col *= 0.9;
-            #elif VTYPE == 1
+            #if VTYPE == 1
               if (zc < 1.1 && p.y > 0.6 && p.y < 1.14) S.col = BLUE;
               if (p.y < 0.85) S.col *= 0.9;
             #else
@@ -177,12 +144,7 @@ export function createVehicleMaterial(THREE, type, { interior }) {
               float leafWin = box2(vec2(abs(dz) - opening, p.y), vec2(0.1, WB0 - 0.05), vec2(DW - 0.12, WB1), fw);
               float seam = (1.0 - smoothstep(0.0, 0.02, abs(abs(dz) - DW))) * step(DY0, p.y) * step(p.y, DY1);
               seam += (1.0 - smoothstep(0.0, 0.015, abs(dz - 0.0 - sign(dz) * opening))) * step(DY0, p.y) * step(p.y, DY1) * step(0.01, 1.0 - door);
-              #if VTYPE == 0
-                vec3 dcol = BASE * 0.97;
-              #else
-                vec3 dcol = BLUE;
-              #endif
-              S.col = mix(S.col, dcol, inDoor);
+              S.col = mix(S.col, BLUE, inDoor);
               win = max(win * (1.0 - inDoor), leafWin * inDoor);
               S.col = mix(S.col, vec3(0.02), clamp(seam, 0.0, 1.0) * 0.8);
               glass = max(glass, win);

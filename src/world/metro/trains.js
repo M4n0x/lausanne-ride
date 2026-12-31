@@ -36,8 +36,8 @@ export function placeCars(tr, type, sFront, out = []) {
       // s → car z: non-flipped car: z = −(s − sMid); flipped: z = s − sMid
       const z0 = c.flip ? va - sMid : -(vb - sMid), z1 = c.flip ? vb - sMid : -(va - sMid);
       clip = [Math.max(z0, -c.len / 2 - 1), Math.min(z1, c.len / 2 + 1)];
-      if (va <= s0 + 0.01) clip[c.flip ? 0 : 1] = 99;
-      if (vb >= s1 - 0.01) clip[c.flip ? 1 : 0] = -99;
+      if (va <= s0 + 0.01) { if (c.flip) clip[0] = -99; else clip[1] = 99; }
+      if (vb >= s1 - 0.01) { if (c.flip) clip[1] = 99; else clip[0] = -99; }
     }
     out.push({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, z: (a.z + b.z) / 2, h: Math.atan2(dx, -dz),
       pitch: Math.atan2(F.y - R.y, d), flip: c.flip, mid: c.mid, cab: c.cab, len: c.len, visible: any, clip });
@@ -45,13 +45,16 @@ export function placeCars(tr, type, sFront, out = []) {
   return out;
 }
 
+/** the part of a car the ride does not draw itself (cars placed on its own tracks, ride/line.js: there "visible" is what lies underground), as a clip; null: nothing of it is in the open */
+export const rest = (car) => (!car.visible ? [-99, 99] : !car.clip ? null : car.clip[0] <= -90 ? [car.clip[1], 99] : [-99, car.clip[0]]);
+
 export function createTrains(ctx, data, { nearLayer = null, clock: clockFn = null } = {}) {
   const { THREE } = ctx;
   const interior = { value: 1.0 };
   const lines = data.lines.map((L) => {
     const turn = chooseTurn(L);
     const S = buildSchedule(L, { turnB: turn.turnB });
-    return { L, S, type: L.kind, shift: 0, hidden: -1 }; // ride/: s its clock is ahead, the unit one sits in
+    return { L, S, type: L.kind, shift: 0, hidden: -1, own: null }; // ride/: s its clock is ahead, the unit one sits in, and { unit, door, cars } of it if one sees it from outside
   });
   const meshes = {};
   const types = [...new Set(lines.map((l) => l.type))];
@@ -89,6 +92,16 @@ export function createTrains(ctx, data, { nearLayer = null, clock: clockFn = nul
   let clock = 0;
   const t0 = Date.now() / 1000;
 
+  function put(M, c, zs, door, flags, unit, clip) {
+    const idx = M.mesh.count++;
+    e.set(c.pitch, -c.h, 0, 'YXZ');
+    q.setFromEuler(e);
+    m4.compose(pos.set(c.x, c.y, c.z), q, zs === 1 ? one : sc.set(1, 1, zs));
+    M.mesh.setMatrixAt(idx, m4);
+    M.info.setXYZW(idx, zs, door, flags, unit);
+    if (clip) M.clip.setXY(idx, clip[0], clip[1]); else M.clip.setXY(idx, -99, 99);
+  }
+
   function update(dt) {
     clock = clockFn ? clockFn() : t0 + (ctx.time ?? 0);
     const cam = ctx.camera;
@@ -114,22 +127,15 @@ export function createTrains(ctx, data, { nearLayer = null, clock: clockFn = nul
         for (let i = 0; i < n; i++) {
           const c = cars[i];
           if (!c.visible) continue;
-          const idx = M.mesh.count++;
-          e.set(c.pitch, -c.h + (c.flip ? 0 : 0), 0, 'YXZ');
-          q.setFromEuler(e);
-          const zs = type === 'tram' ? c.len / TYPES.tram.len : 1;
-          sc.set(1, 1, zs);
-          m4.compose(pos.set(c.x, c.y, c.z), q, zs === 1 ? one : sc);
-          M.mesh.setMatrixAt(idx, m4);
           // lights: the cab at the front of the unit leads; the one at the back trails
           const isFirst = i === 0, isLast = i === n - 1;
           let flags = c.mid ? 1 : 0;
           if (c.cab && isFirst) flags += 2;
           if (c.cab && isLast) flags += 4;
-          M.info.setXYZW(idx, zs, st.door, flags, (u * 7.31 + i * 1.7) % 10);
-          if (c.clip) M.clip.setXY(idx, c.clip[0], c.clip[1]); else M.clip.setXY(idx, -99, 99);
+          put(M, c, type === 'tram' ? c.len / TYPES.tram.len : 1, st.door, flags, type === 'm2' ? u + 0.3 * i : (u * 7.31 + i * 1.7) % 10, c.clip);
         }
       }
+      ln.own?.cars.forEach((c, i) => { const clip = rest(c); if (clip) put(M, c, 1, ln.own.door, 8 + (i ? 4 : 2), ln.own.unit + 0.3 * i, clip); }); // 8: its saloon is drawn by the ride
     }
     for (const k in meshes) {
       const M = meshes[k];
