@@ -28,6 +28,7 @@
 // rider-cloth, bike-leather; CC0 ambientCG) load after `ready`; flat shading until then.
 
 import { pbrMaps } from '../core/pbr.js';
+import { steerMax } from '../physics/bike-physics.js';
 import { DISPLAY, caseShape, createDisplay } from './display.js';
 import { createRider } from './rider/index.js';
 import { createRiderPose, footPitch, WALK_STEP } from './rider/pose.js';
@@ -133,7 +134,10 @@ export function createBikeModel(THREE) {
   const ARM = [B.upperL, B.foreL, B.handL, B.upperR, B.foreR, B.handR];
   const armQ = { ok: false, lag: false, q: ARM.map(() => new THREE.Quaternion()) };
   const FP_HIDE = [B.head, B.torso]; // keep elbow blends at full scale
-  const anim = { effort: 0, brake: 0, pull: 0, foot: 0, footT: 0, push: 0, walk: 0, walkAmp: 0, prevSpeed: null, look: 0, fp: false, own: 0, t: 0 };
+  const BAR = 22;         // 1/s
+  const LEAN = 0.9;       // of the lean the forces ask for: a rider goes round a bend with the bike a little under them
+  const OWN = { lean: 0.32, bar: 0.16 }; // through the rider's eyes: share of the lean; rad the bar turns at most (else a hand leaves the picture and the other sleeve comes up into it)
+  const anim = { bar: 0, barV: 0, effort: 0, brake: 0, pull: 0, foot: 0, footT: 0, push: 0, walk: 0, walkAmp: 0, prevSpeed: null, look: 0, fp: false, own: 0, t: 0 };
   const hipJ = [V(), V()], ankle = [V(), V()], knee = V(), pedal = V(), sho = V(), elbow = V(), wrist = V(), gnd = V();
   const hip = V(), pushHip = V(), walkAnk = V(), gC = V(), gA = V();
   const kneeHint = [V(-0.12, 0.25, -1), V(0.12, 0.25, -1)];
@@ -260,6 +264,8 @@ export function createBikeModel(THREE) {
     anim.foot = smooth(anim.footT);
     // the fingers and the lever, a moment after the body braces: 0.15 s to the blade
     anim.pull += clamp((anim.brake - anim.pull) * k(16), -2.7 * dt, 2.7 * dt);
+    // the bar follows the key without a jerk: hands and elbows hang on it
+    if (dt > 0) { const n = Math.ceil(dt * 120), h = dt / n; for (let i = 0; i < n; i++) { anim.barV += (BAR * BAR * (steer - anim.bar) - 2 * BAR * anim.barV) * h; anim.bar += anim.barV * h; } }
     anim.look += (steer * 0.35 - anim.look) * k(4);
     anim.walk = (anim.walk + Math.min(Math.abs(speed), 3) * dt * (2 * Math.PI / WALK_STEP)) % (2 * Math.PI * 1000);
     anim.walkAmp += (clamp(Math.abs(speed) / 0.8, 0, 1) - anim.walkAmp) * k(6);
@@ -276,10 +282,11 @@ export function createBikeModel(THREE) {
     // Through the rider's eyes the horizon stays level (camera-rig.js) and the bike tips over under them: a third of it is plenty, else
     // the outer arm comes up into the picture.
     anim.own += ((anim.fp ? 1 : 0) - anim.own) * k(6);
-    leanG.rotation.z = (-clamp(fin(state.lean), -0.7, 0.7) * (1 - 0.68 * anim.own) + tilt) * RI;
+    const tip = clamp(fin(state.lean), -0.7, 0.7) * LEAN * (1 - (1 - OWN.lean) * anim.own) * RI;
+    leanG.rotation.z = tilt * RI - tip;
 
     setBone(B.frame, m4.identity());
-    const delta = steer * 0.6 / (1 + (speed / 6) ** 2);
+    const turned = anim.bar * steerMax(speed), delta = turned + (OWN.bar * Math.tanh(turned / OWN.bar) - turned) * anim.own;
     steerM.makeTranslation(HT_T.x, HT_T.y, HT_T.z)
       .multiply(mA.makeRotationAxis(AX, -delta))
       .multiply(mB.makeTranslation(-HT_T.x, -HT_T.y, -HT_T.z));
@@ -439,7 +446,7 @@ export function createBikeModel(THREE) {
     rider.step(); // the rider's textures and meshes go up one per frame
     if (riderPose) {
       const lean = (34.5 + 2 * deepTurn + 10.5 * E - BR - 4 * brk - 20 * F) * Math.PI / 180;
-      Object.assign(RT, { RI, PU, push: anim.push, E, F, lean, chestYaw, look: anim.look, nod: 0.04 * BR, upright, bob, back: 0.012 * BR + 0.028 * brk, pull, ph, W, WA, t: anim.t, pitch, dt });
+      Object.assign(RT, { RI, PU, push: anim.push, E, F, lean, tip, chestYaw, look: anim.look, nod: 0.04 * BR, upright, bob, back: 0.012 * BR + 0.028 * brk, pull, ph, W, WA, t: anim.t, pitch, dt });
       gnd.set(-0.32, 0, 0.06).applyAxisAngle(Z_AXIS, -leanG.rotation.z);
       riderPose.update(RT);
       rider.frame(dt);

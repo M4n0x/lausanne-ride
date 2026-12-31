@@ -67,15 +67,17 @@ export const PARAMS = {
   maxSpeed: 26,            // hard cap (m/s)
 
   // --- steering ---
-  steerRamp: 3.2,          // /s keyboard ramp toward the input
+  steerRamp: 3.2,          // /s keyboard ramp toward the input, at walking pace…
   steerReturn: 5.5,        // /s back toward centre
+  steerCalm: 0.65,         // …and what is left of both from steerCalmAt on: at speed a tap is a small correction
+  steerCalmAt: 7,          // m/s
   maxSteerLow: 0.6,        // rad front-wheel angle at walking pace…
   steerSpeedRef: 6,        // …scaled by 1 / (1 + (v / ref)²)
   latAccelMax: 6.5,        // m/s² cap on v·yawRate (≈33° lean)
   pivotRate: 0.9,          // rad/s turning on the spot (walking the bike) when |v| < pivotSpeed
   pivotSpeed: 0.6,
   maxLean: 0.62,
-  leanRate: 9,             // 1/s smoothing
+  leanRate: 11,            // 1/s: the bike goes over and comes up like a weight on a spring that never swings through
   pitchRate: 14,
   maxPitch: 0.6,
 
@@ -151,6 +153,12 @@ const headingOf = (dx, dz) => Math.atan2(dx, -dz);
 const G0 = {}, G1 = {}, G2 = {}, C0 = {}, V0 = {}, V1 = {}, V2 = {};
 const BODY = [[0, PARAMS.radius], [PARAMS.wheelbase / 2, PARAMS.wheelRadius], [-PARAMS.wheelbase / 2, PARAMS.wheelRadius]]; // m ahead of the middle, radius
 
+/** Front-wheel angle (rad) of a steering key held down, at v m/s: the tightest bend there is, never more than it takes (what is over it would be a stretch of the key that does nothing). */
+export function steerMax(v) {
+  const P = PARAMS, a = Math.abs(v), d = P.maxSteerLow / (1 + (a / P.steerSpeedRef) ** 2);
+  return a > 0.1 ? Math.min(d, Math.atan(P.latAccelMax * P.wheelbase / (a * a))) : d;
+}
+
 /** New bike state standing on the topmost surface at spawn {x, z, heading}. */
 export function createBikeState(spawn, world) {
   const x = fin(spawn?.x), z = fin(spawn?.z), heading = wrapPi(fin(spawn?.heading));
@@ -158,7 +166,7 @@ export function createBikeState(spawn, world) {
   const g = world.groundAt(x, z, low === undefined ? Infinity : low + 0.05, {});
   const state = {
     x, y: g.y, z, heading, speed: 0, vy: 0, grounded: true,
-    steer: 0, lean: 0, pitch: 0, pedalPhase: 0, wheelAngle: 0,
+    steer: 0, lean: 0, leanV: 0, pitch: 0, pedalPhase: 0, wheelAngle: 0,
     surface: g.kind, onDeck: !!g.onDeck, groundId: g.id ?? null,
     lastHit: null, splashed: false,
     // internals
@@ -471,7 +479,7 @@ function step1(state, input, dt, world) {
     const sx = Math.sin(state.heading) * state.speed * dt, sz = -Math.cos(state.heading) * state.speed * dt;
     state.x += sx; state.z += sz;
     state.y -= 0.8 * dt; // sinking
-    state.vy = -0.8; state.lean *= Math.exp(-2 * dt);
+    state.vy = -0.8; state.lean *= Math.exp(-2 * dt); state.leanV = 0;
     state.pushing = false; state.braking = false;
     state.yVisOffset *= Math.exp(-dt / P.visualTau);
     if (state.splashTimer <= 0) { respawnBike(state, world, 'water'); return 'respawn'; }
@@ -487,7 +495,8 @@ function step1(state, input, dt, world) {
   {
     const s = state.steer;
     const toward = steerIn !== 0 && (s === 0 || Math.sign(steerIn) === Math.sign(s)) && Math.abs(steerIn) > Math.abs(s);
-    const rate = (toward ? P.steerRamp : P.steerReturn) * dt;
+    const calm = 1 - (1 - P.steerCalm) * clamp(Math.abs(state.speed) / P.steerCalmAt, 0, 1);
+    const rate = (toward ? P.steerRamp : P.steerReturn) * calm * dt;
     state.steer = s + clamp(steerIn - s, -rate, rate);
   }
 
@@ -498,8 +507,7 @@ function step1(state, input, dt, world) {
 
   // ---------------------------------------------------------------- heading
   if (state.grounded) {
-    const dmax = P.maxSteerLow / (1 + (av / P.steerSpeedRef) ** 2);
-    let yaw = (v * Math.tan(state.steer * dmax)) / P.wheelbase;
+    let yaw = (v * Math.tan(state.steer * steerMax(av))) / P.wheelbase;
     if (av > 0.1) { const cap = P.latAccelMax / av; yaw = clamp(yaw, -cap, cap); }
     if (av < P.pivotSpeed) yaw += state.steer * P.pivotRate * (1 - av / P.pivotSpeed);
     if (scraping && av > 0.1) {
@@ -800,7 +808,8 @@ function step1(state, input, dt, world) {
   const vv = state.speed;
   const latA = vv * state.yawRate;
   const leanT = state.grounded && !state.pushing ? clamp(Math.atan2(latA, P.g), -P.maxLean, P.maxLean) : state.grounded ? 0 : state.lean;
-  state.lean += (leanT - state.lean) * (1 - Math.exp(-P.leanRate * dt));
+  state.leanV += (P.leanRate * P.leanRate * (leanT - state.lean) - 2 * P.leanRate * state.leanV) * dt;
+  state.lean += state.leanV * dt;
   const pitchT = state.grounded ? clamp(Math.atan(state.slope), -P.maxPitch, P.maxPitch) : clamp(state.pitch, -P.maxPitch, P.maxPitch);
   state.pitch += (pitchT - state.pitch) * (1 - Math.exp(-P.pitchRate * dt));
   state.wheelAngle = wrap2Pi(state.wheelAngle + (vv / P.wheelRadius) * dt);

@@ -4,11 +4,10 @@
 //   const f = createFollower(route);          // route: densified points with .s (arc length), see graph.js
 //   const input = f.update(bikeState, dt);    // also updates f.idx (progress), f.lateral, f.done
 //
-// Steering inverts the bike's kinematic model (bike-physics.js): yaw = v·tan(steer·δmax)/wheelbase,
-// δmax = maxSteerLow / (1 + (v/steerSpeedRef)²). Pure pursuit: κ = 2·sin(α)/L → δ = atan(κ·wheelbase).
+// Steering inverts the bike's kinematic model (bike-physics.js): yaw = v·tan(steer·δmax)/wheelbase, δmax = steerMax(v). Pure pursuit: κ = 2·sin(α)/L → δ = atan(κ·wheelbase).
 // Speed target: corner speed from the curvature ahead (lateral accel ≤ 3 m/s²) with braking distance.
 // E-assist (boost) on climbs over 6 % (as a player holding Shift would).
-import { PARAMS } from '../physics/bike-physics.js';
+import { PARAMS, steerMax } from '../physics/bike-physics.js';
 
 const TAU = Math.PI * 2;
 const wrap = (a) => { a = (a + Math.PI) % TAU; if (a < 0) a += TAU; return a - Math.PI; };
@@ -149,7 +148,7 @@ export function createFollower(route, opts = {}) {
 
     // ---- steering (pure pursuit through the bike's steering model)
     const kappa = (2 * Math.sin(alpha)) / Math.max(1, dist);
-    const dmax = PARAMS.maxSteerLow / (1 + (v / PARAMS.steerSpeedRef) ** 2);
+    const dmax = steerMax(v);
     let steer;
     if (v < PARAMS.pivotSpeed + 0.4) steer = clamp(alpha * 2.5, -1, 1);                    // walking pace: pivot
     else steer = clamp(Math.atan(kappa * PARAMS.wheelbase) / dmax * 1.15, -1, 1);
