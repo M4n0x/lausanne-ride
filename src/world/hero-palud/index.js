@@ -217,12 +217,12 @@ function toMeshes(THREE, B, mats, name) {
     if (!p || !p.pos.length) continue;
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(p.pos), 3));
-    g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(p.nrm), 3));
-    g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(p.col), 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(p.spread('nrm', new Float32Array(9 * p.n)), 3));
+    g.setAttribute('color', new THREE.BufferAttribute(p.spread('col', new Float32Array(9 * p.n)), 3));
     const uv = new THREE.BufferAttribute(new Float32Array(p.uv), 2);
     g.setAttribute('uv', uv);
     g.setAttribute('uv1', uv);
-    if (m === 'stone' || m === 'bars') g.setAttribute('pat', new THREE.BufferAttribute(new Float32Array(p.pat), 1));
+    if (m === 'stone' || m === 'bars') g.setAttribute('pat', new THREE.BufferAttribute(p.spread('pat', new Float32Array(3 * p.n)), 1));
     if (m === 'glass') { const w = panes(p); g.setAttribute('pane', new THREE.BufferAttribute(w.pane, 4)); g.setAttribute('room', new THREE.BufferAttribute(w.room, 1)); }
     g.computeBoundingSphere();
     const mesh = new THREE.Mesh(g, mats[m]);
@@ -272,11 +272,11 @@ export function flattenFar(B) {
   for (const m of ['paint', 'glass']) {
     const p = B.parts[m];
     if (!p) continue;
-    for (const k of ['pos', 'col', 'uv', 'nrm']) for (let i = 0; i < p[k].length; i++) s[k].push(p[k][i]);
+    const from = s.n; s.add(p, 0);
     if (m === 'glass') {
-      const { pane, room } = panes(p), o = s.uv.length - p.uv.length;
-      for (let i = 0; i < room.length; i++) { const [x, y, w, h] = pane.subarray(4 * i, 4 * i + 4), kind = Math.floor(room[i] + 1e-4), on = h > 0.25 && kind < 2.5; s.pat.push(on ? 16 : 0); if (on) { s.uv[o + 2 * i] = Math.floor((room[i] - kind) * 1024 + 0.5) + 0.001 + 0.998 * (0.5 + x / (2 * w || 1)); s.uv[o + 2 * i + 1] = 2 * kind + (0.999 * y) / h; } }
-    } else for (let i = 0; i < p.pat.length; i++) s.pat.push(0);
+      const { pane, room } = panes(p), o = 6 * from, { uv, one: { pat } } = s;
+      for (let i = 0; i < room.length; i++) { const [x, y, w, h] = pane.subarray(4 * i, 4 * i + 4), kind = Math.floor(room[i] + 1e-4), on = h > 0.25 && kind < 2.5; if (on) { pat[from + ((i / 3) | 0)] = 16; uv[o + 2 * i] = Math.floor((room[i] - kind) * 1024 + 0.5) + 0.001 + 0.998 * (0.5 + x / (2 * w || 1)); uv[o + 2 * i + 1] = 2 * kind + (0.999 * y) / h; } }
+    }
     delete B.parts[m];
   }
   return B;

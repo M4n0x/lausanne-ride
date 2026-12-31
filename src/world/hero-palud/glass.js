@@ -14,23 +14,29 @@ export const paneTone = (col) => Math.min(...[0, 1, 2].map((k) => 0.15 * 0.12 * 
  * and kind + a number in 0 … 1 that differs from pane to pane. Panes that do not stand upright get height 0.
  */
 export function panes(p) {
-  const n = p.pos.length / 9, root = Array.from({ length: n }, (_, i) => i), find = (i) => { while (root[i] !== i) i = root[i] = root[root[i]]; return i; }, seen = new Map();
+  const { pos, nrm, pat } = p, n = pos.length / 9, root = new Int32Array(n), find = (i) => { while (root[i] !== i) i = root[i] = root[root[i]]; return i; };
+  // the corners on a grid of 2 mm, and one number for each of its points: exact as long as a model is not a kilometre wide
+  const at = new Int32Array(9 * n), min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity], dirs = new Map();
+  for (let i = 0; i < 9 * n; i++) { const v = at[i] = Math.round(pos[i] * 500), k = i % 3; if (v < min[k]) min[k] = v; if (v > max[k]) max[k] = v; }
+  const [x0, y0, z0] = min, my = max[1] - y0 + 1, mz = max[2] - z0 + 1; if (n && !((max[0] - x0 + 1) * my * mz < 2 ** 53)) throw new Error('panes: glass too far apart');
   for (let i = 0; i < n; i++) {
-    const N = [0, 1, 2].map((k) => Math.round(p.nrm[9 * i + k] * 50)).join();
+    root[i] = i; const o = 9 * i, dir = (Math.round(nrm[o] * 50) * 128 + Math.round(nrm[o + 1] * 50)) * 128 + Math.round(nrm[o + 2] * 50);
+    let seen = dirs.get(dir); if (!seen) dirs.set(dir, seen = new Map());
+    for (let v = o; v < o + 9; v += 3) { const key = ((at[v] - x0) * my + at[v + 1] - y0) * mz + at[v + 2] - z0, j = seen.get(key); if (j === undefined) seen.set(key, i); else root[find(i)] = find(j); }
+  }
+  // of each pane: its direction in plan, whether it stands upright, its extent
+  const box = new Map(), pane = new Float32Array(n * 12), room = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    const r = find(i), o = 9 * i; let b = box.get(r);
+    if (!b) { const x = nrm[o], z = nrm[o + 2], l = Math.hypot(x, z) || 1; box.set(r, b = { nx: x / l, nz: z / l, up: Math.abs(nrm[o + 1]) < 0.35, x0: Infinity, x1: -Infinity, y0: Infinity, y1: -Infinity }); }
+    for (let v = o; v < o + 9; v += 3) { const x = pos[v] * b.nz - pos[v + 2] * b.nx, y = pos[v + 1]; if (x < b.x0) b.x0 = x; if (x > b.x1) b.x1 = x; if (y < b.y0) b.y0 = y; if (y > b.y1) b.y1 = y; }
+  }
+  for (let i = 0; i < n; i++) {
+    const b = box.get(find(i)), s = Math.sin(b.x0 * 12.9898 + b.y0 * 78.233 + b.nx * 37.7) * 43758.5453, seed = Math.floor((s - Math.floor(s)) * 1000) / 1024, kind = Math.max(0, pat[3 * i]) + seed;
     for (let v = 0; v < 3; v++) {
-      const o = 9 * i + 3 * v, key = `${Math.round(p.pos[o] * 500)},${Math.round(p.pos[o + 1] * 500)},${Math.round(p.pos[o + 2] * 500)},${N}`, j = seen.get(key);
-      if (j === undefined) seen.set(key, i); else root[find(i)] = find(j);
+      const o = 9 * i + 3 * v, q = 12 * i + 4 * v; room[3 * i + v] = kind;
+      pane[q] = pos[o] * b.nz - pos[o + 2] * b.nx - (b.x0 + b.x1) / 2; pane[q + 1] = pos[o + 1] - b.y0; pane[q + 2] = (b.x1 - b.x0) / 2; pane[q + 3] = b.up ? b.y1 - b.y0 : 0;
     }
-  }
-  const box = new Map(), at = (o, N) => [p.pos[o] * N[2] - p.pos[o + 2] * N[0], p.pos[o + 1]], flat = (i) => { const x = p.nrm[9 * i], z = p.nrm[9 * i + 2], l = Math.hypot(x, z) || 1; return [x / l, 0, z / l]; };
-  for (let i = 0; i < n; i++) {
-    const r = find(i); let b = box.get(r); if (!b) box.set(r, b = { N: flat(i), up: Math.abs(p.nrm[9 * i + 1]) < 0.35, x0: Infinity, x1: -Infinity, y0: Infinity, y1: -Infinity });
-    for (let v = 0; v < 3; v++) { const [x, y] = at(9 * i + 3 * v, b.N); b.x0 = Math.min(b.x0, x); b.x1 = Math.max(b.x1, x); b.y0 = Math.min(b.y0, y); b.y1 = Math.max(b.y1, y); }
-  }
-  const pane = new Float32Array(n * 12), room = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) {
-    const b = box.get(find(i)), s = Math.sin(b.x0 * 12.9898 + b.y0 * 78.233 + b.N[0] * 37.7) * 43758.5453, seed = Math.floor((s - Math.floor(s)) * 1000) / 1024;
-    for (let v = 0; v < 3; v++) { const [x, y] = at(9 * i + 3 * v, b.N), o = 3 * i + v, h = b.up ? b.y1 - b.y0 : 0; pane.set([x - (b.x0 + b.x1) / 2, y - b.y0, (b.x1 - b.x0) / 2, h], 4 * o); room[o] = Math.max(0, p.pat[3 * i]) + seed; }
   }
   return { pane, room };
 }

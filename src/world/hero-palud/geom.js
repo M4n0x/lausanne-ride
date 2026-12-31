@@ -51,33 +51,72 @@ export function subFrame(F, u0, c0, du, dc) {
   return makeFrame([o[0], o[2]], [t[0], t[2]], [n[0], n[2]]);
 }
 
+/** An empty list for fractions. (One that begins with a 0 or a 1 is a list of whole numbers for the engine: it is written anew at the first fraction, and every place that fills both kinds gets slower.) */
+const fractions = () => { const a = [0.5]; a.length = 0; return a; };
+const BENT = 9; // in place of a normal's x: the three corners have normals of their own, in `bent` from the place given as y
+
+/**
+ * The triangles of one material: lists with the values of every corner, `pos`, `uv`, `col`, `nrm`, `pat`. Colour, normal and pattern are the same at all corners of nearly every triangle: they are kept once
+ * (22 numbers a triangle, not 36; a model is built in one go while the game runs, and most of that time went into writing numbers) and spread when somebody asks for them.
+ */
+export class Part {
+  constructor() { this.pos = fractions(); this.uv = fractions(); this.one = { col: fractions(), nrm: fractions(), pat: fractions() }; this.bent = fractions(); this.shaded = new Map(); this.made = {}; }
+  get n() { return this.pos.length / 9; }
+  get col() { return this.list('col'); }
+  get nrm() { return this.list('nrm'); }
+  get pat() { return this.list('pat'); }
+  list(k) {
+    const n = 3 * this.one[k].length; if (this.made[k]?.length === n) return this.made[k];
+    const a = this.spread(k, new Float64Array(n)), to = this.made[k] = new Array(n); for (let i = 0; i < n; i++) to[i] = a[i]; return to;
+  }
+  /** The values of every corner, written into `to`, an array that is long enough. (Not a list that grows: one loop for both is twenty times slower.) */
+  spread(k, to) {
+    const from = this.one[k], n = this.n, { bent } = this;
+    if (k === 'pat') for (let i = 0, o = 0; i < n; i++, o += 3) { const x = from[i]; to[o] = x; to[o + 1] = x; to[o + 2] = x; }
+    else for (let i = 0, o = 0; i < 3 * n; i += 3, o += 9) { const x = from[i], y = from[i + 1], z = from[i + 2]; to[o] = x; to[o + 1] = y; to[o + 2] = z; to[o + 3] = x; to[o + 4] = y; to[o + 5] = z; to[o + 6] = x; to[o + 7] = y; to[o + 8] = z; }
+    if (k === 'nrm' && bent.length) for (let i = 0, o = 0; i < 3 * n; i += 3, o += 9) if (from[i] === BENT) for (let v = 0, j = from[i + 1]; v < 9; v++) to[o + v] = bent[j + v];
+    if (k === 'col') for (const [i, c] of this.shaded) for (let v = 0; v < 9; v++) to[9 * i + v] = c[(v / 3) | 0][v % 3];
+    return to;
+  }
+  /** The last triangle gets a colour for each of its corners. */
+  shade(a, b, c) { this.shaded.set(this.n - 1, [a, b, c]); this.made = {}; }
+  /** Puts all triangles of another part behind its own, with one pattern. */
+  add(p, pat) {
+    const n = this.n, at = this.bent.length, { one } = this, nrm = p.one.nrm.map((v, i, all) => (i % 3 === 1 && all[i - 1] === BENT ? v + at : v));
+    for (const [i, c] of p.shaded) this.shaded.set(n + i, c);
+    this.pos = this.pos.concat(p.pos); this.uv = this.uv.concat(p.uv); this.bent = this.bent.concat(p.bent); this.made = {};
+    this.one = { col: one.col.concat(p.one.col), nrm: one.nrm.concat(nrm), pat: one.pat.concat(p.one.pat.map(() => pat)) };
+  }
+}
+
 export class Builder {
   constructor() { this.parts = {}; this.F = null; this.uvp = null; this.np = null; this.pat = 0; this.use('stone'); }
-  use(m) { const prev = this.m; this.m = m; this.p = this.parts[m] ??= { pos: [], col: [], uv: [], nrm: [], pat: [] }; return prev; }
-  get triangles() { let t = 0; for (const p of Object.values(this.parts)) t += p.pos.length / 9; return t; }
+  use(m) { const prev = this.m; this.m = m; this.p = this.parts[m] ??= new Part(); return prev; }
+  get triangles() { let t = 0; for (const p of Object.values(this.parts)) t += p.n; return t; }
+  /** One triangle. All triangles of all models come through here (900,000): nothing is made on the way that is thrown away again. */
   tri(a, b, c, col) {
-    const P = this.p;
-    P.pos.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
-    for (let k = 0; k < 3; k++) { P.col.push(col[0], col[1], col[2]); P.pat.push(this.pat); }
-    const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+    const P = this.p, F = this.F, { uv, one, bent } = P;
+    const ax = a[0], ay = a[1], az = a[2], bx = b[0], by = b[1], bz = b[2], cx = c[0], cy = c[1], cz = c[2];
+    P.pos.push(ax, ay, az, bx, by, bz, cx, cy, cz);
+    one.col.push(col[0], col[1], col[2]);
+    one.pat.push(this.pat);
+    const ux = bx - ax, uy = by - ay, uz = bz - az, vx = cx - ax, vy = cy - ay, vz = cz - az;
     let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
-    const l = Math.hypot(nx, ny, nz) || 1;
+    const l = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
     nx /= l; ny /= l; nz /= l;
-    if (this.uvp) for (const p of [a, b, c]) P.uv.push(...this.uvp(p, nx, ny, nz));
+    if (this.uvp) { let q = this.uvp(a, nx, ny, nz); uv.push(q[0], q[1]); q = this.uvp(b, nx, ny, nz); uv.push(q[0], q[1]); q = this.uvp(c, nx, ny, nz); uv.push(q[0], q[1]); }
     else {
-      // box projection in the current frame (u along the façade, c outward): walls get (u, y) or (c, y)
-      const F = this.F;
-      const fu = F ? nx * F.t[0] + nz * F.t[1] : nx, fc = F ? nx * F.n[0] + nz * F.n[1] : nz;
-      const ax = Math.abs(fu), ay = Math.abs(ny), az = Math.abs(fc);
-      for (const p of [a, b, c]) {
-        const q = F ? F.inv(p) : p;
-        if (ay >= ax && ay >= az) P.uv.push(q[0], q[2]);
-        else if (ax >= az) P.uv.push(fu > 0 ? -q[2] : q[2], q[1]);
-        else P.uv.push(fc > 0 ? q[0] : -q[0], q[1]);
-      }
+      // box projection in the current frame (u along the façade, c outward): walls get (u, y) or (c, y). It is F.inv written out: every frame, also a bent one, has the axes o, t, n of its plan
+      let ox = 0, oz = 0, tx = 1, tz = 0, mx = 0, mz = 1;
+      if (F) { const o = F.o, T = F.t, N = F.n; ox = o[0]; oz = o[1]; tx = T[0]; tz = T[1]; mx = N[0]; mz = N[1]; }
+      const fu = nx * tx + nz * tz, fc = nx * mx + nz * mz, wu = Math.abs(fu), wy = Math.abs(ny), wc = Math.abs(fc);
+      if (wy >= wu && wy >= wc) uv.push((ax - ox) * tx + (az - oz) * tz, (ax - ox) * mx + (az - oz) * mz, (bx - ox) * tx + (bz - oz) * tz, (bx - ox) * mx + (bz - oz) * mz, (cx - ox) * tx + (cz - oz) * tz, (cx - ox) * mx + (cz - oz) * mz);
+      else if (wu >= wc) { const s = fu > 0 ? -1 : 1; uv.push(s * ((ax - ox) * mx + (az - oz) * mz), ay, s * ((bx - ox) * mx + (bz - oz) * mz), by, s * ((cx - ox) * mx + (cz - oz) * mz), cy); }
+      else { const s = fc > 0 ? 1 : -1; uv.push(s * ((ax - ox) * tx + (az - oz) * tz), ay, s * ((bx - ox) * tx + (bz - oz) * tz), by, s * ((cx - ox) * tx + (cz - oz) * tz), cy); }
     }
-    if (this.np) for (const p of [a, b, c]) P.nrm.push(...this.np(p, nx, ny, nz));
-    else for (let k = 0; k < 3; k++) P.nrm.push(nx, ny, nz);
+    if (!this.np) { one.nrm.push(nx, ny, nz); return; }
+    one.nrm.push(BENT, bent.length, 0);
+    let q = this.np(a, nx, ny, nz); bent.push(q[0], q[1], q[2]); q = this.np(b, nx, ny, nz); bent.push(q[0], q[1], q[2]); q = this.np(c, nx, ny, nz); bent.push(q[0], q[1], q[2]);
   }
   quad(a, b, c, d, col) { this.tri(a, b, c, col); this.tri(a, c, d, col); }
   otri(a, b, c, col, want) {

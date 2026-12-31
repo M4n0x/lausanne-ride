@@ -24,7 +24,7 @@ const quad = (B, F, p, col, want) => B.oquad(...p.map((q) => F(...q)), col, F.di
 /** Quad with a colour at each of its corners. */
 function shaded(B, F, p, c, want) {
   const w = F.dir(...want), Q = p.map((q) => F(...q)), e = [0, 1, 2].map((i) => Q[1][i] - Q[0][i]), g = [0, 1, 2].map((i) => Q[2][i] - Q[0][i]), up = (e[1] * g[2] - e[2] * g[1]) * w[0] + (e[2] * g[0] - e[0] * g[2]) * w[1] + (e[0] * g[1] - e[1] * g[0]) * w[2] >= 0;
-  for (const t of up ? [[0, 1, 2], [0, 2, 3]] : [[0, 2, 1], [0, 3, 2]]) { B.tri(Q[t[0]], Q[t[1]], Q[t[2]], c[0]); const C = B.p.col, o = C.length - 9; t.forEach((q, i) => { for (let k = 0; k < 3; k++) C[o + 3 * i + k] = c[q][k]; }); }
+  for (const t of up ? [[0, 1, 2], [0, 2, 3]] : [[0, 2, 1], [0, 3, 2]]) { B.tri(Q[t[0]], Q[t[1]], Q[t[2]], c[0]); B.p.shade(c[t[0]], c[t[1]], c[t[2]]); }
 }
 /** Level floor over an outline [[along, out], …]. */
 function floor(B, F, p, y, col) { const I = earcut(p.flat()); for (let i = 0; i < I.length; i += 3) B.otri(...[0, 1, 2].map((k) => F(p[I[i + k]][0], y, p[I[i + k]][1])), col, UP); }
