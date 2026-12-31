@@ -409,6 +409,11 @@ a tilting horizon makes people sick, a tilting bar brings the outer sleeve up in
     copies on the same bones; shape, textures and how much of the rider is seen follow the originals before every picture.
   - Hooks outside: `player.carried` (`player/bike.js`: something carries rider and bike, `state` waits at the entrance, so that is the place remembered); `ln.shift`, `ln.hidden`
     (`metro/trains.js`); `through` (`metro/material.js`: the town's own dark plates in the mouths are left out); `carried.hush` and `audio.graph()` for the sounds (`ride/sound.js`).
+  - The stations: `station.js` (light, end walls, stairs) puts together `platform.js` (what is the same everywhere: glass screen, band with the plan of the line, tubes, seats) and
+    `halls.js` (the ten halls; its head says what photos show and what is guessed). Light is baked per plate; `uGates` (`surface.js`) keeps halls that are higher than the ground out of the
+    picture from outside. `test/metro-halls.test.js`: what makes each hall that station, the way of the trains and the rider's place stay free.
+  - People down there: `passengers.js` (pure) moves them, `people.hall` / `people.hallMesh()` draw them with the renderer of the street crowd, in the list of its shadow pass: that crowd
+    casts no shadows while one is below. `saloon.js`: the inside of a train behind its doors and windows, without geometry.
   - The heights of the line underground come from published figures and the laser (`pipeline/metro/profile_m2.py`; `test/metro-profile.test.js`).
   - In a real browser: `node tools/metro-ride.mjs --base <url> --from 5 --to 8 --shots <folder>`; the sounds as clips: `node tools/metro-sounds.mjs --base <url> --out <folder>`.
 - Stairs in the open (w19): `pipeline/stairs/` measures every flight in the laser → `stairs/stairs.json`. Each is an opening in the ground:
