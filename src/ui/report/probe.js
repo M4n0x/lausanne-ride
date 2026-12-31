@@ -4,7 +4,7 @@ import { parseProps } from '../../world/props/format.js';
 import { unpackWalls, WALLS_FILE } from '../../world/walls/format.js';
 import { quarterAt } from '../street-index.js';
 
-const NOT = new Set(['layer:sky', 'layer:clouds', 'layer:landmarks', 'layer:audio', 'layer:grass', 'player']);
+const NOT = new Set(['layer:sky', 'layer:clouds', 'layer:boundary', 'layer:landmarks', 'layer:audio', 'layer:grass', 'player']);
 const FAR = 'layer:horizon';
 
 export function createProbe(ctx) {

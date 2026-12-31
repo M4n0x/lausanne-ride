@@ -7,7 +7,7 @@ export default {
   'tip.pedal': 'Pedal', 'tip.steer': 'Steer', 'tip.assist': 'E-assist', 'tip.brake': 'Brake', 'tip.look': 'Look around', 'tip.all': 'All controls',
   'load.heightfield': 'Terrain', 'load.terrain': 'Terrain and aerial imagery', 'load.imagery': 'Aerial imagery', 'load.buildings': 'Buildings',
   'load.roads': 'Streets and bridges', 'load.trees': 'Trees', 'load.grass': 'Grass', 'load.water': 'The lake', 'load.boats': 'Boats', 'load.shore': 'The shore',
-  'load.docks': 'Bike stations', 'load.sky': 'Sky and light', 'load.clouds': 'Clouds', 'load.horizon': 'The Alps', 'load.props': 'Street furniture',
+  'load.docks': 'Bike stations', 'load.sky': 'Sky and light', 'load.clouds': 'Clouds', 'load.boundary': 'City limits', 'load.horizon': 'The Alps', 'load.props': 'Street furniture',
   'load.walls': 'Walls', 'load.stairs': 'Stairs', 'load.signs': 'Signs', 'load.venues': 'Cafés and terraces', 'load.landmarks': 'Landmarks',
   'load.heroes': 'Famous buildings', 'load.hero-lakeside': 'By the lake', 'load.subways': 'Underpasses', 'load.underpass': 'The arch at the station',
   'load.rail': 'Railway', 'load.metro': 'Metro', 'load.traffic': 'Traffic', 'load.people': 'People in the streets', 'load.audio': 'Sound',

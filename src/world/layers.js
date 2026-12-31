@@ -9,6 +9,7 @@ export const LAYERS = [
   { name: 'sky', load: () => import('./sky/index.js') },
   { name: 'horizon', load: () => import('./horizon/index.js') },
   { name: 'clouds', load: () => import('./clouds/index.js') },
+  { name: 'boundary', load: () => import('./boundary/index.js') },
   { name: 'terrain', load: () => import('./terrain/index.js') },
   { name: 'water', load: () => import('./water/index.js') },
   { name: 'boats', load: () => import('./boats/index.js') },

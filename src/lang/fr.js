@@ -6,7 +6,7 @@ export default {
   'tip.pedal': 'Pédaler', 'tip.steer': 'Tourner', 'tip.assist': 'Assistance', 'tip.brake': 'Freiner', 'tip.look': 'Regarder autour', 'tip.all': 'Commandes',
   'load.heightfield': 'Le relief', 'load.terrain': 'Le relief et les vues aériennes', 'load.imagery': 'Les vues aériennes', 'load.buildings': 'Les bâtiments',
   'load.roads': 'Les rues et les ponts', 'load.trees': 'Les arbres', 'load.grass': 'L’herbe', 'load.water': 'Le lac', 'load.boats': 'Les bateaux', 'load.shore': 'La rive',
-  'load.docks': 'Les stations de vélos', 'load.sky': 'Le ciel et la lumière', 'load.clouds': 'Les nuages', 'load.horizon': 'Les Alpes', 'load.props': 'Le mobilier urbain',
+  'load.docks': 'Les stations de vélos', 'load.sky': 'Le ciel et la lumière', 'load.clouds': 'Les nuages', 'load.boundary': 'Les limites de la ville', 'load.horizon': 'Les Alpes', 'load.props': 'Le mobilier urbain',
   'load.walls': 'Les murs', 'load.stairs': 'Les escaliers', 'load.signs': 'Les enseignes', 'load.venues': 'Les cafés et les terrasses', 'load.landmarks': 'Les lieux connus',
   'load.heroes': 'Les bâtiments célèbres', 'load.hero-lakeside': 'Au bord du lac', 'load.subways': 'Les passages souterrains', 'load.underpass': 'L’arche de la gare',
   'load.rail': 'Le chemin de fer', 'load.metro': 'Le métro', 'load.traffic': 'La circulation', 'load.people': 'Les passants', 'load.audio': 'Le son',
