@@ -219,6 +219,39 @@ test('models: from 60 m on a spruce and a cedar still hide their stem (w20: a tu
   }
 });
 
+test('leaves of no kind of tree are drawn out: a broad yew or thuja has a model of its own (w36: 337 of 921 had the one of a slim cypress, twice to four times as wide as it is made for)', async () => {
+  const { WIDE, createModels, VARIANTS } = await import('../src/world/trees/geometry.js'), bad = [];
+  for (const [name, k] of Object.entries(TYPE)) {
+    const of = trees.filter((t) => t.type === k), out = of.filter((t) => (2 * t.radius) / t.height > 2 * WIDE[k]); assert.ok(of.length > 100, `${name}: ${of.length}`);
+    if (out.length > 0.06 * of.length) bad.push(`${name}: ${out.length} of ${of.length}, e.g. at (${out[0].x}, ${out[0].z}), ${out[0].height} m high and ${(2 * out[0].radius).toFixed(1)} m wide`);
+  }
+  assert.deepEqual(bad, []);
+  // that yew is a closed dark egg down to the ground: from every side one sees leaves nearly everywhere in its outline, close by and from 60 m on
+  for (const lod of [0, 1]) for (let v = 0; v < VARIANTS; v++) {
+    const g = createModels(lod)[TYPE.YEW * VARIANTS + v], p = g.attributes.position, I = g.index.array, W = WIDE[TYPE.YEW]; assert.ok(g.index.count / 3 < (lod ? 400 : 3600), `${g.index.count / 3} triangles`);
+    for (const a of [0.3, 1.7, 2.9]) { const c = Math.cos(a), s = Math.sin(a), n = 40, M = new Uint8Array(n * n), at = (i) => [(p.getX(i) * c + p.getZ(i) * s) * W, p.getY(i)];
+      for (let t = 0; t < I.length; t += 3) { if (g.attributes.leaf.getX(I[t]) <= 0) continue; const [A, B, C] = [0, 1, 2].map((k) => at(I[t + k])), area = (B[0] - A[0]) * (C[1] - A[1]) - (C[0] - A[0]) * (B[1] - A[1]); if (Math.abs(area) < 1e-9) continue;
+        for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const x = ((i + 0.5) / n - 0.5) * W, y = (j + 0.5) / n, w = [[B, C], [C, A], [A, B]].map(([P, Q]) => ((P[0] - x) * (Q[1] - y) - (Q[0] - x) * (P[1] - y)) / area); if (w.every((u) => u >= 0)) M[i * n + j] = 1; } }
+      let inside = 0, leafy = 0; for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const x = Math.abs((i + 0.5) / n - 0.5) * 2, y = (j + 0.5) / n, r = 0.86 * Math.sqrt(Math.max(0, 1 - ((y - 0.3) / 0.68) ** 2)); if (y > 0.05 && x < r) { inside++; leafy += M[i * n + j]; } }
+      assert.ok(leafy > (lod ? 0.97 : 0.9) * inside, `level ${lod}, variant ${v}: leaves in ${((100 * leafy) / inside).toFixed(0)} % of its outline`); }
+  }
+});
+
+test('no light through a yew or a cypress: their leaves stand on a closed body of needles, darker than they are, without a gap from any side (w36: one looked through the crown of the thuja before the Avenue Louis-Ruchonnet 9)', async () => {
+  const { WIDE, createModels, VARIANTS } = await import('../src/world/trees/geometry.js'), mean = (v) => v.reduce((a, b) => a + b, 0) / v.length;
+  for (const T of [TYPE.CYPRESS, TYPE.YEW]) for (const lod of [0, 1]) for (let v = 0; v < VARIANTS; v++) {
+    const g = createModels(lod)[T * VARIANTS + v], p = g.attributes.position, leaf = g.attributes.leaf, col = g.attributes.color, I = g.index.array, W = WIDE[T], what = `kind ${T}, level ${lod}, variant ${v}`, [i0, i1] = g.userData.body ?? [0, 0];
+    const body = Array.from({ length: (i1 - i0) / 3 }, (_, t) => [0, 1, 2].map((k) => I[i0 + t * 3 + k])), own = new Set(body.flat()); assert.ok(body.length > 60 && body.length < (lod ? 140 : 460), `${what}: a body of ${body.length} triangles`);
+    const others = Array.from({ length: p.count }, (_, i) => i).filter((i) => leaf.getX(i) > 0 && !own.has(i)), far = (list) => Math.max(...list.map((i) => Math.hypot(p.getX(i), p.getZ(i))));
+    assert.ok(far([...own]) < 0.95 * far(others), `${what}: the body stands out of its leaves`);
+    assert.ok(mean([...own].map((i) => col.getX(i))) < 0.8 * mean(others.map((i) => col.getX(i))), `${what}: the body is as light as the leaves`);
+    for (const a of [0.2, 1.2, 2.3]) { const c = Math.cos(a), s = Math.sin(a), at = (i) => [p.getX(i) * c + p.getZ(i) * s, p.getY(i)]; let open = 0, n = 0;
+      for (let y = 0.12; y < 0.88; y += 0.05) for (let x = -0.3; x <= 0.301; x += 0.06) { if (y > 0.6 && Math.abs(x) > 0.15) continue; n++;
+        if (!body.some((t) => { const [A, B, C] = t.map(at), area = (B[0] - A[0]) * (C[1] - A[1]) - (C[0] - A[0]) * (B[1] - A[1]); return Math.abs(area) > 1e-9 && [[B, C], [C, A], [A, B]].every(([P, Q]) => ((P[0] - x) * (Q[1] - y) - (Q[0] - x) * (P[1] - y)) / area >= -1e-6); })) open++; }
+      assert.equal(open, 0, `${what}: light through ${open} of ${n} places (crown ${(W * 100).toFixed(0)} % as wide as high)`); }
+  }
+});
+
 test('viewOrders: every order holds the same triangles, whole leaf cards, those on the camera\'s side first', async () => {
   const { createModels, viewOrders, sideOf, SIDES } = await import('../src/world/trees/geometry.js');
   const models = createModels(0);
@@ -241,7 +274,7 @@ test('viewOrders: every order holds the same triangles, whole leaf cards, those 
 });
 
 test('trees set by hand are all there, also those in the asphalt of a square; and where one stands, neither the crown the survey made nor the tree of the map stands beside it (w30)', () => {
-  const rows = JSON.parse(fs.readFileSync(new URL('../pipeline/trees/planted.json', import.meta.url))), set = rows.filter((p) => !p.gone), near = (p, r) => trees.filter((t) => Math.hypot(t.x - p.x, t.z - p.z) < r);
+  const rows = JSON.parse(fs.readFileSync(new URL('../pipeline/trees/planted.json', import.meta.url))), set = rows.filter((p) => !p.gone && !p.row), near = (p, r) => trees.filter((t) => Math.hypot(t.x - p.x, t.z - p.z) < r);
   const lost = set.filter((p) => !near(p, 4.5).length); assert.deepEqual(lost.map((p) => `${p.x}, ${p.z}: ${p.why}`), []);
   // a row with `gone` clears its circle; what stands in it is a tree of another row, or one measured outside that had to step in from a steep bank
   const gone = rows.filter((p) => p.gone), crowns = JSON.parse(gunzipSync(fs.readFileSync(new URL('../pipeline/trees/measured.json.gz', import.meta.url)))).filter(([x, z]) => !gone.some((g) => Math.hypot(g.x - x, g.z - z) < g.gone));

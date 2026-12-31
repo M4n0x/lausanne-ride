@@ -3,13 +3,13 @@
  "source": "swisstopo swissBUILDINGS3D 3.0 (2020, LOD2) + SWISSIMAGE 2 m roof colours; names (c) OpenStreetMap contributors",
  "buildings": 2754,
  "canopies": 221,
- "colliderRings": 4452,
- "triangles": 640986,
+ "colliderRings": 4456,
+ "triangles": 640804,
  "stats": {
   "soffit_feet_kept": 54,
-  "wall_tris": 310860,
+  "wall_tris": 310674,
   "roof_tris": 300833,
-  "flipped_tris": 449038,
+  "flipped_tris": 448857,
   "buildings_with_collider": 3286,
   "open_ground_area": 55733,
   "buildings_with_open_ground": 436,
@@ -5177,16 +5177,16 @@
  ],
  "mesh": {
   "file": "buildings/buildings.bin.gz",
-  "bytes": 5543915,
-  "rawBytes": 6604988,
+  "bytes": 5542863,
+  "rawBytes": 6603400,
   "chunks": 100,
-  "triangles": 642526,
-  "vertices": 888907
+  "triangles": 642348,
+  "vertices": 888687
  },
  "footprints": {
   "file": "buildings/footprints.bin.gz",
-  "bytes": 398830
+  "bytes": 399158
  },
- "totalBytes": 5942745,
- "colliderPatches": 100
+ "totalBytes": 5942021,
+ "colliderPatches": 103
 }

@@ -9,6 +9,7 @@ export const ATLAS = [4, 3]; // columns, rows of materials/trees-foliage; the la
 const bell = (t, c, k) => Math.sqrt(Math.max(0, 1 - ((t - c) * k) ** 2));
 // radius(t) = crown profile 0..1 up the crown; clumps = leaf masses, card = leaf-cluster half size
 // cards = leaf cards per tree (broadleaves), wide = usual crown width / height (keeps leaves from stretching)
+// foot > 1: more of the leaf masses near the ground; core = dense evergreens nobody sees through: a closed lumpy body of needles this share of the crown wide carries the leaves (mid = their half size in the medium model); tone darkens a pale leaf tile
 // medium models: airy = small leaves with gaps between them, a third card per leaf mass; skirt = boughs per whorl of a conifer
 const SPECIES = [
   // quay plane: camouflage bark, low-domed umbrella with a flat underside
@@ -24,9 +25,13 @@ const SPECIES = [
   // recently planted: thin stem, small airy crown with sky through it
   { bark: 'flaky', leaf: 3, trunk: 0.02, limbs: 5, clumps: 17, cards: 190, card: 0.055, wide: 0.45, radius: (t) => bell(t, 0.42, 1.65) },
   // cypress, columnar yew, thuja: a dense dark column down to the ground (w19)
-  { bark: 'furrow', leaf: 6, trunk: 0.02, limbs: 4, clumps: 44, cards: 420, card: 0.062, wide: 0.3, radius: (t) => bell(t, 0.34, 1.46) },
+  { bark: 'furrow', leaf: 6, trunk: 0.02, limbs: 0, core: 0.78, cards: 640, card: 0.062, mid: 0.151, wide: 0.3, radius: (t) => bell(t, 0.34, 1.46) },
+  // the same kinds grown broad (most yews, an old thuja): a closed dark egg down to the ground, of finer boughs (w36)
+  { bark: 'furrow', leaf: 8, tone: 0.68, trunk: 0.026, limbs: 0, core: 0.82, cards: 1200, card: 0.035, mid: 0.13, wide: 0.64, radius: (t) => bell(t, 0.27, 1.37) * (1 - 0.3 * t ** 3) },
 ].map((s, i) => ({ ...s, base: CROWN_BASE[i], leaf: s.leaf ?? i }));
 export const VARIANTS = 2;
+/** Crown width / height each kind's leaves are made for. */
+export const WIDE = SPECIES.map((s) => s.wide);
 
 const tileUV = (tile, u, v) => {
   const g = 0.01;
@@ -84,6 +89,16 @@ function builder() {
       vert(centre.clone().addScaledVector(right, u).addScaledVector(up, w), normal, tileUV(tile, (u + 1) / 2, (w + 1) / 2), ao, 1));
     index.push(ids[0], ids[1], ids[2], ids[0], ids[2], ids[3]);
   }
+  /** A closed body in the leaves' material: rings at heights ys around the stem, radius(y, angle), light(y, angle). Every face shows the dense middle of the leaf tile, turned over beside its neighbour; faces come in pairs like the leaf cards. */
+  function body(ys, sides, radius, light, tile) {
+    const at = (y, th) => { const r = radius(y, th); return new THREE.Vector3(Math.cos(th) * r, y, Math.sin(th) * r); }, first = index.length, e = 0.02;
+    const rows = ys.map((y, j) => Array.from({ length: sides + 1 }, (_, i) => {
+      const th = (i % sides) / sides * Math.PI * 2, p = at(y, th), n = at(y + e, th).sub(at(y - e, th)).cross(at(y, th + e * 4).sub(at(y, th - e * 4))).normalize();
+      return vert(p, n.multiplyScalar(0.6).addScaledVector(p.clone().setY(1.4 * (y - 0.5)).normalize(), 0.4).normalize(), tileUV(tile, i % 2 ? 0.74 : 0.26, j % 2 ? 0.74 : 0.26), light(y, th), 1);
+    }));
+    rows.forEach((row, j) => { if (j) for (let i = 0; i < sides; i++) { const [a, b] = [rows[j - 1], row]; index.push(a[i], b[i], b[i + 1], a[i], b[i + 1], a[i + 1]); } });
+    return [first, index.length];
+  }
   const count = () => pos.length / 3;
   function build() {
     const g = new THREE.BufferGeometry();
@@ -95,7 +110,7 @@ function builder() {
     g.setIndex(index);
     return g;
   }
-  return { tube, stem, card, count, build };
+  return { tube, stem, card, body, count, build };
 }
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -127,12 +142,13 @@ function model(type, lod, variant) {
   else b.stem([-0.03, 0.005, 0.03, fork, top], 6, axis, radius, bark, woodShade);
   const ownStem = b.count();
 
+  let body = null;
   // leaf masses on and inside the crown shell: they make the lumpy outline, the gaps and the light and shade
   const clumps = [];
-  if (!conical) {
+  if (s.clumps) {
     const n = s.clumps;
     for (let i = 0; i < n; i++) {
-      const t = 0.06 + 0.83 * ((i + rnd()) / n), a = i * 2.39996 + rnd();
+      const t = s.foot ? 0.01 + 0.88 * ((i + rnd()) / n) ** s.foot : 0.06 + 0.83 * ((i + rnd()) / n), a = i * 2.39996 + rnd();
       const R = 0.5 * s.radius(t);
       const r = R * (i % 5 === 4 ? 0.35 : 0.55 + 0.27 * rnd()) * (near ? 1 : 0.9);
       clumps.push({ c: V(Math.cos(a) * r, s.base + crown * t, Math.sin(a) * r), size: (0.13 + 0.07 * rnd()) * (type === 7 ? 1.1 : 1), t });
@@ -185,9 +201,8 @@ function model(type, lod, variant) {
     // instances are taller than wide: pre-squash so leaf clusters don't stretch into streaks
     right.y *= s.wide;
     up.y *= s.wide;
-    b.card(p, right, up, n, s.leaf, ao);
+    b.card(p, right, up, n, s.leaf, ao * (s.tone ?? 1));
   };
-
   if (conical && !near) {
     // whorl by whorl a skirt of boughs, steep enough to hide the stem from the side (w20: the flat boughs of the near model, a seventh of them, left it bare from 60 m on)
     const per = s.skirt, step = crown / s.tiers;
@@ -216,6 +231,19 @@ function model(type, lod, variant) {
       leafCard(p, n, size * (0.75 + rnd() * 0.5) * (1 - 0.55 * t), Math.min(1, 0.45 + 0.45 * f * f + 0.15 * t), up, right);
     }
     for (let k = 0; k < 2; k++) b.card(V(0, 0.955, 0), V(k ? 0 : 0.035, 0, k ? 0.035 : 0), V(0, 0.055, 0), V(0, 1, 0), type, 0.9);
+  } else if (s.core) {
+    // a body of needles with humps and hollows, closed below; short boughs stand off all over it and make its ragged outline
+    const lump = (y, th) => 0.55 * Math.sin(4 * th + 11 * y + uneven) * Math.sin(14 * y - th + turn) + 0.45 * Math.sin(7 * th - 17 * y + turn) * Math.sin(23 * y + 2 * th + uneven);
+    const shell = (y, th) => 0.5 * s.radius((y - s.base) / crown) * s.core * (1 + 0.13 * lump(y, th)), foot = s.base + 0.04 * crown, tip = s.base + 0.982 * crown, rows = near ? 15 : 7;
+    const light = (y, th) => (0.42 + 0.2 * lump(y, th) + 0.16 * (y - s.base) / crown) * (s.tone ?? 1);
+    body = b.body([foot, ...Array.from({ length: rows }, (_, i) => foot + (tip - foot) * i / (rows - 1)), tip].map((y, i, Y) => y + (i === 0 ? 1e-4 : i === Y.length - 1 ? 0.008 : 0)), near ? 14 : 8, (y, th) => (y < foot + 2e-4 && y > foot || y > tip + 0.004 ? 0.012 : shell(Math.min(y, tip), th)), light, s.leaf);
+    for (let i = 0, n = near ? s.cards : Math.round(s.cards / 11); i < n;) {
+      const t = 0.03 + 0.95 * rnd(), a = rnd() * 6.2832; if (rnd() > s.radius(t) + 0.15) continue; i++;
+      const y = s.base + crown * t, k = lump(y, a), out = V(Math.cos(a), 0, Math.sin(a)), p = out.clone().multiplyScalar(shell(Math.min(y, tip), a) + 0.004 + 0.075 * rnd() ** 2).setY(y);
+      const n0 = p.clone().sub(centre).multiply(V(1, 1.4, 1)).normalize().addScaledVector(V(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5), 0.7).normalize();
+      const face = n0.clone().addScaledVector(V(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5), 1.3).normalize(), right = V(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).cross(face).normalize();
+      leafCard(p, n0, near ? s.card * 1.25 * (0.7 + 0.6 * rnd()) : s.mid, Math.min(1, 0.56 + 0.2 * k + 0.28 * t + 0.12 * (rnd() - 0.5)), face.clone().cross(right), right);
+    }
   } else {
     const per = near ? Math.round(s.cards / s.clumps) : 1;
     clumps.forEach((k) => {
@@ -238,6 +266,7 @@ function model(type, lod, variant) {
     });
   }
   const g = b.build();
+  g.userData.body = body;                       // where in the index the closed body of a dense evergreen lies
   g.userData.stem = ownStem;                    // its first corners are the stem's, then boughs, twigs and leaves
   return g;
 }

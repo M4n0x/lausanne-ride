@@ -5,7 +5,7 @@ import { subFrame, box, makeFrame, hash } from './geom.js';
 
 /** World frame: u = x, c = z. */
 export const world = () => makeFrame([0, 0], [1, 0], [0, 1]);
-export const AGG = 6, PANEL = 7, WIN = 8, CURTAIN = 9, STRIP = 10, SLAB = 11, LOUVRE = 12, BEDS = 13, TOWER = 18, PLANTED = 19, STEEL = 21, SMOOTH = -1, PAINTED = -1.25, DRESSED = 14.3; // SMOOTH: plaster, without the colour of the stone's grain; PAINTED: fine render under paint, hardly any relief; DRESSED: smooth stone, in relief too
+export const GROOVED = -8, SQUARED = -2.75, TILES = -7, AGG = 6, PANEL = 7, WIN = 8, CURTAIN = 9, STRIP = 10, SLAB = 11, LOUVRE = 12, BEDS = 13, TOWER = 18, PLANTED = 19, STEEL = 21, SMOOTH = -1, PAINTED = -1.25, DRESSED = 14.3; // GROOVED: plaster with a level groove at every whole number of uv.y; SMOOTH: plaster, without the colour of the stone's grain; PAINTED: fine render under paint, hardly any relief; DRESSED: smooth stone, in relief too
 export const JOINT = 7.38;
 
 /** One quad of a front with its own pattern coordinates: uv(u, y) -> [x, y]; without it metres. */

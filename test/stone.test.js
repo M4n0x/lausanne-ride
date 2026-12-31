@@ -65,7 +65,7 @@ test('the walls judged on photos have the look they have there (w19: concrete wa
 
 test('a record can speak for its wall alone (w30: the new concrete of the museums\' square made concrete of 35 old walls round it that nobody had looked at)', () => {
   const alone = looks.filter((r) => r.only), of = (id) => new Set(walls.filter((w) => w.id === id).map((w) => w.mat));
-  assert.deepEqual(alone.map((r) => r.id).sort(), ['p10-escalier-n', 'plateforme-10-est', 'plateforme-10-est-haie']);
+  assert.deepEqual(alone.map((r) => r.id).sort(), ['p10-escalier-n', 'plateforme-10-est', 'plateforme-10-est-2', 'plateforme-10-est-annexe', 'plateforme-10-est-bas', 'plateforme-10-est-haie', 'plateforme-10-est-lierre']);
   for (const r of alone) assert.equal(meant(r).mat, CONCRETE, r.id);
   // the long wall over the avenue opposite the station, on the photos of September 2016; behind it, and west of the square, what nobody has seen
   for (const [id, mat] of [['street-24976123l', [RUBBLE]], ['fraisse-o', [RUBBLE]], ['west-494_-376', [RUBBLE]], ['sw-treyblanc-o', [RUBBLE]], ['street-46532138l', [RUBBLE]]]) assert.deepEqual([...of(id)], mat, id);

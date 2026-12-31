@@ -1,9 +1,9 @@
 // trees.bin: 'CMT3' | u32 count | byte by byte for all trees (all low bytes of x, all high bytes of x, …: a tenth smaller once packed): count × { i16 x*10, i16 z*10, u8 height*4, u8 crownRadius*10, u8 species, u8 seed,
 // u8 r, u8 g, u8 b (crown colour in SWISSIMAGE), u8 lowest leaf (1/100 of the height; 0: as the model has it) }, then { u16 tree, i16 cm } for each tree on a slope that stands lower than the ground at its stem,
 // so that its downhill roots don't hang in the air, or (below 0: i16) higher: on a deck over the ground (w19). Ground y comes from the heightfield at load. Node-safe.
-export const TYPE = { PLANE: 0, LIME: 1, CHESTNUT: 2, MAPLE: 3, BIRCH: 4, POPLAR: 5, SPRUCE: 6, PINE: 7, CEDAR: 8, YOUNG: 9, CYPRESS: 10 };
-export const SPECIES_COUNT = 11;
-export const CROWN_BASE = [0.4, 0.2, 0.22, 0.24, 0.3, 0.08, 0.1, 0.52, 0.18, 0.36, 0.04]; // crown bottom / tree height, per species
+export const TYPE = { PLANE: 0, LIME: 1, CHESTNUT: 2, MAPLE: 3, BIRCH: 4, POPLAR: 5, SPRUCE: 6, PINE: 7, CEDAR: 8, YOUNG: 9, CYPRESS: 10, YEW: 11 };
+export const SPECIES_COUNT = 12;
+export const CROWN_BASE = [0.4, 0.2, 0.22, 0.24, 0.3, 0.08, 0.1, 0.52, 0.18, 0.36, 0.04, 0.03]; // crown bottom / tree height, per species
 /** Lowest leaf of a tree over its foot, m. */
 export const crownBase = (t) => t.height * (t.low || CROWN_BASE[t.type]);
 // (w23) Every crown begins where the laser saw the lowest boughs, or as high as a bus or a rider under it needs: one model per kind, raised (or let down) by a value per

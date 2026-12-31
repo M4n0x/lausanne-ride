@@ -516,7 +516,7 @@ vec3 roadNW = normalize(roadT * roadNt.x + roadB * roadNt.y + roadNg * sqrt(max(
       .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(roadNW, 0.0)).xyz);')
       .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= roadAO; reflectedLight.indirectSpecular *= roadAO;');
   };
-  mat.customProgramCacheKey = () => (iron ? 'roads-pbr-v19-iron' : 'roads-pbr-v19');
+  mat.customProgramCacheKey = () => (iron ? 'roads-pbr-v20-iron' : 'roads-pbr-v20');
   return mat;
 }
 

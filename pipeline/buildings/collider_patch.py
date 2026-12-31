@@ -11,6 +11,10 @@ Patches (pipeline/buildings/collider_patches.json, applied in order):
       With "ring": [[x, z], ...] instead of way, at, radius and half: everything inside that outline (a forecourt a model builds).
       Optional "under": y keeps the building solid below that height (a deck over a lower part of it).
       Optional "over": y keeps it solid above that height (open ground under a house on columns).
+      Optional "stands": 1 when a hand-made house with walls of its own stands in that outline: to the ground it is a house as before
+      (pipeline/terrain/start.py). With it "walls": its name in src/world/hero-palud/known.js. The walls of that model (own_walls.mjs) become outlines
+      of the building instead of what was cut, after all other patches: whatever is set down beside houses keeps clear of them (w36).
+      (Without "walls" where the cut only takes the strip before the real walls: the rest of the outline still shows the house.)
   {"op": "drop", "building": id, "at": [x, z], "maxArea": m2, "why": "..."}
       drop that building's ring containing / nearest to `at` (within 2 m) if it is smaller than maxArea.
   {"op": "add", "building": id, "ring": [[x, z], ...], "why": "..."}
@@ -21,7 +25,7 @@ Idempotent: a ring that the corridor no longer touches (> 0.01 m2) is left untou
 
   .venv/bin/python -I pipeline/buildings/collider_patch.py [--dry]
 """
-import gzip, json, os, struct, sys
+import gzip, json, os, struct, subprocess, sys
 import numpy as np
 import shapely
 from shapely.geometry import LineString, Point, Polygon
@@ -109,6 +113,12 @@ def number(rings, P, at, log):
     return min(far)[1]
 
 
+def own_walls(names):
+    """Outlines of the walls that hand-made houses bring themselves: {name: [(corners, top)]}."""
+    out = subprocess.run(['node', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'own_walls.mjs'), *names], capture_output=True, text=True, check=True).stdout
+    return {k: [(np.array(w['ring'], dtype=float), w['y1']) for w in v] for k, v in json.loads(out).items()}
+
+
 def main():
     dry = '--dry' in sys.argv
     patches = json.load(open(PATCHES))['patches']
@@ -117,6 +127,13 @@ def main():
     # (w19: a wall that was whole when the patch was written may have an opening today, e.g. the covered passage through house 716)
     opened = [o for o in json.load(open(OPENINGS))['openings'] if o['do'] in ('open', 'passage', 'notch', 'clear')]
     log, added = [], 0
+    models = own_walls([P['walls'] for P in patches if P.get('walls')])
+    same = lambda r, xy: r['xy'].shape == xy.shape and np.abs(r['xy'] - xy).max() < 0.005      # noqa: E731
+    foot = {}
+    for r in rings:
+        foot[r['id']] = min(r['y0'], foot.get(r['id'], 1e9))
+    rings = [r for r in rings if not any(same(r, xy) for w in models.values() for xy, _ in w)]      # (those of an earlier run)
+    stand = []
     for P in patches:
         at = Point(P['at'] if 'at' in P else np.mean(P['ring'], axis=0))
         bid = number(rings, P, at, log)
@@ -155,6 +172,7 @@ def main():
                         out.append({'id': r['id'], 'y0': y0, 'y1': y1, 'xy': xy, 'raw': None})
             rings = out
             log.append(f"cut {bid} along way {P.get('way', 'none: ring')}: {cut:.2f} m2")
+            stand += [(bid, xy, y1, P['walls']) for xy, y1 in models.get(P.get('walls'), [])]
         elif P['op'] == 'drop':
             best = None
             for k, r in enumerate(rings):
@@ -182,6 +200,9 @@ def main():
             near = min(own, key=lambda r: Polygon(r['xy']).distance(at))
             rings.append({'id': bid, 'y0': near['y0'], 'y1': near['y1'], 'xy': np.asarray(ring.exterior.coords)[:-1], 'raw': None})
             added += 1
+    for bid, xy, y1, name in stand:
+        rings.append({'id': bid, 'y0': foot[bid], 'y1': y1, 'xy': xy, 'raw': None})
+        log.append(f'walls of {name}: {len(xy)} corners, {Polygon(xy).area:.0f} m2, to {bid}')
     spikes = 0
     for r in rings:
         xy, n = despike(np.asarray(r['xy'], dtype=float))
@@ -203,7 +224,7 @@ def main():
     meta['totalBytes'] = meta['mesh']['bytes'] + meta['footprints']['bytes']
     meta['colliderPatches'] = len(patches)
     with open(META, 'w') as f:
-        json.dump(meta, f, indent=1)
+        json.dump(meta, f, indent=1, ensure_ascii=False)
 
 
 if __name__ == '__main__':

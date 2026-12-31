@@ -106,7 +106,7 @@ export function makeLeafDepth(leaf) {
 
 const VIEWS = [0, 30, 60, 88]; // baked elevations (degrees)
 const FRAME = 1.45;            // ortho frame side, unit-tree space
-const GRID = 7;                // 7 × 7 tiles for 11 species × 4 views (first variant of each)
+const GRID = 7;                // 7 × 7 tiles for 12 species × 4 views (first variant of each)
 
 // A tree of the still mesh round the map (horizon/belt.js): its middle and its size from one of its four corners. aTree = radius (0.1 m), height (0.25 m), kind, corner + 4 x mirrored
 export const STILL_TREE = (reach) => `

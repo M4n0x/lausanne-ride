@@ -34,6 +34,12 @@ import { buildRuchonnet } from './ruchonnet.js';
 import { ruFrame, ruHide, ruAt, ruColliders } from './ruchonnet-plan.js';
 import { buildRuchonnet19 } from './ruchonnet19.js';
 import { rnFrame, rnHide, rnAt, rnColliders } from './ruchonnet19-plan.js';
+import { buildRuchonnet15 } from './ruchonnet15.js';
+import { rfFrame, rfHide, rfAt, rfColliders } from './ruchonnet15-plan.js';
+import { buildRuchonnet1 } from './ruchonnet1.js';
+import { r1Frame, r1Hide, r1At, r1Colliders } from './ruchonnet1-plan.js';
+import { buildRuchonnet3 } from './ruchonnet3.js';
+import { r3Frame, r3Hide, r3At, r3Colliders } from './ruchonnet3-plan.js';
 import { buildPolice, poFrame, poHide, poAt, poColliders } from './police.js';
 import { buildEyeHospital } from './eye-hospital.js';
 import { ehFrame, ehHide, ehAt, ehColliders } from './eye-hospital-plan.js';
@@ -77,6 +83,9 @@ export const KNOWN = {
   // the two houses over the museums' square
   ruchonnet: { frame: ruFrame, build: buildRuchonnet, hide: ruHide, details: ruHide, at: ruAt, ownRoof: true, colliders: ruColliders },
   ruchonnet19: { frame: rnFrame, build: buildRuchonnet19, hide: rnHide, details: rnHide, at: rnAt, ownRoof: true, colliders: rnColliders },
+  ruchonnet15: { frame: rfFrame, build: buildRuchonnet15, hide: rfHide, details: rfHide, at: rfAt, ownRoof: true, colliders: rfColliders },
+  ruchonnet1: { frame: r1Frame, build: buildRuchonnet1, hide: r1Hide, details: r1Hide, at: r1At, ownRoof: true, colliders: r1Colliders, divide: true }, // (the east end of a block with six more houses: their walls are divided at its border)
+  ruchonnet3: { frame: r3Frame, build: buildRuchonnet3, hide: r3Hide, details: r3Hide, at: r3At, ownRoof: true, colliders: r3Colliders, divide: true }, // (numbers 3 to 9 of the same block)
   centrale31: { frame: ceFrame, build: buildCentrale31, hide: ceHide, details: ceHide, at: ceAt, ownRoof: true, ownSigns: ['Ethno Tattoo Piercing', 'Blossem vo', 'Centre Igokat', 'Boutique Flash Dance'], colliders: ceColliders },
   // the hall at the round corner; the restaurant beside it and the houses in the court are the same block of the survey and stay
   cinemaModerne: { frame: ciFrame, build: buildCinemaModerne, hide: ciHide, details: ciHide, at: ciAt, ownRoof: true, ownSigns: ['Moderne'], colliders: ciColliders },

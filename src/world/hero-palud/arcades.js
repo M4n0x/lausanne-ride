@@ -5,7 +5,7 @@ import earcut from 'earcut';
 import { rgb, mix, scale, hash, box, wallWithHoles, planeFan, archOutline, rectOutline, bandAlong } from './geom.js';
 import { rod } from './mercerie.js';
 import { face, LOUVRE } from './facade.js';
-import { ROCK, CONCRETE, WASHED } from './roches.js';
+import { ROCK, CONCRETE, WASHED, leaves } from './roches.js';
 import * as P from './arcades-plan.js';
 
 const { WEST, STAIR, FRONT, LINE, OLD, FACE, FOOT, FLOOR, FLIGHTS, STEPS, RISE, HEAD, STRIP, EAST, NORTH, INNER, NOSE, UNDER, OVER, SLANT, WALL, ARCH, VAULT, GLAZING, riser, line, nose, south } = P;
@@ -15,7 +15,7 @@ const K = {
   reveal: rgb('#232428'), metal: rgb('#3c3d40'), beam: rgb('#4a4d52'), post: rgb('#3b3f42'), plinth: rgb('#414143'), dark: rgb('#22262a'), red: rgb('#a32c27'), porch: rgb('#a8302a'), teal: rgb('#5a7676'), green: rgb('#a6b5a5'), floor: rgb('#8f8e88'), black: rgb('#121218'), hole: rgb('#17181a'),
   louvre: rgb('#5f6874'), slit: rgb('#2b2f35'), boxes: rgb('#a9adb1'), side: rgb('#7d8791'), board: rgb('#d3d6d6'), plate: rgb('#868d92'), pilaster: rgb('#86888a'), door: rgb('#5b6068'),
   rubble: rgb('#928b7c'), ring: rgb('#8d8677'), block: rgb('#7f7b6e'), key: rgb('#9a9486'), crest: rgb('#746e62'), cap: rgb('#8a867a'), shade: rgb('#4b473f'), seam: rgb('#b3ad9f'), frame: rgb('#77736a'), glass: rgb('#1f292a'), pipe: rgb('#9a9c9b'),
-  render: rgb('#6a6c63'), dim: rgb('#4c4e47'), fascia: rgb('#a3a5a7'), gravel: rgb('#8c897f'), paving: rgb('#5d5c5a'), sheet: rgb('#8b9197'), pillar: rgb('#737b83'), ribs: rgb('#656d78'), cream: rgb('#c3b795'), rose: rgb('#b99f9b'), grey: rgb('#9aa09c'), base: rgb('#a59d8c'),
+  render: rgb('#6a6c63'), dim: rgb('#4c4e47'), fascia: rgb('#939596'), rim: rgb('#7d8387'), gravel: rgb('#8c897f'), paving: rgb('#5d5c5a'), sheet: rgb('#8b9197'), pillar: rgb('#737b83'), ribs: rgb('#656d78'), cream: rgb('#c3b795'), cloth: rgb('#4e595e'), pole: rgb('#3b3e41'), creeper: rgb('#4a5a20'), lime: rgb('#84a258'),
 };
 const UP = [0, 1, 0], DOWN = [0, -1, 0], BAR = { step: 0.12, wide: 0.011, deep: 0.05 }, SMOOTH = -1;
 
@@ -204,7 +204,7 @@ function lows(ctx) {
   const { B, near } = ctx, L = P.LOWS, F = LINE, use = (m, pat = 0) => { B.F = F; B.use(m); B.pat = pat; }, up = (s0, s1, y0, y1, c, col) => quad(B, F, [[s0, y0, c], [s1, y0, c], [s1, y1, c], [s0, y1, c]], col, [0, 0, 1]);
   const side = (s, c0, c1, y0, y1, w, col) => quad(B, F, [[s, y0, c0], [s, y0, c1], [s, y1, c1], [s, y1, c0]], col, [w, 0, 0]), level = (s0, s1, c0, c1, y, col, d = UP) => quad(B, F, [[s0, y, c0], [s1, y, c0], [s1, y, c1], [s0, y, c1]], col, d);
   L.houses.forEach((h, i) => {
-    const [a, b] = h.s, [o, p] = h.open, [r0, r1] = h.roof, c = h.c, [k, back] = h.corner ?? [b, 0], g = c - L.panes, e = L.edge, far = P.behind(a), t = 0.09, y0 = P.crest((a + b) / 2) - 0.1;
+    const [a, b] = h.s, [o, p] = h.open, [r0, r1] = h.roof, c = h.c, [k, back] = h.corner ?? [b, 0], g = c - L.panes, e = L.edge, far = Math.min(P.behind(a), P.behind(b)), t = 0.09, y0 = P.crest((a + b) / 2) - 0.1;
     // piers and lintel, the walls at the ends
     use('stone', CONCRETE); up(a, o, y0, L.head, c, K.render); if (k > p + 0.2) up(p, k, y0, L.head, c, K.render); up(a, k, L.head, L.eave, c, K.render); if (k < b) { up(k, b, y0 - 0.3, L.eave, c - back, K.render); side(k, c - back, c, y0 - 0.3, L.eave, 1, K.render); }
     side(a, far, c, i ? L.court.y - 0.05 : L.foot, L.eave, -1, K.render); side(b, far, c - back, i ? L.foot : L.court.y - 0.05, L.eave, 1, i ? K.render : K.sheet);
@@ -213,14 +213,13 @@ function lows(ctx) {
     use('glass', near ? 1 : 0); up(o, p, y0, L.head, near ? g : c + 0.01, K.glass); use('paint');
     if (near) for (let j = i ? 0 : 1; j <= 4; j++) { const s = Math.min(p - 0.05, o + ((p - o) * j) / 4), d = j === 4 && !i ? c : g + 0.2; box(B, F, s - 0.05, s + 0.05, y0, L.head, g, d, K.pillar, 'flr'); }
     // the edge of the roof: pale sheet metal over a shadow, gravel behind it, the terrace
-    const parts = k < b ? [[r0, k, h.out], [k, r1, h.out - back]] : [[r0, r1, h.out]], c1 = parts.at(-1)[2]; for (const [s0, s1, d] of parts) { up(s0, s1, L.eave, L.top, d, K.fascia); if (near) { level(s0, s1, d - t, d, L.top, K.fascia); level(s0, s1, c - back, d, L.eave, K.shade, DOWN); } } if (k < b) side(k, c1, h.out, L.eave, L.top, 1, K.fascia);
-    for (const [s, q, w] of [[r0, a, -1], [r1, b, 1]]) { side(s, far, w < 0 ? h.out : c1, L.eave, L.top, w, K.fascia); if (near) { level(Math.min(s, q), Math.max(s, q), far, c - back, L.eave, K.shade, DOWN); level(Math.min(s, s - w * t), Math.max(s, s - w * t), far, (w < 0 ? h.out : c1) - t, L.top, K.fascia); } }
+    const parts = k < b ? [[r0, k, h.out], [k, r1, h.out - back]] : [[r0, r1, h.out]], c1 = parts.at(-1)[2]; for (const [s0, s1, d] of parts) { up(s0, s1, L.eave, L.top, d, K.rim); if (near) { level(s0, s1, d - t, d, L.top, K.rim); level(s0, s1, c - back, d, L.eave, K.shade, DOWN); } } if (k < b) side(k, c1, h.out, L.eave, L.top, 1, K.fascia);
+    for (const [s, q, w] of [[r0, a, -1], [r1, b, 1]]) { side(s, far, w < 0 ? h.out : c1, L.eave, L.top, w, K.rim); if (near) { level(Math.min(s, q), Math.max(s, q), far, c - back, L.eave, K.shade, DOWN); level(Math.min(s, s - w * t), Math.max(s, s - w * t), far, (w < 0 ? h.out : c1) - t, L.top, K.rim); } }
     use('stone', near ? CONCRETE : 0); if (near) { level(r0 + t, r1 - t, c1 - e, c1 - t, L.roof, K.gravel); if (k < b) level(r0 + t, k, c1 - t, h.out - t, L.roof, K.gravel); level(r0 + t, r0 + e, far, c1 - e, L.roof, K.gravel); level(r1 - e, r1 - t, far, c1 - e, L.roof, K.gravel); level(r0 + e, r1 - e, far, c1 - e, L.roof, K.paving); } else level(r0, r1, far, h.out, L.roof, K.gravel);
   });
-  // the foot of the large house's wall behind the terraces and the court
-  const { court: C, windows: W, rail: R } = L, [w0, w1] = [L.houses[0].s[1], L.houses[1].s[0]], r = L.houses.map((h) => h.roof); use('stone', SMOOTH);
-  for (const [s0, s1, y] of [[r[0][0], P.CORNER, L.roof], [P.CORNER, w0, L.roof], [w0, w1, C.y], [w1, 73.5, L.roof]]) quad(B, F, [[s0, y - 0.05, P.behind(s0 + 0.01) + 0.05], [s1, y - 0.05, P.behind(s1 - 0.01) + 0.05], [s1, P.BASE, P.behind(s1 - 0.01) + 0.05], [s0, P.BASE, P.behind(s0 + 0.01) + 0.05]], K.base, [0, 0, 1]);
-  side(P.CORNER - 0.05, P.behind(P.CORNER - 0.1), P.behind(P.CORNER) + 0.05, L.roof - 0.05, P.BASE, -1, K.base); level(w0, w1, P.behind(w0), 0, C.y, K.paving); if (!near) { use('glass'); level(w0, w1, P.behind(w0), C.beam[1], C.glass, K.glass); return; }
+  // the court between them
+  const { court: C, windows: W, rail: R } = L, [w0, w1] = [L.houses[0].s[1], L.houses[1].s[0]]; use('stone', SMOOTH);
+  level(w0, w1, P.behind(w0), 0, C.y, K.paving); if (!near) { use('glass'); level(w0, w1, P.behind(w0), C.beam[1], C.glass, K.glass); terraceWest(ctx); return; }
   { const [s0, s1, y] = C.wall, [c0, c1, b0, b1] = C.beam, z = P.behind(s0); use('stone', SMOOTH); box(B, F, s0, s1, C.y, y, c0, -0.12, K.board, 'flrt'); use('paint');
     // the glass roof over its rear half: white frame, glazed front; the awning over the eastern half
     box(B, F, w0, w1, b0, b1, c0, c1, K.fascia, 'fbtd'); for (const s of [w0 + 0.05, s0 + 0.05, w1 - 0.05]) box(B, F, s - 0.04, s + 0.04, C.glass - 0.08, b1 - 0.005, z, c0, K.fascia, 'lrtd'); for (let i = 0; i <= 4; i++) { const s = w0 + 0.04 + ((w1 - w0 - 0.08) * i) / 4; box(B, F, s - 0.035, s + 0.035, C.y, b0, c0 + 0.02, c1 - 0.01, K.board, 'fblr'); }
@@ -231,10 +230,27 @@ function lows(ctx) {
   // the railing of the eastern terrace: ribbed sheet towards the square, dark glass over the yard; its parasol, the one on the other roof
   face(ctx, F, ...R.s, L.roof + 0.06, R.y, R.c, K.ribs, LOUVRE, (u) => [0.75, u * 5]); use('paint'); quad(B, F, [[R.s[0], L.roof + 0.06, R.c - 0.02], [R.s[1], L.roof + 0.06, R.c - 0.02], [R.s[1], R.y, R.c - 0.02], [R.s[0], R.y, R.c - 0.02]], K.ribs, [0, 0, -1]);
   const z = P.behind(R.s[1]); use('pane', -1); side(R.s[1], z, R.c, L.roof + 0.08, R.y - 0.03, 1, K.dark); for (const [p, q] of [[[R.s[0], R.y, R.c], [R.s[1], R.y, R.c]], [[R.s[1], R.y, R.c], [R.s[1], R.y, z]], ...[0, 1, 2, 3].map((j) => { const c = R.c + ((z - R.c) * j) / 3; return [[R.s[1], L.roof, c], [R.s[1], R.y, c]]; })]) rod(ctx, F, p, q, 0.022, K.pillar);
-  for (const [s, c, r, n, turn, col, y] of [[69.1, -2.3, 2.05, 4, Math.PI / 4, K.rose, 459.75], [58.8, -4.1, 1.05, 8, 0, K.grey, 459.65]]) {
-    const at = (j) => { const t = turn + (2 * Math.PI * j) / n; return [s + r * Math.cos(t), y, c + r * Math.sin(t)]; }, tip = F(s, y + 0.42, c); use('paint'); for (let j = 0; j < n; j++) { const [p, q] = [at(j), at(j + 1)], m = [(p[0] + q[0]) / 2 - s, 0, (p[2] + q[2]) / 2 - c]; B.otri(F(...p), F(...q), tip, scale(col, 0.93 + 0.07 * (j % 2)), F.dir(m[0], 2.5, m[2])); }
-    rod(ctx, F, [s, L.roof, c], [s, y + 0.4, c], 0.025, K.pipe);
+  { // a closed parasol
+    const [s, c, y0, y1] = L.parasol, ring = [[0.04, y1 - 0.07], [0.1, y1 - 0.22], [0.17, y0 + 0.5], [0.13, y0 + 0.12], [0.16, y0]], n = 6, at = ([r, y], k) => { const t = (2 * Math.PI * k) / n; return F(s + r * Math.cos(t), y, c + r * Math.sin(t)); }; use('paint'); for (let j = 0; j < n; j++) B.otri(at(ring[0], j), at(ring[0], j + 1), F(s, y1, c), K.lime, F.dir(Math.cos((2 * Math.PI * (j + 0.5)) / n), 0.6, Math.sin((2 * Math.PI * (j + 0.5)) / n))); for (let i = 0; i + 1 < ring.length; i++) for (let j = 0; j < n; j++) { const m = (2 * Math.PI * (j + 0.5)) / n; B.oquad(at(ring[i + 1], j), at(ring[i + 1], j + 1), at(ring[i], j + 1), at(ring[i], j), scale(K.lime, j % 2 ? 1 : 0.86), F.dir(Math.cos(m), 0.1, Math.sin(m))); }
+    rod(ctx, F, [s, L.roof, c], [s, y0 + 0.1, c], 0.025, K.pipe);
   }
+  terraceWest(ctx);
+}
+
+/** Round the western roof terrace a parapet of mesh between posts, denser and paler when one sees it at an angle, as on the side to the square; on the west wall under it a creeper and a white pipe. */
+function terraceWest(ctx) {
+  const { B } = ctx, L = P.LOWS, F = LINE, { s: S, c: C, y: [y0, y1] } = L.parapet, w = L.houses[0].s[0], a = S[0], b = S.at(-1), r = 0.02, o = 0.026, use = (m, pat = 0) => { B.F = F; B.use(m); B.pat = pat; };
+  const runs = [[C.map((c) => [a, c]), [-1, 0]], [S.map((s) => [s, C[0]]), [0, 1]], [C.map((c) => [b, c]), [1, 0]]];
+  for (const [Q, [ns, nc]] of runs) {
+    const R = ctx.near ? Q : [Q[0], Q.at(-1)];
+    use('stone', SMOOTH); for (let i = 0; i + 1 < R.length; i++) { const [p, q] = [R[i], R[i + 1]]; B.oquad(F(p[0], y0, p[1]), F(q[0], y0, q[1]), F(q[0], y1, q[1]), F(p[0], y1, p[1]), nc ? scale(K.cloth, 1.8) : K.cloth, F.dir(ns, 0, nc)); }
+    if (ctx.near) use('paint'); else continue; for (const [s, c] of R) box(B, F, s - r + ns * o, s + r + ns * o, L.roof, y1, c - r + nc * o, c + r + nc * o, K.pole, 'fblr'); const [p, q] = [R[0], R.at(-1)]; rod(ctx, F, [p[0], y1, p[1]], [q[0], y1, q[1]], 0.022, K.fascia);
+  }
+  if (!ctx.near) { const { c: [c0, c1], y } = L.creeper; quad(B, F, [[w - 0.2, 452.3, c0], [w - 0.2, 452.3, c1], [w - 0.2, y, c1], [w - 0.2, y, c0]], K.creeper, [-1, 0, 0]); return; }
+  // the creeper: a cushion of leaves, thin at its edges, uneven beside the annex
+  { const { c: [c0, c1], y: top, out } = L.creeper, n = 8, m = 9, h = (i, j) => hash(i * 7 + 3, j * 5 + 1), V = Array.from({ length: n + 1 }, (_, i) => Array.from({ length: m + 1 }, (_, j) => { const y = 452.3 + ((top - 452.3) * i) / n, c = c0 + ((c1 - c0) * j) / m + (j ? 0 : 0.35 * (h(i, 9) - 0.5)), e = i === n || j === 0 || j === m ? 0.06 : out * (0.45 + 0.55 * h(i, j)); return [w - 0.02 - e, y, c]; }));
+    leaves(B, V.map((r) => r.map((p) => F(...p))), (i, j) => [V[i][j][2], V[i][j][1]], () => F.dir(-1, 0, 0), K.creeper); use('stone', SMOOTH); }
+  { const { c, y } = L.spout; rod(ctx, F, [w - 0.08, L.foot + 0.3, c], [w - 0.08, y, c], 0.045, K.board); use('paint'); box(B, F, w - 0.17, w - 0.01, y - 0.02, y + 0.13, c - 0.09, c + 0.09, K.board, 'flrtd'); quad(B, F, [[w - 0.17, y - 0.02, c - 0.09], [w - 0.17, y - 0.02, c + 0.09], [w - 0.17, y + 0.13, c + 0.09], [w - 0.17, y + 0.13, c - 0.09]], K.board, [-1, 0, 0]); }
 }
 
 /** The old rubble wall with its glazed arches, its ledge and parapet. lod: 'near' or 'far'. */

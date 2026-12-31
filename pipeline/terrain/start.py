@@ -33,6 +33,7 @@ START = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'start')
 DATA = os.path.join(ROOT, 'public', 'data')
 HOUSES, DOCKS, CARS, TREES = 'buildings/footprints.bin.gz', 'docks/docks.json', 'traffic/parked.json', 'trees/trees.bin.gz'
 FIRM = 2753     # houses up to this number keep it from build to build
+CUTS = os.path.join(ROOT, 'pipeline', 'buildings', 'collider_patches.json')
 
 
 def held(f):
@@ -50,6 +51,10 @@ def rings(path):
     return out
 
 
+def ring(g):
+    return np.asarray(g.exterior.coords[:-1], '<f4').tobytes()
+
+
 def write_rings(path, rows):
     b = b'CMF1' + struct.pack('<I', len(rows)) + b''.join(struct.pack('<IffI', *r[:4]) + r[4] for r in rows)
     with open(path, 'wb') as f:
@@ -65,13 +70,24 @@ def shapes(rows):
     return {i: unary_union(g) for i, g in by.items()}
 
 
+def stand(now, start):
+    """What the ground is built for where a hand-made house has taken the place of the survey's outline ("stands" in collider_patches.json): {id: shape}.
+    The house is still there, only its walls come from elsewhere; without this the ground would lose it with the next --take."""
+    by = {}
+    for p in json.load(open(CUTS))['patches']:
+        if p.get('stands') and p['building'] in now and p['building'] in start:
+            i = p['building']
+            by[i] = by.get(i, Point(0, 0).buffer(0)).union(start[i].intersection(Polygon(p['ring'])).difference(now[i]))
+    return by
+
+
 def unlike(now, start):
     """Houses whose outline is another one than the ground is built for (more than the few m2 by which it follows the ground): [(m2, x, z)]."""
     a, b = shapes(now), shapes(start)
-    out = []
+    more, out = stand(a, b), []
     for i in (a.keys() | b.keys()):
         if i <= FIRM:
-            g, h = a.get(i, Point(0, 0)), b.get(i, Point(0, 0))
+            g, h = a.get(i, Point(0, 0)).union(more.get(i, Point(0, 0))), b.get(i, Point(0, 0))
             d = g.symmetric_difference(h).area
             if d > 150 and d > 0.06 * max(g.area, h.area):
                 c = (g if g.area else h).centroid
@@ -89,11 +105,14 @@ def take(places):
     near = lambda g: any(g.distance(Point(x, z)) <= r for x, z, r in places)      # noqa: E731
     old, new = rings(held(HOUSES)), rings(os.path.join(DATA, HOUSES))
     go, come = ({i for i, g in shapes(q).items() if near(g)} for q in (old, new))
+    more = stand(shapes(new), shapes(old))
     foot = {}
     for r in new:
         foot[r[0]] = min(foot.get(r[0], r[1]), r[1])
     # (storeys on columns are no house to the ground: built for them, it rose to the first floor inside the house on columns, Rue Caroline 11)
-    write_rings(held(HOUSES), [r for r in old if r[0] not in go] + [r for r in new if r[0] in come and r[1] < foot[r[0]] + 3])
+    whole = [(i, *next(r[1:3] for r in old if r[0] == i), ring(g)) for i, s in more.items() if i in come for g in getattr(s, 'geoms', [s]) if g.area > 1]
+    write_rings(held(HOUSES), [r for r in old if r[0] not in go] + [r for r in new if r[0] in come and r[1] < foot[r[0]] + 3] +
+                [(i, y0, y1, len(b) // 8, b) for i, y0, y1, b in whole])
     a, b = json.load(open(held(DOCKS))), json.load(open(os.path.join(DATA, DOCKS)))
     fresh = {d['id']: d for d in b['docks']}
     a['docks'] = [fresh.get(d['id'], d) if near(Point(d['x'], d['z'])) else d for d in a['docks']] + \

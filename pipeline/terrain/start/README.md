@@ -6,3 +6,5 @@ grounds. So this folder holds one state of them (`../start.py` puts it in place)
 
 After a change of houses, stations or parking places: rebuild, then `.venv/bin/python pipeline/terrain/start.py --take <x>,<z>,<metres>` for each
 place, then rebuild once more. `start.py` names the houses that no longer match, and `test/terrain-start.test.js` fails when a large one does not.
+A hand-made house whose walls replace a part of the survey's outline is marked `"stands"` in `../../buildings/collider_patches.json`: to the ground it
+is still there, and `--take` keeps the outline it had.

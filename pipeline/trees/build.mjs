@@ -27,7 +27,13 @@ const input = JSON.parse(fs.readFileSync(new URL('data-raw/trees/local.json', ro
 const PLANTED = JSON.parse(fs.readFileSync(new URL('pipeline/trees/planted.json', root)));
 const GONE = PLANTED.filter((t) => t.gone);     // (w19) a tree the laser saw or the map has that does not belong there: none within `gone` m
 input.trees = input.trees.filter((n) => !GONE.some((t) => Math.hypot(t.x - n.x, t.z - n.z) < t.gone));
-input.trees.push(...PLANTED.filter((t) => !t.gone).map(({ x, z, h, r, genus }) => ({ x, z, h, r, set: true, tags: genus ? { genus } : {} })));    // trees neither the map nor the laser has: young, or as high as `h` says (`genus` as in OSM)
+// trees neither the map nor the laser has: young, or as high as `h` says (`genus` as in OSM, `rgb` its colour on the aerial photo; `beside`: it stands although a crown was measured within 4.5 m of it)
+input.trees.push(...PLANTED.filter((t) => !t.gone && !t.row).map(({ x, z, h, r, genus, rgb, beside }) => ({ x, z, h, r, rgb, beside, set: true, tags: genus ? { genus } : {} })));
+// (w36) mapped trees whose kind the map does not say but photographs do
+for (const { row, genus } of PLANTED.filter((t) => t.row)) for (const [x, z] of row) {
+  const t = input.trees.find((n) => Math.hypot(n.x - x, n.z - z) < 1.5); if (!t) throw new Error(`planted.json: no mapped tree of the row at ${x}, ${z}`);
+  t.tags = { ...t.tags, genus };
+}
 const measured = JSON.parse(gunzipSync(fs.readFileSync(new URL('measured.json.gz', import.meta.url)))); // measure.py
 const roads = JSON.parse(fs.readFileSync(new URL('public/data/roads/roads.json', root)));
 const hf = await Heightfield.load();
@@ -167,6 +173,10 @@ function species(c, tags) {
   if (/Cedrus|Sequoia/.test(name)) return TYPE.CEDAR;
   if (/Pinus/.test(name)) return TYPE.PINE;
   if (/Picea|Abies/.test(name)) return TYPE.SPRUCE;
+  // (w36) no form of their own: hedge conifers are dense and pointed, hornbeams and privets round with small leaves, a fig has large lobed ones
+  if (/Thuja|Cupress|Chamaecyparis|Taxus|Juniperus/.test(name)) return TYPE.CYPRESS;
+  if (/Ostrya|Carpinus|Ligustrum/.test(name)) return TYPE.LIME;
+  if (/Ficus/.test(name)) return TYPE.MAPLE;
   // (w19) The laser flew in April, before the leaves: a crown it could not see through keeps its leaves in winter. Of the trees mapped as conifers
   // 3 in 4 have dense > 0.78, of the broadleaved ones 1 in 10 more than 0.73.
   const slim = c.h / c.r;
@@ -238,9 +248,9 @@ function put(c, tags, src) {
 for (const c of crowns) if (!GONE.some((t) => Math.hypot(t.x - c.x, t.z - c.z) < t.gone)) put(c, osmAt(c.x, c.z, 4)?.tags || {}, 'lidar');
 // young trees mapped in OSM but too small for the canopy model
 for (const n of input.trees) {
-  if (!inCore(n.x, n.z) || crownAt(n.x, n.z, 4.5)) continue;
+  if (!inCore(n.x, n.z) || (!n.beside && crownAt(n.x, n.z, 4.5))) continue;
   cast(n.x, n.z);
-  put({ x: n.x, z: n.z, h: n.h ?? range(4, 6), r: n.r ?? range(1.2, 2), peaked: 0.2, lum: 255, rgb: meanRgb, set: n.set }, n.tags, n.h ? 'planted' : 'osmOnly');
+  put({ x: n.x, z: n.z, h: n.h ?? range(4, 6), r: n.r ?? range(1.2, 2), peaked: 0.2, lum: 255, rgb: n.rgb ?? meanRgb, set: n.set }, n.tags, n.h ? 'planted' : 'osmOnly');
 }
 
 toll('placed');
@@ -663,6 +673,10 @@ for (let i = trees.length - 1; i >= 0; i--) {
   if (flat(t, t.low)) clearance[flat(t, seen) ? 'flatSeen' : 'flatRaised']++;
 }
 console.log({ clearance }); lap('clearance');
+
+// (w36) A cypress broader than this (crown width / height) is a yew or an old thuja and has a model of its own: two in five were, with the boughs of the slim one drawn out to two to four times their width
+const BROAD = 0.45;
+for (const t of trees) if (t.type === TYPE.CYPRESS && 2 * t.radius > BROAD * t.height) t.type = TYPE.YEW;
 
 toll('clearance');
 // (w19) On a slope a tree stands so low that its downhill roots don't hang in the air: the model reaches 3 % of its height + 0.2 m into the ground

@@ -1,19 +1,19 @@
 // For the tests of hand-made houses: the triangles of a model, what somebody meets who looks along a ray, how far a place lies from the model.
 import { Builder } from '../src/world/hero-palud/geom.js';
 
-/** Triangles of a house of known.js, nine numbers each, with the part (material) and the colour they have (that of their first corner; cols: of all three); empty without a house. */
+/** Triangles of a house of known.js, nine numbers each, with the part (material), the pattern and the colour they have (that of their first corner; cols: of all three); empty without a house. */
 export function triangles(house, lod) {
   const B = new Builder(); house?.build(B, { lod });
-  return Object.entries(B.parts).flatMap(([part, { pos: P, col: C }]) => Array.from({ length: P.length / 9 }, (_, i) => Object.assign(P.slice(9 * i, 9 * i + 9), { part, col: C.slice(9 * i, 9 * i + 3), cols: C.slice(9 * i, 9 * i + 9) })));
+  return Object.entries(B.parts).flatMap(([part, { pos: P, col: C, pat: A }]) => Array.from({ length: P.length / 9 }, (_, i) => Object.assign(P.slice(9 * i, 9 * i + 9), { part, pat: A[3 * i], col: C.slice(9 * i, 9 * i + 3), cols: C.slice(9 * i, 9 * i + 9) })));
 }
-/** The first thing somebody meets who looks along d from p: { t, part, col, tone: the colour just there, where the corners differ } or null. (Moeller-Trumbore) */
+/** The first thing somebody meets who looks along d from p: { t, part, pat, col, tone: the colour just there, where the corners differ } or null. (Moeller-Trumbore) */
 export function look(L, p, d, far = 60) {
   let best = null, reach = far;
   for (const P of L) {
     const e = [P[3] - P[0], P[4] - P[1], P[5] - P[2]], g = [P[6] - P[0], P[7] - P[1], P[8] - P[2]], h = [d[1] * g[2] - d[2] * g[1], d[2] * g[0] - d[0] * g[2], d[0] * g[1] - d[1] * g[0]], a = e[0] * h[0] + e[1] * h[1] + e[2] * h[2]; if (Math.abs(a) < 1e-9) continue;
     const r = [p[0] - P[0], p[1] - P[1], p[2] - P[2]], u = (r[0] * h[0] + r[1] * h[1] + r[2] * h[2]) / a; if (u < -1e-6 || u > 1.000001) continue;
     const q = [r[1] * e[2] - r[2] * e[1], r[2] * e[0] - r[0] * e[2], r[0] * e[1] - r[1] * e[0]], v = (d[0] * q[0] + d[1] * q[1] + d[2] * q[2]) / a; if (v < -1e-6 || u + v > 1.000001) continue;
-    const t = (g[0] * q[0] + g[1] * q[1] + g[2] * q[2]) / a; if (t > 0 && t < reach) { reach = t; best = { t, part: P.part, col: P.col, tone: P.cols ? [0, 1, 2].map((k) => P.cols[k] * (1 - u - v) + P.cols[k + 3] * u + P.cols[k + 6] * v) : P.col }; }
+    const t = (g[0] * q[0] + g[1] * q[1] + g[2] * q[2]) / a; if (t > 0 && t < reach) { reach = t; best = { t, part: P.part, pat: P.pat, col: P.col, tone: P.cols ? [0, 1, 2].map((k) => P.cols[k] * (1 - u - v) + P.cols[k + 3] * u + P.cols[k + 6] * v) : P.col }; }
   }
   return best;
 }

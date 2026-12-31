@@ -31,19 +31,20 @@ const curtain = (B, P, lo, hi, col, side, s = {}) => { let at = 0; const f = (v,
 const strip = (B, P, Q, y, col, dir = UP) => { const f = (v, i) => (typeof v === 'function' ? v(i) : v); for (let i = 0; i + 1 < P.length; i++) { const y0 = f(y, i), y1 = f(y, i + 1); B.oquad([P[i][0], y0, P[i][1]], [P[i + 1][0], y1, P[i + 1][1]], [Q[i + 1][0], y1, Q[i + 1][1]], [Q[i][0], y0, Q[i][1]], col, dir); } };
 /** Surface over a plan; y: height or function (x, z), then in triangles with sides of at most `m` metres that meet without gaps, softly shaded */
 function plate(B, P, y, col, { dir = UP, m = 3, pat = B.pat } = {}) {
-  const I = earcut(flat(P)); let T = []; for (let i = 0; i < I.length; i += 3) T.push([P[I[i]], P[I[i + 1]], P[I[i + 2]]]);
-  const f = typeof y === 'function' ? y : null, long = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]) > m, mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-  if (f) for (let round = 0, more = true; more && round < 8; round++) { // every side that is too long is halved, for both its triangles
-    more = false; const N = []; for (let [a, b, c] of T) {
-      let k = [long(a, b), long(b, c), long(c, a)], n = k.filter(Boolean).length; if (!n) { N.push([a, b, c]); continue; } more = true;
-      if (n === 3) { const p = mid(a, b), q = mid(b, c), r = mid(c, a); N.push([a, p, r], [p, b, q], [r, q, c], [p, q, r]); continue; }
-      while (n === 1 ? !k[0] : k[2]) { [a, b, c] = [b, c, a]; k = [k[1], k[2], k[0]]; } const p = mid(a, b);
-      if (n === 1) N.push([a, p, c], [p, b, c]); else { const q = mid(b, c); N.push([p, b, q], [a, p, q], [a, q, c]); }
-    } T = N;
-  }
-  const old = [B.pat, B.uvp, B.np]; B.pat = pat; B.uvp = (p) => [p[0], p[2]]; const h = (p) => [p[0], f ? f(p[0], p[1]) : y, p[1]];
-  if (f) B.np = (p) => { const e = 0.8, n = [f(p[0] - e, p[2]) - f(p[0] + e, p[2]), 2 * e, f(p[0], p[2] - e) - f(p[0], p[2] + e)], l = Math.hypot(...n) * Math.sign(dir[1]); return n.map((v) => v / l); };
-  for (const [a, b, c] of T) B.otri(h(a), h(b), h(c), col, dir); [B.pat, B.uvp, B.np] = old;
+  const I = earcut(flat(P)), f = typeof y === 'function' ? y : null, V = P.map((p) => [p[0], f ? f(p[0], p[1]) : y, p[1]]), old = [B.pat, B.uvp, B.np]; B.pat = pat; B.uvp = (p) => [p[0], p[2]];
+  if (f) { // (a corner keeps the normal somebody asked for: up to six triangles share it)
+    const e = 0.8, up = Math.sign(dir[1]), far = m * m, long = (a, b) => (a[0] - b[0]) ** 2 + (a[2] - b[2]) ** 2 > far, mid = (a, b) => { const x = (a[0] + b[0]) / 2, z = (a[2] + b[2]) / 2; return [x, f(x, z), z]; };
+    B.np = (p) => { if (p.n) return p.n; const a = f(p[0] - e, p[2]) - f(p[0] + e, p[2]), c = f(p[0], p[2] - e) - f(p[0], p[2] + e), l = Math.hypot(a, 2 * e, c) * up; return p.n = [a / l, 2 * e / l, c / l]; };
+    // every side that is too long is halved, for both its triangles
+    const cut = (a, b, c, left) => {
+      let ab = long(a, b), bc = long(b, c), ca = long(c, a); const n = ab + bc + ca; if (!n || !left) { B.otri(a, b, c, col, dir); return; } left--;
+      if (n === 3) { const p = mid(a, b), q = mid(b, c), r = mid(c, a); cut(a, p, r, left); cut(p, b, q, left); cut(r, q, c, left); cut(p, q, r, left); return; }
+      while (n === 1 ? !ab : ca) { [a, b, c] = [b, c, a]; [ab, bc, ca] = [bc, ca, ab]; } const p = mid(a, b);
+      if (n === 1) { cut(a, p, c, left); cut(p, b, c, left); } else { const q = mid(b, c); cut(p, b, q, left); cut(a, p, q, left); cut(a, q, c, left); }
+    };
+    for (let i = 0; i < I.length; i += 3) cut(V[I[i]], V[I[i + 1]], V[I[i + 2]], 8);
+  } else for (let i = 0; i < I.length; i += 3) B.otri(V[I[i]], V[I[i + 1]], V[I[i + 2]], col, dir);
+  [B.pat, B.uvp, B.np] = old;
 }
 /** Wall with a top: line, thickness to its right, height of the top, how far down on either side */
 function kerb(B, P, w, y, col, left, right = left) { const Q = offset(P, w), f = (i) => (typeof y === 'function' ? y(i) : y); strip(B, P, Q, y, col); if (left) curtain(B, P, (i) => f(i) - left, y, col, 1); if (right) curtain(B, Q, (i) => f(i) - right, y, col, -1); }

@@ -97,17 +97,26 @@ export function stepped(w) {
   return out.map((pts) => ({ ...w, pts }));
 }
 
-/** Build {position, normal, uv, color, wall, index} arrays for a list of walls (wall: see material.js).
+/** (w36) For every wall whether the leaves on it run on beyond its [start, end]: true where the next wall has a share of leaves too, as photos show both. Everywhere else they
+ *  thin out (material.js THIN): they were cut off along an upright line where the entry of the wall ends. */
+export function leafEnds(walls) {
+  const full = walls.map((w) => (w.green >= 1 ? [w.pts[0], w.pts[w.pts.length - 1]] : null));
+  return walls.map((w, k) => [0, 1].map((e) => !!full[k] && full.some((E, j) => j !== k && E?.some((q) => Math.hypot(q.x - full[k][e].x, q.z - full[k][e].z) < 0.3))));
+}
+const ON = 100; // m beyond an end where the leaves run on
+
+/** Build {position, normal, uv, color, wall, ends, index} arrays for a list of walls (wall, ends: see material.js); `on`: what leafEnds says of them.
  *  `ground` (x, z) => y: closes the step where the street lies higher than the floor of an open tunnel, and the back of a wall
  *  down to the ground behind it (w17: 4 of 23 km ended above it: a floating slab, or the bare frame of its coping). */
-export function buildWallArrays(walls, ground = null) {
-  const o = { P: [], N: [], U: [], C: [], W: [], I: [], v: 0 };
+export function buildWallArrays(walls, ground = null, on = leafEnds(walls)) {
+  const o = { P: [], N: [], U: [], C: [], W: [], E: [], I: [], v: 0 };
   let tint = [1, 1, 1], seed = 0;
   const NONE = [0, -1], DRY = [NONE, NONE, NONE, NONE], SLAB = [[1, -1], [1, -1], [1, -1], [1, -1]]; // no weather: caps, tunnels; copings
-  const quad = (a, b, c, d, n, uv, col, wall = DRY) => { // a,b,c,d counter-clockwise seen from n
-    for (const [p, t, k, w] of [[a, uv[0], col[0], wall[0]], [b, uv[1], col[1], wall[1]], [c, uv[2], col[2], wall[2]], [d, uv[3], col[3], wall[3]]]) {
+  const IN = [0, 0];
+  const quad = (a, b, c, d, n, uv, col, wall = DRY, ea = IN, eb = IN) => { // a,b,c,d counter-clockwise seen from n; ea at a and d, eb at b and c
+    for (const [p, t, k, w, e] of [[a, uv[0], col[0], wall[0], ea], [b, uv[1], col[1], wall[1], eb], [c, uv[2], col[2], wall[2], eb], [d, uv[3], col[3], wall[3], ea]]) {
       o.P.push(p[0], p[1], p[2]); o.N.push(n[0], n[1], n[2]); o.U.push(t[0], t[1]); o.C.push(k * tint[0], k * tint[1], k * tint[2]);
-      o.W.push(w[0], w[1], seed);
+      o.W.push(w[0], w[1], seed); o.E.push(e[0], e[1]);
     }
     o.I.push(o.v, o.v + 1, o.v + 2, o.v, o.v + 2, o.v + 3); o.v += 4;
   };
@@ -223,7 +232,11 @@ export function buildWallArrays(walls, ground = null) {
     for (let i = 0; i + 1 < V.length; i++) quadN(P(V[i][0], top - V[i][1]), P(V[i + 1][0], top - V[i + 1][1]), P(V[i + 1][0], lid), P(V[i][0], lid), n, 0, TILE[CONCRETE]);
   };
   const soil = ground;
-  walls.flatMap((w, k) => stepped(w).map((q) => [q, w.no ?? k])).forEach(([w, wi]) => {
+  walls.flatMap((w, k) => {
+    const S = [0]; for (let i = 1; i < w.pts.length; i++) S.push(S[i - 1] + Math.hypot(w.pts[i].x - w.pts[i - 1].x, w.pts[i].z - w.pts[i - 1].z));
+    const m = (s) => [s + (on[k][0] ? ON : 0), S[S.length - 1] - s + (on[k][1] ? ON : 0)].map((v) => Math.min(65535, Math.round(v * 100)));       // cm to where its leaves stop, along the wall both ways
+    return stepped(w).map((q) => [q, w.no ?? k, (d) => m(S[Math.max(0, w.pts.findIndex((p) => p.x === q.pts[0].x && p.z === q.pts[0].z))] + d)]);
+  }).forEach(([w, wi, stop]) => {
     if (w.hero) return;
     if (w.face) { core(w); return; }                                           // (w20) its front: src/world/roads/arched.js
     if (w.kind === 'front') { drawFront(quadN, (c) => { tint = c; }, soil ?? (() => 500.7)); return; }   // (w19, report 72: the car park of the Riponne)
@@ -239,6 +252,7 @@ export function buildWallArrays(walls, ground = null) {
     seed = Math.round(hash(wi * 1.7 + 0.6) * 90) + (w.plaster ? 100 : 0) + (w.green == null ? IVY[w.id] ?? 0 : w.green >= 9 ? 1 : 2 + w.green) * 1000;
     if (w.kind === 'barrel') { barrel(w, tone); return; }
     let s0 = w.from ?? 0;
+    const from = s0;
     for (let k = 0; k + 1 < w.pts.length; k++) {
       const a = w.pts[k], b = w.pts[k + 1];
       const len = Math.hypot(b.x - a.x, b.z - a.z);
@@ -250,14 +264,14 @@ export function buildWallArrays(walls, ground = null) {
       const at = (p, off, y) => [p.x + p.nx * off, y, p.z + p.nz * off];
       // front face (seen from the low side: +n). Points ordered so the winding faces +n for side ±1.
       const fl = w.side > 0 ? [a, b] : [b, a], ul = w.side > 0 ? [ua, ub] : [ub, ua];
-      const [p, q] = fl, [up, uq] = ul;
+      const [p, q] = fl, [up, uq] = ul, [ep, eq] = (w.side > 0 ? [s0, s1] : [s1, s0]).map((v) => stop(v - from));
       const cp = p.yt - COPING, cq = q.yt - COPING;
       // w12 (ouchy-w12-04): the face runs up behind the coping lip to the top. Stopping at the lip's foot left
       // its 6 cm overhang open underneath: seen from below, a slit of sky through the hollow coping slab
       if (!tunnel) quad(at(p, 0, p.yb), at(q, 0, q.yb), at(q, 0, q.yt), at(p, 0, p.yt), n,
         [[up, p.yb / tile], [uq, q.yb / tile], [uq, q.yt / tile], [up, p.yt / tile]],
         [foot(p.yb, p.yb), foot(q.yb, q.yb), foot(q.yb, q.yt), foot(p.yb, p.yt)],
-        w.kind === 'portal' ? DRY : [[-BURIED, p.yt - p.yb], [-BURIED, q.yt - q.yb], [q.yt - q.yb - BURIED, 0], [p.yt - p.yb - BURIED, 0]]);
+        w.kind === 'portal' ? DRY : [[-BURIED, p.yt - p.yb], [-BURIED, q.yt - q.yb], [q.yt - q.yb - BURIED, 0], [p.yt - p.yb - BURIED, 0]], ep, eq);
       if (!tunnel && Math.max(p.yb, q.yb) < CONFIG.lakeLevel) {
         const y = CONFIG.lakeLevel - BED, c = foot(0, 0) * 0.8;
         quad(at(p, 0, y), at(q, 0, y), at(q, 0, q.yb), at(p, 0, p.yb), n, [[up, y / tile], [uq, y / tile], [uq, q.yb / tile], [up, p.yb / tile]], [c, c, c, c]);
@@ -266,7 +280,8 @@ export function buildWallArrays(walls, ground = null) {
         const mix = (t) => ({ x: p.x + (q.x - p.x) * t, z: p.z + (q.z - p.z) * t, nx: p.nx + (q.nx - p.nx) * t, nz: p.nz + (q.nz - p.nz) * t, yb: p.yb + (q.yb - p.yb) * t, H: p.yt - p.yb + (q.yt - q.yb - p.yt + p.yb) * t });
         const c = mix(t0), d = mix(t1), uc = up + (uq - up) * t0, ud = up + (uq - up) * t1, f = foot(0, 0);
         quad(at(c, 0, y0), at(d, 0, y1), at(d, 0, d.yb), at(c, 0, c.yb), n, [[uc, y0 / tile], [ud, y1 / tile], [ud, d.yb / tile], [uc, c.yb / tile]], [f, f, f, f],
-          w.kind === 'portal' ? DRY : [[y0 - c.yb - BURIED, c.H + c.yb - y0], [y1 - d.yb - BURIED, d.H + d.yb - y1], [-BURIED, d.H], [-BURIED, c.H]]);
+          w.kind === 'portal' ? DRY : [[y0 - c.yb - BURIED, c.H + c.yb - y0], [y1 - d.yb - BURIED, d.H + d.yb - y1], [-BURIED, d.H], [-BURIED, c.H]],
+          ...[t0, t1].map((t) => ep.map((v, i) => Math.round(v + (eq[i] - v) * t))));
         if (!w.hidden) quad(at(c, -CORE, y0), at(d, -CORE, y1), at(d, -CORE, d.yb), at(c, -CORE, c.yb), n, [NONE, NONE, NONE, NONE], [0, 0, 0, 0]);
       }
       if (!tunnel && !w.hidden) quad(at(p, -CORE, p.yb), at(q, -CORE, q.yb), at(q, -CORE, cq), at(p, -CORE, cp), n, [NONE, NONE, NONE, NONE], [0, 0, 0, 0]);
@@ -359,7 +374,7 @@ export function buildWallArrays(walls, ground = null) {
       if (ow > 3) barrier(Pt, h, y0, n, U);
     }
   });
-  return { position: new Float32Array(o.P), normal: new Float32Array(o.N), uv: new Float32Array(o.U), color: new Float32Array(o.C), wall: new Float32Array(o.W),
+  return { position: new Float32Array(o.P), normal: new Float32Array(o.N), uv: new Float32Array(o.U), color: new Float32Array(o.C), wall: new Float32Array(o.W), ends: new Uint16Array(o.E),
     index: o.v > 65535 ? new Uint32Array(o.I) : new Uint16Array(o.I) };
 }
 
@@ -378,11 +393,11 @@ export default {
       console.warn('[walls] no data', err);
     }
     walls = withFront(withOpenings(walls, await loadWallRooms(ctx.assets)));
-    const shadows = ctx.quality?.shadows !== false;
+    const shadows = ctx.quality?.shadows !== false, ends = leafEnds(walls), on = new Map(walls.map((w, k) => [w, ends[k]])); // (over all walls: the next one may be of another stone)
     const meshes = [];
     const make = async (list, color, rough, setName, wear, tint = [1, 1, 1]) => {
       if (!list.length) return null;
-      const a = buildWallArrays(list, ctx.heightfield ? (x, z) => ctx.heightfield.getHeight(x, z) : null);
+      const a = buildWallArrays(list, ctx.heightfield ? (x, z) => ctx.heightfield.getHeight(x, z) : null, list.map((w) => on.get(w)));
       if (!a.index.length) return null;
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.BufferAttribute(a.position, 3));
@@ -390,6 +405,7 @@ export default {
       g.setAttribute('uv', new THREE.BufferAttribute(a.uv, 2));
       g.setAttribute('color', new THREE.BufferAttribute(a.color, 3));
       g.setAttribute('aWall', new THREE.BufferAttribute(a.wall, 3));
+      g.setAttribute('aEnds', new THREE.BufferAttribute(a.ends, 2));
       g.setIndex(new THREE.BufferAttribute(a.index, 1));
       const m = weather(new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: 0, vertexColors: true }), wear);
       const mesh = new THREE.Mesh(g, m);

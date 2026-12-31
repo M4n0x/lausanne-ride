@@ -71,6 +71,7 @@
 {"name": "Plateforme 10, wire fence on the old wall with the fourteen arches (photos of 2022 and 2026)", "kind": "chainlink", "h": 1.9, "p": [[-680.61, -466.91], [-667.21, -461.65], [-649.8, -454.82], [-634.68, -448.73], [-630.13, -446.9]]},
 {"name": "Plateforme 10, the same wire fence east of the two low houses on the wall", "kind": "chainlink", "h": 1.9, "p": [[-612.05, -439.6], [-609.36, -438.52]]},
 {"name": "Plateforme 10, iron fence on the coping of the smooth concrete wall (photo of March 2024)", "kind": "railing", "h": 1.5, "p": [[-608.99, -438.1], [-588.39, -429.8], [-569.94, -422.36]]},
-{"name": "Plateforme 10, wire fence on the same wall further on, creepers in it (photo of 2019)", "kind": "chainlink", "h": 1.4, "p": [[-569.84, -422.33], [-551.29, -414.85], [-539.61, -410.14], [-530.89, -406.63]]},
+{"name": "Plateforme 10, wire fence on the same wall further on, as far as the pier where the wall gets lower: 1.9 m, posts every 2.4 m (photo of November 2019)", "kind": "chainlink", "h": 1.9, "p": [[-569.84, -422.33], [-551.29, -414.85], [-539.83, -410.23]]},
+{"name": "Plateforme 10, from the pier to the low house on the wall: its railing of flat pickets is part of the model (src/world/hero-palud/ruchonnet3.js)", "kind": "none", "p": [[-539.2, -409.98], [-530.89, -406.63]]},
 {"name": "Plateforme 10, hedge of the garden on the old wall, 6 m over the square (aerial photo of 2023)", "kind": "hedge", "h": 1.6, "w": 1.2, "p": [[-640.43, -451.58], [-629.58, -447.21]]}
 ]}

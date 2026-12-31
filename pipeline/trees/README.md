@@ -28,7 +28,7 @@ node pipeline/trees/drawn.mjs drawn.json; .venv/bin/python pipeline/trees/measur
 ```
 
 - The survey flew on 4 and 5 April 2025, before the leaves. Its own class for green points replaces the colour test. A crown the laser could not see through is evergreen
-  (`dense` > 0.8: spruce, cedar, pine, cypress by shape). The bare crowns let it see the bushes under them.
+  (`dense` > 0.8: spruce, cedar, pine, cypress by shape; a cypress broader than 0.45 of its height becomes a yew). The bare crowns let it see the bushes under them.
 - A trunk whose crown hangs over a way goes to the nearest free spot under that crown. Trees in car parks stay. Crowns hang over retaining walls.
 - (w20) `bushes.json.gz` = `[x, z, angle, length, width, height, clipped, open]`. In the dark (house or tree shadow on the photo) the laser's word holds: it called 0.55 % of the 4,468 parking bays
   growth. Clipped also: up to 3.5 m wide with a top like a table. A second pass takes strips under 1.4 m wide (`strips` in `audit.py`): 0.7 to 4.2 m high, a metre from every crown, 3 m and
@@ -56,6 +56,8 @@ stop poles and traffic lights (`exclusions.mjs`). Re-run `build.mjs` when metro,
 
 Mapped trees too small for the canopy model, and the replanted Esplanade du Flon, use the YOUNG form (small, open crown).
 `planted.json` lists young trees that no source has yet, found on a photo and placed by hand (`why`, `x`, `z`): `build.mjs` plants them in the same form.
+With `h` and `r` (m, as the laser measures them) one is as high and wide as that, `genus` gives it its kind (as in OSM), `rgb` its colour on the aerial photo; where a crown was measured within 4.5 m it is taken for that tree and left out, unless the row says `beside`.
+A row with `row` (list of [x, z]) and `genus` tells the kind of mapped trees that photographs show and the map does not (w36: the fourteen young trees on the museums' square came out as four kinds).
 Its rows with `gone` (m) take out what is no tree, a crown of the survey as well as a tree of the map. A tree set by hand is there even in the asphalt of a square (`test/trees.test.js`). 56 of them are ivy on high walls (w20): the canopy model has a crown there and no trunk. Found as trees within 3 m of a wall of over 4 m whose top they do not
 reach, with 90 % of the laser's foliage within 2 m of that wall; all 60 that came out were looked at on the aerial photo of 2023, four are trees and stay.
 Chance (the kind of a broadleaved tree nobody mapped, the shape of every tree) hangs on the place of the tree: one put in or taken out by hand leaves all the others as they are.

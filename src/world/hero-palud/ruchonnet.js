@@ -33,15 +33,15 @@ const balconies = (f) => f.fields.filter((q) => q[2] === 'b').map(([a, b, , m, o
 
 // ---- drawing
 /** A prism: outline [[c, y], …] in a plane across the wall, from u0 to u1; what lies on the wall (c ≤ back) is left open. */
-function prism({ B }, Q, u0, u1, P, col, back = 0) {
+export function prism({ B }, Q, u0, u1, P, col, back = 0) {
   B.F = Q; B.use('stone'); B.pat = PAINTED; const I = earcut(P.flat()), n = P.length; let s = 0; P.forEach((p, i) => { const q = P[(i + 1) % n]; s += p[0] * q[1] - q[0] * p[1]; }); s = Math.sign(s);
   for (const [u, e] of [[u0, -1], [u1, 1]]) for (let i = 0; i < I.length; i += 3) { const [a, b, c] = [0, 1, 2].map((k) => Q(u, P[I[i + k]][1], P[I[i + k]][0])); B.otri(a, b, c, col, Q.dir(e, 0, 0)); }
   P.forEach((p, i) => { const q = P[(i + 1) % n]; if (p[0] <= back + 1e-6 && q[0] <= back + 1e-6) return; B.oquad(Q(u0, p[1], p[0]), Q(u1, p[1], p[0]), Q(u1, q[1], q[0]), Q(u0, q[1], q[0]), col, Q.dir(0, (p[0] - q[0]) * s, (q[1] - p[1]) * s)); }); B.pat = 0;
 }
 /** Iron bars along a line at the wall Q, from y0 to y1. */
-export function bars({ B }, Q, line, y0, y1) {
+export function bars({ B }, Q, line, y0, y1, col = K.iron, { step, wide, deep } = BAR) {
   const was = B.uvp; let run = 0;
-  for (let i = 0; i + 1 < line.length; i++) { const [R, l] = ruSide(Q, [line[i], line[i + 1]]), r = run; B.F = R; B.use('bars'); B.pat = 1 + BAR.wide / BAR.step; B.uvp = (p) => [(r + R.inv(p)[0]) / BAR.step, BAR.deep / BAR.step]; B.quad(R(0, y0, 0), R(l, y0, 0), R(l, y1, 0), R(0, y1, 0), K.iron); run += l; }
+  for (let i = 0; i + 1 < line.length; i++) { const [R, l] = ruSide(Q, [line[i], line[i + 1]]), r = run; B.F = R; B.use('bars'); B.pat = 1 + wide / step; B.uvp = (p) => [(r + R.inv(p)[0]) / step, deep / step]; B.quad(R(0, y0, 0), R(l, y0, 0), R(l, y1, 0), R(0, y1, 0), col); run += l; }
   B.uvp = was; B.pat = 0;
 }
 /** Railing of thin iron along a line, its top at h. */
@@ -227,8 +227,8 @@ function roof(ctx, F) {
   B.pat = 0;
 }
 /** Ridge tiles, or a strip of lead in a valley (lift: over the tiles). */
-export function ridge({ B }, F, p, q, col = K.tile, lift = 0.09) {
-  const d = [q[0] - p[0], q[2] - p[2]], l = Math.hypot(...d) || 1, x = (-d[1] / l) * 0.14, z = (d[0] / l) * 0.14, at = (v, e, h) => F(v[0] + e * x, v[1] + h, v[2] + e * z), drop = lift > 0.05 ? -0.03 : 0.05; B.F = F; B.use(lift > 0.05 ? 'roof' : 'paint'); B.pat = 0;
+export function ridge({ B }, F, p, q, col = K.tile, lift = 0.09, mat = lift > 0.05 ? 'roof' : 'paint', half = 0.14) {
+  const d = [q[0] - p[0], q[2] - p[2]], l = Math.hypot(...d) || 1, x = (-d[1] / l) * half, z = (d[0] / l) * half, at = (v, e, h) => F(v[0] + e * x, v[1] + h, v[2] + e * z), drop = lift > 0.05 ? -0.03 : 0.05; B.F = F; B.use(mat); B.pat = 0;
   for (const e of [-1, 1]) B.oquad(at(p, 0, lift), at(q, 0, lift), at(q, e, drop + lift * 0.1), at(p, e, drop + lift * 0.1), col, [0, 1, 0]);
 }
 /** Dormer of a wing under tiles of its own: u(d) = place d m up the slope from the eaves, outline = its eaves, ridges and valley along c. With a terrace [c0, c1] cut into the roof before it. */

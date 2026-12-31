@@ -8,24 +8,32 @@ float rfN(vec2 p) {
   vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(rfH(i), rfH(i + vec2(1, 0)), f.x), mix(rfH(i + vec2(0, 1)), rfH(i + vec2(1, 1)), f.x), f.y);
 }
-// size: height of a course, length of a stone, how far a face stands out, width of a joint. → x: number of the stone 0..1, y: share of mortar, z: height (m), w: light on the rough face (mean 1)
-vec4 rockFace(vec2 p, float pw, vec4 size) {
-  float v = p.y / size.x, k = floor(v), lo = k + (rfH(vec2(k, 7.3)) - 0.5) * 0.45, hi = k + 1.0 + (rfH(vec2(k + 1.0, 7.3)) - 0.5) * 0.45;
-  if (v < lo) { k -= 1.0; hi = lo; lo = k + (rfH(vec2(k, 7.3)) - 0.5) * 0.45; } else if (v > hi) { k += 1.0; lo = hi; hi = k + 1.0 + (rfH(vec2(k + 1.0, 7.3)) - 0.5) * 0.45; }
-  float L = size.y * (0.85 + 0.35 * rfH(vec2(k, 2.1))), u = p.x / L + rfH(vec2(k, 5.7)) * 9.0, i = floor(u), s = k * 3.1 + 0.7, a = i + (rfH(vec2(i, s)) - 0.5) * 0.7, b = i + 1.0 + (rfH(vec2(i + 1.0, s)) - 0.5) * 0.7;
-  if (u < a) { i -= 1.0; b = a; a = i + (rfH(vec2(i, s)) - 0.5) * 0.7; } else if (u > b) { i += 1.0; a = b; b = i + 1.0 + (rfH(vec2(i + 1.0, s)) - 0.5) * 0.7; }
+// light on the face of a stone (mean 1). rough 1: broken into facets, below its ridges and at its foot it lies in its own shade; rough 0: flat, only mottled. up: from its foot to its top, h: how far it stands out there
+float rfLight(float rough, float up, float h, float crease, float big, float mid, float fine, float grain) {
+  float broken = 0.9 + 0.19 * h - 0.34 * crease * (1.0 - smoothstep(0.4, 0.8, up)) - 0.2 * (1.0 - smoothstep(0.0, 0.2, up)) + 0.07 * smoothstep(0.7, 1.0, up);
+  float flat_ = 1.005 + 0.22 * (big - 0.5) + 0.24 * (mid - 0.5) + 0.18 * (fine - 0.5) + 0.12 * (grain - 0.5) - 0.1 * (1.0 - smoothstep(0.0, 0.12, up));
+  return mix(flat_, broken, rough);
+}
+// size: height of a course, length of a stone, how far a face stands out, width of a joint; loose: how far the joints wander, in courses. → x: number of the stone 0..1, y: share of mortar, z: height (m), w: light on the rough face (mean 1)
+vec4 rockFace(vec2 p, float pw, vec4 size, float loose) {
+  float ends = 0.35 + 0.35 * loose / 0.45;
+  float v = p.y / size.x, k = floor(v), lo = k + (rfH(vec2(k, 7.3)) - 0.5) * loose, hi = k + 1.0 + (rfH(vec2(k + 1.0, 7.3)) - 0.5) * loose;
+  if (v < lo) { k -= 1.0; hi = lo; lo = k + (rfH(vec2(k, 7.3)) - 0.5) * loose; } else if (v > hi) { k += 1.0; lo = hi; hi = k + 1.0 + (rfH(vec2(k + 1.0, 7.3)) - 0.5) * loose; }
+  float L = size.y * (0.85 + 0.35 * rfH(vec2(k, 2.1))), u = p.x / L + rfH(vec2(k, 5.7)) * 9.0, i = floor(u), s = k * 3.1 + 0.7, a = i + (rfH(vec2(i, s)) - 0.5) * ends, b = i + 1.0 + (rfH(vec2(i + 1.0, s)) - 0.5) * ends;
+  if (u < a) { i -= 1.0; b = a; a = i + (rfH(vec2(i, s)) - 0.5) * ends; } else if (u > b) { i += 1.0; a = b; b = i + 1.0 + (rfH(vec2(i + 1.0, s)) - 0.5) * ends; }
   vec2 d = vec2(min(u - a, b - u) * L, min(v - lo, hi - v) * size.x);
   float id = rfH(vec2(i, k * 1.7 + 0.3)), see = 1.0 - smoothstep(0.02, 0.09, pw);
   vec2 q = p + vec2(id * 31.0, id * 17.0);
   float big = rfN(q * vec2(4.0, 6.0)), mid = rfN(q * vec2(11.0, 15.0)), fine = rfN(q * 34.0);
   float edge = min(d.x, d.y) + (mid - 0.5) * 0.016, w = max(pw * 0.6, 0.004), joint = 1.0 - smoothstep(size.w * 0.5 - w, size.w * 0.5 + w, edge);
   joint = mix(size.w * (1.0 / size.x + 1.0 / size.y) * 0.9, joint, 1.0 - smoothstep(0.05, 0.16, pw));
-  // the face: round at its edges, broken into facets; below its ridges and at its foot it lies in its own shade
+  // the face: round at its edges, broken into facets
   float round_ = smoothstep(size.w * 0.4, size.w * 0.4 + 0.05, edge), h = round_ * (0.35 + 0.9 * big + 0.42 * (abs(mid - 0.5) * 2.0) + 0.14 * fine * (1.0 - smoothstep(0.004, 0.015, pw)));
   float up = (v - lo) / max(hi - lo, 0.2), crease = 1.0 - smoothstep(0.015, 0.1, abs(rfN(q * vec2(5.0, 8.5) + 50.0) - 0.5));
-  float light = 0.9 + 0.19 * h - 0.34 * crease * (1.0 - smoothstep(0.4, 0.8, up)) - 0.2 * (1.0 - smoothstep(0.0, 0.2, up)) + 0.07 * smoothstep(0.7, 1.0, up);
+  float light = rfLight(smoothstep(0.1, 0.4, loose), up, h, crease, big, mid, fine, mix(rfN(q * 90.0), 0.5, smoothstep(0.004, 0.012, pw)));
   return vec4(id, joint, h * size.z * see, mix(1.0, light, see));
 }
+vec4 rockFace(vec2 p, float pw, vec4 size) { return rockFace(p, pw, size, 0.45); }
 // colour of a wall of such stones. base: their mean, differ: how much lighter or darker they are (x) and how many of them brownish or bluish (y), mortar: the joints.
 // (photographs of May 2020 in full resolution: nine in ten stones lie within 5 % of the wall's own ratio of red to blue, the light differs by 13 % at the pier and 36 % at the terrace)
 vec3 rockColour(vec3 base, vec4 r, vec2 differ, vec3 mortar) {

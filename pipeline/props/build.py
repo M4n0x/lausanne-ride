@@ -1406,21 +1406,57 @@ def relief(x, z):
     return max(hs) - min(hs)
 
 
+def outside(x, z, h, a, b, d):
+    """No part of a thing that reaches from a to b along itself and d to both sides stands in a house (6 cm more: places are written in decimetres)."""
+    c, s = math.cos(math.radians(h)), math.sin(math.radians(h))
+    box = Polygon([(x + u * c - v * s, z + u * s + v * c) for u, v in ((a - 0.06, -d - 0.06), (b + 0.06, -d - 0.06), (b + 0.06, d + 0.06), (a - 0.06, d + 0.06))])
+    return not any(fp[i].intersects(box) for i in fp_tree.query(box))
+
+
+RACK_WIDE = ((-0.93, 1.17), (-1.17, 0.93), (-0.82, 1.17))      # m along the row, per variant (rack0 ... rack2 of src/world/props/geometry.js); its bicycles are 1.76 m long
+
+
+def before_walls(x, z, h, variant):
+    """(w36) A row of bicycles stands before the walls of the houses, not half inside them: 18 of 128 did, because only its middle was looked at."""
+    a, b = RACK_WIDE[variant]
+    return outside(x, z, h, a, b, 0.88)
+
+
+def rack_stands(x, z):
+    """The way a row of bicycles looks at (x, z), or None where it cannot stand: on the way of people, on grass, on a slope, far from street and house."""
+    n = nearest_way(x, z)
+    h = heading_to(x, z, n[2], n[3]) if n else 0
+    if any(centre_dist(x + math.cos(math.radians(h)) * k, z + math.sin(math.radians(h)) * k) < 1.7 for k in (-0.65, 0.65)):
+        return None
+    kerbside = any(d <= w['half'] + 3.0 for w, d in near_ways(Point(x, z), 4)) or facade(x, z, 3.5)
+    return None if on_grass(x, z) or relief(x, z) > 0.6 or not kerbside else h  # paved, level ground only
+
+
+def off_walls(p, h, mapped, variant):
+    """The free place for a row nearest to p that looks the same way, or else the one nearest to where the map has it, up to 4 m away."""
+    for (x, z), most, way in ((p, 2.4, h), (mapped, 4.0, None)):
+        for d in np.arange(0.1, most + 0.01, 0.1):
+            for a in range(0, 360, 15):
+                q = x + d * math.cos(math.radians(a)), z + d * math.sin(math.radians(a))
+                own = rack_stands(*q) if (way is None or before_walls(*q, way, variant)) and clear(*q, 1.3) else None
+                if own is not None and before_walls(*q, own if way is None else way, variant):
+                    return (*q, own if way is None else way)
+    return None
+
+
 for e in tagged:
     t = e['tags']
     if t.get('amenity') == 'bicycle_parking' and not underground(t) and len(extra['racks']) < 220:
         p = find(*pos(e), 1.3, 4.0)
-        if p:
-            n = nearest_way(*p)
-            h = heading_to(*p, n[2], n[3]) if n else 0
-            rx, rz = math.cos(math.radians(h)), math.sin(math.radians(h))
-            if any(centre_dist(p[0] + rx * k, p[1] + rz * k) < 1.7 for k in (-0.65, 0.65)):
-                continue
-            kerbside = any(d <= w['half'] + 3.0 for w, d in near_ways(Point(p), 4)) or facade(*p, 3.5)
-            if on_grass(*p) or relief(*p) > 0.6 or not kerbside:  # paved, level ground only
-                continue
-            extra['racks'].append((*p, h, rnd.randrange(3)))
-            occupy(*p, 1.4)
+        h = rack_stands(*p) if p else None
+        if h is not None:
+            variant = rnd.randrange(3)
+            q = (*p, h) if before_walls(*p, h, variant) else off_walls(p, h, pos(e), variant)
+            if q:
+                extra['racks'].append((*q, variant))
+                occupy(*q[:2], 1.4)
+            if not q or q[:2] != p:
+                stats['racksOffWalls' if q else 'racksNoRoom'] = stats.get('racksOffWalls' if q else 'racksNoRoom', 0) + 1
 for q in RACKS_SEEN:
     extra['racks'] = [r for r in extra['racks'] if math.dist(r[:2], q[:2]) > 1.6] + [q]
     occupy(*q[:2], 1.4)
@@ -1921,7 +1957,7 @@ SEATS = [(o['x'], o['z'], o['h']) for o in json.loads((ROOT / 'pipeline/props/pl
 points['bench'] = [p for p in points['bench'] if all(math.dist(p[:2], q[:2]) > 1.9 for q in SEATS)] + SEATS
 
 
-def off_trunk(p, d, r):
+def off_trunk(p, d, r, fits=lambda x, z, *_: True):
     """p, or where a trunk stands closer than d: the nearest free place up to 1.2 m aside (w20: such things were left out before), or None"""
     if not hits_trunk(Point(p[:2]), d):
         return p
@@ -1932,7 +1968,7 @@ def off_trunk(p, d, r):
     for m in (0.3, 0.6, 0.9, 1.2):
         for a in range(0, 360, 30):
             x, z = p[0] + m * math.cos(math.radians(a)), p[1] + m * math.sin(math.radians(a))
-            if not hits_trunk(Point(x, z), d) and clear(x, z, r) and not on_grass(x, z) and relief(x, z) <= 0.6:
+            if not hits_trunk(Point(x, z), d) and clear(x, z, r) and not on_grass(x, z) and relief(x, z) <= 0.6 and fits(x, z, *p[2:]):
                 occupy(x, z, own[2] if own else r)
                 stats['offTrunk'] = stats.get('offTrunk', 0) + 1
                 return (x, z, *p[2:])
@@ -1940,7 +1976,7 @@ def off_trunk(p, d, r):
 
 
 for k, d, r in (('bins', 0.55, 0.25), ('tables', 1.0, 0.9), ('planters', 0.6, 0.4), ('racks', 1.0, 0.9)):
-    extra[k] = [q for q in (off_trunk(p, d, r) for p in extra[k]) if q]
+    extra[k] = [q for q in (off_trunk(p, d, r, *([before_walls] if k == 'racks' else [])) for p in extra[k]) if q]
 
 _yard = json.loads((ROOT / 'public/data/hero-gare/gare.json').read_text())['frame']
 
@@ -2437,10 +2473,39 @@ for lst, r in [(points['lamp'], 0.25), (extra['roadsigns'], 0.15), (extra['signs
         near = lambda q: len(_car_tree.query(Point(q), 'dwithin', r + 0.31))
         if near(p[:2]):
             spot = next((q for d in np.arange(0.1, 0.95, 0.1) for a in range(16) for q in [(p[0] + d * math.cos(a * math.pi / 8), p[1] + d * math.sin(a * math.pi / 8))]
-                         if not near(q) and not on_street(*q, r + 0.05) and not len(b_tree.query(Point(q), 'dwithin', r))), None)
+                         if not near(q) and not on_street(*q, r + 0.05) and not len(b_tree.query(Point(q), 'dwithin', r)) and (lst is not extra['racks'] or before_walls(*q, *p[2:]))), None)
             stats['besideBays' if spot else 'inBays'] = stats.get('besideBays' if spot else 'inBays', 0) + 1
             if spot:
                 lst[i] = (*spot, *p[2:])
+
+# (w36) Nothing stands in the wall of a house: what does steps out to the nearest free place, and what finds none within 3 m is not there. Of most things only the middle had been
+# looked at, of lamps along the streets and of what steps aside for a parked car not even that (31 lamps, benches, hydrants, bins ...).
+HALF = {'bench': (0.95, 0.35), 'lamp': (0.12, 0.12), 'bins': (0.22, 0.22), 'ticketm': (0.4, 0.3), 'meters': (0.15, 0.15), 'hydrants': (0.15, 0.15), 'postboxes': (0.25, 0.2), 'recycling': (0.9, 0.6),
+        'tables': (0.8, 0.8), 'planters': (0.4, 0.4), 'signs': (0.1, 0.1), 'roadsigns': (0.08, 0.08), 'signals': (0.1, 0.1), 'peds': (0.08, 0.08), 'stops': (0.08, 0.08)}      # m, half its length and depth
+_lists = {k: points[k] if k in points else extra[k] for k in HALF}
+_all = [(k, i, p[:2]) for k, l in _lists.items() for i, p in enumerate(l)] + [('racks', i, p[:2]) for i, p in enumerate(extra['racks'])]
+_all_tree = STRtree([Point(p) for _, _, p in _all])
+stats['offHouses'], stats['inHouses'] = {}, {}
+for _k, (_a, _b) in HALF.items():
+    _r, _l, _gone = max(_a, _b), _lists[_k], set()
+    for i, p in enumerate(_l):
+        _h = p[2] if len(p) > 2 else 0
+        if outside(*p[:2], _h, -_a, _a, _b) or any(q['k'] == _k and math.dist(q['to'], p[:2]) < 0.2 for q in SEEN_POSTS):      # (what laser or photo have there stays: posts.json)
+            continue
+        _near = lambda q: any(math.dist(_all[j][2], q) < _r + 0.5 for j in _all_tree.query(Point(q), 'dwithin', _r + 0.5) if _all[j][:2] != (_k, i))
+        q = next((q for d in np.arange(0.1, 3.01, 0.1) for a in range(0, 360, 15) for q in [(p[0] + d * math.cos(math.radians(a)), p[1] + d * math.sin(math.radians(a)))]
+                  if outside(*q, _h, -_a, _a, _b) and inside(*q) and not on_street(*q, _r + 0.05) and centre_dist(*q, _r < 0.3) >= _r + 0.45 and not in_wall(*q, _r) and not in_building(*q)
+                  and (_r < 0.3 or all(d >= w['half'] + 0.35 for w, d in near_ways(Point(q), 1) if not w['pavement']))
+                  and not hits_trunk(Point(q), _r + 0.25) and not len(_car_tree.query(Point(q), 'dwithin', _r + 0.3)) and abs(height(*q) - height(*p[:2])) < 0.6 and not _near(q)), None)
+        stats['offHouses' if q else 'inHouses'].setdefault(_k, []).append([round(v, 1) for v in p[:2]])
+        if q:
+            _l[i] = (*q, *p[2:])
+        else:
+            _gone.add(i)
+    if _k == 'lamp':
+        lamp_style = [k for i, k in enumerate(lamp_style) if i not in _gone]
+    _l[:] = [p for i, p in enumerate(_l) if i not in _gone]
+print('out of the walls of houses', stats['offHouses'], 'no room', stats['inHouses'])
 
 dm = lambda v: int(round(v * 10))
 

@@ -12,6 +12,8 @@ import { parkSolids } from '../src/world/props/parks.js';
 import { shelterAt, shelterSolids } from '../src/world/props/shelter-plan.js';
 import { buildWalls } from '../src/world/props/strips.js';
 import { parseHedges } from '../src/world/grass/format.js';
+import { parseFootprints, FOOTPRINTS_FILE } from '../src/world/buildings/colliders.js';
+import { loadMaybeGz } from '../src/world/buildings/load.js';
 import { pieces, edgeGap } from './spans.js';
 
 const data = parseProps(await assets.loadJSON(PROPS_FILE));
@@ -315,4 +317,26 @@ test('garden walls: no slit of daylight at a bend, none under the coping (w20)',
   const back = buildWalls([{ height: 1.4, pts: [[0, 0], [5, 0], [0.5, 1]] }], () => 0);
   assert.ok(at(back, [5, 0], -0.5).length >= 4, 'a hairpin: both ends closed instead of a spike');
   for (const c of [L, ring, back]) for (const q of c.values()) for (let i = 0; i < q.pos.length; i += 3) assert.ok(Math.abs(q.pos[i]) < 6.1 && Math.abs(q.pos[i + 2]) < 6.1, 'no spike');
+});
+
+/** Outlines of the houses, each with the box round it, and how many of n × n points of a thing (from a to b along itself, d to both sides) lie in one of them. */
+const houses = async () => parseFootprints(await loadMaybeGz(assets, FOOTPRINTS_FILE)).map((r) => { let [x0, x1, z0, z1] = [1e9, -1e9, 1e9, -1e9]; for (let i = 0; i < r.ring.length; i += 2) { x0 = Math.min(x0, r.ring[i]); x1 = Math.max(x1, r.ring[i]); z0 = Math.min(z0, r.ring[i + 1]); z1 = Math.max(z1, r.ring[i + 1]); } return { ...r, box: [x0, x1, z0, z1] }; });
+function inWalls(rings, { x, z, heading = 0 }, a, b, d, n = 8) {
+  const near = rings.filter(({ box: [x0, x1, z0, z1] }) => x > x0 - 2 && x < x1 + 2 && z > z0 - 2 && z < z1 + 2), c = Math.cos(heading), s = Math.sin(heading); let k = 0;
+  if (near.length) for (let i = 0; i <= n; i++) for (let j = 0; j <= n; j++) { const u = a + ((b - a) * i) / n, v = -d + (2 * d * j) / n; if (near.some((r) => pointInRing(x + u * c - v * s, z + u * s + v * c, r.ring))) k++; }
+  return k;
+}
+
+test('rows of bicycles stand before the walls of houses, not half inside them', async () => {
+  // (w36: 15 of 128; the map has a point, the row is 2.1 m wide and its bicycles are 1.76 m long)
+  const rings = await houses(), WIDE = [[-0.88, 1.12], [-1.12, 0.88], [-0.77, 1.12]]; assert.ok(data.racks.length > 100, `${data.racks.length} rows`);
+  assert.deepEqual(data.racks.filter((q) => inWalls(rings, q, ...WIDE[q.variant], 0.83)).map(({ x, z }) => `(${x.toFixed(1)}, ${z.toFixed(1)})`), []);
+});
+
+test('nothing else on the streets stands in the wall of a house: no lamp, bench, hydrant, bin, post box ...', async () => {
+  // (w36: 13 lamps, 8 benches and 7 other things; half their length and depth in m; a post whose place laser or photo shows stays there: posts.json)
+  const seen = JSON.parse(fs.readFileSync(new URL('../pipeline/props/posts.json', import.meta.url)));
+  const rings = await houses(), HALF = { lamps: [0.08, 0.08], benches: [0.85, 0.3], bins: [0.18, 0.18], ticketm: [0.35, 0.25], meters: [0.12, 0.12], hydrants: [0.12, 0.12], postboxes: [0.2, 0.15], recycling: [0.8, 0.5], tables: [0.7, 0.7], planters: [0.35, 0.35], signals: [0.08, 0.08], peds: [0.06, 0.06], roadsigns: [0.05, 0.05], stops: [0.06, 0.06], signs: [0.08, 0.08] }, bad = [];
+  for (const [k, [a, d]] of Object.entries(HALF)) { assert.ok(data[k].length > 5, k); for (const q of data[k]) if (inWalls(rings, q, -a, a, d) && !seen.some((t) => t.k === (k === 'lamps' ? 'lamp' : k) && Math.hypot(t.to[0] - q.x, t.to[1] - q.z) < 0.15)) bad.push(`${k} (${q.x.toFixed(1)}, ${q.z.toFixed(1)})`); }
+  assert.deepEqual(bad, []);
 });

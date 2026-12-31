@@ -3,18 +3,25 @@
 // the three wall materials (BLOCKS, CONCRETE, RUBBLE); the geometry only adds aWall (buildWallArrays). Owner: walls.
 //
 // aWall = (m above the ground at the foot, m below the top, the wall's seed); y < 0: a coping (x = 1), a cap or a tunnel (x = 0).
+// aEnds = cm along the wall to where its leaves stop, back to its start and on to its end (index.js leafEnds).
 import { ShaderChunk } from 'three';
 import { LEAVES, relief } from './leaves.js';
 
-export const WALL_KEY = 'walls-weather-6';
+export const WALL_KEY = 'walls-weather-7';
 /** What a wall is made of, `m` in walls.json.gz (pipeline/walls/stone.py): cut blocks, concrete, squared rubble in courses. */
 export const BLOCKS = 0, CONCRETE = 1, RUBBLE = 2;
 
+/** (w36) Leaves towards the end of a wall. wThin: 1 = as many as elsewhere, 0 = none, `far` m before the place where they stop (n: noise along the wall, no two shoots reach equally far);
+ *  wCover: > 0 = a leaf, by `edge` (1 at the side of the wall they grow from, 0 at the other), `reach` = the share of its height they take, rough = the raggedness of their edge (±0.26). */
+export const THIN = /* glsl */ `float wThin(float far, float n) { return smoothstep(0.0, 2.2, far - 0.9 * n); }
+float wCover(float edge, float reach, float thin, float rough) { return edge - (1.0 - reach * thin) - 0.3 * (1.0 - thin) + rough; }
+`;
+
 const COMMON = /* glsl */ `
-varying vec3 vWall;
+varying vec3 vWall; varying vec2 vEnds;
 uniform float uTile;
 uniform int uKind;
-${LEAVES}float gSeed = 0.0, gCode = 0.0; bool gPlaster = false; // of vWall.z: the wall's own number, how green it is, under plaster (index.js seed)
+${LEAVES}${THIN}float gSeed = 0.0, gCode = 0.0; bool gPlaster = false; // of vWall.z: the wall's own number, how green it is, under plaster (index.js seed)
 float gWallIvy = 0.0, gWallBump = 0.0, gWallDamp = 0.0;
 vec2 gWallUv, gWallDx, gWallDy;
 `;
@@ -79,7 +86,8 @@ if (wallSlab) { // slabs of 1.25 m, a joint between them, grey with dirt and lic
   float grow = wN(vec2(wp.x * 0.075, gSeed)), hang = wN(vec2(wp.x * 0.42, 11.0 + gSeed)), H = up + dn;
   float reach = gCode < -0.5 ? 0.0 : gCode > 1.5 ? (gCode - 2.0) * 0.1 * (0.55 + 0.9 * hang) : gCode > 0.5 ? 1.1 : max(0.0, grow - 0.60) * 5.0 * (0.45 + hang);     // share of the wall's height (index.js IVY)
   float edge = gCode > 1.5 || wN(vec2(gSeed, 5.0)) > 0.4 ? 1.0 - dn / max(H, 0.5) : 1.0 - up / max(H, 0.5);
-  float cover = edge - (1.0 - reach) + (n4 - 0.5) * 0.34 + (n3 - 0.5) * 0.10 + (wN(wp * 9.0) - 0.5) * 0.07;
+  float thin = gCode > 0.5 && gCode < 1.5 ? 1.0 : wThin(min(vEnds.x, vEnds.y) * 0.01, hang);     // (green from end to end: to the very end)
+  float cover = wCover(edge, reach, thin, (n4 - 0.5) * 0.34 + (n3 - 0.5) * 0.10 + (wN(wp * 9.0) - 0.5) * 0.07);
   float ivy = reach > 0.0 ? smoothstep(0.0, 0.03 + pw * 0.2, cover) : 0.0, tuftIn = 0.0;
   // small plants in the joints of old stone (toadflax, ferns), hanging a little: on some stretches up to one in 1.5 x 1.3 m (w20)
   if (uKind != 1 && gCode > -0.5 && ivy < 1.0) {
@@ -120,8 +128,8 @@ export function weather(material, { tile, kind }) {
   material.onBeforeCompile = (sh) => {
     sh.uniforms.uTile = { value: tile };
     sh.uniforms.uKind = { value: kind };
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aWall;\nvarying vec3 vWall;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWall = aWall;');
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aWall; attribute vec2 aEnds;\nvarying vec3 vWall; varying vec2 vEnds;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWall = aWall; vEnds = aEnds;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\n${COMMON}`)
       .replace('#include <map_fragment>', MAP)
       .replace('#include <color_fragment>', `#include <color_fragment>\n${COLOUR}`)

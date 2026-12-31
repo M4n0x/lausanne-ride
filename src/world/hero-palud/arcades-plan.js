@@ -60,8 +60,8 @@ export const CREST = [[0, 453], [8, 453.1], [14, 453.25], [28, 453.35], [32, 453
 
 /**
  * The two low houses that stand on the old wall over its last arches, with the court between them; in the axes of LINE: s along the wall, c out of it. Edges and level of the roofs, floor of the court, the beam
- * across it: laser of 2025, which also sees the glass over the rear half of the court together with the floor under it. The broad edge round each roof terrace, the wall that divides the court, parasols and
- * awning: aerial of 2023. Openings, posts, render, railing, the windows in the east: photograph of March 2025, taken from the east along the wall (heights to 5 cm, places along the wall to half a metre). Guessed: how many posts divide the panes, what stands in the court.
+ * across it: laser of 2025, which also sees the glass over the rear half of the court together with the floor under it. The broad edge round each roof terrace, the wall that divides the court, awning:
+ * aerial of 2023. Openings, posts, render, railing, the windows in the east: photograph of March 2025, taken from the east along the wall (heights to 5 cm, places along the wall to half a metre). Guessed: how many posts divide the panes, what stands in the court.
  * The survey draws their walls down to the square, 0.2 to 0.5 m in front of the arches: lowsHide() is the outline that src/world/buildings leaves out of that block.
  */
 export const LOWS = {
@@ -69,12 +69,15 @@ export const LOWS = {
   houses: [{ s: [55.55, 61.95], c: -0.02, roof: [55.2, 62.18], out: 0.42, open: [56.7, 61.8] }, { s: [66.25, 73.85], c: 0.33, roof: [66.02, 74.19], out: 0.45, open: [66.42, 71.3], corner: [72.2, 0.11] }],
   court: { y: 453.2, wall: [64.05, 64.15, 455.25], beam: [-2.65, -2.55, 456.76, 457.0], glass: 456.97, awning: [64.2, 66.2, -4.1] },
   windows: { s: 73.85, c: [[-2, -0.62], [-4.05, -2.6]], y: [455.2, 456.45] }, rail: { s: [67.1, 73.12], c: -0.6, y: 458.53 },
+  // round the western roof terrace a parapet of grey cloth between thin posts [their places along the front, along the west side], foot and top; a creeper over the west wall [from, to out of the wall], how thick; the rainwater pipe at the corner; a closed parasol on the
+  // eastern roof [s, c, foot of the cloth, tip]: photographs of December 2019 and April 2026, laid out with their solved cameras (5 cm). The side over the court is assumed to look the same.
+  parapet: { s: [56.25, 57.42, 58.6, 59.76, 60.9, 61.95], c: [-0.9, -2.02, -3.15, -4.28, -5.4], y: [457.55, 458.5] }, creeper: { c: [-4.5, -0.6], y: 457.08, out: 0.3 }, spout: { c: -0.42, y: 457.02 }, parasol: [69.9, -0.98, 458.05, 460.3],
 };
-/** where the wall of the large house stands behind them (it has a corner at s 59.3); the survey draws it over 457.8 m only */
-export const behind = (s) => (s < CORNER ? -5.82 - 0.019 * (s - 55.1) : -4.92 - 0.0187 * (s - CORNER)), CORNER = 59.3, BASE = 457.86;
+/** Roofs and floor of the court end 5 cm inside the walls of the large house and its annex behind them (ruchonnet15-plan.js; its corner is at s 60.16), which reach down to the old wall. */
+export const behind = (s) => (s < CORNER ? -5.596 - 0.0098 * (s - 55.08) : -5.701 + 0.0059 * (s - CORNER)), CORNER = 60.16;
 export const lowsHide = () => [[54.6, 1.2], [74.8, 1.2], [74.8, -5.13], [59.24, -4.85], [59.24, -5.82], [54.6, -5.74]].flatMap(([s, c]) => { const p = LINE(s, 0, c); return [p[0], p[2]]; });
 /** Shrubs on the roof terraces, for src/world/grass: { x0, z0, x1, z1, base, width, height, kind }. */
-export const lowsPlants = () => [[57, -1.25, 58.3, -1.25, 1.3], [58.7, -1.3, 60.2, -1.2, 1.5], [56.7, -2, 56.75, -3.6, 1.1], [60.7, -1.4, 61, -2.8, 1.7], [71.4, -1.15, 72.6, -1.2, 1]].map(([s, c, s1, c1, height]) => { const [x0, , z0] = LINE(s, 0, c), [x1, , z1] = LINE(s1, 0, c1); return { x0, z0, x1, z1, base: [LOWS.roof - 0.02, LOWS.roof - 0.02], width: 0.8, height, kind: 3 }; });
+export const lowsPlants = () => [[57.2, -1.4, 58.3, -1.4, 1.3], [58.7, -1.45, 60.2, -1.4, 1.5], [56.75, -2.1, 56.75, -3.7, 1.1], [60.9, -1.5, 61.2, -2.8, 1.7], [71.4, -1.15, 72.6, -1.2, 1]].map(([s, c, s1, c1, height]) => { const [x0, , z0] = LINE(s, 0, c), [x1, , z1] = LINE(s1, 0, c1); return { x0, z0, x1, z1, base: [LOWS.roof - 0.02, LOWS.roof - 0.02], width: 0.8, height, kind: 3 }; });
 
 /** The opening in the ground under stairs, strip and the place at their head (src/world/stairs/pits.js): the ground ends at the walls round them, one rides on what the model draws. */
 export function arcadesPool() {

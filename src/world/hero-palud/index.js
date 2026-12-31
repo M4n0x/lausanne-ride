@@ -68,8 +68,12 @@ import { pbrMaps } from '../../core/pbr.js';
 import { FACADE_PARS } from './facade-shader.js';
 import { glassShader, panes, F0 } from './glass.js';
 import { ROCKFACE } from '../walls/rockface.js';
+import { FLAT_TILES } from '../walls/flat-tiles.js';
 import { leafy } from '../walls/leaves.js';
+import { looseLeaves } from '../walls/loose-leaves.js';
 import { barsShader } from '../../core/bars.js';
+import { IRONWORK } from '../walls/ironwork.js';
+import { GROOVES } from '../walls/grooves.js';
 
 export const NEAR_DIST = 160; // m (hysteresis ±15 m)
 
@@ -80,6 +84,7 @@ const MATS = {
   glass: { roughness: 0.07, metalness: 0.0, envMapIntensity: 1.4, shadow: true },
   pane: { roughness: 0.05, metalness: 0.0, envMapIntensity: 1.4, shadow: false, opacity: 0.4 }, // glass to look through (the hall of the Piscine de Mon-Repos, the canopies of the Capitole)
   leaves: { roughness: 0.85, shadow: true }, // ivy (roches.js)
+  loose: { roughness: 0.85, shadow: false }, // ragged bunches before a skin of leaves (bunches.js); the skin casts the shadow
   bars: { shadow: false }, // railings of upright bars, one sheet each (arcades.js, src/core/bars.js)
   neon: { roughness: 0.6, metalness: 0, shadow: false, glow: 3 }, // tubes, lit signs and screens (Capitole): as bright as their colour says, lights nothing
 };
@@ -133,7 +138,7 @@ function stoneShader(m) {
       .replace('#include <common>', '#include <common>\nattribute float pat;\nvarying float vPat;\nvarying vec2 vSUv;')
       .replace('#include <uv_vertex>', '#include <uv_vertex>\nvPat = pat;\nvSUv = uv;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', `#include <common>\n${STONE_PARS}\n${ROCKFACE}\nfloat hpRise = 0.0;\n${FACADE_PARS}`)
+      .replace('#include <common>', `#include <common>\n${STONE_PARS}\n${ROCKFACE}\n${FLAT_TILES}\n${GROOVES}\nfloat hpRise = 0.0;\n${FACADE_PARS}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         vec4 hpM = hpMasonry(vSUv, vPat);
         float hpTone = vPat > 4.5 ? 0.74 + 0.48 * hpM.y : (vPat > 1.5 && vPat < 2.5 || vPat > 3.5 ? 0.84 + 0.3 * hpM.y : 0.92 + 0.16 * hpM.y);
@@ -143,10 +148,13 @@ function stoneShader(m) {
         // weathering: soot streaks running down (stretched noise), broad patches
         float hpS = hpNoise(vec2(vSUv.x * 1.3, vSUv.y * 0.09)) * 0.6 + hpNoise(vec2(vSUv.x * 0.21, vSUv.y * 0.21)) * 0.4;
         // -1: smooth white or cream render (Notre-Dame du Valentin): no stone grain, faint streaks
-        // -2: squared stone with rough faces, -3: darker, longer and flatter; -4: old render, -5: stained concrete, -6: washed concrete (rockface.js)
+        // -2: squared stone with rough faces, -3: darker, longer and flatter; -4: old render, -5: stained concrete, -6: washed concrete (rockface.js), -7: flat clay tiles (flat-tiles.js), -8: plaster with level grooves (grooves.js)
         if (vPat < -1.5) {
           float pw = max(length(dFdx(vSUv)), length(dFdy(vSUv)));
-          if (vPat > -3.5) { vec4 r = vPat > -2.5 ? rockFace(vSUv, pw, vec4(0.25, 0.44, 0.034, 0.026)) : rockFace(vSUv, pw, vec4(0.24, 0.6, 0.016, 0.018)); hpRise = r.z; diffuseColor.rgb = rockColour(vColor.rgb, r, vec2(vPat > -2.5 ? 0.42 : 0.3, 1.0), mix(vColor.rgb, vec3(0.46, 0.45, 0.42), 0.65)); }   // (its joints stay pale where the stones are sooty)
+          if (vPat < -7.5) { vec2 g = grooves(vSUv.y, pw); hpRise = g.y; diffuseColor.rgb = vColor.rgb * g.x * mix(1.0, 0.9, smoothstep(0.35, 0.95, hpS)); }
+          else if (vPat < -6.5) diffuseColor.rgb = vColor.rgb * flatTiles(vSUv, pw);
+          else if (vPat > -2.9 && vPat < -2.5) { vec4 r = rockFace(vSUv, pw, vec4(0.28, 0.47, 0.004, 0.03), 0.06); hpRise = r.z; diffuseColor.rgb = rockColour(vColor.rgb, r, vec2(0.26, 1.0), mix(vColor.rgb * 1.3, vec3(0.6, 0.54, 0.43), 0.5)); }   // (squared stone, its faces and its broad pale joints nearly in one plane)
+          else if (vPat > -3.5) { vec4 r = vPat > -2.5 ? rockFace(vSUv, pw, vec4(0.25, 0.44, 0.034, 0.026)) : rockFace(vSUv, pw, vec4(0.24, 0.6, 0.016, 0.018)); hpRise = r.z; diffuseColor.rgb = rockColour(vColor.rgb, r, vec2(vPat > -2.5 ? 0.42 : 0.3, 1.0), mix(vColor.rgb, vec3(0.46, 0.45, 0.42), 0.65)); }   // (its joints stay pale where the stones are sooty)
           else diffuseColor.rgb = vPat > -4.5 ? oldRender(vColor.rgb, vSUv, pw) : vPat > -5.5 ? oldConcrete(vColor.rgb, vSUv, pw) : washed(vColor.rgb, vSUv, pw);
         }
         else if (vPat < -0.5) diffuseColor.rgb = vColor.rgb * mix(1.0, 0.9, smoothstep(0.35, 0.95, hpS));
@@ -158,25 +166,25 @@ function stoneShader(m) {
           }
           diffuseColor.rgb = hpFacade(vSUv, vPat, vColor.rgb); // panels and rows of windows (facade-shader.js)
         }`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nif (vPat > 5.5) roughnessFactor = hpF0 >= 0.0 ? hpRough : mix(0.9, 0.08, hpGlass);')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nif (vPat > 5.5) roughnessFactor = hpF0 >= 0.0 ? hpRough : mix(0.9, 0.08, hpGlass); else if (vPat < -6.5 && vPat > -7.5) roughnessFactor = 0.92;')
       .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>\nif (vPat > 15.5) { material.specularColor = hpF0 >= 0.0 ? vec3(hpF0) : mix(material.specularColor, vec3(${F0}), hpGlass); material.specularColorBlended = material.specularColor; }`)
-      .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nif (hpF0 >= 0.0) reflectedLight.directSpecular = min(reflectedLight.directSpecular * (hpRough > 0.2 ? 0.3 : 1.0), vec3(1.2));') // the sun in polished steel: a glint, no flash
+      .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nif (vPat < -6.5 && vPat > -7.5) reflectedLight.indirectDiffuse *= 1.0 + 1.3 * clamp(dot(normal, viewMatrix[1].xyz), 0.0, 1.0);\nif (hpF0 >= 0.0) reflectedLight.directSpecular = min(reflectedLight.directSpecular * (hpRough > 0.2 ? 0.3 : 1.0), vec3(1.2));') // the sun in polished steel: a glint, no flash
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         float hpB = vPat > 1.5 && vPat < 2.5 ? 0.05 : (vPat > 4.5 ? 0.012 : (vPat > 3.5 ? 0.035 : 0.012));
         vec2 hpD = vec2(dFdx(hpM.z), dFdy(hpM.z)) * hpB * hpM.w;
         if (vPat < -1.5) normal = hpPerturb(-vViewPosition, nonPerturbedNormal, vec2(dFdx(hpRise), dFdy(hpRise)), faceDirection);
         else if (vPat > 5.5) normal = nonPerturbedNormal;
-        else if (vPat < -1.1) normal = normalize(mix(nonPerturbedNormal, normal, 0.18));
+        else if (vPat < -1.1) normal = normalize(mix(nonPerturbedNormal, normal, 0.1));
         else if (vPat > 0.5 && hpM.w > 0.0) normal = hpPerturb(-vViewPosition, normal, hpD, faceDirection);`);
   };
-  m.customProgramCacheKey = () => 'hero-palud-stone-v19';
+  m.customProgramCacheKey = () => 'hero-palud-stone-v23';
 }
 
 function createMaterials(ctx) {
   const { THREE } = ctx;
   const mats = {};
   for (const [name, d] of Object.entries(MATS)) {
-    if (name === 'bars') { const m = mats.bars = new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0, alphaTest: 0.5, alphaToCoverage: true, side: THREE.DoubleSide }); m.name = 'hero-palud:bars'; m.defines.THIN = ''; barsShader(m, { code: 'pat', key: 'hero-palud-bars-v1' }); continue; }
+    if (name === 'bars') { const m = mats.bars = new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0, alphaTest: 0.5, alphaToCoverage: true, side: THREE.DoubleSide }); m.name = 'hero-palud:bars'; m.defines.THIN = ''; barsShader(m, { code: 'pat', key: 'hero-palud-bars-v2', ornament: IRONWORK }); continue; }
     const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: d.roughness, metalness: d.metalness ?? 0, side: THREE.DoubleSide });
     // double-sided everywhere: the Rumine courts and its through-passages (open ground floors of the generic
     // collider) let riders see walls from behind; a culled back leaves window planes floating (visual QA oldtown-01)
@@ -190,6 +198,7 @@ function createMaterials(ctx) {
     if (name === 'stone') stoneShader(m);
     if (name === 'glass') glassShader(m);
     if (name === 'leaves') leafy(m);
+    if (name === 'loose') looseLeaves(m);
     if (name === 'roof') { // the ambient light of the generic roofs (buildings/facade.js FRAG_AO)
       m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= 2.3;'); };
       m.customProgramCacheKey = () => 'hero-palud-roof-v1';
@@ -323,7 +332,7 @@ const MODELS = {
   ...Object.fromEntries(Object.keys(CH).map((k) => [k, (B, data, lod, o) => buildChurch(B, k, data[k], { lod, ground: o?.hf ? (x, z) => o.hf.getHeight(x, z) : undefined })])),
 };
 /** Hotels and dwellings: curtains behind their windows (glass.js). */
-const HOMES = new Set(['ruchonnet', 'ruchonnet19', 'palace', 'savoy', 'paix', 'closelet', 'treyblanc', 'mercier']);
+const HOMES = new Set(['ruchonnet', 'ruchonnet19', 'ruchonnet15', 'ruchonnet1', 'ruchonnet3', 'palace', 'savoy', 'paix', 'closelet', 'treyblanc', 'mercier']);
 const buildOne = (key, data, lod, o) => { const B = new Builder(); B.home = HOMES.has(key); MODELS[key](B, data, lod, o); B.F = null; return lod === 'far' ? flattenFar(B) : B; };
 
 /** Build all models (Node-safe; used by tests): → { hdv: {near, far}, rumine: …, stmaire: …, stlaurent: … }. */

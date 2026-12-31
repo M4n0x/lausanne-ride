@@ -87,12 +87,21 @@ export class Part {
     this.pos = this.pos.concat(p.pos); this.uv = this.uv.concat(p.uv); this.bent = this.bent.concat(p.bent); this.made = {};
     this.one = { col: one.col.concat(p.one.col), nrm: one.nrm.concat(nrm), pat: one.pat.concat(p.one.pat.map(() => pat)) };
   }
+  /** Puts copies of all triangles from the number `from` on behind them, one set for every move [x, y, z]. */
+  copy(from, moves) {
+    const n = this.n - from, { one, shaded } = this, again = (list, w) => { const q = list.slice(w * from); return list.concat(...moves.map(() => q)); }; if (!n || !moves.length) return;
+    const P = this.pos.slice(9 * from); this.pos = this.pos.concat(...moves.map(([x, y, z]) => { const q = P.slice(); for (let i = 0; i < q.length; i += 3) { q[i] += x; q[i + 1] += y; q[i + 2] += z; } return q; }));
+    this.uv = again(this.uv, 6); this.one = { col: again(one.col, 3), nrm: again(one.nrm, 3), pat: again(one.pat, 1) }; this.made = {}; // (normals of a triangle's own: the copies point to the same place in `bent`)
+    for (const [i, c] of [...shaded]) if (i >= from) for (let k = 1; k <= moves.length; k++) shaded.set(i + k * n, c);
+  }
 }
 
 export class Builder {
   constructor() { this.parts = {}; this.F = null; this.uvp = null; this.np = null; this.pat = 0; this.use('stone'); }
   use(m) { const prev = this.m; this.m = m; this.p = this.parts[m] ??= new Part(); return prev; }
   get triangles() { let t = 0; for (const p of Object.values(this.parts)) t += p.n; return t; }
+  /** Draws something once and puts it at other places as well, moved by the [x, y, z] of the world in `moves`: a row of equal windows costs one window and copies of its numbers. (uv stays: only for walls whose pattern need not run on.) */
+  repeat(moves, draw) { const from = {}; for (const m in this.parts) from[m] = this.parts[m].n; draw(); for (const m in this.parts) this.parts[m].copy(from[m] ?? 0, moves); }
   /** One triangle. All triangles of all models come through here (900,000): nothing is made on the way that is thrown away again. */
   tri(a, b, c, col) {
     const P = this.p, F = this.F, { uv, one, bent } = P;

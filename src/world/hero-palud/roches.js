@@ -144,7 +144,7 @@ function climber({ B }) {
   leaves(B, rows.map((r) => r.map((p) => T(...p))), (i, j) => [rows[i][j][0], rows[i][j][2]], () => toT(0, 1), K.shoot);
 }
 /** A cushion of leaves over a net of points V[i][j]; uv(i, j) in metres, out(j): which way it faces there. */
-function leaves(B, V, uv, out, col = K.leaf) {
+export function leaves(B, V, uv, out, col = K.leaf) {
   const n = V.length - 1, m = V[0].length, N = V.map((r, i) => r.map((_, j) => { const p = V[Math.max(0, i - 1)][j], q = V[Math.min(n, i + 1)][j], u = V[i][Math.max(0, j - 1)], v = V[i][Math.min(m - 1, j + 1)], e = q.map((w, k) => w - p[k]), g = v.map((w, k) => w - u[k]), x = [e[1] * g[2] - e[2] * g[1], e[2] * g[0] - e[0] * g[2], e[0] * g[1] - e[1] * g[0]], l = Math.hypot(...x) || 1, o = out(j), s = x[0] * o[0] + x[1] * o[1] + x[2] * o[2] < 0 ? -1 : 1; return x.map((w) => (w * s) / l); }));
   const was = [B.np, B.uvp]; B.use('leaves'); B.pat = 0; const key = new Map(); V.forEach((r, i) => r.forEach((p, j) => key.set(p, [N[i][j], uv(i, j)]))); B.np = (p) => key.get(p)[0]; B.uvp = (p) => key.get(p)[1];
   for (let i = 0; i < n; i++) for (let j = 0; j + 1 < m; j++) B.oquad(V[i][j], V[i + 1][j], V[i + 1][j + 1], V[i][j + 1], col, N[i][j]);
