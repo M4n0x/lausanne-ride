@@ -335,14 +335,14 @@ export default {
       const posts = [], bikes = [];
       rot.makeRotationY(-dock.heading);
       for (const p of L.posts()) {
-        m.copy(rot).setPosition(p.x, ground(p.x, p.z) - 0.02, p.z);
+        m.copy(rot).multiply(new THREE.Matrix4().makeRotationY(L.slant)).setPosition(p.x, ground(p.x, p.z) - 0.02, p.z);
         posts.push(m.clone());
         if (empty.has(p.i)) continue;
-        const [fx, fz] = L.at(p.u, 0.38), [rx, rz] = L.at(p.u, 1.42);
+        const [fx, fz] = L.along(p.u, 0.38), [rx, rz] = L.along(p.u, 1.42);
         const hF = ground(fx, fz), hR = ground(rx, rz);
         pitch.makeRotationZ(Math.atan2(hR - hF, 1.04));
         // slight per-bike jitter so the row doesn't look stamped
-        const j = ((p.i * 7 + dock.id.length) % 5 - 2) * 0.012;
+        const j = ((p.i * 7 + dock.id.length) % 5 - 2) * 0.012 + L.slant;
         m.copy(rot).multiply(new THREE.Matrix4().makeRotationY(j)).multiply(pitch);
         // pitch pivots at the post: lift so the front tyre (0.38 m out) sits on the ground
         m.setPosition(p.x, hF - 0.38 * Math.sin(Math.atan2(hR - hF, 1.04)) - 0.01, p.z);
@@ -390,7 +390,8 @@ export default {
     const plateMat = new THREE.MeshStandardMaterial({ map: plateTex, roughness: 0.85, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     const plate = (() => {
       const pos = [], uv = [], idx = [];
-      for (const { L } of perDock) {
+      for (const { L, dock } of perDock) {
+        if (dock.painted) continue;                             // (it stands on the street's own white bays)
         const u0 = L.terminalU - 0.7, u1 = L.half + 0.7, n0 = -0.6, n1 = BIKE_LENGTH + 0.35;
         const nu = Math.max(2, Math.ceil((u1 - u0) / 0.5)), nn = Math.max(2, Math.ceil((n1 - n0) / 0.5));
         const base = pos.length / 3;

@@ -8,8 +8,8 @@
 // The hill stays in the heightfield (the street lies on it), as at every tunnel.
 //
 // Frame: a = m along the face from the pier to the north-west, d = m in from the face.
-export const O = [161.197, -799.218], A = [-0.678, -0.7347], D = [0.735, -0.678];
-export const W = 15, DEEP = 16.4, CROWN = 513.99, RISE = 4.5, FROM = 2.78;      // FROM: masonry between pier and arch
+export const O = [160.675, -798.737], A = [-0.678, -0.7347], D = [0.735, -0.678];
+export const W = 15, DEEP = 16.4, CROWN = 513.99, RISE = 4.5, FROM = 1.06;      // FROM: masonry between pier and arch
 export const R = (W * W / 4 + RISE * RISE) / (2 * RISE), SPRING = CROWN - RISE;
 export const at = (a, d) => [O[0] + A[0] * a + D[0] * d, O[1] + A[1] * a + D[1] * d];
 export const frame = (x, z) => [(x - O[0]) * A[0] + (z - O[1]) * A[1], (x - O[0]) * D[0] + (z - O[1]) * D[1]];

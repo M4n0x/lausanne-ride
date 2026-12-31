@@ -1,10 +1,13 @@
 // What stands in parks and squares: chess boards, play equipment, table-tennis tables, sculptures (pipeline/props/parks.py). Node-safe.
 // PARK[kind] = { s: [width x, height, depth z] of the model at scale 1, far: m, big: casts into every shadow cascade,
 //   flat: lies on the slope of the ground, c: colliders in model metres: [x, z, r, h] a round thing, [x0, z0, x1, z1, h] a block, { p: [[x, z] …], h } any outline,
-//   base: height of its origin, m a.s.l., for a thing that is one of a kind }
+//   hangs: boards on both sides of it, mark: what is painted on its front [panel, height, how far from its middle] (text.js, panels.js), base: height of its origin, m a.s.l., for a thing that is one of a kind }
 import { SPORT } from './sport.js';
 import { GATES } from './gates.js';
 import { TUNNEL } from './tunnel.js';
+import { FOUNTAINS } from './fountains.js';
+import { GARDEN } from './casino-garden.js';
+import { SQUARE } from './museum-square.js';
 const box = (w, d, h) => [-w / 2, -d / 2, w / 2, d / 2, h];
 /** Courtyards behind a locked gate (OSM ways): no route and no walk leads in (pipeline/people/build.py, src/robot/graph.js).
  *  342162505: the yard of the Gymnase de la Cité (Mercerie) beside the Escaliers des Grandes-Roches; 342162508: the 3 m of path that lead to its gate only.
@@ -14,6 +17,9 @@ export const PARK = {
   ...SPORT,
   ...GATES,
   ...TUNNEL,
+  ...FOUNTAINS,
+  ...GARDEN,
+  ...SQUARE,
   chessBoard: { s: [3.15, 0.02, 3.15], far: 160, flat: true, c: [] },
   chessSet: { s: [3.15, 0.7, 3.15], far: 130, c: [box(3, 3, 0.5)] },
   pingPong: { s: [2.74, 0.9, 1.53], far: 220, c: [box(2.74, 1.53, 0.9)] },
@@ -34,6 +40,13 @@ export const PARK = {
   boulder: { s: [1.44, 0.6, 0.92], far: 200, c: [[0, 0, 0.55, 0.55]] },
   timberHut: { s: [4.7, 2.65, 2.3], far: 400, c: [box(4.7, 2.3, 2.65), [-3.06, -1.1, -2.44, -0.4, 0.85]] },
   liftGate: { s: [5.7, 1.75, 7.7], far: 300, c: [box(5.7, 0.6, 0.14), [-1.31, -0.18, -0.29, 0.18, 1.12], [-1, 0.18, -0.92, 3.87, 1.1], [-0.3, -3.87, -0.22, -0.18, 1.1], [1.23, -0.15, 1.59, 0.15, 1.75], [2.15, 0, 0.05, 2]] },
+  // the Avenue de Beaumont and the gates of the 30 zones (w20x). hangs: [how high the uppermost board reaches, how far the boards are from the middle], what hangs there: panels.js
+  washBlock: { s: [0.84, 0.95, 0.84], far: 320, c: [[0, 0, 0.44, 0.95]] },
+  ...Object.fromEntries([['stripesL', 0.9], ['stripesR', 0.9], ['stripesLowL', 0.55], ['stripesLowR', 0.55]].map(([k, h]) => [k, { s: [0.84, h, 0.84], far: 260, c: [] }])),      // (origin: the middle of their block)
+  signPole: { s: [0.06, 2.9, 0.06], far: 260, c: [[0, 0, 0.05, 2.9]], hangs: [2.9, 0.045] },
+  ...Object.fromEntries([['zoneGateL', 1], ['zoneGateR', -1]].map(([k, s]) => [k, { s: [0.67, 3.39, 0.63], far: 420, c: [box(0.58, 0.58, 0.92), [Math.min(0.2 * s, 0.37 * s), -0.34, Math.max(0.2 * s, 0.37 * s), -0.29, 0.9], box(0.56, 0.08, 3.1)], hangs: [2.84, 0.036], mark: ['thirty', 3.125, 0.019] }])),
+  zoneGateBareL: { s: [0.67, 3.17, 0.63], far: 420, c: [box(0.58, 0.58, 0.92), [0.2, -0.34, 0.37, -0.29, 0.9], box(0.56, 0.08, 3.1)], hangs: [2.84, 0.036] }, gateBlock: { s: [0.58, 0.92, 0.6], far: 320, c: [box(0.58, 0.58, 0.92)] },      // (L, R: the side on which one rides past it, as who rides in sees it)
+  payBox: { s: [0.54, 1.72, 0.4], far: 220, c: [box(0.54, 0.4, 1.7)] },
   meetingZone: { s: [1.02, 2.5, 0.08], far: 240, c: [[-0.51, -0.04, -0.43, 0.04, 2.4], [0.43, -0.04, 0.51, 0.04, 2.4]] },
   dryBasin: { s: [6.2, 0.36, 6.2], far: 260, big: true, c: [] },      // the empty basins at the Rue du Bugnon: origin on the floor, 0.33 m under the paving
   cornerSeat: { s: [3.2, 0.25, 3.2], far: 200, c: [[-1.5, -1.48, 0.1, -0.74, 0.24], [0.1, -1.47, 0.45, -0.66, 0.24], [0.55, -1.2, 1.2, -0.55, 0.24], [0.66, -0.45, 1.47, -0.1, 0.24], [0.74, -0.1, 1.48, 1.5, 0.24]] },
@@ -98,13 +111,10 @@ export const PARK = {
   bandMic: { s: [1, 1.36, 0.6], far: 220, c: [box(0.9, 0.5, 1)] },
   footballers: { s: [4.4, 2.15, 3.3], far: 320, c: [[-2, -0.35, 1.8, 0.35, 1.9]] },
   tallPlayers: { s: [2.7, 3.26, 1.2], far: 380, big: true, c: [box(2.6, 0.7, 3.2)] },                                                // Drazen Petrovic
-  mosaicSnake: { s: [4.4, 2.4, 2.9], far: 380, big: true, c: [[-1.75, 0, 0.6, 2.2], [0.1, -0.95, 0.45, 0.8], [0.1, 0.95, 0.45, 0.8], [1.45, 0, 0.5, 0.8]] },
-  greenEngine: { s: [13.9, 3.4, 2.5], far: 700, big: true, c: [box(13.8, 2.5, 3.4)] },
   wireRock: { s: [12, 9.9, 12], far: 900, big: true, c: [[-1.6, -1.2, 0.3, 5], [1.6, -1.2, 0.3, 5], [0, 1.8, 0.3, 5]] },
   steelStar: { s: [5, 5.2, 5], far: 900, big: true, c: [[0, 0, 2.3, 3]] },
   windArc: { s: [16, 17, 2.4], far: 1500, big: true, c: [[0, 0, 0.6, 10]] },
   countdownClock: { s: [4.9, 3.94, 3.9], far: 380, c: [box(4.9, 3.9, 0.44), box(3.2, 0.7, 3.9)] },
-  discMast: { s: [0.9, 5, 0.9], far: 300, c: [[0, 0, 0.12, 4]] },
   bronzeWing: { s: [2.4, 4.05, 1.4], far: 350, c: [box(1.4, 0.7, 3)] },
   bronzeColumn: { s: [1.4, 3, 0.9], far: 350, c: [box(1.4, 0.9, 2.8)] },
   frog: { s: [0.95, 1.02, 1.15], far: 200, c: [[0, 0, 0.45, 0.9]] },                                                                 // Le crapaud de Bourg
@@ -147,12 +157,22 @@ export const PARK = {
   carShareSign: { s: [0.5, 2.3, 0.08], far: 180, c: [[0, 0, 0.06, 2.3]], t: [0.48, 0.48, 2.05, -0.044, true] },
   wcSign: { s: [0.4, 2.45, 0.08], far: 160, c: [[0, 0, 0.06, 2.4]], t: [0.38, 0.38, 2.25, -0.044, true] },
   chargePost: { s: [0.6, 1.6, 0.3], far: 140, c: [box(0.45, 0.3, 1.6)] },
+  evPost: { s: [0.42, 1.7, 0.42], far: 170, c: [box(0.3, 0.26, 1.7)] },
+  evCabinet: { s: [0.96, 1.2, 0.46], far: 200, c: [box(0.9, 0.4, 1.2)] },
+  evBoard: { s: [0.96, 1.7, 0.21], far: 160, c: [box(0.84, 0.2, 1.7)] },
+  bandPost: { s: [0.17, 1.06, 0.17], far: 160, c: [[0, 0, 0.09, 1.05]] },
+  ringBollard: { s: [0.15, 0.7, 0.15], far: 110, c: [[0, 0, 0.08, 0.7]] },
   repairPost: { s: [0.6, 1.48, 0.3], far: 140, c: [[0.05, 0, 0.18, 1.4]] },
   airPost: { s: [0.3, 1.15, 0.2], far: 120, c: [[0, 0, 0.12, 1.1]] },
   cashMachine: { s: [0.8, 1.88, 0.16], y: 0.72, far: 130, c: [[-0.4, -0.16, 0.4, 0, 1.88]] },
   defibBox: { s: [0.36, 1.95, 0.2], y: 1.18, far: 110, c: [[-0.18, -0.18, 0.18, 0, 1.95]] },
   parcelLocker: { s: [2.5, 2.16, 0.72], far: 200, c: [box(2.4, 0.62, 2.1)] },
   newsBox: { s: [0.44, 1.13, 0.42], far: 120, c: [box(0.44, 0.4, 1.1)] },
+  wastePost: { s: [0.52, 0.87, 0.52], far: 240, c: [box(0.5, 0.5, 0.87)] },
+  wasteBell: { s: [1.6, 1.28, 1.6], far: 260, c: [[0, 0, 0.36, 1.28]] },
+  clothesBin: { s: [1.5, 1.5, 1.05], far: 260, c: [box(1.5, 1.05, 1.5)] },
+  tinBin: { s: [0.75, 1.2, 0.75], far: 220, c: [box(0.75, 0.75, 1.2)] },
+  wheelBin: { s: [1.36, 1.25, 0.8], far: 220, c: [box(1.3, 0.74, 1.24)] },
   dogBags: { s: [0.32, 1.45, 0.27], far: 120, c: [[0, -0.1, 0.18, 1.4]] },
   hikePost: { s: [1, 2.6, 0.08], far: 160, c: [[0, 0, 0.06, 2.5]] },
   hospitalPost: { s: [0.6, 2.2, 0.12], far: 200, c: [box(0.6, 0.12, 2.2)] },
@@ -160,6 +180,7 @@ export const PARK = {
   beachShower: { s: [1.2, 2.3, 1.2], far: 160, c: [[0, 0.1, 0.1, 2.2]] },
   posterColumn: { s: [1.72, 4.02, 1.72], far: 420, c: [[0, 0, 0.72, 3]] },
   globeLamp: { s: [1.02, 3.86, 0.42], far: 340, c: [] },         // on the end pier of a balustrade, which is in the way
+  twinGlobe: { s: [2.2, 3.67, 0.62], far: 340, c: [[0, 0, 0.11, 3.1]] },
 };
 
 /** Rows of 7 in props.json `park`: kind, x cm, z cm, heading deg, scale x / y / z in %. */

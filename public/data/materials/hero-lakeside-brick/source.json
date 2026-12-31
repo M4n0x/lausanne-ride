@@ -1,5 +1,5 @@
 {
- "name": "Long-format pale grey brick (MCBA, Plateforme 10)",
+ "name": "Pale grey brick (MCBA, Plateforme 10)",
  "source": "procedural (pipeline/hero-lakeside/textures.py)",
  "url": "",
  "license": "CC0-1.0",
@@ -9,11 +9,14 @@
   "normal",
   "orm"
  ],
- "tileMetres": 2.4,
- "meanAlbedo": [
-  0.5214,
-  0.5191,
-  0.5119
+ "tileMetres": [
+  3.0,
+  2.8836
  ],
- "notes": "0.48 x 0.063 m bricks, stretcher bond, thin recessed joints in a matching mortar; neutral tone"
+ "meanAlbedo": [
+  0.493,
+  0.4926,
+  0.4845
+ ],
+ "notes": "0.24 x 0.068 m bricks in running bond, 12.5 courses to the metre, pale flush joints; neutral tone"
 }

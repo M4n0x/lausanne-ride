@@ -266,7 +266,7 @@
    "name": "Gare de Lausanne",
    "x": -369.2,
    "z": -313.9,
-   "y": 447.52,
+   "y": 447.5,
    "anchor": [
     -369.2,
     459.5,
@@ -370,10 +370,10 @@
    "name": "Plateforme 10",
    "x": -730.7,
    "z": -474.7,
-   "y": 447.45,
+   "y": 447.13,
    "anchor": [
     -730.7,
-    459.4,
+    459.1,
     -474.7
    ],
    "clear": 15,
@@ -381,7 +381,7 @@
    "source": "osm:node/13196229614",
    "post": [
     -716,
-    447.37,
+    447.35,
     -468
    ],
    "look": [
@@ -398,11 +398,11 @@
    "z": 614.0,
    "y": 402.32,
    "anchor": [
-    -5.7,
+    -7.5,
     411.2,
-    622.6
+    622.8
    ],
-   "clear": 55,
+   "clear": 57,
    "blurb": "The museum of the Olympic Games, set in a sculpture park that slopes down to the lake.",
    "source": "osm:way/44784574",
    "post": [

@@ -15,7 +15,8 @@ import { loadMaybeGz } from './load.js';
 export const FOOTPRINTS_FILE = 'buildings/footprints.bin.gz';
 // Walkways across roofs that are the real walking surface (plazas / terraces on buildings dug into the
 // slope): decks at roof height, the collider is cut out underneath. { decks: [{ building, way, width,
-// pts: [[x, y, z], ...] }] }
+// pts: [[x, y, z], ...] }], holds: [[building, x, z, dx, dz (cm), foot, height (dm)], ...] }
+// holds: walls and posts that are drawn outside the rings (pipeline/buildings/holds.mjs)
 export const ROOFWAYS_FILE = 'buildings/roofways.json';
 
 /** Parse footprints.bin → [{ id, yMin, yMax, ring: Float32Array [x0,z0,x1,z1,...] }] */
@@ -116,5 +117,8 @@ export async function registerColliders(world, { assets }) {
       { kind: 'roof', id: `roofway:${d.way}` });
     decks++;
   }
-  return { polygons: n, walls, sharedEdges: shared.size, decks };
+  for (const [id, x, z, dx, dz, y, h] of rw?.holds ?? []) {
+    world.addWall(x / 100, z / 100, (x + dx) / 100, (z + dz) / 100, { yMin: y / 10, yMax: (y + h) / 10, kind: 'building', id: `hold:${id}` });
+  }
+  return { polygons: n, walls, sharedEdges: shared.size, decks, holds: rw?.holds?.length ?? 0 };
 }

@@ -6,14 +6,14 @@ import { assets } from '../src/core/assets.js';
 import { Heightfield } from '../src/core/heightfield.js';
 import { CollisionWorld } from '../src/physics/collision.js';
 import { registerColliders, DATA_FILE } from '../src/world/hero-ouchy/colliders.js';
-import { buildBuilding, decodeBuilding } from '../src/world/hero-ouchy/build.js';
+import { buildBuilding, decodeBuilding, PATTERNS, ROOF } from '../src/world/hero-ouchy/build.js';
 import { wallsOf } from '../src/world/hero-ouchy/avenue.js';
 import { PLAN, wallOf } from '../src/world/hero-ouchy/port.js';
 import { LINK, GABLE, frontFrame } from '../src/world/hero-ouchy/chateau.js';
 import { panchaudWalls, at as panchaudAt } from '../src/world/hero-ouchy/panchaud.js';
 import { LAKE, DOME, lakeAt, lakeUC } from '../src/world/hero-ouchy/beaurivage.js';
 import { SQ, squareAt, squareUC } from '../src/world/hero-ouchy/navigation.js';
-import { subtractRects } from '../src/world/hero-ouchy/geom.js';
+import { CLAY, subtractRects } from '../src/world/hero-ouchy/geom.js';
 import { patternPixels } from '../src/world/hero-ouchy/materials.js';
 
 const data = await assets.loadJSON(DATA_FILE);
@@ -103,6 +103,30 @@ test('window cutting: polygon minus rectangles keeps the right area', () => {
   assert.ok(Math.abs(left - want) < 1e-9, `${left} of ${want} m2`);
   const cut = subtractRects([[0, 0], [2, 2], [4, 0], [2, -2]], [[2, 5, -3, 3]]).reduce((s, p) => s + Math.abs(area(p)), 0);
   assert.ok(Math.abs(cut - 4) < 1e-9, `half a diamond: ${cut} of 4 m2`);
+});
+
+// (w28) the clay of every house is its own: colour on the aerial photo, by the rule of pipeline/buildings/README.md, "Roofs"
+test('clay tiles: each house has the tone that the aerial photo shows, none the red of a new brick', () => {
+  const lin = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }, hex = (h) => [1, 3, 5].map((k) => lin(parseInt(h.slice(k, k + 2), 16)));
+  const light = (c) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2], warmth = (c) => (c[0] - c[2]) / light(c);
+  const px = patternPixels(), at = PATTERNS.indexOf('terracotta') * 64 * 128 * 4, mean = [0, 0, 0];
+  for (let i = at; i < at + 64 * 128 * 4; i += 4) for (let k = 0; k < 3; k++) mean[k] += lin(px[i + k]) / (64 * 128);
+  mean.forEach((v, k) => assert.ok(Math.abs(v / CLAY[k] - 1) < 0.03, `the pattern has the mean ${mean.map((q) => q.toFixed(3))}, CLAY says ${CLAY.map((q) => q.toFixed(3))}`));
+  const wrong = [];
+  for (const [key, x, z, want] of [['angleterre', -446, 765, '#a6775b'], ['angleterre', -449, 756, '#98705a'], ['annex', -429.5, 755, '#8c6a55'], ['panchaud', -395, 743, '#bc9278'], ['panchaud', -400, 749, '#775c4a'],
+    ['port', -497, 762, '#8a6c5d'], ['port', -490, 766, '#806656'], ['port', -483, 771, '#4e4140'], ['port', -466, 770, '#967460'], ['navigation', -612, 739, '#b49075'], ['navigation', -528.5, 700, '#a0745c']]) {
+    let top = null;
+    const P = buildBuilding(byKey[key], 'near').parts.roof;
+    for (let t = 0; t < P.pos.length / 9; t++) {
+      const y = topOf([P.pos.slice(9 * t, 9 * t + 9)], x, z);
+      if (y > (top?.y ?? -Infinity)) top = { y, t };
+    }
+    assert.ok(top, `${key}: a roof at ${x}, ${z}`);
+    assert.deepEqual([P.k[6 * top.t], PATTERNS[P.k[6 * top.t + 1]]], [ROOF.tile, 'terracotta'], `${key} ${x}, ${z}: clay tiles`);
+    const c = mean.map((v, k) => v * P.col[9 * top.t + k]), w = hex(want), q = light(c) / light(w), d = warmth(c) - warmth(w);
+    if (q < 1 / 1.2 || q > 1.2 || Math.abs(d) > 0.2) wrong.push(`${key} ${x}, ${z}: light x ${q.toFixed(2)}, warmth ${d.toFixed(2)}`);
+  }
+  assert.deepEqual(wrong, []);
 });
 
 test('tile patterns: one texel per tile, every pattern filled', () => {

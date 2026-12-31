@@ -37,12 +37,13 @@ RANK = {'primary': 5, 'secondary': 4, 'tertiary': 3, 'primary_link': 4, 'seconda
 STYLE = {'cycle': (YELLOW, .15, 3., 3.), 'cycle2': (YELLOW, .15, 3., 3.), 'bus': (YELLOW, .2, 4., 2.), 'centre': (WHITE, .15, 2., 4.), 'lane': (WHITE, .15, 2., 4.)}
 WORD_GAP = 1.2                                                                 # m, half the room a word takes in a crossed box
 BAR = 1.0                                                                      # m, thickness of a stop bar
-BIKE, SMALL_ARROW, TAXI, BUS, ARROW, STOP = ('bike', 1., 1.05), ('barrow', 1., .34), ('TAXI', 1.3, 2.), ('BUS', 1.25, 1.6), ('arrowS', 2.7, .8), ('STOP', 1.25, 1.7)
+BIKE, SMALL_ARROW, TAXI, BUS, ARROW, STOP = ('bike', 1., 1.05), ('barrow', 1., .34), ('TAXI', 1.21, 1.87), ('BUS', 1.08, 1.42), ('arrowS', 2.7, .8), ('STOP', 1.25, 1.7)
+CHARGE = ('charge', .73, 1.69)              # stencils.js
 # beside a red cycle lane: colour, width, dash, gap, m outside its edge
 EDGE = {'y1': (YELLOW, .15, 1., 1., .1), 'y3': (YELLOW, .15, 3., 3., .1), 'y': (YELLOW, .15, 0, 0, .1), 'w': (WHITE, .15, 0, 0, .1), 'w2': (WHITE, .15, 2., 4., .1),
         'wd': (WHITE, .12, .5, .5, .1), 'w1': (WHITE, .15, 1., 1., .8), 'ws': (WHITE, .5, 0, 0, .3)}
 TOOTH, PITCH = (.55, .5), .77                                                  # give-way teeth: length, width, one every ... m
-SMALL_30 = (1.05, .75)                                                         # m, high and wide
+ZONE, NUMBER, SMALL_ZONE, SMALL_30 = (1.22, 1.5), (2., 1.15), (1.2, 1.4), (1.27, .7)   # m, high and wide
 SMALL_TOOTH, SMALL_PITCH = (.32, .26), .33                                     # those for cycles
 
 
@@ -321,22 +322,23 @@ class Paint:
 
     def signs(self):
         """bicycles, BUS, TAXI and their arrows where the photo shows them"""
-        for what, x, z, dx, dz, wid in self.sv['signs']:
+        for what, x, z, dx, dz, wid, *more in self.sv['signs']:
             p, d = np.array([x, z]), np.array([dx, dz])
             if what in ('bike', 'bike0'):                   # with and without the small arrow
                 self.mark(BIKE, p, d, wid, True)
-                if what == 'bike':
-                    self.mark(SMALL_ARROW, p + d * 1.6, d, wid, True)
+                if what == 'bike':                          # (more: straight on, or L, R, SL, SR, LR)
+                    self.mark((SMALL_ARROW[0] + ''.join(more), *SMALL_ARROW[1:]), p + d * 1.6, d, wid, True)
                 self.st['bicycles'] += 1
             elif what in ('bus', 'taxi'):
-                self.mark(BUS if what == 'bus' else TAXI, p, d, wid, True)
+                usual = BUS if what == 'bus' else TAXI      # (more: height and width, where they are others)
+                self.mark((usual[0], *(more or usual[1:])), p, d, wid, True)
                 self.st[what + 'Signs'] += 1
             else:
                 self.mark((ARROW[0] if what == 'arrow' else what, *ARROW[1:]), p, d, wid, True)
 
     def bicycle_at(self, p, d, r=2.6):
         """does the photo show a bicycle there?"""
-        return any(what in ('bike', 'bike0') and math.hypot(x - p[0], z - p[1]) < r and dx * d[0] + dz * d[1] > .5 for what, x, z, dx, dz, _ in self.sv['signs'])
+        return any(what in ('bike', 'bike0') and math.hypot(x - p[0], z - p[1]) < r and dx * d[0] + dz * d[1] > .5 for what, x, z, dx, dz, *_ in self.sv['signs'])
 
     def none_there(self, p, r=2.5):
         return np.hypot(*(self.unsigned - p).T).min() < r
@@ -345,7 +347,7 @@ class Paint:
         """where signs are likely in the lane beside a line, but trees, shade or cars hide it on the photo: one at the start, more where the
         next one is far; m from the start of the run [a, b] in the direction of travel"""
         L, path, out = b - a, LineString(ln.p), []
-        for what, x, z, dx, dz, _ in self.sv['signs']:
+        for what, x, z, dx, dz, *_ in self.sv['signs']:
             q = Point(x, z)
             if what in kinds and path.distance(q) < 2.6:
                 s = path.project(q)
@@ -586,20 +588,28 @@ class Paint:
             self.st['stopSigns'] += 1
 
     def zones(self):
-        """ZONE 30, ZONE 20, 30: 4.1 m in all, the number first for the driver"""
+        """ZONE 30, ZONE 20, 30: 3.7 m in all, the number first for the driver; x, z the middle between the two, or of the number by itself"""
         for what, x, z, dx, dz, wid, *small in self.sv['zones']:
             c, d = np.array([x, z]), np.array([dx, dz])
-            n = what[-2:]
-            self.mark((n, *(SMALL_30 if small else (2., 1.35))), c - d * (.85 if small else 1.05) if what[0] == 'Z' else c, d, wid, True, WHITE)
+            apart, zone = (.85 if small else 1.05) if what[0] == 'Z' else 0, SMALL_ZONE if small else ZONE
+            self.mark((what[-2:], *(SMALL_30 if small else NUMBER)), c - d * apart, d, wid, True, WHITE)
             if what[0] == 'Z':
-                self.mark(('ZONE', *((1.05, 1.3) if small else (1.4, 1.5))), c + d * (.85 if small else 1.), d, wid, True, WHITE)
+                self.mark(('ZONE', *zone), c + d * apart, d, wid, True, WHITE)
             self.st['zones'] += 1
 
     def words(self):
-        """30 by itself, names of places over the lanes, URGENCES: as high and wide as they are there"""
+        """30 by itself, names of places over the lanes, URGENCES, ECOLE and the warning triangle after it (`children`): as high and wide as they are there"""
         for text, x, z, dx, dz, high, wide, colour, wid in self.sv.get('words', []):
             self.mark((text, high, wide), (x, z), (dx, dz), wid, True, colour)
             self.st['words'] += 1
+
+    def charging(self):
+        """bays where electric cars are charged: on the green (markings.py `strips`) a yellow car with a plug behind it, upright for who looks from the lane"""
+        for wid, *p in self.sv['charging']:
+            a, b, c, d = np.array(p).reshape(-1, 2)
+            up = unit(c + d - a - b)
+            self.mark(CHARGE, (a + b + c + d) / 4 - up * .15, up, wid, True)
+            self.st['chargingBays'] += 1
 
     def raised(self):
         """raised crossings: two rows of white squares along the edge, white triangles up the ramp; rows of give-way teeth seen by themselves"""
@@ -684,6 +694,8 @@ class Paint:
         for wid, width, *p in self.sv['yellow']:
             self.emit(YELLOW, width, 0, 0, wid, np.array(p).reshape(-1, 2))
             self.st['yellow'] += 1
+        for wid, colour, width, *p in self.sv['stripes']:                      # red bars across a lane before a school
+            self.emit(colour, width, 0, 0, wid, np.array(p).reshape(-1, 2))
 
     def run(self):
         self.signs()
@@ -699,6 +711,7 @@ class Paint:
         self.ways_in()
         self.zones()
         self.words()
+        self.charging()
         self.raised()
         self.dashes()
         self.longitudinal()

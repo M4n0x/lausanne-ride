@@ -45,7 +45,7 @@ const half = () => { const a = Q('main').t, b = Q('bend').t; return Math.tan(Mat
 const span = (k, c) => (k === 'main' ? [0, len('main') - c * half()] : [c * half(), len('bend')]);
 
 const K = {
-  wall: rgb('#8f8b83'), low: rgb('#99958c'), pier: rgb('#a5a196'), frame: rgb('#d2cbb9'), bar: rgb('#25272a'), sill: rgb('#3d3b38'), pipe: rgb('#37332f'), pipeL: rgb('#3d3530'), wood: rgb('#4a3c33'), gutter: rgb('#3f3a35'), tile: rgb('#6f554b'), tileR: rgb('#64392f'), metal: rgb('#3b3d3d'),
+  wall: rgb('#8f8b83'), low: rgb('#99958c'), pier: rgb('#a5a196'), frame: rgb('#d2cbb9'), bar: rgb('#25272a'), sill: rgb('#3d3b38'), pipe: rgb('#37332f'), pipeL: rgb('#3d3530'), wood: rgb('#4a3c33'), gutter: rgb('#3f3a35'), tile: rgb('#856d61'), tileR: rgb('#785a4e'), metal: rgb('#3b3d3d'),
   chim: rgb('#8d8a83'), dark: rgb('#1b1c1d'), copper: rgb('#7f9384'), inner: rgb('#a29e95'), ceil: rgb('#b9b5ab'), lamp: rgb('#fff3d9'), floor: rgb('#74716b'), riser: rgb('#605d58'), steel: rgb('#2c2e30'), sheet: rgb('#b4b3ac'), blind: rgb('#4b4a48'), amber: rgb('#8a6a35'), yellow: rgb('#f5b800'), white: rgb('#e9e8e4'), red: rgb('#c8161d'), blue: rgb('#1d4a94'), navy: rgb('#1c2436'), black: rgb('#141414'),
 };
 // the same tones on smooth plaster close to the eye (paint has no grain that darkens it)

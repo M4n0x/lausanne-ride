@@ -5,9 +5,10 @@
 //   2. per texel the horizon in 12 directions → cos²-weighted visibility at three heights above the ground
 //   3. copied into one RGBA16F texture shared by every standard material (read by lights_fragment_maps, chunks.js):
 //      R ground height − Y0, G/B/A visibility at +0.5 / +6 / +18 m; roofs and decks: B and A are chosen so that the
-//      interpolated value is right on the roof or the deck itself.
+//      interpolated value is right on the roof or the deck itself. In a room (rooms.js) G and B are −1: the light of the room instead of the sky's
 import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
+import { roomEdges } from './rooms.js';
 
 const HX = 1250, HZ = 1500, W = 1250, H = 1500; // half extents (m), texels; row 0 = south
 const Y0 = 450, NONE = -999; // heights are stored minus Y0 (half floats: ≤ 0.125 m steps)
@@ -24,11 +25,12 @@ for (const k of ['standard', 'physical']) THREE.ShaderLib[k].uniforms.uSkyVis = 
 export const SKY_VIS_PARS = /* glsl */`
 #if defined( STANDARD ) && defined( USE_FOG )
 uniform sampler2D uSkyVis;
-float skyVisibility( vec3 wp, vec3 wn ) {
+float skyVisibility( vec3 wp, vec3 wn ) { // < 0: in a room, −1 all of its light
 	vec2 q = wp.xz + wn.xz * 2.4; // walls: look at the street in front, not into the building
 	vec4 s = texture2D( uSkyVis, vec2( q.x + ${HX}.0, ${HZ}.0 - q.y ) / vec2( ${2 * HX}.0, ${2 * HZ}.0 ) );
 	float h = wp.y - ${Y0}.0 - s.r;
 	float v = h < 6.0 ? mix( s.g, s.b, max( h, 0.0 ) / 6.0 ) : h < 18.0 ? mix( s.b, s.a, ( h - 6.0 ) / 12.0 ) : mix( s.a, 1.0, min( ( h - 18.0 ) / 20.0, 1.0 ) );
+	if ( v < 0.0 ) return max( v, - 1.0 ) * ( 1.0 - smoothstep( 0.5, 1.5, - h ) ); // (not what lies under its floor)
 	v = clamp( v * 1.08, 0.0, 1.0 ) * ( 1.0 - 0.7 * smoothstep( 2.0, 4.5, - h ) ); // below the ground: tunnels
 	vec2 e = smoothstep( vec2( ${HX}.0, ${HZ}.0 ), vec2( ${HX - 50}.0, ${HZ - 50}.0 ), abs( wp.xz ) );
 	return mix( 1.0, v, e.x * e.y );
@@ -81,9 +83,13 @@ void main() {
 }`;
 
 const QUAD_VERT = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4( position.xy, 0.0, 1.0 ); }';
-const HORIZON_FRAG = /* glsl */`
+export const HORIZON_FRAG = /* glsl */`
 precision highp float;
 uniform sampler2D tTop;
+#if ROOMS > 0
+uniform vec3 uEdges[ ROOMS * 4 ];
+uniform float uLight[ ROOMS ];
+#endif
 varying vec2 vUv;
 const float LEAF = 0.55; // share of the skylight a crown lets through
 float cos2( float t ) { return 1.0 / ( 1.0 + t * t ); }
@@ -116,6 +122,14 @@ void main() {
 		}
 	}
 	vis /= 12.0;
+	#if ROOMS > 0
+	vec3 at = vec3( ( vUv.x * 2.0 - 1.0 ) * ${HX}.0, ( 1.0 - vUv.y * 2.0 ) * ${HZ}.0, - 1.0 );
+	for ( int r = 0; r < ROOMS; r ++ ) {
+		float m = 1e3; // metres inside
+		for ( int e = 0; e < 4; e ++ ) m = min( m, dot( uEdges[ r * 4 + e ], at ) );
+		vis.xy = mix( vis.xy, vec2( - uLight[ r ] ), clamp( m * 0.5 + 0.5, 0.0, 1.0 ) );
+	}
+	#endif
 	float hr = roof - g;
 	if ( hr > 1.0 ) { // on the roof or deck the interpolation must give its own visibility
 		if ( hr < 9.0 ) { vis.y = mix( vis.w, vis.y, smoothstep( 7.0, 9.0, hr ) ); vis.z = 1.0; if ( hr < 6.0 ) vis.y = max( vis.y, ( vis.w - vis.x * ( 1.0 - hr / 6.0 ) ) * 6.0 / hr ); }
@@ -233,7 +247,8 @@ export function createSkyVisibility(ctx) {
         tops ??= city();
         if (!tops) return false;
         out = new THREE.WebGLRenderTarget(W, H, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, depthBuffer: false, generateMipmaps: false });
-        mat = new THREE.ShaderMaterial({ vertexShader: QUAD_VERT, fragmentShader: HORIZON_FRAG, uniforms: { tTop: { value: tops.texture } }, blending: THREE.NoBlending, depthTest: false, depthWrite: false, toneMapped: false });
+        const rooms = roomEdges(ctx.layers);
+        mat = new THREE.ShaderMaterial({ vertexShader: QUAD_VERT, fragmentShader: HORIZON_FRAG, defines: { ROOMS: rooms.light.length }, uniforms: { tTop: { value: tops.texture }, uEdges: { value: rooms.edges.map((e) => new THREE.Vector3(...e)) }, uLight: { value: rooms.light } }, blending: THREE.NoBlending, depthTest: false, depthWrite: false, toneMapped: false });
         mat.name = 'sky:horizon';
         quad = new FullScreenQuad(mat);
         linked = ctx.warm?.precompile([quad._mesh], { target: out, where: new THREE.Scene() });

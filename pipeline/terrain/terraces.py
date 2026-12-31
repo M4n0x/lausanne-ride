@@ -15,6 +15,7 @@ import json
 import os
 
 import numpy as np
+import shapely
 from scipy import ndimage
 
 import laser25
@@ -98,9 +99,12 @@ def given(H, meta, keep, walls, ways=None):
 def across(H, survey, meta, keep, walls):
     """Beside a wall with given levels, up to THROUGH from its face, a vertex the survey has on the level of its own side (within OWN), but which lies over LOST off that now,
     goes back to the survey: the band of a street reaches 5 m to either side, through the wall, and pulled the ground behind it down (or the ground before it up), a pit at
-    every other vertex. Of 273 such vertices in the west 10 were within 0.5 m of the laser of 2025, 237 are with the survey's height."""
+    every other vertex. Of 273 such vertices in the west 10 were within 0.5 m of the laser of 2025, 237 are with the survey's height.
+    Where the edge of a street (a `drop`) stands between the wall and the vertex, the vertex is the street's own: behind the north abutment of the Pont Bessieres two fell 9 m,
+    to the level of the terrace on its other side."""
     r, x0, z0 = meta['res'], meta['x0'], meta['z0']
     best, own = np.full(H.shape, np.inf), np.full(H.shape, np.nan)
+    fx, fz = np.zeros(H.shape), np.zeros(H.shape)                       # the place of the wall nearest to the vertex
     for w in walls:
         if w['k'] == 'barrel' or w.get('nt') or not w.get('l'):
             continue
@@ -118,12 +122,16 @@ def across(H, survey, meta, keep, walls):
             far = np.hypot(x - c * (bx - ax), z - c * (bz - az))
             on = (far <= THROUGH) & (far < best[jj, ii])
             jj, ii, t, d, c, far = (v[on] for v in (jj, ii, t, d, c, far))
-            best[jj, ii] = far
+            best[jj, ii], fx[jj, ii], fz[jj, ii] = far, ax + c * (bx - ax), az + c * (bz - az)
             past = (k == 0) & (t < -0.02) | (k == len(P) - 2) & (t > 1.02)
             lv = np.where(d < 0, at_ + c * (bt - at_) - (PARAPET if w['k'] == 'drop' else COPING), ab + c * (bb - ab) + FOOT)
             own[jj, ii] = np.where(past | (np.abs(d) < 0.7 * far), np.nan, lv)
     with np.errstate(invalid='ignore'):
         go = (np.abs(H - survey) > LOST) & (np.abs(survey - own) < OWN) & ~keep
+    edges = shapely.STRtree([shapely.LineString(np.asarray(w['p'], float).reshape(-1, 4)[:, :2]) for w in walls if w['k'] == 'drop' and len(w['p']) > 4])
+    for j, i in np.argwhere(go):
+        x, z, f = x0 + i * r, z0 + j * r, max(0., 1 - 0.3 / max(best[j, i], 1e-6))
+        go[j, i] = not len(edges.query(shapely.LineString([(x, z), (x + (fx[j, i] - x) * f, z + (fz[j, i] - z) * f)]), predicate='intersects'))
     print(f'terraces: {int(go.sum())} vertices a street across the wall had moved are back on the survey')
     return np.where(go, survey, H)
 

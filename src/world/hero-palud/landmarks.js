@@ -13,12 +13,12 @@ import { zone, portalDoor } from './rumine.js';
 const SM = {
   // real albedos: grey-beige molasse, dark red-brown medieval brick, brown-red old tiles, lime-washed window heads
   molasse: rgb('#8e887b'), molasseDark: rgb('#7a7468'), shade: rgb('#4a463f'), brick: rgb('#6f4b3f'), brickDark: rgb('#573930'),
-  tile: rgb('#704638'), tileDark: rgb('#5c3a2f'), render: rgb('#ad9d7f'), trim: rgb('#bdb5a4'), lime: rgb('#b9b1a2'),
+  tile: rgb('#977055'), tileDark: rgb('#7c5c47'), render: rgb('#ad9d7f'), trim: rgb('#bdb5a4'), lime: rgb('#b9b1a2'),
   interior: rgb('#1c1a18'), glass: rgb('#141a1e'), copper: rgb('#5f8c7a'), lead: rgb('#5e625f'),
 };
 const SL = {
   stone: rgb('#928975'), stoneLight: rgb('#9e9582'), stoneDark: rgb('#7a7261'), step: rgb('#98938a'),
-  tile: rgb('#6b493d'), lead: rgb('#5b625f'), gold: rgb('#b8913f'), dial: rgb('#2b3843'), interior: rgb('#1c1a18'),
+  tile: rgb('#866854'), lead: rgb('#5b625f'), gold: rgb('#b8913f'), dial: rgb('#2b3843'), interior: rgb('#1c1a18'),
 };
 
 /** Walls around a plan polygon (frame coords [u, c]) whose outside lies right of each edge (n = (−dc, du)). */

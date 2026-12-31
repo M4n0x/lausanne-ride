@@ -1,4 +1,4 @@
-{"about":"Parking bays of the larger car parks, read row by row off the aerial photo of summer 2023 (SWISSIMAGE 10 cm); lots.py lays them into street_survey.json. Keys: way of OpenStreetMap (ouchy: the square over the Parking du Port d'Ouchy, not on the map as parking). A row: p0 to p1 the open side, q0 the back corner at p0, n bays, c colour (0 white, 1 yellow), k how it is painted (box, ticks at the corners, dots, line: no strokes between the cars, comb: no line at the open side, moto, none), q1 the back corner at p1 where the row bends (a fan), par 1 along the drive, share: part of the bays that count as places for cars (none given: all). bare: car parks of 100 m2 and more where neither the photo nor the laser shows a line, [x, z, why]; empty: those where the rules of pipeline/traffic/validate.mjs leave no place for a car.",
+{"about":"Parking bays of the larger car parks, read row by row off the aerial photo of summer 2023 (SWISSIMAGE 10 cm); lots.py lays them into street_survey.json. Keys: way of OpenStreetMap (ouchy: the square over the Parking du Port d'Ouchy, not on the map as parking; gare-terrasse: the terrace before the building west of the station, places seen by the cars that stood there in 2017 and 2020; ruchonnet: the service road of the avenue over the arches of Plateforme 10, by the cars of 2023). A row: p0 to p1 the open side, q0 the back corner at p0, n bays, c colour (0 white, 1 yellow), k how it is painted (box, ticks at the corners, dots, line: no strokes between the cars, comb: no line at the open side, moto, none), q1 the back corner at p1 where the row bends (a fan), par 1 along the drive, share: part of the bays that count as places for cars (none given: all). bare: car parks of 100 m2 and more where neither the photo nor the laser shows a line, [x, z, why]; empty: those where the rules of pipeline/traffic/validate.mjs leave no place for a car.",
 "arrows":[["S",-1025.94,558.385,-0.736,-0.677],["S",-998.703,583.428,-0.736,-0.677],["S",-971.466,608.471,-0.736,-0.677],["S",-945.848,632.024,-0.736,-0.677],["S",-1059.595,569.282,0.736,0.677],["S",-1032.284,594.392,0.736,0.677],["S",-1006.814,617.81,0.736,0.677],["S",-980.386,642.108,0.736,0.677]],
 "bare":{
 "53352963":[1065,-144,"concrete yard, no lines on the photo"],
@@ -617,4 +617,13 @@
 {"p0":[-241.12,224.69],"p1":[-230.59,235.38],"q0":[-244.54,228.06],"n":6,"c":0,"k":"none","share":0.7},
 {"p0":[-223.16,242.93],"p1":[-215.44,250.77],"q0":[-226.58,246.3],"n":4,"c":0,"k":"none","share":0.7}],
 "406624957":[
-{"p0":[-231.6,225.65],"p1":[-211.34,246.39],"q0":[-228.24,222.36],"n":12,"c":0,"k":"none","share":0.7}]}}
+{"p0":[-231.6,225.65],"p1":[-211.34,246.39],"q0":[-228.24,222.36],"n":12,"c":0,"k":"none","share":0.7}],
+"gare-terrasse":[
+{"p0":[-503.67,-357.55],"p1":[-483.98,-359.66],"q0":[-503.46,-355.61],"n":3,"c":0,"k":"none","par":1}],
+"ruchonnet":[
+{"p0":[-727.64,-511.99],"p1":[-719.56,-507.22],"q0":[-725.19,-516.23],"n":3,"c":0,"k":"none"},
+{"p0":[-716.73,-505.36],"p1":[-708.97,-500.54],"q0":[-714.28,-509.61],"n":3,"c":0,"k":"none"},
+{"p0":[-705.39,-498.22],"p1":[-699.71,-494.72],"q0":[-702.99,-502.38],"n":3,"c":0,"k":"none"},
+{"p0":[-696.61,-492.25],"p1":[-694.79,-491.2],"q0":[-694.21,-496.4],"n":1,"c":0,"k":"none"},
+{"p0":[-732.07,-510.73],"p1":[-717.79,-501.62],"q0":[-733.12,-509.08],"n":3,"c":0,"k":"none","par":1},
+{"p0":[-698.4,-489.72],"p1":[-694.08,-487.21],"q0":[-699.38,-488.03],"n":1,"c":0,"k":"none","par":1}]}}

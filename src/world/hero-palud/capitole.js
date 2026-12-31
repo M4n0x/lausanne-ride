@@ -36,7 +36,7 @@ export const cpOpen = () => { const F = cpFrame(), P = CP.panel, W = CP.wall; re
 const K = {
   stone: rgb('#b3aa9c'), slab: rgb('#a59c8e'), beam: rgb('#bdb8ae'), joint: rgb('#6f685d'), dark: rgb('#1d1e1f'), black: rgb('#101112'), frame: rgb('#3a3c3d'), metal: rgb('#8b877e'), metalDark: rgb('#6a665f'), pale: rgb('#a5a197'), sheet: rgb('#77756f'),
   green: rgb('#136350'), greenBar: rgb('#0d4438'), glass: rgb('#2b3539'), frost: rgb('#a3bbb0'), spandrel: rgb('#6f6d68'), white: rgb('#d3d2ce'), soffit: rgb('#98968f'), soffitJoint: rgb('#827f78'), brown: rgb('#6a5145'), tooth: rgb('#a5a39e'),
-  column: rgb('#b4b3af'), gravel: rgb('#8a8378'), membrane: rgb('#aaa9a6'), tin: rgb('#8b9ca2'), hall: rgb('#34322f'), ceiling: rgb('#5a5852'), floor: rgb('#3b3a39'), strip: rgb('#7c7973'), asphalt: rgb('#55565a'),
+  column: rgb('#b4b3af'), gravel: rgb('#a19e9a'), membrane: rgb('#aaa9a6'), tin: rgb('#8b9ca2'), hall: rgb('#34322f'), ceiling: rgb('#5a5852'), floor: rgb('#3b3a39'), strip: rgb('#7c7973'), asphalt: rgb('#55565a'),
   coop: rgb('#92796a'), coopLight: rgb('#a68f7f'), coopDark: rgb('#2a2523'), steel: rgb('#2d3237'), steelGlass: rgb('#46555e'), render: rgb('#b5b0a5'), court: rgb('#aaa69d'), gold: rgb('#7d6a45'), ink: rgb('#4f6f63'), grey: rgb('#85888a'),
   red: rgb('#ff1c08', 0.3), redEdge: rgb('#a01610'), orange: rgb('#ff4a12', 0.3), lit: rgb('#dfe6e8', 0.25), film: rgb('#62727a', 0.16), film2: rgb('#7d745e', 0.16), milk: rgb('#dde6e3', 0.17),
 };

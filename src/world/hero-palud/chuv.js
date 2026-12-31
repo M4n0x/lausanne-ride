@@ -15,8 +15,8 @@ export const BH = {
   skylight: { r: [703, 741, -1263.4, -1258.6], y0: 575.5, y1: 576.55 },
 };
 export const K = {
-  agg: rgb('#857c6f'), panel: rgb('#aba69c'), white: rgb('#cfcec9'), plain: rgb('#a9a59c'), concrete: rgb('#99948a'), louvre: rgb('#5c443a'), glass: rgb('#40535c'), gravel: rgb('#a8a297'), roofGrey: rgb('#8b8983'),
-  sedum: rgb('#7a7355'), grass: rgb('#6c7142'), beds: rgb('#a29a86'), steel: rgb('#b9bcbc'), coping: rgb('#c9c9c4'), green: rgb('#1f5a4a'), vault: rgb('#b1a98a'), red: rgb('#b5322a'), dark: rgb('#2b2d2e'), box: rgb('#9a9d9d'),
+  agg: rgb('#857c6f'), panel: rgb('#aba69c'), white: rgb('#cfcec9'), plain: rgb('#a9a59c'), concrete: rgb('#99948a'), louvre: rgb('#5c443a'), glass: rgb('#40535c'), gravel: rgb('#949391'), roofGrey: rgb('#7b7a79'),
+  sedum: rgb('#6f6d4e'), grass: rgb('#827c57'), beds: rgb('#7f8476'), steel: rgb('#b9bcbc'), coping: rgb('#c9c9c4'), green: rgb('#1f5a4a'), vault: rgb('#b1a98a'), red: rgb('#b5322a'), dark: rgb('#2b2d2e'), box: rgb('#9a9d9d'),
 };
 const WINW = 7.38;
 

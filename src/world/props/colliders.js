@@ -1,7 +1,9 @@
-// Street furniture colliders — lamp posts, fountains, shelter end posts, walls and fences. Owner: props agent.
+// Street furniture colliders — lamp posts, fountains, shelters, walls and fences. Owner: props agent.
 // Node-safe: no three.js, no DOM. Walls/fences are already filtered against road corridors by the pipeline.
-import { parseProps, PROPS_FILE, SHELTER, groundStrip, footOf } from './format.js';
+import { parseProps, PROPS_FILE, groundStrip, footOf } from './format.js';
+import { shelterFloor, shelterSolids } from './shelter-plan.js';
 import { PARK, parkSolids } from './parks.js';
+import { FOUNTAINS } from './fountains.js';
 import { BODY_CLEARANCE } from '../../physics/collision.js';
 
 export async function registerColliders(world, { assets, heightfield }) {
@@ -9,11 +11,11 @@ export async function registerColliders(world, { assets, heightfield }) {
   try {
     data = parseProps(await assets.loadJSON(PROPS_FILE));
   } catch {
-    return { posts: 0, fountains: 0, walls: 0, park: 0, parkRound: 0, parkBlocks: 0 };
+    return { posts: 0, fountains: 0, walls: 0, park: 0, parkRound: 0, parkBlocks: 0, shelters: 0 };
   }
   try { roads = await assets.loadJSON('roads/roads.json'); } catch { /* keep full radii */ }
   const clearance = centrelines(roads);
-  const counts = { posts: 0, fountains: 0, walls: 0, park: 0, parkRound: 0, parkBlocks: 0 };
+  const counts = { posts: 0, fountains: 0, walls: 0, park: 0, parkRound: 0, parkBlocks: 0, shelters: 0 };
   const ground = (x, z) => heightfield.getHeight(x, z);
 
   const post = (x, z, r, h) => {
@@ -23,9 +25,9 @@ export async function registerColliders(world, { assets, heightfield }) {
     counts.posts++;
   };
   data.lamps.forEach((l, i) => post(l.x, l.z, data.lampStyle[i] === 3 ? 0.29 : 0.16, 5.5));
-  for (const s of data.shelters) {
-    const rx = Math.cos(s.heading), rz = Math.sin(s.heading); // right-hand axis of the shelter
-    for (const side of [-1, 1]) post(s.x + rx * side * SHELTER.width / 2, s.z + rz * side * SHELTER.width / 2, 0.18, 2.5);
+  for (const s of data.shelters) {      // back wall, ends, bench, ticket machine: one rides along under the front of the roof
+    const y = shelterFloor(s, ground);
+    for (const { ring, h } of shelterSolids(s)) { world.addPolygon(ring, { yMin: y - 1, yMax: y + h, kind: 'prop', id: 'shelter' }); counts.shelters++; }
   }
   for (const p of data.bins) post(p.x, p.z, 0.28, 1.1);
   for (const p of data.bollards) post(p.x, p.z, 0.09, 0.9);
@@ -49,6 +51,7 @@ export async function registerColliders(world, { assets, heightfield }) {
   for (const p of data.hydrants) post(p.x, p.z, 0.17, 0.9);
   for (const p of data.flags) post(p.x, p.z, 0.12, 8.6);
   for (const f of data.fountains) {
+    if (f.style > 3) continue;      // (its outline comes with its model, among the things of the parks)
     const r = Math.min(f.r, clearance(f.x, f.z) - 1.0);
     if (r < 0.2) continue;
     const y = ground(f.x, f.z);
@@ -59,8 +62,8 @@ export async function registerColliders(world, { assets, heightfield }) {
     const y = PARK[it.kind].base ?? ground(it.x, it.z);
     for (const { circle, ring, h } of parkSolids(it)) {
       if (h < BODY_CLEARANCE) continue;      // (w20) no higher than a kerb: one rolls over it, uphill too (the steps of the Place Liliane-Bergier)
-      const o = { yMin: y - 1, yMax: y + h, kind: 'prop', id: 'park' };
-      if (circle) { world.addCircle(...circle, o); counts.parkRound++; } else { world.addPolygon(ring, o); counts.parkBlocks++; }
+      const own = !!FOUNTAINS[it.kind], o = { yMin: y - 1, yMax: y + h, kind: 'prop', id: own ? 'fountain' : 'park' };
+      if (circle) { world.addCircle(...circle, o); counts[own ? 'fountains' : 'parkRound']++; } else { world.addPolygon(ring, o); counts.parkBlocks++; }
       counts.park++;
     }
   }

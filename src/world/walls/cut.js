@@ -21,6 +21,7 @@ import { frontCell } from './fronts.js';
 
 const INSET = 0.03;        // m: the cut runs this far behind the face, so the ground meets the wall itself
 const BURIED = 0.4;        // m: the data's base is this far under the ground at the foot (pipeline/walls/build.py)
+const ROOM = -1e4;         // base of a wall with a room or a tunnel behind it
 const REACH = 3.3;         // m: vertices this close to a face may be moved to their side's level
 const REACH_BACK = 4.5;   // m: ... up to here between two walls (a terrace takes the lower wall's top level)
 const PAST_END = 1.0;      // m: ... also this far past a wall's end
@@ -128,18 +129,18 @@ function toSeg(s, x, z, out) {
 
 /** → (x, z, foot) => is it over a through-tunnel (past the ground its headwalls hold back)? Not for a wall whose foot stands on top of it (w19). */
 function tunnelZones(walls) {
-  const zones = []; // [x, z, ux, uz, half width, from, to, ceiling] with u along the tunnel
+  const zones = []; // [x, z, ux, uz, half width, from, to, ceiling at x z, its rise per metre, length] with u along the tunnel
   for (const w of walls) {
     if (w.kind !== 'barrel') continue;
     for (let k = 0, n = w.pts.length - 1; k < n; k++) {
       const p = w.pts[k], r = w.pts[k + 1], L = Math.hypot(r.x - p.x, r.z - p.z);
-      zones.push([p.x, p.z, (r.x - p.x) / L, (r.z - p.z) / L, (w.open?.[0] ?? 7) / 2 + 1, k === 0 ? REACH : 0, k === n - 1 ? L - REACH : L, Math.max(p.yt, r.yt)]);
+      zones.push([p.x, p.z, (r.x - p.x) / L, (r.z - p.z) / L, (w.open?.[0] ?? 7) / 2 + 1, k === 0 ? REACH : 0, k === n - 1 ? L - REACH : L, p.yt, (r.yt - p.yt) / L, L]);
     }
   }
   return (x, z, foot = -Infinity) => {
-    for (const [cx, cz, ux, uz, hw, t0, t1, ceiling] of zones) {
-      if (foot > ceiling + ON_TOP) continue;
+    for (const [cx, cz, ux, uz, hw, t0, t1, ceiling, rise, L] of zones) {
       const dx = x - cx, dz = z - cz, t = dx * ux + dz * uz;
+      if (foot > ceiling + rise * Math.min(L, Math.max(0, t)) + ON_TOP) continue;      // (right under the wall: a tunnel that falls away is soon far below, w28)
       if (t >= t0 && t <= t1 && Math.abs(dz * ux - dx * uz) <= hw) return true;
     }
     return false;
@@ -174,7 +175,7 @@ function cellLines({ cols, rows, res, x0, z0 }, segs, inTunnel) {
       const thru = !((s.first && t0 === 0) || (s.last && t1 === 1)) || len >= MIN_INSIDE;
       const o = same ?? { a, b, c, len: 0, thru: false, cover: [], s };
       const u0 = o.a * m0z - o.b * m0x, u1 = o.a * m1z - o.b * m1x; // along the line: where a wall stands on it
-      o.len += len; o.thru ||= thru; const yb = (t) => (s.room ? -1e4 : lerp(s.a.yb, s.b.yb, t)), c0 = [u0, yb(t0), lerp(s.a.yt, s.b.yt, t0)], c1 = [u1, yb(t1), lerp(s.a.yt, s.b.yt, t1)];
+      o.len += len; o.thru ||= thru; const yb = (t) => (s.room ? ROOM : lerp(s.a.yb, s.b.yb, t)), c0 = [u0, yb(t0), lerp(s.a.yt, s.b.yt, t0)], c1 = [u1, yb(t1), lerp(s.a.yt, s.b.yt, t1)];
       o.cover.push(u0 < u1 ? [...c0, ...c1] : [...c1, ...c0]); // [u, base, top] at both ends
       if (!same) l.push(o);
     }
@@ -212,6 +213,12 @@ function trackLevels(tracks) {
 export function prepareWallCuts(grid, walls, tracks = [], fronts = []) {
   const ix = indexWalls(walls), inTunnel = tunnelZones(walls);
   return { ...ix, inTunnel, fronts, railAt: trackLevels(tracks), lines: cellLines(grid, ix.segs, inTunnel) };
+}
+
+/** The corners the laser measured beside walls (meta.kept: their indices in the grid, each as the step from the one before; pipeline/terrain/beside_walls.py). */
+export function keptCorners(meta) {
+  let k = 0;
+  return new Set((meta?.kept ?? []).map((d) => (k += d)));
 }
 
 export function buildWallCuts(hf, prepared) {
@@ -287,6 +294,18 @@ export function buildWallCuts(hf, prepared) {
     }
     return y;
   };
+  /** Do the vertices round (i, j) on its side of the walls lie nearer to level y than to its own, h? Then its place on a terrace is a slip of the bake;
+   *  else the lower wall only passes close by. (w20: of 127 vertices put up to the top of a wall behind them the laser of 2025 has 27 up there and 100 at
+   *  the foot, heaps up to 7 m high. The strips too narrow to have such neighbours have their level from the laser, path_levels.json) */
+  const onLevel = (i, j, x, z, h, y) => {
+    const l = [];
+    for (let b = Math.max(0, j - 1); b <= Math.min(rows - 1, j + 1); b++) for (let a = Math.max(0, i - 1); a <= Math.min(cols - 1, i + 1); a++) {
+      if ((a !== i || b !== j) && !between(x, z, x0 + a * res, z0 + b * res)) l.push(raw[b * cols + a]);
+    }
+    l.sort((p, q) => p - q);
+    return l.length > 0 && (l[(l.length - 1) >> 1] + l[l.length >> 1]) / 2 - h > 0.6 * (y - h);
+  };
+  const kept = keptCorners(hf.meta); // measured beside a wall by the laser: they are right as they are
   const N = {}, seenV = new Uint8Array(cols * rows), late = [];
   const sideOf = new Int16Array(cols * rows); // ± (wall + 1): nearest wall of a vertex, + on its low side
   let changed = 0;
@@ -294,16 +313,16 @@ export function buildWallCuts(hf, prepared) {
    *  then only settled vertices clear of every wall are asked for the level. */
   const settleVertex = (k, i, j, x, z, last) => {
     const g = N.seg, h = raw[k];
-    if (h < floor) return;
+    if (h < floor || kept.has(k)) return;
     const past = Math.max(-N.t, N.t - 1, 0) * g.L;
     if (past > (g.low ? 0 : PAST_END) && ((N.t < 0 && g.first) || (N.t > 1 && g.last))) return;
     const top = lerp(g.t0, g.t1, N.u);
     let foot = lerp(g.f0, g.f1, N.u);
     if (N.side >= 0) {
       // on a terrace: also behind a lower wall
-      const low = terrace(x, z, g.w);
-      if (low > foot) {
-        foot = Math.min(top, low);
+      const up = Math.min(top, terrace(x, z, g.w));
+      if (up > foot && (!trough(h, foot, up) || onLevel(i, j, x, z, h, up))) {
+        foot = up;
         if (h < foot - TOOTH) {
           const y = Math.min(foot, railAt(x, z, h) - 0.15);
           if (y > h + 0.05 && trough(h, lerp(g.f0, g.f1, N.u), foot)) { data[k] = y; changed++; }
@@ -360,7 +379,7 @@ export function buildWallCuts(hf, prepared) {
         nearest(x, z, N);
         const g = N.seg;
         if (!g || N.dist > REACH) continue;
-        if (inTunnel(x, z)) continue;
+        if (inTunnel(x, z, lerp(g.f0, g.f1, N.u))) continue;
         sideOf[k] = N.side >= 0 ? g.w + 1 : -g.w - 1;
         if (N.dist < (N.side >= 0 ? BEFORE : BESIDE)) { edge[k] = 1; late.push(k); } else settleVertex(k, i, j, x, z, false);
       }
@@ -578,9 +597,11 @@ export function risers(cell) {
         if (Math.max(Math.abs(a0 - b0), Math.abs(a1 - b1)) < 0.001) continue; // (w17; it was 2 cm)
         // hidden: a wall stands here from below the low ground to above the high ground
         if (l.cover.some((c) => hides(c, um, a0, b0, a1, b1))) continue;
+        // a wall with a room or a tunnel behind it (its base: ROOM): of the step only what stands over its top
+        const room = l.cover.find((c) => c[1] === ROOM && um > c[0] - 0.01 && um < c[3] + 0.01), top = room ? Math.min(room[2], room[5]) - 0.05 : -Infinity;
         const face = (p, a0, b0, r, a1, b1) => {
-          const s = a0 + a1 < b0 + b1 ? -1 : 1; // (a, b) points to the piece with the bit set
-          out.push(p[0], p[1], Math.min(a0, b0), Math.max(a0, b0), r[0], r[1], Math.min(a1, b1), Math.max(a1, b1), l.a * s, l.b * s);
+          const s = a0 + a1 < b0 + b1 ? -1 : 1, low = (a, b) => Math.min(Math.max(a, b), Math.max(top, Math.min(a, b))); // (a, b) points to the piece with the bit set
+          out.push(p[0], p[1], low(a0, b0), Math.max(a0, b0), r[0], r[1], low(a1, b1), Math.max(a1, b1), l.a * s, l.b * s);
         };
         const f = (a0 - b0) / (a0 - b0 - a1 + b1); // where the two profiles cross: each part is seen from its own low side
         if (f > 0.01 && f < 0.99) {

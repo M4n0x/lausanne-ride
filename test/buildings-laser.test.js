@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { waySurfaces, awningRoom } from '../pipeline/buildings/headroom.mjs';
+import { groundFronts } from '../tools/ground-fronts.mjs';
 import fs from 'node:fs';
 import assets from '../src/core/assets.js';
 import { Heightfield } from '../src/core/heightfield.js';
@@ -21,12 +22,12 @@ const details = async () => {
 };
 const rings = parseFootprints(await assets.loadBinary(FOOTPRINTS_FILE));
 
-/** Highest drawn face over each point [x, z] (NaN: none). */
-async function roofs(points) {
-  const { chunks, decode } = await loadBuildings(), top = points.map(() => NaN);
-  for (const ch of chunks) {
-    const { pos, idx, o, s } = decode(ch), at = (v, k) => o[k] + pos[4 * v + k] * s;
-    for (let t = 0; t + 2 < idx.length; t += 3) {
+/** Highest drawn face over each point [x, z] (NaN: none); `house`: of this house alone. */
+async function roofs(points, house = null) {
+  const { byId, chunks, decode } = await loadBuildings(), top = points.map(() => NaN);
+  for (const [i, from, n] of house === null ? chunks.map((_, i) => [i, 0, Infinity]) : byId.get(house) ?? []) {
+    const { pos, idx, o, s } = decode(chunks[i]), at = (v, k) => o[k] + pos[4 * v + k] * s;
+    for (let t = 3 * from; t + 2 < Math.min(idx.length, 3 * (from + n)); t += 3) {
       const [a, b, c] = [idx[t], idx[t + 1], idx[t + 2]], ax = at(a, 0), az = at(a, 2), bx = at(b, 0), bz = at(b, 2), cx = at(c, 0), cz = at(c, 2);
       const det = (bx - ax) * (cz - az) - (cx - ax) * (bz - az);
       if (Math.abs(det) < 1e-3) continue;
@@ -90,6 +91,11 @@ test('laser: the missing houses stand, with a roof where the survey has it', asy
   assert.ok(y.filter(Number.isFinite).length > 0.8 * shut.length, 'roofs over their middle');
 });
 
+test('laser: a room on platform 1 of the station ends below the platform roof: the survey sees only that roof', async () => {
+  const [top] = await roofs([[-236.5, -271.1]], 2837);      // (over it: the roof of the station in the survey, which src/world/hero-gare/ takes away)
+  assert.ok(top > 449.9 && top < 450.8, `its roof at ${top}`);
+});
+
 test('laser: a tent of the day of the flight is no roof on posts (report 131), and a carport is open', async () => {
   const parts = JSON.parse(fs.readFileSync(new URL('../pipeline/buildings/laser_parts.json', import.meta.url), 'utf8')).new, hf = await Heightfield.load();
   const middle = (r) => { const p = r.parts[0].p, n = p.length / 2; let x = 0, z = 0; for (let i = 0; i < n; i++) { x += p[2 * i] / n; z += p[2 * i + 1] / n; } return [x, z]; };
@@ -142,9 +148,21 @@ test('details: every awning has a wall right behind it over its whole width (w19
     const v = [-0.45, 0, 0.45].map((u) => front(d.x - nz * u * d.width, d.y - 0.1, d.z + nx * u * d.width, nx, nz));
     if (v.some((q) => q === null || q < -0.35)) loose.push([+d.x.toFixed(1), +d.z.toFixed(1)]);
   }
-  // (w19, report 27: only in the bays of a shop, 5,300 before; every known shop front with bays of its own still has some)
-  assert.ok(n > 1800, `${n} awnings`);
+  assert.ok(n > 1500, `${n} awnings`);
   assert.deepEqual(loose, []);
+});
+
+// (w19, report 27: only in the bays of a shop, 5,300 before. w28: a front on a street photo has the awnings of the photo, looks.test.js: they are not in this count)
+test('details: more than half of the shop fronts that no photo shows have an awning', async () => {
+  const D = (await details()).filter((d) => d.type === 1), on = (x, z, [x0, z0, x1, z1]) => {
+    const l = Math.hypot(x1 - x0, z1 - z0), tx = (x1 - x0) / l, tz = (z1 - z0) / l, u = (x - x0) * tx + (z - z0) * tz;
+    return u > -0.2 && u < l + 0.2 && Math.abs((x - x0) * tz - (z - z0) * tx) < 0.8;
+  };
+  const seen = JSON.parse(fs.readFileSync(new URL('../pipeline/buildings/looks.json', import.meta.url))).fronts.map((r) => r.line.flat());
+  const shops = (await groundFronts()).filter(([, x0, z0, x1, z1, shop]) => shop && Math.hypot(x1 - x0, z1 - z0) >= 4 && !seen.some((l) => on((x0 + x1) / 2, (z0 + z1) / 2, l)));
+  const with_ = shops.filter(([, ...l]) => D.some((d) => on(d.x, d.z, l)));
+  assert.ok(shops.length > 800, `${shops.length} shop fronts`);
+  assert.ok(with_.length > 0.55 * shops.length, `${with_.length} of ${shops.length} shop fronts have an awning`);
 });
 
 /** Triangles of a building: [[x, y, z] x 3]. */

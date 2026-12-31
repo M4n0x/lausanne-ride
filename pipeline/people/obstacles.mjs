@@ -3,7 +3,8 @@
 //   node pipeline/people/obstacles.mjs > data-raw/people/obstacles.json    → [[x, z, r], ...] (m)
 //   node pipeline/people/obstacles.mjs --solids                            → [[[x, z], ...], ...]: sculptures, play equipment, long benches, the veranda and stair at the Place du Port, the pedal boats, parked motorbikes and cars: one walks round them
 import fs from 'node:fs';
-import { parseProps, SHELTER } from '../../src/world/props/format.js';
+import { parseProps } from '../../src/world/props/format.js';
+import { shelterAt, shelterSolids } from '../../src/world/props/shelter-plan.js';
 import { parkSolids } from '../../src/world/props/parks.js';
 import { frameOf, totemOf } from '../../src/world/metro/entrances.js';
 import { dockCircles } from '../../src/world/docks/layout.js';
@@ -21,6 +22,7 @@ if (process.argv.includes('--solids')) {        // (one outline per piece: nobod
   const round = ([x, z, r]) => Array.from({ length: 8 }, (_, k) => [x + (r / Math.cos(Math.PI / 8)) * Math.cos((k + 0.5) * Math.PI / 4), z + (r / Math.cos(Math.PI / 8)) * Math.sin((k + 0.5) * Math.PI / 4)]);
   const rings = P.park.map((it) => parkSolids(it).flatMap((s) => (s.circle ? round(s.circle) : s.ring))).filter((r) => r.length);
   for (const { ring } of portColliders()) rings.push(ring.flatMap((v, i) => (i % 2 ? [] : [[v, ring[i + 1]]])));   // the veranda and the outside stair at the Place du Port
+  for (const s of P.shelters) for (const { ring } of shelterSolids(s)) rings.push(ring);   // back walls, ends and benches of the bus shelters: one passes under the front of the roof or behind
   rings.push(...riponne());   // the wooden deck on the Place de la Riponne
   rings.push(...boats.map((p) => pedaloRing(p, 0.5)));   // the pedal boats on the beach, with room for a shoulder: nobody squeezes through between two
   for (const { ring } of motoGroups(MOTOS)) rings.push(ring.flatMap((v, i) => (i % 2 ? [] : [[v, ring[i + 1]]])));   // rows of scooters and motorbikes
@@ -32,9 +34,9 @@ if (process.argv.includes('--solids')) {        // (one outline per piece: nobod
 const out = [];
 const c = (x, z, r) => out.push([+x.toFixed(2), +z.toFixed(2), r]);
 P.lamps.forEach((l, i) => c(l.x, l.z, P.lampStyle[i] === 3 ? 0.29 : 0.16));
-for (const s of P.shelters) { // whole footprint: circles along the shelter's width
-  const rx = Math.cos(s.heading), rz = Math.sin(s.heading);
-  for (const k of [-1, -0.33, 0.33, 1]) c(s.x + rx * k * (SHELTER.width / 2 - 0.4), s.z + rz * k * (SHELTER.width / 2 - 0.4), 0.7);
+for (const s of P.shelters) { // circles along the back wall, the bench, the ticket machine and the bin: one waits under the front of the roof
+  const a = -s.l / 2 + 0.5, b = s.l / 2 + (s.desk ? 0.7 : -0.5), n = Math.ceil((b - a) / 1.1);
+  for (let i = 0; i <= n; i++) c(...shelterAt(s, a + ((b - a) * i) / n, s.kind === 'canopy' ? 0.2 : Math.max(s.w / 2 - 0.65, 0)), s.kind === 'canopy' ? 0.3 : 0.7);
 }
 for (const p of P.benches || []) { const rx = Math.cos(p.heading || 0), rz = Math.sin(p.heading || 0); for (const k of [-0.55, 0.55]) c(p.x + rx * k, p.z + rz * k, 0.4); }
 const R = { bins: 0.28, bollards: 0.09, signals: 0.15, signs: 0.08, planters: 0.42, peds: 0.08, roadsigns: 0.08, stops: 0.17, postboxes: 0.28, recycling: 0.95, ticketm: 0.42, meters: 0.22, hydrants: 0.17, flags: 0.12 };
@@ -45,12 +47,12 @@ for (const f of P.fountains) c(f.x, f.z, f.r);
 for (const m of MOTOS) for (const k of [-0.55, 0.55]) c(m.x + Math.sin(m.heading) * k, m.z - Math.cos(m.heading) * k, 0.5);
 for (const p of boats) { const [a, b, , , e, f] = pedaloRing(p), m = [(a[0] + f[0]) / 2, (a[1] + f[1]) / 2], n = [(b[0] + e[0]) / 2, (b[1] + e[1]) / 2]; for (const u of [0.2, 0.5, 0.85]) c(m[0] + (n[0] - m[0]) * u, m[1] + (n[1] - m[1]) * u, 0.95); }
 for (const d of D.docks) for (const q of dockCircles(d, d.id === D.spawnId)) c(q.x, q.z, q.r);
-// open metro stairwells (metro.json `stairwells`): circles along the pit, past its balustrade
+// open stairwells, those in the platforms of the station too (metro.json `stairwells`, `platformStairs`): circles along the pit, past its balustrade
 const M = JSON.parse(fs.readFileSync(new URL('metro/metro.json', root), 'utf8'));
-for (const s of M.stairwells || []) {
-  const L = Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]), r = s.w / 2 + 0.3;
+for (const s of [...M.stairwells || [], ...M.platformStairs || []]) {
+  const full = Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]), L = s.platform ? Math.min(full, s.cover) : full, r = s.w / 2 + 0.3;      // (the slab goes on over the covered end)
   for (let u = 0; u <= L + 1e-6; u += Math.max(0.5, L / Math.ceil(L / r))) {
-    c(s.a[0] + (s.b[0] - s.a[0]) * u / L, s.a[1] + (s.b[1] - s.a[1]) * u / L, r);
+    c(s.a[0] + (s.b[0] - s.a[0]) * u / full, s.a[1] + (s.b[1] - s.a[1]) * u / full, r);
   }
 }
 // metro lifts, Flon's edicule and the white totems (metro.json `entrances`)

@@ -8,6 +8,10 @@ import { fileURLToPath } from 'node:url';
 import { parseWires, buildWireRibbons, buildPoleGeometry, addPoleColliders, R_CONTACT } from '../src/world/traffic/wires.js';
 import { CollisionWorld } from '../src/physics/collision.js';
 import { pieces, edgeGap } from './spans.js';
+import { Builder } from '../src/world/hero-gare/geom.js';
+import { annexTasks } from '../src/world/hero-gare/annex.js';
+import { makeFrame } from '../src/world/hero-gare/layout.js';
+import { look } from './rays.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const readJSON = (rel) => JSON.parse(fs.readFileSync(path.join(ROOT, rel), 'utf8'));
@@ -137,10 +141,10 @@ test('wires: wall rosettes sit on a drawn facade; few sharp corners in the conta
     }
     o += 16 + 8 * n;
   }
-  const r = RAW.rosettes;
+  const r = RAW.rosettes, hooks = readJSON('public/data/hero-gare/gare.json').hooks;      // (the station is a model of its own, not in that file: next test)
   assert.ok(r.length / 5 > 500);
   for (let i = 0; i < r.length; i += 5) {
-    let d = Infinity;
+    let d = Infinity; if (hooks.some((h) => Math.hypot(h[0] - r[i], h[1] - r[i + 1]) < 0.12)) continue;
     for (const a of [-1, 0, 1]) for (const c of [-1, 0, 1]) for (const s of cells.get(`${Math.floor(r[i] / 20) + a},${Math.floor(r[i + 1] / 20) + c}`) || []) d = Math.min(d, segDist(r[i], r[i + 1], ...s));
     assert.ok(d < 0.25, `rosette (${r[i]}, ${r[i + 1]}) hangs ${d.toFixed(2)} m off the wall`);
   }
@@ -150,6 +154,26 @@ test('wires: wall rosettes sit on a drawn facade; few sharp corners in the conta
     if (Math.abs(Math.atan2(ux * vz - uz * vx, ux * vx + uz * vz)) > 0.7) sharp++;
   }
   assert.ok(sharp <= 8, `corners over 40 degrees: ${sharp}`);      // tight turning loops
+});
+
+test('along the building west of the station the span wires hang from its wall; no pole stands on the pavement before it (street photos 2016, w30)', () => {
+  const D = readJSON('public/data/hero-gare/gare.json'), fr = makeFrame(D.frame), B = new Builder(); for (const t of annexTasks(B, D, { ground: () => 446 }, 'near')) t();
+  const L = Object.entries(B.parts).flatMap(([part, p]) => Array.from({ length: p.ni / 3 }, (_, i) => Object.assign([0, 1, 2].flatMap((k) => [...p.pos.subarray(3 * p.idx[3 * i + k], 3 * p.idx[3 * i + k] + 3)]), { part })));
+  // s along its front on the avenue from the corner of the low wing, e out from the gutter
+  const at = (x, z) => { const [u, v] = fr.toLocal(x, z); return [0.9478 * (u + 34.5) - 0.3189 * (v - 1.03), -0.3189 * (u + 34.5) - 0.9478 * (v - 1.03)]; }, along = ([s, e]) => s > -33 && s < 28 && e > -9 && e < 7;
+  assert.deepEqual(W.poles.filter((p) => along(at(p.x, p.z))).map((p) => `${p.x}, ${p.z}`), []);
+  const bad = []; let n = 0;
+  for (let i = 0; i < RAW.rosettes.length; i += 5) {
+    const [x, z, y, nx, nz] = RAW.rosettes.slice(i, i + 5); if (!along(at(x, z))) continue; n++;
+    const [u, v] = fr.toLocal(x + nx, z + nz), [a, b] = fr.toLocal(x, z), h = look(L, [u, y, v], [a - u, 0, b - v], 3); if (!h || Math.abs(h.t - 1) > 0.15) bad.push(`(${u.toFixed(1)}, ${v.toFixed(1)}), ${y}: ${h ? (h.t - 1).toFixed(2) : 'no wall'}`);
+  }
+  assert.ok(n >= 4, `${n} wires on it`); assert.deepEqual(bad, []);
+  // Across the street stands the retaining wall of the square between the museums, 3 to 5 m high: the masts stand on top, behind it (street photo of 2016), none in the pit of the turntable
+  const walls = JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(ROOT, 'public/data/walls/walls.json.gz')))).walls.filter((w) => w.id === 'street-24976123l'); assert.ok(walls.length);
+  const face = (x, z) => Math.min(...walls.flatMap(({ p }) => Array.from({ length: p.length / 4 - 1 }, (_, i) => segDist(x, z, p[4 * i], p[4 * i + 1], p[4 * i + 4], p[4 * i + 5]))));
+  const high = W.poles.filter((p) => p.x > -545 && p.x < -505 && p.z > -382 && p.z < -362 && p.y > 446.9), held = (p) => W.spans.some((q) => [q[0], q.at(-1)].some((e) => Math.hypot(e[0] - p.x, e[2] - p.z) < 0.1 && e[1] > p.y + 1 && e[1] < p.y + p.h));
+  assert.ok(high.length >= 3, `${high.length} masts over the wall`);
+  for (const p of high) { assert.ok(held(p), `a wire on the mast at ${p.x}, ${p.z}`); assert.ok(Math.abs(p.y - 447.2) < 0.25, `its foot at ${p.y}`); assert.ok(face(p.x, p.z) > 0.5 && face(p.x, p.z) < 2.5, `${face(p.x, p.z).toFixed(2)} m behind the wall`); assert.ok(Math.hypot(p.x + 535.69, p.z + 385.35) > 11.8, 'outside the fence round the pit'); }
 });
 
 test('no pole in the mouth of a tunnel or close in front of it (find 63, w19)', () => {

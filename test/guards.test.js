@@ -49,6 +49,22 @@ test('railings by rule stand on the upper level, and none across the middle of a
   assert.deepEqual(bad, []);
 });
 
+test('a railing by rule shorter than 1 m goes from one thing to the next: none stands there as a frame by itself (w20x: 115 did, one before the obelisk of the Pont Bessières)', () => {
+  const F = parseProps(props).fences, own = F.length - props.guards, long = (f) => f.pts.slice(1).reduce((s, b, k) => s + Math.hypot(b[0] - f.pts[k][0], b[1] - f.pts[k][1]), 0);
+  const to = (x, z, a, b, c, d) => { const dx = c - a, dz = d - b, l = dx * dx + dz * dz, t = l ? Math.max(0, Math.min(1, ((x - a) * dx + (z - b) * dz) / l)) : 0; return Math.hypot(x - a - dx * t, z - b - dz * t); };
+  const S = F.flatMap((f, i) => f.pts.slice(1).map((b, k) => [i, ...f.pts[k], ...b])), bad = [];
+  F.forEach((f, i) => {
+    if (i < own || long(f) >= 1) return;
+    for (const [x, z] of [f.pts[0], f.pts.at(-1)]) {
+      const y = footOf(f, (a, b) => W.heightfield.getHeight(a, b))(x, z);
+      if (S.some((s) => s[0] !== i && to(x, z, s[1], s[2], s[3], s[4]) < 0.3)) continue;
+      if (W.world.walls.some((w) => w.id !== 'fence' && Math.abs(w.x0 - x) + Math.abs(w.z0 - z) < 60 && w.yMax > y + 0.3 && w.yMin < y + 1 && to(x, z, w.x0, w.z0, w.x1, w.z1) < 0.3)) continue;
+      bad.push(`${x.toFixed(1)}, ${z.toFixed(1)}`); break;
+    }
+  });
+  assert.deepEqual(bad, []);
+});
+
 // report 143: "fences not making sense against the wall" (Rue Pierre-Viret). The map draws the edge of a plot along the front of its house.
 test('no fence and no garden wall runs along a house front over level ground', () => {
   const mapped = props.guards ? props.fences.slice(0, -props.guards) : props.fences, off = offFronts(mapped, W), walls = offFronts(props.walls, W, 0.5);

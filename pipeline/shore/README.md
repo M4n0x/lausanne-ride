@@ -59,3 +59,17 @@ along a retaining wall.
 Way 339382766 stays in `traced.json` and `shore.json`, but it is not drawn from its outline: lines and heights of its four basins, its walls and its four
 masts are in `src/world/shore/olympic-plan.js` (laser survey 2025, aerial photo), the model in `olympic.js`. The ground is cut out under it (`groundPools` in
 `layout.js`), the wall of the slope ends beside it (`NOT_WALLS` in `pipeline/walls/build.py`), and its water tap is not a fountain of the props layer.
+
+## The water mirror of Montbenon (w28, report 157)
+
+The map's basin at the esplanade (way 44387371) was taken away; since May 2024 a water mirror lies there: a slab of concrete let into the slope, 24 jets, seat walls round it, 17 young pines.
+The way stays in `traced.json` and `shore.json` under the fountains, but it is not drawn from its outline: slab, steps, jets, the long beams to sit on over the ramp, the planted bank and the
+wide steps are in `src/world/shore/montbenon-plan.js` (laser survey of April 2025, aerial photo of 2023 for what was not rebuilt), the model in `montbenon.js`, their walls and decks for bike and
+people in `colliders.js`.
+
+- The ground: area `montbenon` of `pipeline/terrain/laser25.json` with `keep` round the slab (its corners are set back on the measured lawn at the end of the bake), an opening with own steps for the
+  wide flight 44387880 (`own` in `pipeline/stairs/by_hand.json`), hidden walls `montbenon-mirror-*` in `pipeline/walls/yards.json` where the ground has to stop upright.
+- The surfaces: `pipeline/cover/montbenon.json`; the ways of the map across the esplanade are only lines (`pipeline/roads/yard_paths.json`), their widths in `street_survey.json` are the measured ones.
+- Measured: slab, steps, beams, bank, railings, the four lamps' places and heights, trees. Guessed, as no open picture shows it: that the 24 jets stand in one row along the lowest line of the slab,
+  the level of the film of water (5 cm at the deepest), the joints of the slab, the door in the bank, that the lamps carry globes. The 96 nozzles for mist are not drawn.
+- Test: `test/montbenon-mirror.test.js` (`test/montbenon.test.js` is about the esplanade's north-east corner).

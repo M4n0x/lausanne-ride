@@ -62,6 +62,15 @@ test('a yard on a garage that goes on level with the ground beside it is ground,
   assert.ok(seen(-492, -748) && seen(-548, -765), 'the shops under the street are roofs');
 });
 
+test('the planted roof of the gym hall at the Elysée school is a roof: whole, over the ground, though a path runs along it at its level (w27)', () => {
+  // (held for a garden on a garage it was laid under the ground, which climbs inside the hall from the pitch to the path: holes, and earth between them)
+  for (const [x, z] of [[-240, 600], [-230, 602], [-225, 604], [-217, 609], [-205, 612], [-190, 617], [-195, 624], [-182, 622]]) {
+    const top = Math.max(-Infinity, ...facesAt(2531, x, z));
+    assert.ok(Math.abs(top - 398.2) < 0.6, `roof at ${x}, ${z}: ${top.toFixed(1)}`);
+    assert.ok(hf.getHeight(x, z) < top - 0.3, `the ground at ${x}, ${z} stands at ${hf.getHeight(x, z).toFixed(1)}`);
+  }
+});
+
 test('the terrace of the cathedral does not come up through the roof at the foot of its bastion (w19)', async () => {
   // (what lies across a wall is not the ground before a house: pipeline/terrain/fronts.py)
   // (the yard beside it lies 0.2 m over the rim of that roof as drawn, which the survey has 0.5 m lower than the laser: no fault of the terrace)

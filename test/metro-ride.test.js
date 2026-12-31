@@ -10,6 +10,9 @@ import { run } from '../src/core/slice.js';
 import { layLine, outOf } from '../src/world/metro/ride/line.js';
 import { buildTunnel, layTrack, sectionsOf } from '../src/world/metro/ride/tunnel.js';
 import { LineKit, STEEL } from '../src/world/metro/ride/kit.js';
+import * as THREE from 'three';
+import { createMouths, mouthsOf } from '../src/world/metro/ride/mouths.js';
+import { planStructures } from '../src/world/metro/structures.js';
 import { stands } from '../src/world/ride.js';
 import { createBikeState, stepBike, STEP } from '../src/physics/bike-physics.js';
 
@@ -168,17 +171,29 @@ test('metro ride: where a box of concrete meets a vault, nobody looks out past t
       }
       return false;
     };
+    // where the tunnel itself ends close behind (4.6 m at the Pont Bessières), one looks out through its opening
+    const ends = [a, b].map((e) => { const p = L.point(e, 0, 0), q = L.point(e, 1, 0), t = L.tracks(e), r = [q[0] - p[0], q[2] - p[2]]; return { p, r, f: [r[1], -r[0]], lo: Math.min(...t) - 1.95, hi: Math.max(...t) + 1.95 }; });
+    const out = (o, d) => ends.some(({ p, r, f, lo, hi }) => { const k = ((p[0] - o[0]) * f[0] + (p[2] - o[2]) * f[1]) / (d[0] * f[0] + d[2] * f[1]); if (!(k > 0)) return false; const x = (o[0] + d[0] * k - p[0]) * r[0] + (o[2] + d[2] * k - p[2]) * r[1], y = o[1] + d[1] * k - p[1]; return x > lo && x < hi && y > 0 && y < 4.05; });
     const T = L.tracks(s), lo = Math.min(...T) - 1.9, hi = Math.max(...T) + 1.9;
     for (const from of [-9, 9]) {
       if (s + from < a || s + from > b) continue;
       const eye = L.point(s + from, 0, 2);
       for (let i = 0; i <= 12; i++) for (const y of [3.3, 3.8, 4.2, 4.7, 5.2, 5.6]) { // up here no ray gets to the end of the pieces without meeting a wall
         const p = L.point(s, lo + ((hi - lo) * i) / 12, y), d = p.map((v, c) => v - eye[c]);
-        assert.ok(hit(eye, d), `at ${s} seen from ${s + from}: open at ${i}/12, ${y} m`);
+        assert.ok(hit(eye, d) || out(eye, d), `at ${s} seen from ${s + from}: open at ${i}/12, ${y} m`);
       }
     }
   }
   assert.ok(changes >= 6, `${changes}`);
+});
+
+test('metro ride: at the Pont Bessières the tunnel ends in the openings of the piers, and one looks out over the bridge from it', async () => {
+  const L = await run(layLine(S)), piers = planStructures(data, (await loadWorld()).heightfield).portals.filter((p) => p.pier), view = createMouths(THREE, L, { reversed: true }); assert.equal(piers.length, 2);
+  for (const p of piers) {
+    const near = mouthsOf(L).map((m) => { const [x, , z] = L.point(m.s, 0, 0), dx = x - p.x, dz = z - p.z; return { m, off: Math.hypot(dx, dz), before: -dx * Math.sin(p.heading) + dz * Math.cos(p.heading) }; }).sort((a, b) => a.off - b.off)[0];
+    assert.ok(Math.abs(near.before) < 1, `the tunnel ends ${near.before.toFixed(2)} m before the mouth in the pier at ${p.x.toFixed(0)}, ${p.z.toFixed(0)}`);
+    const { town, end } = view.at(near.m.s + near.m.into * 20, 130); assert.ok(town && !end, `20 m before the mouth at ${p.x.toFixed(0)}, ${p.z.toFixed(0)} nothing of the town is seen`);
+  }
 });
 
 test('metro ride: a rail goes on where the last piece of it ends, also where two tracks become one', async () => {

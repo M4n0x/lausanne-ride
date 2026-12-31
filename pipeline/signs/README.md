@@ -76,9 +76,10 @@ from; `general` lists what no source showed. `VENUES.md` is the same as a table.
   like the signs on the landmark houses, `exact`: on the wall measured there, `model` besides where a model draws that wall; `abs`: its height above the sea, where the ground steps at the wall). `fallback` is the plain lettering used while a
   logo without an open licence is missing in `logos/`. `trace_logo.py` turns a bitmap logo into outlines.
 - `node pipeline/signs/venues.mjs` -> `public/data/venues/venues.json` (layer `src/world/venues`): tables, parasols, fronts. `terrace.things`: single pieces
-  `[x, z, kind, heading, colour]` (bar counter, pool table, hut, pool …: `THINGS` in `format.js`); `terrace.seats`: single tables `[x, z, heading, kind, table, chairs]`.
+  `[x, z, kind, heading, colour]` (bar counter, pool table, hut, pool …: `THINGS` in `format.js`); `terrace.seats`: single tables `[x, z, heading, kind, table, chairs]`;
+  `terrace.parasols`: `[x, z, size, sq|ro, colour, heading°]`, the last number where an aerial photo shows how a square one is turned (Le Nabi, Arcadia), else it stands along its row.
   Under the Pont Bessières and in the arches of the Grand-Pont (`inRoom`, src/world/roads/rooms.js) everything stands on the floor there, not on the street over it.
-  A table keeps clear of lanes, crossings, stairs, houses and trees; it moves by at most 2.6 m, else it is left out and
+  A table keeps clear of lanes, crossings, stairs, houses, trees and of the slabs, lamps and engine on the square of the museums (`standing()` of `src/world/props/museum-square.js`); it moves by at most 2.6 m, else it is left out and
   printed. `deck`: height of a terrace built on a slab. Run it before props (they keep off) and people (guests sit there).
 
 ## Output (`public/data/signs/`)

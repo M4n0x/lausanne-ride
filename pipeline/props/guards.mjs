@@ -4,7 +4,8 @@
 //   node pipeline/props/guards.mjs [--dry]      after build.py, hedges and everything else that stands on the ground; about 25 s
 //
 // tools/open-edges.mjs finds the edges in the world as the game builds it. Along a retaining wall the railing follows the wall's top, elsewhere the edge
-// of the ground; holes of up to JOIN m between two railings close, ends go on to the next railing, wall or house within REACH_ON. No railing stands on
+// of the ground; holes of up to JOIN m between two railings close, ends go on to the next railing, wall or house within REACH_ON. One shorter than STUB only goes from one
+// thing to the next. No railing stands on
 // the surface of a way or beside a dock. guards.json: `none` = [[x, z, r, why]]: places where the rule must not put one; `open`: edges of more than 3 m it
 // leaves open, with the reason (test/guards.test.js allows these and no others). The railings go to the end of `fences`
 // in props.json; `guards` there says how many they are, so that a second run replaces them.
@@ -26,7 +27,7 @@ const { openEdges, wallsNow, wallAt } = await import('../../tools/open-edges.mjs
 const { pieces, edgeGap } = await import('../../src/world/roads/edges.js');
 const { parseTrees, TREES_FILE } = await import('../../src/world/trees/format.js'), { stem } = await import('../trees/stems.mjs');
 const NONE = JSON.parse(fs.readFileSync(new URL('./guards.json', import.meta.url))).none;
-const JOIN = 3, REACH_ON = 1.3, HEIGHT = 1.0, SPAN = 1.8, LEAST = 1.5, BACK = [0.25, 0.15, 0.35, 0.5, 0.08], DOCK = 1.7, MIDDLE = 0.62, BESIDE = 0.5;
+const JOIN = 3, REACH_ON = 1.3, HEIGHT = 1.0, SPAN = 1.8, LEAST = 1.5, STUB = 1.0, BACK = [0.25, 0.15, 0.35, 0.5, 0.08], DOCK = 1.7, MIDDLE = 0.62, BESIDE = 0.5;
 
 const W = await loadWorld(), hf = W.heightfield, walls = wallsNow();
 const { offFronts } = await import('./fronts.mjs');
@@ -194,9 +195,15 @@ function goOn(run, i, own) {
     if (d < 0.12) return true;
     if (Math.abs(level(q) - level(p)) < 0.6 && clear(p, q)) { if (i === 0) run.unshift(q); else run.push(q); return true; }
   }
-  // a parapet, a pier or a house: up to its face
-  const c = W.world.collide(...p, 0.8, level(p) + 0.3);
-  return c.hit && c.kind !== 'tree';
+  // a parapet, a pier or a house ahead: up to its face (w20x: it only looked whether one stood within 0.8 m, and stopped short of it)
+  const o = run[i ? i - 1 : 1], l = Math.hypot(p[0] - o[0], p[1] - o[1]) || 1, ux = (p[0] - o[0]) / l, uz = (p[1] - o[1]) / l, y = level(p) + 0.3, SOLID = ['wall', 'building', 'railing'];
+  const hit = W.world.raycast(...p, ux, uz, 0.9, y);
+  if (hit && hit.dist > 0.15 && SOLID.includes(hit.kind)) {
+    const q = Object.assign([dm(p[0] + ux * (hit.dist - 0.05)), dm(p[1] + uz * (hit.dist - 0.05))], { hung: p.hung });
+    if (Math.abs(level(q) - level(p)) < 0.6 && clear(p, q)) { if (i === 0) run.unshift(q); else run.push(q); return true; }
+  }
+  const c = W.world.collide(...p, 0.2, y);
+  return c.hit && SOLID.includes(c.kind);
 }
 /** Does a railing already run beside all of a-b, on the same level? (Past its end does not count: such a piece closes a gap.) */
 function doubles(a, b) {
@@ -214,7 +221,7 @@ lines.sort((a, b) => length(b) - length(a));
 for (const run of lines) {
   const tied = [0, run.length - 1].map((i, n) => goOn(run, n ? run.length - 1 : 0, run)).filter(Boolean).length;
   run.m = length(run);
-  if (run.m < 0.3 || run.m < LEAST && !tied || run.slice(1).every((q, k) => doubles(run[k], q))) { dropped++; run.gone = true; WHY?.push([...run[0], -1, run.m]); continue; }
+  if (run.m < 0.3 || run.m < LEAST && !tied || run.m < STUB && tied < 2 || run.slice(1).every((q, k) => doubles(run[k], q))) { dropped++; run.gone = true; WHY?.push([...run[0], -1, run.m]); continue; }
   out.push([Math.round(HEIGHT * 10) + (run[0].hung ? HUNG : 0), ...run.flat().map((v) => Math.round(v * 10))]); m += run.m;
 }
 props.fences.push(...out); props.guards = out.length;

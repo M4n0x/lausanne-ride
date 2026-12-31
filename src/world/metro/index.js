@@ -25,6 +25,9 @@ import { createStopsAtlas } from './stops-atlas.js';
 
 const SHADOW_NEAR_LAYER = 7; // src/world/sky/math.js
 
+/** The panes of the railings: they throw no shadow, but lie in that of the houses. */
+export function glassMesh(THREE, geometry) { const m = new THREE.Mesh(geometry, createGlassMaterial(THREE)); m.name = 'metro-glass'; m.renderOrder = 2; m.receiveShadow = true; return m; }
+
 export default {
   name: 'metro',
   async load(ctx) {
@@ -77,7 +80,7 @@ async function build(ctx, root, data, q) {
   // signs: one column face per (station, lines), one band per station, the two special bands (signs.js)
   const keys = signKeys(data);
   const ents = (data.entrances || []).map((e) => ({ ...e, sign: signKey(e.name, e.lines), band: bandKey(e) }));
-  const wells = (data.stairwells || []).map((w) => ({ ...w, sign: signKey(w.name, w.lines), band: bandKey(w), word: 'metro|wide' }));
+  const wells = [...(data.stairwells || []).map((w) => ({ ...w, sign: signKey(w.name, w.lines), band: bandKey(w), word: 'metro|wide' })), ...(data.platformStairs ?? [])];
   // the generic models of the station buildings drawn here (ARCHITECTURE §5.6)
   const hide = [...ents, ...wells].flatMap((e) => e.hide ?? []);
   const hidden = (ctx.hiddenBuildings ??= new Set());
@@ -118,9 +121,7 @@ async function build(ctx, root, data, q) {
   const stopAtlas = createStopsAtlas(THREE, plan.stops), trackMat = createStaticMaterial(THREE, stopAtlas, true);
   trackMat.side = THREE.DoubleSide;
   const track = S.track.index.length ? await add('metro-track', geo(S.track), trackMat) : null;
-  const glass = new THREE.Mesh(geo(S.glass), createGlassMaterial(THREE));
-  glass.name = 'metro-glass';
-  glass.renderOrder = 2;
+  const glass = glassMesh(THREE, geo(S.glass));
   if (S.glass.index.length) root.add(glass);
   const wireMat = createWireMaterial(THREE);
   const wires = new THREE.Mesh(geo(S.wires), wireMat);

@@ -14,13 +14,15 @@ import { structureSteps } from './structures.js';
 import { buildWires } from './wires.js';
 import { trainSteps } from './trains.js';
 import {
-  createRailUniforms, createBallastMaterial, createRailMaterial, createSleeperMaterial, createStructMaterial, createWireMaterial, RAIL_FAR,
+  createRailUniforms, createBallastMaterial, stoneTexture, createRailMaterial, createSleeperMaterial, createStructMaterial, createWireMaterial, RAIL_FAR,
 } from './materials.js';
+import { stoneSteps } from './stones.js';
 import { SHADOW_NEAR_LAYER } from '../sky/math.js';
 import { cellSteps } from '../../core/cells.js';
 import { slice, run } from '../../core/slice.js';
 
 export const DATA_FILE = 'rail/rail.json.gz';
+const WOOD = [0.094, 0.078, 0.068], CONCRETE = [0.335, 0.33, 0.32]; // colours of the sleepers, linear (the shader takes what is darker than 0.2 in red for wood)
 export const SLEEPER_R = 110;     // instanced sleepers within this radius of the focus
 const CELL = 32;
 const T0 = 9 * 3600 + 7 * 60;     // timetable clock at game time 0 (a busy moment: several trains in the station)
@@ -108,8 +110,10 @@ async function build(ctx, root, data, timings) {
 
   // ---- ballast + rails
   const tracks = data.tracks;
-  const bal = buildBallast(tracks, hf ? heightAt : null);
-  const ballast = new THREE.Mesh(geo({ position: [bal.position, 3], normal: [bal.normal, 3], aTrack: [bal.track, 3] }, bal.index), createBallastMaterial(THREE, U));
+  const bal = buildBallast(tracks, hf ? heightAt : null, data.platforms.flatMap((p) => p.open));
+  const stones = U.uStones.value = stoneTexture(THREE, await run(stoneSteps())); disposables.push(stones);
+  const low = ctx.quality?.preset === 'low';
+  const ballast = new THREE.Mesh(geo({ position: [bal.position, 3], normal: [bal.normal, 3], aTrack: [bal.track, 3] }, bal.index), createBallastMaterial(THREE, U, low ? { steps: 0, shade: 0 } : undefined));
   ballast.name = 'rail:ballast';
   ballast.receiveShadow = true;
   onBed(ballast.material);
@@ -149,7 +153,7 @@ async function build(ctx, root, data, timings) {
     SM[o + 12] = sl.x[i]; SM[o + 13] = sl.y[i]; SM[o + 14] = sl.z[i]; SM[o + 15] = 1;
     const w = sl.wood[i];
     const v = 0.9 + 0.2 * ((i * 2654435761) % 1000) / 1000;
-    if (w) { SC[3 * i] = 0.1 * v; SC[3 * i + 1] = 0.072 * v; SC[3 * i + 2] = 0.05 * v; } else { SC[3 * i] = 0.155 * v; SC[3 * i + 1] = 0.145 * v; SC[3 * i + 2] = 0.13 * v; }
+    for (let k = 0; k < 3; k++) SC[3 * i + k] = v * (w ? WOOD : CONCRETE)[k];
   }
   let sleeperKey = '';
   const refreshSleepers = (fx, fz) => {

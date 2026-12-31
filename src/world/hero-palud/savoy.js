@@ -27,7 +27,7 @@ export const svHide = () => { const F = svFrame(); return HIDE.map((r) => rectRi
 const gateFrame = () => edge(svFrame(), [SV.gate.a, SV.gate.b]);
 
 export const K = {
-  wall: rgb('#ccb384'), trim: rgb('#d8cbb0'), dressed: rgb('#d3c6ab'), stone: rgb('#c2bcae'), gate: rgb('#a29d92'), brick: rgb('#a8543a'), ochre: rgb('#b3834f'), cream: rgb('#e2d3ab'), teal: rgb('#6fa397'), bar: rgb('#857c6d'), tile: rgb('#7f6a56'), tileDark: rgb('#685647'), iron: rgb('#26282a'), leaf: rgb('#3f352b'), timber: rgb('#7d6248'), soffit: rgb('#d3c3a0'),
+  wall: rgb('#ccb384'), trim: rgb('#d8cbb0'), dressed: rgb('#d3c6ab'), stone: rgb('#c2bcae'), gate: rgb('#a29d92'), brick: rgb('#a8543a'), ochre: rgb('#b3834f'), cream: rgb('#e2d3ab'), teal: rgb('#6fa397'), bar: rgb('#857c6d'), tile: rgb('#85766b'), tileDark: rgb('#6d6159'), iron: rgb('#26282a'), leaf: rgb('#3f352b'), timber: rgb('#7d6248'), soffit: rgb('#d3c3a0'),
   gold: rgb('#93803c'), zinc: rgb('#6c7371'), board: rgb('#c3bda8'), glassy: rgb('#1d262b'), cloth: rgb('#f2dfba'), white: rgb('#ecebe6'), red: rgb('#c4161c'), box: rgb('#7d786c'), green: rgb('#45651f'), awning: rgb('#8a7763'), light: rgb('#f4e9cf'),
 };
 /** From afar without the thin string courses. */

@@ -25,6 +25,11 @@ Bessières, w19). The wall over it has `o: 2` (`ROOM_BELOW` in `pipeline/walls/b
 Left to the roads layer, which lays steps over the ground as before: flights under a roof or trees (not seen), level in the survey, or steeper than
 a flight can be (a wall beside a wrongly mapped line). `build.py` prints how many.
 
+The walls beside the steps are drawn as a builder makes them, not as the 2 m ground runs behind them (w28, report 155; `src/world/stairs/coping.js`): their top is in few straight pieces,
+in space or along the steps, dips and notches up to 1 m deep and 5 m long are filled, and where the ground behind falls off within one cell the wall stays up to its end and ends upright (448 places; in the
+laser of 2025 there are ends of that kind and sloping ones, neither is the rule). A railing on it ends there with a post, is at least 1.5 m long where its wall is (a scrap of 50 cm looks like a
+ladder; none at all for less than 1.3 m of drop over a step or two), and a handrail changes from the wall to posts where the wall gets lower than the rail. An opening of a step's width (`GAP`) is closed.
+
 Steps: `step_count` of OSM when it gives risers of 11 to 21 cm, else risers of 16.5 cm. Handrails only where OSM has them; a railing stands
 wherever the drop is over 1 m. `sub`: the end that leads to a subway; its end wall gets an opening 2.2 m high and as wide as the flight, with a dark
 recess of 1.6 m behind it unless the flight has `tube` (then the passage behind it is somebody else's).
@@ -39,7 +44,20 @@ Streets and paths are cut along the openings when they are drawn (`emitPatch` in
 beside one (`fit_areas.mjs`), and the step between two pieces of ground is closed by upright faces (`src/world/terrain/geometry.js`).
 
 Two flights and the landing between them on one line are one flight here (`with`: the other ways; by_hand.json, Escaliers des Grandes-Roches, w19): the survey had read
-the terrace beside the upper one for its treads. Terraces and ledges beside it that the 2 m grid cannot hold are `solids`.
+the terrace beside the upper one for its treads. The path over a landing that is a block of its own belongs in `with` too: it was drawn on the ground 4 m below (w20). Terraces and ledges beside it that the 2 m grid cannot hold are `solids`;
+with `h`, the heights of its four corners (the two at the foot first), a solid has a leaning face instead of a level top (w20: the walls under the metro's bridge at the Avenue Edouard-Dapples); with `stone` it is of squared stone, else of concrete.
+Behind such a face the ground steps along a `hidden` wall of `pipeline/walls/yards.json` (or `BEHIND_FRONT` in `build.py`), and `STREET_SKIP` there keeps the rule from putting an upright wall into it.
+
+Where a flight ends at such a block (w20, the Grandes-Roches again, report 155: five flights that turn round landings of concrete), the block carries the step and the ground
+beside it stays at its own level: `landing` in `src/world/stairs/pits.js` finds a solid 0.3 m before the end and leaves the corners of the grid there alone. Without it the
+ground was pulled up to the treads, a heap of ivy at every landing. The same holds in the last step of the bake (`pipeline/stairs/ground.py`): an end that leads to such a block no longer
+moves the ground. Beside a flight the ground is cut off 6 cm under the landing (`corners` in `pits.js`): a sliver of the terrace, 6 cm wide and 7 m high, stood in the corner.
+
+These stairs are drawn by one model since w28 (`src/world/hero-palud/roches.js`, numbers and colliders in `roches-plan.js`; report 155 again: walls, railings and ground of three layers stood in each other).
+Its flights and landings stay here for the opening in the ground, the ways and the riders, with `own: 1` (another layer draws them), `bare` and `nowing`; the walls of the model are in
+`pipeline/walls/yards.json` with `"model": true` for the cut in the ground, and `clear.py` leaves such walls whole where they cross an opening. Under the stairs the corners of the grid lie on the level of
+the yard (`path_levels.json`, `hand`). `test/grandes-roches.test.js`: every measured face, and that no ground shows before or through any of them; `test/bessieres.test.js`: the pier beside them. Flight 153: the six steps, 12.4 m wide, before the
+music school at the Rue de la Grotte (report 152).
 
 `ends` in `by_hand.json` (w19) mends the ends of surveyed flights, each entry with its reason: `edge` = [left, right], m from the line to either edge of the
 treads (a flight measured too wide swallows the wall beside it); `start` / `end` = points put on before the first or after the last, [m further out, m higher or
@@ -73,6 +91,9 @@ Rows of seats are flights, too (w19, sports ground at Vidy, ids 141 to 144 in `b
 
 `calm` in `build.py` (w19): one station of the ground beside a flight that stands out more than 0.8 m from both its neighbours takes the level of the nearer one; the
 survey had hit the edge of a wall there, and cheek and railing folded down into the slot. Flights by hand are left as they are written.
+
+Stair in the arcades of the museums' square (1083132614, w30): five flights of nine steps between two walls, from the laser of 2025 (axis within 3 cm); `own` and `bare`, `src/world/hero-palud/arcades.js` draws it and
+`arcadesPool()` of its plan opens the ground.
 
 Forecourt of the Olympic Museum (`by_hand.json`, w19, report 122): four flights in their true width (1494542518, 151, 1494542504, 1202852499); the survey had drawn three of them as one strip and
 two 2.2 m wide. 151 is no way of the map. The mapped steps 339247312 in the lawn beside them are a meadow today (`LEFT_OUT` in `build_roads.py`). `test/olympic-court.test.js`.

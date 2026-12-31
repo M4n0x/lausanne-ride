@@ -3,7 +3,7 @@
 // (ARCHITECTURE §5.3: never block the main thread > 50 ms). lod 'near' = full detail (windows cut into the
 // walls with stone reveals, mouldings, dormers with pinnacles, ivy), 'far' = the LOD2 shell plus flush windows,
 // simple dormers, turrets and chimneys.
-import { Builder, rgb, mix3, scale3, hash, facetFrame, frame, subtractRects } from './geom.js';
+import { clay, Builder, rgb, mix3, scale3, hash, facetFrame, frame, subtractRects } from './geom.js';
 import { avenue, dressAvenue, REGIONS } from './avenue.js';
 import { port } from './port.js';
 import { dressLake, lakeFront } from './beaurivage.js';
@@ -16,12 +16,14 @@ export const STONE = { ashlar: 0, rubble: 1, plaster: 2, retaining: 3, trim: 4, 
 export const ROOF = { tile: 0, slate: 1, zinc: 2, glass: 3, moss: 4 };
 export const PATTERNS = ['chevron', 'keep', 'nav', 'navtower', 'plain', 'brown', 'terracotta', 'gate'];
 const PAT = Object.fromEntries(PATTERNS.map((p, i) => [p, i]));
+/** The clay of each house on the aerial photo of 2023 (w28, test/hero-ouchy.test.js). */
+const CLAYS = { angleterre: clay('#a0745b'), annex: clay('#8c6a55') };
 
 /** Real albedo (sRGB picked from the reference photos, converted to linear). */
 const C = {
   chateau: rgb('#9b9891'), chateauTrim: rgb('#a8a59d'), keepTrim: rgb('#b8b1a2'), sash: rgb('#837d73'), moss: rgb('#8d8358'), timber: rgb('#5d3226'), plinth: rgb('#98948a'), rubble: rgb('#857e72'), retaining: rgb('#8c9195'),
   plaster: rgb('#b8a88f'), plasterTrim: rgb('#ccc3b2'), rustic: rgb('#b7a78e'), navStone: rgb('#c9c0ae'),
-  tile: rgb('#ffffff'), slate: rgb('#4b4f55'), zinc: rgb('#72787c'), glassRoof: rgb('#3a4248'),
+  tile: rgb('#ffffff'), slate: rgb('#8f97a2'), zinc: rgb('#8d959e'), glassRoof: rgb('#3f6b80'),
   frameWhite: rgb('#e8e5de'), frameCream: rgb('#efe8d8'), iron: rgb('#2a2e2c'), verdigris: rgb('#6a9a86'), copper: rgb('#7b5a3a'),
   ivy: rgb('#3b4a26'), brick: rgb('#8d4f3a'), pavFrame: rgb('#2f3b37'), verFrame: rgb('#33403d'), turretCone: rgb('#4c423b'), awning: rgb('#c98a52'), blind: rgb('#d8c9a8'),
   dial: rgb('#efece4'), black: rgb('#141414'), gold: rgb('#b08a3a'),
@@ -155,11 +157,13 @@ function* shell(B, b, X, near) {
   for (const t of X.tris) {
     if (t.kind === 9) { // roof
       const P = b.planes[t.ref];
-      const kind = P.kind === 'glass' ? ROOF.glass : P.kind === 'flat' ? ROOF.zinc : P.kind === 'slate' ? ROOF.slate : ROOF.tile;
-      const col = kind === ROOF.glass ? C.glassRoof : kind === ROOF.zinc ? C.zinc : kind === ROOF.slate ? C.slate : C.tile;
-      const castle = b.key === 'chateau', low = castle && P.pat === 'chevron' && P.yT < 389.7; // the short slopes carry their zigzag lower down
+      const castle = b.key === 'chateau'; // its verandas have glass walls, but sheet roofs
+      const kind = P.kind === 'glass' && !castle ? ROOF.glass : P.kind === 'flat' || P.kind === 'glass' ? ROOF.zinc : P.kind === 'slate' ? ROOF.slate : ROOF.tile;
+      const plain = (P.pat === 'plain' && !castle) || P.pat === 'terracotta';
+      const col = kind === ROOF.glass ? C.glassRoof : kind === ROOF.zinc ? C.zinc : kind === ROOF.slate ? C.slate : plain ? (P.clay ? clay(P.clay) : CLAYS[b.key] ?? C.tile) : C.tile;
+      const low = castle && P.pat === 'chevron' && P.yT < 389.7; // the short slopes carry their zigzag lower down
       if (castle && kind === ROOF.zinc && Math.abs(P.yE - 378.88) < 0.1) B.set('roof', C.moss, ROOF.moss, 0); // the planted roof of the entrance hall
-      else B.set('roof', col, kind, P.pat === 'plain' && !castle ? PAT.terracotta : low ? PAT.gate : PAT[P.pat] ?? 4);
+      else B.set('roof', col, kind, plain ? PAT.terracotta : low ? PAT.gate : PAT[P.pat] ?? 4);
       const fx = P.fall[0], fz = P.fall[1];
       // the keep's roof is steeper above its kick: count the tile rows on from the lower part (47 rows), one pattern
       const v0 = P.pat === 'keep' && P.yE > 405 ? 47 * 0.125 : (castle && b.kicks?.find(([y]) => Math.abs(P.yE - y) < 0.1)?.[1]) || 0;
@@ -575,7 +579,8 @@ function* dormers(B, b, X, near) {
     // dormer roof (tiles)
     if (style === 'scroll') B.set('roof', C.zinc, ROOF.zinc, 0);
     else if (S.roof === 'slate') B.set('roof', C.slate, ROOF.slate, 0);
-    else B.set('roof', C.tile, ROOF.tile, gothic ? PAT.plain : b.key === 'navigation' ? PAT.brown : PAT.terracotta);
+    else if (gothic || b.key === 'navigation') B.set('roof', C.tile, ROOF.tile, gothic ? PAT.plain : PAT.brown);
+    else B.set('roof', CLAYS[b.key] ?? C.tile, ROOF.tile, PAT.terracotta);
     const ov = 0.18, of = gothic ? -0.1 : ov; // (a stone gable hides the tiles behind it)
     for (const s of [-1, 1]) {
       const a = u + s * (hw + ov);

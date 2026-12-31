@@ -4,7 +4,7 @@
 // louvred shutters, corner strips, cornice, tiled hip, zinc dormers, arched garden doors on a flight of steps.
 // ASSUMED: the north wall has the bays of the south wall (seen only at a sharp angle), its dormer three windows; the southern half of the garden front mirrors the northern (behind a tree).
 // Plan axes: u to the east, v to the north from the middle of the house. Walls run with the house on their left seen from above, so that a runs to the right for who looks at the wall.
-import { rgb, subtractRects } from './geom.js';
+import { clay, rgb, subtractRects } from './geom.js';
 import { wallOf } from './port.js';
 
 const A = 0.2618, ca = Math.cos(A), sa = Math.sin(A), O = [-396.7, 747.5];
@@ -21,7 +21,7 @@ export const PN = {
 };
 const K = {
   wall: rgb('#d3d2cd'), trim: rgb('#aaa598'), plinth: rgb('#9d988b'), frame: rgb('#e8e6e0'), shutter: rgb('#6f746b'), zinc: rgb('#433b37'), gutter: rgb('#3a2d28'), iron: rgb('#23282a'), gold: rgb('#b08a3a'),
-  tile: rgb('#ffffff'), glass: rgb('#20262b', 0.55), step: rgb('#8e8c86'), lead: rgb('#8d8c88'), lamp: rgb('#d9d6cc'), door: rgb('#2d302f'),
+  tile: clay('#b98f75'), tileOld: clay('#785d4c'), glass: rgb('#20262b', 0.55), step: rgb('#8e8c86'), lead: rgb('#8d8c88'), lamp: rgb('#d9d6cc'), door: rgb('#2d302f'),
 };
 
 /** The walls: [name, a, b, foot, windows]. The bow is cut into nine flat pieces, three of them with a window. */
@@ -179,7 +179,8 @@ export function* panchaud(B, b, near, { STONE, ROOF, PAT, windows }) {
 
   // ---------------------------------------------------------------- roof
   const R = P.ridge, ov = P.over - 0.05, E = P.e + ov, W = P.w - ov, NN = P.n + ov, SS = P.s - ov, y = P.eave + 0.03;
-  const roof = (pts, fall, kind = ROOF.tile, col = K.tile, pat = PAT.terracotta) => { B.set('roof', col, kind, kind === ROOF.tile ? pat : 0); const d = dir(...fall); B.uvf = (p) => [p[0] * -d[2] + p[2] * d[0], p[1] - 380 + (kind === ROOF.tile ? 0 : p[0] * d[0] + p[2] * d[2])]; B.poly(pts, [d[0], 1, d[2]]); B.uvf = null; };
+  // the slopes to the north and the west are the brown ones, the others bright (aerial photo of 2023)
+  const roof = (pts, fall, kind = ROOF.tile, col = fall[0] - fall[1] > 0 ? K.tile : K.tileOld, pat = PAT.terracotta) => { B.set('roof', col, kind, kind === ROOF.tile ? pat : 0); const d = dir(...fall); B.uvf = (p) => [p[0] * -d[2] + p[2] * d[0], p[1] - 380 + (kind === ROOF.tile ? 0 : p[0] * d[0] + p[2] * d[2])]; B.poly(pts, [d[0], 1, d[2]]); B.uvf = null; };
   const s = p3(R.u, -R.v, R.y), n = p3(R.u, R.v, R.y);
     const surf = (u) => (u > R.u ? R.y - ((u - R.u) * (R.y - y)) / (E - R.u) : R.y - ((R.u - u) * (R.y - y)) / (R.u - W)); // height of the long planes
   const inner = (h, sd) => (sd > 0 ? R.u + ((R.y - h) * (E - R.u)) / (R.y - y) : R.u - ((R.y - h) * (R.u - W)) / (R.y - y));

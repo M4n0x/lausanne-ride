@@ -28,8 +28,8 @@ export const cmFrame = () => makeFrame(CM.frame.o, CM.frame.t, CM.frame.n);
 
 const ASHLAR = 1, RENDER = -1, RUBBLE = 3;
 const K = {
-  stone: rgb('#8b8d7c'), light: rgb('#9c9d8b'), render: rgb('#dcd9ce'), granite: rgb('#98948a'), step: rgb('#a19d93'), tile: rgb('#83604d'), ridge: rgb('#8f6b57'), wood: rgb('#5c4335'), bar: rgb('#d8d5ca'),
-  copper: rgb('#667a70'), seam: rgb('#56685f'), brown: rgb('#4c4338'), iron: rgb('#59655a'), oak: rgb('#87592f'), marble: rgb('#c9c4ba'), floor: rgb('#a8a39a'),
+  stone: rgb('#8b8d7c'), light: rgb('#9c9d8b'), render: rgb('#dcd9ce'), granite: rgb('#98948a'), step: rgb('#a19d93'), tile: rgb('#7d6756'), ridge: rgb('#887062'), wood: rgb('#5c4335'), bar: rgb('#d8d5ca'),
+  copper: rgb('#768380'), seam: rgb('#697670'), brown: rgb('#4c4338'), iron: rgb('#59655a'), oak: rgb('#87592f'), marble: rgb('#c9c4ba'), floor: rgb('#a8a39a'),
 };
 const S = { ashlar: { pat: ASHLAR, col: K.stone, trim: K.light, bar: K.bar }, render: { pat: RENDER, col: K.render, trim: K.stone, bar: K.bar }, granite: { pat: RUBBLE, col: K.granite, trim: K.light, bar: K.bar } };
 const roof = (ctx, F, q, hips) => hipRoof(ctx, F, { u0: q.r[0], u1: q.r[1], c0: q.r[2], c1: q.r[3], y: q.y, slope: q.slope, col: K.tile, ridge: K.ridge, under: K.wood, over: CM.over, brackets: 1.35, hips, along: q.along, end: q.end });

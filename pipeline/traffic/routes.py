@@ -1,6 +1,6 @@
-"""tl bus / trolleybus route relations (OSM, ODbL) -> node sequences. Shared by build_traffic.py.
+"""tl bus / trolleybus route relations (OSM, ODbL) -> node sequences. Shared by build_traffic.py and props/build.py (line numbers at the stops).
 
-Cache: data-raw/traffic/tl_routes.json (Overpass, fetched by fetch_routes.sh):
+Cache: data-raw/traffic/tl_routes.json (Overpass):
   relation["route"~"^(bus|trolleybus)$"](bbox) + their member nodes (stop positions, platforms).
 """
 import json

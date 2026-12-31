@@ -3,23 +3,25 @@
 // Data: public/data/hero-gare/gare.json (pipeline/hero-gare/build.mjs): station frame, LOD2 measurements, platform
 // centre lines, canopy outlines, colliders. Geometry is generated here (station.js, canopy.js) in the station frame
 // (root group rotated/translated into the world).
-//   far LOD (built in load(), ~20k triangles): flat facades with window panes, roofs, marquee, hall roof + columns
-//   near LOD (built after `ready`, spread over frames, ~95k triangles): openings with reveals, cornices with
-//     modillions, relief panels, vestibule, dormers, lamps, tie rods, truss lattices, knee braces …
+//   far LOD (built in load(), ~20k triangles): flat walls with window panes, roofs, glass roofs in front, hall roof + columns
+//   near LOD (built after `ready`, spread over frames, ~230k triangles): windows in their reveals, piers, carved fields, porches, eaves with
+//     their beams, dormers, lamps, tie rods, passages, the great hall and the hall of the eastern pavilion inside; arches and girders of the platform hall, what carries the platform roofs …
 // ≤ 7 draw calls at a time (one mesh per material per LOD). CPU per frame: one distance test (+ clock redraw every 30 s).
 import { Builder, rgb, faceNormal } from './geom.js';
-import { stationTasks } from './station.js';
+import { pieceTasks } from './pieces.js';
+import { MARQUEE } from './station-plan.js';
+import { rooms } from './hall-plan.js';
 import { buildCanopies } from './canopy.js';
+import { buildQuays } from './quays.js';
 import { buildSquare, fountain, JETS } from './square.js';
 import { poolMaterial, jetMesh, poolTick } from '../water/pool.js';
 import { createMaterials } from './materials.js';
 import { run } from '../../core/slice.js';
-import { SIGN_REGIONS } from './textures.js';
-import { GARE_FILE, NEAR_DIST, HYST, makeFrame, platformAt, hallRoofY, hallChordY, canopyColumns, secAt } from './layout.js';
-import { faceNorth, faceSouth, faceWest, faceEast, polyDir, rect, paneUV } from './facade.js';
+import { GARE_FILE, NEAR_DIST, HYST, makeFrame, platformAt, canopyColumns, roofOver } from './layout.js';
+import { faceNorth, faceSouth, faceWest, faceEast, polyDir, rect, paneUV, signUV } from './facade.js';
 
-const MATS = ['stone', 'roof', 'metal', 'glass', 'glazing', 'dark', 'sign'];
-const NO_SHADOW = new Set(['glazing', 'sign']);   // 'glass' = opaque panes in real holes: without them the sun crosses the building
+const MATS = ['stone', 'roof', 'metal', 'glass', 'glazing', 'lit', 'sign'];
+const NO_SHADOW = new Set(['glazing', 'sign', 'lit']);   // 'glass' = opaque panes in real holes: without them the sun crosses the building
 
 function toMeshes(THREE, B, mats, group) {
   const out = [];
@@ -47,36 +49,36 @@ function toMeshes(THREE, B, mats, group) {
 }
 
 /** Sign quads (sign atlas): the clock and the lettering on the main hall, SBB CFF FFS on the marquee. */
-function buildSigns(B, D, hall, G) {
+function buildSigns(B, hall, near) {
   B.use('sign'); B.jt = 0;
-  const A = (k) => { const [x0, y0, x1, y1] = SIGN_REGIONS[k]; return [[x0 / 1024, 1 - y1 / 512], [x1 / 1024, 1 - y1 / 512], [x1 / 1024, 1 - y0 / 512], [x0 / 1024, 1 - y0 / 512]]; };
   const quad = (F, s0, s1, y0, y1, d, region) => {
     // north faces run +u (west → east); a viewer on the north side looking south has east on the left,
     // so the image's left edge goes at s1
     const pts = [F.P(s1, y0, d), F.P(s0, y0, d), F.P(s0, y1, d), F.P(s1, y1, d)];
-    polyDir(B, pts, [1, 1, 1], F.N, A(region));
+    polyDir(B, pts, [1, 1, 1], F.N, signUV(region));
   };
   if (hall) {
-    const F = hall.face;
-    quad(F, hall.uc - 1.4, hall.uc + 1.4, hall.clockY - 1.4, hall.clockY + 1.4, 0.16, 'clock');
-    quad(F, hall.uc - 6.6, hall.uc + 6.6, hall.letterY, hall.letterY + 1.24, 0.04, 'hallText');
+    quad(hall.clock, hall.uc - 1.33, hall.uc + 1.33, hall.clockY - 1.33, hall.clockY + 1.33, 0, 'clock');
+    quad(hall.face, hall.uc - 6.3, hall.uc + 5.7, hall.letterY - 0.28, hall.letterY + 0.84, 0.05, 'hallText');
   }
-  // SBB CFF FFS letters standing on the marquee (west wing near the hall, east wing near the pavilion)
-  const st = D.station, edge = st.wing.vN - 6.15;
-  for (const u of [st.hall.u0 - 19, st.eastPav.u0 - 16]) {
-    const F = faceNorth(edge - 0.1);
-    quad(F, u + 6.6, u + 7.9, G + 5.6, G + 6.9, 0, 'sbbBox'); // box on the viewer's left (east)
-    quad(F, u, u + 6.45, G + 5.65, G + 6.95, 0, 'sbbText');
+  // SBB CFF FFS: a red panel and white letters, standing on the edge of the glass roofs west and east of the hall (photos of 2011 to 2020)
+  const M = MARQUEE.wings;
+  for (const [u, v] of [[76.5, M.runs[0][2]], [133.95, M.runs[1][2]]]) {
+    const F = faceNorth(v + 0.05);
+    quad(F, u + 4.25, u + 6.4, 452.62, 453.45, 0, 'sbbBox'); // on the viewer's left (east)
+    quad(F, u, u + 4.23, 452.6, 453.5, 0, 'sbbText');
+    if (!near) continue;
+    B.use('metal'); B.jt = 2; for (const s of [0.3, 1.5, 2.8, 4.0, 4.7, 6.0]) B.beam([u + s, 452.4, v + 0.12], [u + s, 453.3, v + 0.12], 0.05, 0.05, rgb('#4c5556'), [1, 0, 0]);
+    B.beam([u + 0.1, 453.05, v + 0.12], [u + 6.3, 453.05, v + 0.12], 0.05, 0.05, rgb('#4c5556'), [0, 1, 0]); B.jt = 0; B.use('sign');
   }
 }
 
 /** Closed passages through the ground floor (visual QA gare-w11-02): plaster walls along the corridor edges inside
  *  the building and a ceiling, from gare.json interior (pipeline: footprint cells that a way's corridor crosses).
  *  Without them the footways ran through the hollow shell (single-sided facades seen from behind). */
-function buildInterior(B, D) {
-  const I = D.interior;
+function buildInterior(B, I) {
   if (!I) return;
-  const H = I.height, wallCol = rgb('#b9ae9b'), ceilCol = rgb('#8f877a'), base = rgb('#6e675c');
+  const H = I.height, wallCol = rgb('#b9ae9b'), ceilCol = rgb('#8f877a'), base = rgb('#6e675c'), frame = rgb('#4b4f50');
   const face = (pts, want, col) => {
     const n = faceNormal(pts);
     B.poly(n[0] * want[0] + n[1] * want[1] + n[2] * want[2] >= 0 ? pts : pts.slice().reverse(), col);
@@ -91,24 +93,23 @@ function buildInterior(B, D) {
     face([[ua + du, g - 0.4, va + dv], [ub + du, g - 0.4, vb + dv], [ub + du, g + H, vb + dv], [ua + du, g + H, va + dv]], want, wallCol);
     face([[ua + 2 * du, g - 0.4, va + 2 * dv], [ub + 2 * du, g - 0.4, vb + 2 * dv], [ub + 2 * du, g + 0.25, vb + 2 * dv], [ua + 2 * du, g + 0.25, va + 2 * dv]], want, base); // skirting
   }
-  // the mouths, from the inside: glazed doors under a plaster head (from the street the facade's own doors and
-  // shopfronts stand there). Without them both ends showed the raw back of the facade, with slits of sky beside it
-  // (visual QA gare-w15-02). They stand inside the reveals of the facade's openings (0.35–0.6 m deep).
+  // the mouths: sliding doors of glass under a plaster head, open where one walks through (from the street the facade has an opening there). They stand
+  // inside the reveals of the facade's openings (0.35–0.7 m deep). Without them both ends showed the raw back of the facade, with slits of sky beside it
+  // (visual QA gare-w15-02).
   for (const [ua, va, ub, vb, g, side] of I.doors ?? []) {
     const F = side === 1 ? faceNorth(va) : side === -1 ? faceSouth(va) : side === 2 ? faceWest(ua) : faceEast(ua);
     const [a, b] = Math.abs(side) === 1 ? [ua, ub] : [va, vb];
-    const d = 0.7, top = g + 3.2, w = b - a;
+    const d = 0.7, top = g + 3.2, w = b - a, head = g + 2.45;
     if (w < 1.2) { B.use('stone'); rect(B, F, a, b, g - 0.4, g + H, d, wallCol); continue; } // a step of the raster
     B.use('stone');
     rect(B, F, a, b, top, g + H, d, wallCol);
-    B.use('glass');
-    const n = Math.max(1, Math.round(w / 3));
+    const pane = (s0, s1, y0, y1, region) => { B.use('glass'); B.uvFn = paneUV(F, s0, s1, y0, y1, region); rect(B, F, s0, s1, y0, y1, d, [1, 1, 1]); B.uvFn = null; };
+    const n = Math.max(1, Math.round(w / 3.4)), open = Math.min(2.2, w / n - 0.8);
     for (let k = 0; k < n; k++) {
-      const s0 = a + (w * k) / n, s1 = a + (w * (k + 1)) / n;
-      B.uvFn = paneUV(F, s0, s1, g, top, 'door');
-      rect(B, F, s0, s1, g - 0.1, top, d, [1, 1, 1]);
+      const s0 = a + (w * k) / n, s1 = a + (w * (k + 1)) / n, c = (s0 + s1) / 2;
+      pane(s0, s1, head, top, 'latticeTop'); pane(s0, c - open / 2, g - 0.1, head, 'skylight'); pane(c + open / 2, s1, g - 0.1, head, 'skylight');
+      B.use('metal'); B.jt = 2; for (const s of [s0 + 0.03, c - open / 2, c + open / 2, s1 - 0.03]) B.beam(F.P(s, g - 0.3, d), F.P(s, top, d), 0.07, 0.07, frame, [1, 0, 1]); B.beam(F.P(s0, head, d), F.P(s1, head, d), 0.1, 0.16, frame, [0, 1, 0]); B.jt = 0;
     }
-    B.uvFn = null;
   }
   B.use('stone');
   for (const [ua, va, ub, vb, g] of I.ceil) face([[ua, g + H, va], [ub, g + H, va], [ub, g + H, vb], [ua, g + H, vb]], [0, -1, 0], ceilCol);
@@ -142,10 +143,11 @@ export default {
     // far LOD now
     const Bf = new Builder();
     const outF = {};
-    for (const t of stationTasks(Bf, D, env, 'far', outF)) t();
+    for (const t of pieceTasks(Bf, D, env, 'far', outF)) t();
     buildCanopies(Bf, D, 'far');
+    buildQuays(Bf, D, 'far');
     buildSquare(Bf, env, 'far');
-    buildSigns(Bf, D, outF.hallSigns, outF.G);
+    buildSigns(Bf, outF.hallSigns, false);
     M.uniforms.uGround.value = outF.G;
     const far = toMeshes(THREE, Bf, M.mats, 'far');
     stats.far = Math.round(Bf.triangles);
@@ -167,7 +169,7 @@ export default {
     scene.add(wet);
 
     const shadows = () => !!ctx.quality?.shadows;
-    const applyShadow = (list) => { for (const m of list) { m.castShadow = m.userData.shadow && shadows(); m.receiveShadow = m.material !== M.mats.glazing; } };
+    const applyShadow = (list) => { for (const m of list) { m.castShadow = m.userData.shadow && shadows(); m.receiveShadow = m.material !== M.mats.glazing && m.material !== M.mats.lit; } };
     applyShadow(far);
     const offQuality = ctx.events?.on?.('quality', () => { applyShadow(far); applyShadow(near); });
 
@@ -175,13 +177,14 @@ export default {
     let near = [];
     const Bn = new Builder();
     const outN = {};
-    const tasks = [...stationTasks(Bn, D, env, 'near', outN), () => buildCanopies(Bn, D, 'near'), () => buildSquare(Bn, env, 'near'), () => buildSigns(Bn, D, outN.hallSigns, outN.G), () => buildInterior(Bn, D)];
+    const tasks = [...pieceTasks(Bn, D, env, 'near', outN), () => buildCanopies(Bn, D, 'near'), () => buildQuays(Bn, D, 'near'), () => buildSquare(Bn, env, 'near'), () => buildSigns(Bn, outN.hallSigns, true), () => buildInterior(Bn, D.interior)];
     let nearStarted = false, disposed = false, pbrStarted = false;
     const buildNear = async () => {
       nearStarted = true;
       const tStart = performance.now();
       await run((function* () { for (const task of tasks) { task(); yield; } })());
       if (disposed) return;
+      M.startHalls();
       near = toMeshes(THREE, Bn, M.mats, 'near');
       for (const m of near) nearGroup.add(m);
       applyShadow(near);
@@ -190,30 +193,28 @@ export default {
     };
 
     // camera ceilings (§5.6): marquee, vestibule / station interior, hall and platform canopies
-    const st = D.station, H = D.hallRoof;
-    const strips = D.canopies.map((c) => c.secs.filter((s) => s[2] - s[1] > 3)).filter((s) => s.length > 1);
+    const st = D.station;
     const inRect = (u, v, a, b, c, d) => u > a && u < b && v > c && v < d;
     const ceiling = (x, z) => {
       const [u, v] = fr.toLocal(x, z);
-      if (u < -70 || u > 320 || v < -14 || v > 90) return null;
+      if (u < -70 || u > 322 || v < -14 || v > 90) return null;
       for (const c of outF.ceilings || []) if (inRect(u, v, c.u0, c.u1, c.v0, c.v1)) return c.y;
       const g = outF.G;
       if (inRect(u, v, st.wing.u0, st.wing.u1, st.hall.vN, st.wing.vS)) return g + 4.2;
-      if (inRect(u, v, H.u0, H.u1, H.vN, H.vS)) return Math.min(hallChordY(H, v), hallRoofY(H, v) - 0.5) - 0.1;
-      for (const s of strips) { const q = secAt(s, u); if (q && v > q[1] && v < q[2]) return q[3] - 0.45; }
-      return null;
+      return roofOver(D, u, v);
     };
     (ctx.cameraCeilings ??= []).push(ceiling);
 
     // LOD switch: distance from the camera to the footprint (station frame rectangle incl. the hall)
     const cam = new THREE.Vector3();
     let isNear = false, clockT = 0, frames = 0;
-    const box = { u0: -70, u1: 290, v0: -48, v1: 84 };     // (with the square in front)
+    const box = { u0: -84, u1: 290, v0: -48, v1: 84 };     // (with the square in front and the old turntable in the west)
     ctx.heroGare = stats;
     const countCalls = () => { stats.drawCalls = (isNear ? near : far).length; };
     countCalls();
     return {
       stats,
+      rooms: rooms(fr),                                    // for the light map (sky/visibility.js)
       update(dt) {
         frames++;
         if (ctx.state !== 'loading' && frames > 2 && !pbrStarted) { pbrStarted = true; M.startPbr(); }

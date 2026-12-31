@@ -5,6 +5,7 @@
   "477": {"do": "model", "kind": "osm:apartments", "h": 17.8, "why": "Chemin des Allieres 5bis, built 2026 on the outline of the house pulled down in 2025 (the laser finds the pit): register of buildings 6 floors, 126 m2 (map 48580010, 127 m2). GUESSED: flat roof, height 17.8 m over the lowest ground, no photo or plan found; its roof is in laser_2025.json by hand"},
   "531": {"do": "model", "kind": "osm:garages", "h": 3.05, "why": "garages, their flat roof level with the pavement of the Rue du Maupas (map 704968043); its roof and the box on it are in laser_2025.json by hand"},
   "2885": {"do": "model", "h": 3.6, "why": "a club under a road bridge: the laser only sees the deck above it"},
+  "2837": {"do": "model", "h": 2.75, "why": "a room under the roof of platform 1 of the station, built round its posts: the laser only sees the roof over it. GUESSED: as high as the waiting rooms on the other platforms; its roof is in laser_2025.json by hand"},
   "2935": {"do": "keep", "why": "the laser finds building points on two thirds of it (505 to 522 m), under a roof shared with 601"}
  },
  "down": [

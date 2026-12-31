@@ -43,16 +43,17 @@ comes from open data or is drawn by us.
 - **City:** about 2,800 buildings from swissBUILDINGS3D, with roof colours from the aerial photos and chimneys and dormers from the laser survey.
   Façades follow each building's construction period from the federal building register: old-town
   houses with shutters, Belle Époque stone, interwar render, post-war concrete, modern glass, with
-  shopfronts and interiors behind the glass. About 220 fronts have the colour, storeys and shutters that
+  shopfronts and interiors behind the glass. About 500 fronts have the colour, storeys, shutters and awnings that
   open street photos show. Hand-built models of the landmarks: the cathedral with
   its towers, buttresses and the Portail Montfalcon, the covered Escaliers du Marché, the Fontaine de la Justice, the Hôtel de
   Ville, the Palais de Rumine, Château Saint-Maire, Église Saint-Laurent, Saint-François, the Gare,
   the Flon warehouses with the Fnac, Tour Bel-Air, the Interface Flon, the Château d'Ouchy, the Beau-Rivage Palace,
   the Hôtel d'Angleterre and Place du Port, the Musée Olympique, Tour Haldimand, the Église
-  Anglaise and the mudac / Photo Elysée cube at Plateforme 10. Since then about 30 more, measured in the laser points
-  of 2025 and drawn after free photos: the Tribunal fédéral, the Palais de justice, the Parliament, the Académie, the
+  Anglaise and the mudac / Photo Elysée cube at Plateforme 10. Since then about 40 more, measured in the laser points
+  of 2025 and drawn after free photos: the station of 1916 with its halls, its platforms and the ways under the tracks, the art museum (MCBA)
+  and the square of Plateforme 10 with its arches and the open turntable, two of the houses above it, the Tribunal fédéral, the Palais de justice, the Parliament, the Académie, the
   Tour de l'Ale, the Basilique Notre-Dame and other churches, the synagogue, the Opéra, the Capitole with its neon sign,
-  the Casino de Montbenon, the Lausanne Palace, the Savoy, the Hôtel de la Paix, the pool of Mon-Repos, the Piscine de Montchoisi with its grandstand of 1942, the CHUV with its
+  the Casino de Montbenon with its garden and the water mirror on the esplanade, the police headquarters, the eye hospital, the old hospital at the Rue Mercerie, the Cinéma Moderne, the Lausanne Palace, the Savoy, the Hôtel de la Paix, the pool of Mon-Repos, the Piscine de Montchoisi with its grandstand of 1942, the CHUV with its
   neighbours, the Pavillon thaïlandais in the Parc du Denantou, and the glass-roofed Galerie Saint-François, which you can ride through.
 - **Places as they are today:** the Place de la Riponne with the wooden stage and the painted ground it has had since 2025, the
   Olympic countdown clock in Ouchy, which counts for real, the low wall along the Quai de Belgique with its steps down to the lake, the chess
@@ -63,27 +64,28 @@ comes from open data or is drawn by us.
   The kerbs and pavements of all 80 km of streets are measured in the laser points of 2025, the paint on them (bus and
   cycle lanes, crossings, arrows, stop lines) in those, on the aerial photo and on street photos of autumn 2024, mark by mark. 91 bridges and footbridges, among them the Grand-Pont's stone arches,
   the Pont Chauderon and the Pont Bessières.
-  About 3,600 retaining walls and tunnel portals, 63 km of them, hold the banks along the steep streets, most of them
-  found in the terrain survey because no map has them. 465 flights of stairs and 12 subways for people on foot join the
+  About 4,000 retaining walls and tunnel portals, 73 km of them, hold the banks along the steep streets, most of them
+  found in the terrain survey because no map has them. Some 500 flights of stairs and 12 subways for people on foot join the
   streets above and below. Eight tunnels are open to ride through, among them the
   passage that takes the Escaliers du Marché under the Rue Pierre-Viret, some 55 passages lead through the
   houses, and sports grounds have their real surfaces and lines.
   Street furniture: tl stops and shelters, traffic lights that cycle, blue street-name plates, road
   signs, post boxes, hydrants and more.
 - **Transport:** tl buses and trolleybuses on their real lines with real destinations ("2 Désert"),
-  stopping at the real stops under their overhead wires. The M2 and the M1 where they run in the
+  stopping at the real stops under their overhead wires. You can take the m2 with your bike: ten stations from Ouchy to the CHUV,
+  each with a hall of its own after photos of the real one, and the ride through the tunnels, seen from your place, the saloon or outside. The M1 where it runs in the
   open, tram line 5 on its concrete bed, and SBB trains at the Gare. Eleven kinds of cars with drivers, indicators and wheels that steer;
-  4,700 more stand in their measured parking places, beside 1,000 scooters and motorbikes. Where a street is too narrow for two, they take turns. You can ride into a dozen car parks, and under
+  4,900 more stand in their measured parking places, beside 1,000 scooters and motorbikes. Where a street is too narrow for two, they take turns. You can ride into a dozen car parks, and under
   the roof of the filling station at Saint-François.
 - **Shops:** about 3,350 signs from OpenStreetMap and Overture places: Migros, Coop, pharmacies,
   banks, cafés, hotels, the Pathé. About 140 well-known brands show their real logo, to help you find
   your way; the logos are trademarks of their owners and only depict the real shops (sources and
-  licences: `pipeline/signs/logos/SOURCES.md`). The other signs are drawn by us. About 60 well-known cafés, bars and
+  licences: `pipeline/signs/logos/SOURCES.md`). The other signs are drawn by us. About 70 well-known cafés, bars and
   restaurants have their own colours, terraces and parasols (`pipeline/signs/VENUES.md`).
 - **People:** up to 600 pedestrians around you walk the pavements, sit on benches and terraces, wait at
   stops, and step aside for your bike. They and the rider are avatars from Microsoft's Rocketbox library,
   with photographed faces and clothes and motion-captured walks.
-- **Nature:** 20,000 trees placed and sized from swisstopo's LiDAR, lawns and hedges, and Lake Geneva
+- **Nature:** 29,000 trees placed and sized from swisstopo's LiDAR, lawns and hedges, and Lake Geneva
   with waves, reflections and moored boats, under the Chablais Alps and the Dents du Midi.
 - **Sound:** hear waves by the quays, French conversation at café tables, footsteps beside walkers and
   tyres as cars pass. Wind and freewheeling follow the bike, and a wall answers with a knock. Background

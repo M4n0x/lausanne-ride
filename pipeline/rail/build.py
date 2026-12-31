@@ -20,7 +20,7 @@ from pyproj import Transformer
 from shapely.geometry import LineString, Point, Polygon, MultiPolygon, box
 from shapely.ops import unary_union
 from shapely.strtree import STRtree
-from scipy.ndimage import gaussian_filter1d, grey_closing, grey_opening
+from scipy.ndimage import gaussian_filter1d, grey_closing, grey_opening, maximum_filter1d
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, '..', '..'))
@@ -29,6 +29,8 @@ from hf import height as ground_height  # noqa: E402
 sys.path.append(os.path.join(HERE, '..', 'walls'))
 import ouchy  # noqa: E402
 import southeast  # noqa: E402
+sys.path.insert(0, os.path.join(ROOT, 'pipeline', 'metro'))
+from wells import openings  # noqa: E402
 
 OUT = os.path.join(ROOT, 'public/data/rail')
 REP = os.path.join(ROOT, 'reports/rail')
@@ -183,23 +185,21 @@ for w in ways:
 for w in ways:
     if w['bridge']:
         s = w['s']; w['h'] = w['h'][0] + (w['h'][-1] - w['h'][0]) * s / s[-1]
-    # keep the ballast top (bed - 0.05) above the rendered terrain across the bed (±1.5 m)
+    # the stones (3 cm under the sleepers' top) lie over the rendered terrain across the whole bed. pipeline/terrain/rail_beds.py has taken
+    # the bumps out of it (w30); what still stands more than 0.2 m higher beside the axis is a wall's foot or a road and must not lift the track
     D = w['D']
     tg = np.gradient(D, axis=0); tg /= (np.linalg.norm(tg, axis=1)[:, None] + 1e-9)
     nx, nz = -tg[:, 1], tg[:, 0]
-    hl = dtm(D[:, 0] + nx * 1.5, D[:, 1] + nz * 1.5); hr = dtm(D[:, 0] - nx * 1.5, D[:, 1] - nz * 1.5)
-    # the lower side only (a platform's blurred edge in the 2 m DTM must not lift the track), and narrow
-    # bumps (platform ends, kerbs) opened away; the runtime drapes the ballast over what remains
-    lo = np.minimum(hl, hr)
-    if len(lo) > 15:
-        lo = grey_opening(lo, size=15); h0o = grey_opening(w['h0'], size=15)
-    else:
-        h0o = w['h0']
-    floor = np.maximum(lo, h0o) + 0.08
+    mid = grey_opening(w['h0'], size=15) if len(D) > 15 else w['h0']
+    across = np.array([dtm(D[:, 0] + nx * o, D[:, 1] + nz * o) for o in (-1.25, -0.6, 0.0, 0.6, 1.25)])
+    top = np.maximum(mid, np.where(across <= mid + 0.2, across, -1e9).max(axis=0))
+    n = len(D)
+    even = gaussian_filter1d(top, min(10, n / 4), mode='nearest')
+    floor = even + maximum_filter1d(top - even, 7, mode='nearest') + 0.07      # the highest corners of the ground say how high, not each of them for itself
     h = np.maximum(w['h'], floor)
-    if len(h) > 3:
-        h = gaussian_filter1d(h, 1.5, mode='nearest')
-    w['h'] = np.maximum(h, floor - 0.02)
+    if n > 3:
+        h = gaussian_filter1d(h, 3.0, mode='nearest')
+    w['h'] = np.maximum(h, top + 0.06)
 
 # dead ends (track continuing into a tunnel or under a building: those parts are excluded; buffer stops): the
 # DTM climbs the hillside there and would drag the bed and the catenary up. Grade-limit the last 80 m, from
@@ -382,8 +382,8 @@ for w in ways:
         by_ref.setdefault(r, []).append(w)
 
 
-def ref_line(r):
-    ls = [LineString(w['D']) for w in by_ref.get(r, [])]
+def ref_line(r, more=()):
+    ls = [LineString(w['D']) for w in by_ref.get(r, []) + [w for w in ways if w['id'] in more]]
     from shapely.ops import linemerge
     m = linemerge(unary_union(ls))
     if m.geom_type == 'MultiLineString':
@@ -397,10 +397,11 @@ def heading_west_to_east(L):
 
 
 PLATFORM_DEFS = json.load(open(os.path.join(HERE, 'platforms.json')))
+CONCRETE = set(json.load(open(os.path.join(HERE, 'sleepers.json')))['concrete'])      # (w30) tracks on pale sleepers
 platforms = []
 for pd in PLATFORM_DEFS['platforms']:
-    A = heading_west_to_east(ref_line(pd['a']))
-    B = heading_west_to_east(ref_line(pd['b'])) if pd.get('b') else None
+    A = heading_west_to_east(ref_line(pd['a'], pd.get('more', ())))
+    B = heading_west_to_east(ref_line(pd['b'], pd.get('more', ()))) if pd.get('b') else None
     x0, x1 = pd['x0'], pd['x1']
     left, right = [], []
     xs = np.arange(x0, x1 + 0.01, 3.0)
@@ -428,16 +429,18 @@ for pd in PLATFORM_DEFS['platforms']:
             if not (pd.get('gmin', 8.5) <= abs(gap) <= pd.get('gmax', 16.5)):
                 continue
             s = np.sign(gap)
-            e1 = pa + nrm * s * EDGE
+            e1 = pa + nrm * s * (EDGE + float(np.interp(x, *zip(*pd.get('in', [(0, 0)])))))
             e2 = pb - nrm * s * EDGE
             left.append((*e1, ya)); right.append((*e2, yb))
         else:
             e1 = pa + nrm * side * EDGE
-            e2 = pa + nrm * side * (EDGE + pd['w'])
+            e2 = pa + nrm * side * (EDGE + float(np.interp(x, *zip(*pd['w']))))
             left.append((*e1, ya)); right.append((*e2, ya))
     if len(left) < 2:
         print('platform failed', pd); continue
-    platforms.append({'name': pd['name'], 'L': left, 'R': right, 'edges': pd.get('edges', 'both' if B is not None else 'L')})
+    platforms.append({'name': pd['name'], 'L': left, 'R': right, 'edges': pd.get('edges', 'both' if B is not None else 'L'), 'house': pd.get('house'), 'open': openings(pd['name'])})
+    if pd.get('top'):                      # surveyed
+        platforms[-1]['T'] = np.interp([p[0] for p in left], *zip(*pd['top']))
 print('platforms', len(platforms))
 plat_polys = [Polygon([p[:2] for p in pl['L']] + [p[:2] for p in pl['R'][::-1]]).buffer(0) for pl in platforms]
 
@@ -1013,6 +1016,8 @@ field = unary_union([LineString(w['D']).buffer(3.3, cap_style=2) for w in ways] 
 field = field.buffer(0.5).buffer(-0.5)
 fences = []
 fence_vis = []
+# (w30) Where the real fence is drawn by a model, no wire mesh: Plateforme 10, from the art museum's corner round the two sidings and along the mudac (src/world/hero-palud/arcades-plan.js RAILSIDE).
+FENCED = [Polygon([(-744.5 + a * 0.94552 - b * 0.32557, -437.5 + a * 0.32557 + b * 0.94552) for a, b in ((-146.5, -13.6), (0.6, -13.6), (0.6, 0.7), (-146.5, 0.7))])]
 # Where a street or path (roads layer data, tunnels excluded) crosses the fence line, leave a gap: there
 # are no level crossings on the SBB tracks inside the core, so such crossings are streets passing under a
 # rail bridge or paths clipping the 3.3 m buffer beside the tracks.
@@ -1029,9 +1034,32 @@ bridge_lines = [LineString([(p[0], p[1]) for p in b]) for b in bridges if len(b)
 n_gaps = n_bridge_skip = 0
 polys = list(field.geoms) if field.geom_type == 'MultiPolygon' else [field]
 pieces = []
+# (w29) A platform along the station ("house"): its walls close that side, one walks and rides out of the halls onto it, so the outline has no fence there. Everywhere else the
+# platform's own edge, EDGE_IN behind it, keeps one off the tracks where it is not the outline itself (before, one met an invisible fence in two of the four doors of the halls, and
+# rode through the others onto the tracks).
+EDGE_IN = 0.4
+outline = unary_union([LineString(pg.exterior.coords) for pg in polys])
+building = []
+for pl in platforms:
+    if pl['house']:
+        L, R = np.array(pl['L'])[:, :2], np.array(pl['R'])[:, :2]
+        k = (R[:, 0] > pl['house'][0]) & (R[:, 0] < pl['house'][1])
+        building.append(LineString(R[k]).buffer(1.2, cap_style=2))
+        own = np.vstack([L + (R - L) / np.linalg.norm(R - L, axis=1)[:, None] * EDGE_IN, R[::-1]])
+        own = LineString(np.vstack([own, own[:1]])).difference(unary_union([outline.buffer(0.45), *building]))
+        pieces += [np.array(l.simplify(0.1).coords) for l in getattr(own, 'geoms', [own]) if l.length > 0.05]
+    elif pl['open']:                                             # (w30) an island one reaches by its own stairs: both of its edges and both ends
+        L, R = np.array(pl['L'])[:, :2], np.array(pl['R'])[:, :2]
+        u = (R - L) / np.linalg.norm(R - L, axis=1)[:, None] * EDGE_IN
+        own = Polygon(np.vstack([L + u, (R - u)[::-1]]))
+        for P, Q in ((L, R), (L[::-1], R[::-1])):                 # (its ends are slanting: across it where it has its full width)
+            t = (P[1] - P[0]) / math.dist(P[1], P[0]); n = np.array([-t[1], t[0]])
+            c = t * (max(P[0] @ t, Q[0] @ t) + 0.5) + n * (P[0] @ n)
+            own = own.intersection(Polygon([c - 1e3 * n, c + 1e3 * n, c + 1e3 * n + 3e3 * t, c - 1e3 * n + 3e3 * t]))
+        pieces += [np.array(own.exterior.simplify(0.1).coords)]
 for pg in polys:
     ring = LineString(np.array(LineString(np.array(pg.exterior.coords)).simplify(0.3).coords))
-    gaps = []
+    gaps = list(building)
     for i in road_tree.query(ring.buffer(3.0)):
         g, wd = road_lines[int(i)]
         if g.distance(ring) > wd / 2 + 0.8:
@@ -1066,7 +1094,7 @@ for ring in pieces:
                 continue
             fences.append([round(p[0], 2), round(p[1], 2), round(q[0], 2), round(q[1], 2), round(y - 1.0, 2), round(y + 2.6, 2)])
             near_pl = any(pg.distance(Point(m)) < 1.0 for pg in plat_polys)
-            if not near_pl and not canopy.contains(Point(m)):
+            if not near_pl and not canopy.contains(Point(m)) and not any(r.contains(Point(m)) for r in FENCED):
                 g0 = float(dtm(p[0], p[1])); g1 = float(dtm(q[0], q[1]))
                 fence_vis.append([round(p[0], 2), round(p[1], 2), round(max(g0, y - 0.8), 2), round(q[0], 2), round(q[1], 2), round(max(g1, y - 0.8), 2)])
 print('fence segments', len(fences), 'road gaps', n_gaps, 'bridge spans open', n_bridge_skip)
@@ -1083,10 +1111,10 @@ def enc_poly(P, scale=100):
 doc = {
     'version': 1,
     'railTop': RAIL_TOP, 'platformH': PLATFORM_H, 'edge': EDGE, 'cwH': CW_H, 'sysH': SYS_H, 'sysLo': SYS_LO,
-    'tracks': [{'id': t['id'], 'ref': t['ref'], 'k': t['k'], 'e': t['e'], 'b': t['b'], 'p': enc_poly(t['P'])} for t in tracks],
+    'tracks': [{'id': t['id'], 'ref': t['ref'], 'k': t['k'], 'e': t['e'], 'b': t['b'], **({'c': 1} if t['id'] in CONCRETE else {}), 'p': enc_poly(t['P'])} for t in tracks],
     'switches': switches,
     'buffers': buffers,
-    'platforms': [{'name': p['name'], 'edges': p['edges'], 'L': enc_poly(p['L']), 'R': enc_poly(p['R'])} for p in platforms],
+    'platforms': [{'name': p['name'], 'edges': p['edges'], 'L': enc_poly(p['L']), 'R': enc_poly(p['R']), **({'T': [int(round(v * 100)) for v in p['T']]} if 'T' in p else {}), **({'open': p['open']} if p['open'] else {})} for p in platforms],
     'masts': masts, 'cants': cants, 'portals': portals,
     'wires': [{'id': w['id'], 'sup': enc_poly([s[:3] for s in w['sup']]), 'm': [s[3] for s in w['sup']]} for w in wires],
     'anchors': anchors,

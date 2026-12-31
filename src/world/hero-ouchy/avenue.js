@@ -94,7 +94,7 @@ export function dressAvenue(b) {
   for (const t of roofTris(b)) {
     const P = b.planes[t.ref];
     if (P.kind !== 'tile') continue;
-    if ((t.x > -545 && t.z < 712) || t.x < -603) P.pat = 'terracotta';
+    if ((t.x > -545 && t.z < 712) || t.x < -603) Object.assign(P, { pat: 'terracotta', clay: t.x < -603 ? '#b49075' : '#a0745c' });
     else if (P.slope < 40 && t.y > 396) P.kind = 'flat';
   }
 }

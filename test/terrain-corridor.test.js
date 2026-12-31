@@ -100,6 +100,13 @@ const nearLake = (x, z) => {
 };
 const inCore = (x, z) => x > hf.x0 + 3 && x < hf.x1 - 3 && z > hf.z0 + 3 && z < hf.z1 - 3;
 
+/** Where one stands: on the ground with the treads in it, on a landing of the stairs on its top (src/world/stairs/colliders.js makes it a deck; the ground under it is cut away). */
+const landings = hf.pits.solids.map(({ p, y }) => ({ ring: p, foot: y[0], top: y[1] }));
+function standsAt(x, z) {
+  const g = hf.getHeight(x, z);     // (a gallery overhead does not count: its foot is in the air)
+  return landings.reduce((y, l) => (l.top > y && l.foot < g + 0.5 && inPoly(l.ring, x, z) ? l.top : y), g);
+}
+
 /** Max ground step between consecutive centreline samples of a way, on ground the step may shape. */
 function maxStep(w) {
   const ds = w.kind === 'steps' || w.steps ? 0.5 : 1.0;
@@ -108,7 +115,7 @@ function maxStep(w) {
   let prev = null;
   for (const [x, z] of P) {
     const free = inCore(x, z) && !nearLake(x, z) && !nearDeck(x, z) && !deepInBuilding(x, z);
-    const y = hf.getHeight(x, z);
+    const y = standsAt(x, z);
     if (free && prev) {
       const d = Math.abs(y - prev.y);
       if (d > worst) { worst = d; at = [x, z]; }

@@ -28,6 +28,7 @@ export function addMetroColliders(world, data, heightfield) {
     out.piers++;
   }
   for (const p of plan.portals) {
+    if (p.pier) continue;                         // (the pier itself stands there: roads/colliders.js)
     const hw = p.double ? 5.0 : 2.9;
     const fx = Math.sin(p.heading), fz = -Math.cos(p.heading), rx = -fz, rz = fx;
     world.addWall(p.x - rx * hw, p.z - rz * hw, p.x + rx * hw, p.z + rz * hw, { yMin: p.y + 2.5, yMax: p.top + 1.2, kind: 'wall', id: 'metro:portal' });
@@ -66,7 +67,7 @@ export function addMetroColliders(world, data, heightfield) {
   }
   // stairs and ramps: a floor under the terrain, walls up to the guard on the long sides, closed ends, open mouths
   out.stairwells = 0;
-  for (const sw of data.stairwells || []) {
+  for (const sw of [...(data.stairwells || []), ...(data.platformStairs || [])]) {
     const F = wellFrame(sw), S = wellStations(sw, F, 4), [endA, endB] = sw.ends ?? ['open', 'door'];
     const over = 0.6; // the floor starts a little outside an open mouth, so the terrain edge never lips up
     const pt = (u, uf) => { const [x, z] = F.at(u, 0), y = F.floor(uf); return { x, z, y, top: uf > F.cover + 0.01 ? y + F.head - 0.05 : y + 9 }; };
@@ -85,7 +86,7 @@ export function addMetroColliders(world, data, heightfield) {
       if (!cov) wall(F.at(u0, sd * F.hw), F.at(u1, sd * F.hw), Math.max(lo, Math.min(F.rim(u0, sd), F.rim(u1, sd)) - 0.6), hi);
     }
     const across = (u, y0, y1) => wall(F.at(u, -F.hw), F.at(u, F.hw), y0, y1);
-    if (F.cover < F.L - 0.05) across(F.cover + 0.1, F.floor(F.cover) + 2.5, Math.max(F.rim(F.cover, -1), F.rim(F.cover, 1)) + GUARD);
+    if (F.cover < F.L - 0.05) across(F.cover + (sw.bar ? F.wall : 0.1), F.floor(F.cover) + 2.5, Math.max(F.rim(F.cover, -1), F.rim(F.cover, 1)) + GUARD);
     for (const [end, u] of [[endA, 0], [endB, F.L]]) {
       if (mouth(end)) continue;
       across(u, F.floor(u) - 0.5, u > F.cover ? F.floor(u) + F.head - 0.05 : Math.max(F.rim(u, -1), F.rim(u, 1)) + GUARD);

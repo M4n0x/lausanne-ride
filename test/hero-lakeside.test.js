@@ -6,8 +6,10 @@ import fs from 'node:fs';
 import zlib from 'node:zlib';
 import { buildLakeside, colliderShapes } from '../src/world/hero-lakeside/models.js';
 import { registerColliders } from '../src/world/hero-lakeside/colliders.js';
+import * as THREE from 'three';
+import { createMaterials, LEVEL_LIFT } from '../src/world/hero-lakeside/index.js';
 import { MATS, PBR, DATA_FILE } from '../src/world/hero-lakeside/layout.js';
-import { inside, localFrame } from '../src/world/hero-lakeside/kit.js';
+import { inside, Kit, localFrame } from '../src/world/hero-lakeside/kit.js';
 import { TH, thaiColumns } from '../src/world/hero-lakeside/thai.js';
 import { HOUSES } from '../src/ui/report/places.js';
 import { parseFootprints } from '../src/world/buildings/colliders.js';
@@ -30,6 +32,18 @@ function distToRing(ring, x, z) {
 }
 const byKey = Object.fromEntries(built.sites.map((s) => [s.site.key, s]));
 
+test('a round body that ends in a point has one triangle per side there, no second one as thin as a hair', () => {
+  const k = new Kit(['stone']); k.lathe('stone', 0, 0, [[0.001, 0], [0.2, 0.1], [0.2, 1], [0.001, 1.01]], 8, [1, 1, 1]);
+  assert.equal(k.triangles, 8 + 16 + 8);
+  const { pos, nrm } = k.parts.stone; let up = 0, area = 0;
+  for (let i = 0; i < pos.length; i += 9) {
+    const [a, b] = [3, 6].map((o) => [0, 1, 2].map((q) => pos[i + o + q] - pos[i + q])), n = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], A = Math.hypot(...n) / 2;
+    assert.ok(A > 0.001, `triangle of ${A} m2`); assert.ok(n[0] * nrm[i] + n[1] * nrm[i + 1] + n[2] * nrm[i + 2] > 0, 'wound to face outwards');
+    if (pos[i + 1] > 0.99) { up++; area += n[1] / 2; }
+  }
+  assert.equal(up, 8); assert.ok(Math.abs(area - 4 * Math.SQRT2 * 0.2 ** 2 / 2) < 0.002, `the cap is closed: ${area}`);
+});
+
 test('data: six sites, small file, hidden ids exist in the footprints', () => {
   assert.deepEqual(data.sites.map((s) => s.key).sort(), ['anglaise', 'haldimand', 'mcba', 'mudac', 'museum', 'thai']);
   assert.ok(fs.statSync(pub(DATA_FILE)).size < 100_000);
@@ -46,6 +60,15 @@ test('budgets: ≤ 8 materials, ≤ 60k triangles near, ≤ 5k far, far ≪ near
   assert.ok(far <= 5_000, `far ${far}`);
   for (const s of built.sites) assert.ok(s.far.triangles < s.near.triangles / 4, `${s.site.key} far ${s.far.triangles} vs ${s.near.triangles}`);
   for (const s of built.sites) assert.ok(s.near.triangles > 1500, `${s.site.key} too plain`);
+});
+
+// Seen edge on, a pane that is pulled towards the eye by its slope (polygonOffset) comes through the wall before it: the north lights on the museum's roof showed as white hairlines on its front.
+test('panes of glass keep their depth; only level water, which lies on the ways of the map, is lifted over them', () => {
+  const { mats } = createMaterials({ THREE }), s = { vertexShader: THREE.ShaderLib.standard.vertexShader, fragmentShader: THREE.ShaderLib.standard.fragmentShader, uniforms: {} };
+  assert.equal(mats.glass.polygonOffset, false); mats.glass.onBeforeCompile(s, null);
+  const line = s.vertexShader.split('\n').find((l) => l.includes('gl_Position.z')); assert.match(line ?? '', /^\s*if \(normal\.y > 0\.999\)/, 'level faces only');
+  // the streets' own offset is that of four pixels (GROUND_OFFSET in roads/index.js): more than that in any picture of 400 rows or more, at 60 degrees
+  assert.ok(LEVEL_LIFT > 4.5 / (200 / Math.tan(Math.PI / 6)), `${LEVEL_LIFT}`); assert.ok(line.includes(LEVEL_LIFT.toFixed(4)));
 });
 
 test('geometry: finite, unit normals, consistent attributes, colours in [0, 1]', () => {
@@ -115,25 +138,7 @@ test('colliders: columns, cauldron, stele, church plan and buttresses; registere
   for (const s of shapes.filter((q) => q.circle && q.id.includes(':col'))) assert.ok(!mus.some((r) => inside(r, s.circle[0], s.circle[1])), s.id);
 });
 
-test('MCBA: brick fins in relief on the plaza side, blind trackside wall, colliders cover the fins', () => {
-  const site = data.sites.find((s) => s.key === 'mcba');
-  const { near, far } = byKey.mcba;
-  assert.ok(near.parts.brick.triangles > 900, `brick ${near.parts.brick.triangles}`); // ~95 fins
-  assert.ok(far.parts.brick.triangles < 260);
-  // fins stand proud of the north wall: brick vertices up to ~0.85 m north of the wall plane, along the whole length
-  const th = (site.frame.deg * Math.PI) / 180, c = Math.cos(th), s = Math.sin(th);
-  const p = near.parts.brick.pos;
-  let finVerts = 0, aMin = Infinity, aMax = -Infinity;
-  for (let i = 0; i < p.length; i += 3) {
-    const x = p[i] - site.frame.ox, z = p[i + 2] - site.frame.oz;
-    const a = x * c + z * s, b = -x * s + z * c;
-    if (b < -20.4 - 0.5) { finVerts++; aMin = Math.min(aMin, a); aMax = Math.max(aMax, a); }
-  }
-  assert.ok(finVerts > 400 && aMin < 3 && aMax > 143, `${finVerts} fin vertices over a ${aMin}..${aMax}`);
-  const shapes = colliderShapes(data, ground).filter((q) => q.id.startsWith('hero-lakeside:mcba:'));
-  assert.ok(shapes.some((q) => q.id.endsWith(':body')) && shapes.filter((q) => q.id.includes(':entrance')).length === 3);
-});
-
+// (the art museum MCBA: test/mcba.test.js)
 
 test('Pavillon thaïlandais: open hall on twelve columns under two crossing roofs of orange tiles and a gold spire, after laser and photos (report 85)', () => {
   const site = data.sites.find((s) => s.key === 'thai'), LF = localFrame(site.frame.ox, site.frame.oz, site.frame.deg), { near, far } = byKey.thai;

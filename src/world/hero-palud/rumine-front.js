@@ -8,7 +8,7 @@ import { limb, blob, griffin, smallFigure } from './sculpt.js';
 export const FC = {
   stone: rgb('#c2b395'), light: rgb('#cbbfa4'), dressed: rgb('#bcae92'), rustic: rgb('#b6ad99'), low: rgb('#97907f'), groove: rgb('#6b6354'), stained: rgb('#625c51'),
   white: rgb('#cfcac0'), reveal: rgb('#a89a7c'), granite: rgb('#b3a59b'), green: rgb('#4f7565'), pink: rgb('#a87b76'), wood: rgb('#6e5140'), woodDark: rgb('#4c382d'),
-  bronze: rgb('#58917e'), bronzeDark: rgb('#35604f'), glass: rgb('#39434a'), frame: rgb('#2d2722'), oak: rgb('#5e3424'), oakDark: rgb('#3a2018'), banner: rgb('#8c2a31'), letters: rgb('#5d4f38'), tile: rgb('#8a4a36'),
+  bronze: rgb('#58917e'), bronzeDark: rgb('#35604f'), glass: rgb('#39434a'), frame: rgb('#2d2722'), oak: rgb('#5e3424'), oakDark: rgb('#3a2018'), banner: rgb('#8c2a31'), letters: rgb('#5d4f38'), tile: rgb('#947760'),
 };
 /** Heights of the front, absolute. */
 export const FY = { terrace: 503.8, door: 504.9, ledge: 509.5, base: 515.1, belt: 515.9, plinth: 516.95, sill: 519.25, spring: 523.4, impost: 523.0, impostTop: 523.8, string: 528.1, frieze: 528.45, friezeTop: 529.7, dentils: 530.0, eaves: 531.0, top: 531.9 };

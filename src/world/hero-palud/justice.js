@@ -22,7 +22,7 @@ export const pjFrame = () => makeFrame(PJ.frame.o, PJ.frame.t, PJ.frame.n);
 const ASHLAR = 1, RUSTIC = 2;
 const K = {
   stone: rgb('#8b8c75'), light: rgb('#a3a28c'), column: rgb('#bdb8a4'), dark: rgb('#6d6f5e'), base: rgb('#85877a'), step: rgb('#a5a297'), figure: rgb('#a9a595'), marble: rgb('#dcdad2'),
-  slate: rgb('#4b4247'), slateLight: rgb('#5a5056'), metal: rgb('#8e9297'), metalDark: rgb('#74787d'), iron: rgb('#26282a'), interior: rgb('#191a1b'), glass: rgb('#1d262b'), oak: rgb('#5b3526'),
+  slate: rgb('#5b555b'), slateLight: rgb('#696368'), metal: rgb('#969ba2'), metalDark: rgb('#74787d'), iron: rgb('#26282a'), interior: rgb('#191a1b'), glass: rgb('#1d262b'), oak: rgb('#5b3526'),
 };
 const win = (uc, w, y0, ys, extra = {}) => ({ uc, w, y0, ys, depth: 0.28, back: 'window', ...extra });
 const AXES = [9.9, 13.9, 17.8], PAIR = 24.55;

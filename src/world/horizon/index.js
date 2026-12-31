@@ -12,10 +12,13 @@
 // what the opening shot sees — ring texture + building blocks (`instance.primary`) —, then the far backdrop.
 // Textures are decoded off-thread (ImageBitmap); textures and programs are uploaded/compiled before the
 // meshes are swapped in, so nothing delays `ready` or stalls a frame. `instance.ready` = everything in.
-// Data: public/data/horizon/ (see pipeline/horizon/README.md). 2 draw calls, no colliders.
+// Data: public/data/horizon/ (see pipeline/horizon/README.md). No colliders.
 import { uploadTexture } from '../../core/upload.js';
 import { run } from '../../core/slice.js';
 import { cellSteps, sector } from '../../core/cells.js';
+import { beltCell, beltTrees, COVER_GLSL, COVER_USE } from './belt.js';
+import { castShade, SHADE_GLSL, shadeUniforms, shadeUse } from './shade.js';
+import { SHADOW_PROXY_LAYER } from '../sky/math.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
 const EARTH_K = (1 - 0.13) / (2 * 6371000); // curvature + refraction drop = d² · K (baked into far mesh)
@@ -206,6 +209,7 @@ export default {
       uFarK: { value: F.tex.k }, uFarKp: { value: F.tex.kp }, uFarSize: { value: F.tex.size },
       uRingHalf: { value: (R.res * (R.n - 1)) / 2 },
       uFarMap: { value: null },
+      uCover: { value: null }, uCoverOn: { value: 0 },   // what covers the ground right round the map (belt.js), once it is in
       uEarthK: { value: EARTH_K },
       uAlpsReady: { value: 0.0 },
       uAlpsFade: { value: 1.0 },
@@ -213,6 +217,7 @@ export default {
       uAlpsAzMin: { value: meta.alps?.azMin ?? 94.0 },
       uAlpsAzMax: { value: meta.alps?.azMax ?? 246.0 },
     };
+    Object.assign(shared, shadeUniforms(THREE, solidTexture(THREE, [255, 255, 255])));
     const nR = R.tex.kx.length, nF = F.tex.k.length;
 
     const COMMON_FRAG = `
@@ -294,7 +299,7 @@ vHzNormal = normal;`;
   float edge = uRingHalf - max(abs(vHzWorld.x), abs(vHzWorld.z));
   float fe = 1.0 - smoothstep(0.0, 700.0, edge);
   if (fe > 0.0) c = mix(c, hzAlpine(texture2D(uFarMap, hzFarUv(vHzWorld.xz)).rgb, vHzWorld, normalize(vHzNormal)), fe);
-  c = hzGrade(c);
+  c = hzGrade(c);${COVER_USE}
   // lake bed (render-only depression): look like water wherever the water layer doesn't cover it
   c = mix(c, HZ_WATER, 0.85 * (1.0 - smoothstep(369.0, 369.7, vHzWorld.y)));
   diffuseColor.rgb *= c;`
@@ -304,12 +309,13 @@ vHzNormal = normal;`;
   c = mix(c, HZ_WATER, 0.85 * (1.0 - smoothstep(340.0, 350.0, vHzWorld.y)) * step(330.0, vHzWorld.y));
   diffuseColor.rgb *= c;`;
         shader.fragmentShader = shader.fragmentShader
-          .replace('#include <common>', `#include <common>\n${COMMON_FRAG}`)
+          .replace('#include <common>', `#include <common>\n${COMMON_FRAG}${kind === 'ring' ? COVER_GLSL + SHADE_GLSL : ''}`)
+          .replace('#include <lights_fragment_end>', kind === 'ring' ? shadeUse('vHzWorld', 'vHzNormal') : '#include <lights_fragment_end>')
           .replace('#include <map_fragment>', `{${sample}\n}`);
         // Aerial perspective comes from the standard fog chunks (the sky layer's physically based haze,
         // ctx.atmosphere), exactly like every other material — no horizon-specific haze any more.
       };
-      material.customProgramCacheKey = () => `horizon-${kind}-v4`;
+      material.customProgramCacheKey = () => `horizon-${kind}-v6`;
     }
 
     /** Camera-projected cylindrical Giga-Panorama material (Blender Cycles pre-haze linear HDR + live Hillaire skyAerial). */
@@ -474,19 +480,22 @@ void main() {
     const ringMat = new THREE.MeshStandardMaterial({ map: placeholder, roughness: 0.97, metalness: 0 });
     patch(ringMat, 'ring');
     /** What lies all round the town is drawn by sectors: the camera sees a third of them. */
-    const around = async (geometry, material, name) => {
+    // After the town, from the near to the far: ground that a house or a tree covers is not shaded first (the ground of the ring is dear: belt.js, shade.js).
+    const ORDER = { 'horizon:buildings': 1, 'horizon:trees': 2, 'horizon:ring': 3, 'horizon:far': 4 };
+    const around = async (geometry, material, name, cell = sector) => {
       const m = new THREE.Mesh(geometry, material);
       m.name = name; m.matrixAutoUpdate = false;
+      m.renderOrder = ORDER[name] ?? 0;
       // No shadow receiving: the sky's shadow box only covers the ride area, and sampling it out here
       // darkened trench/gorge floors (the "dark band" along the A9 at Vennes).
       m.receiveShadow = false;
-      await run(cellSteps(m, sector));
+      await run(cellSteps(m, cell));
       return m;
     };
     const ring = await around(ringGeo, ringMat, 'horizon:ring');
     root.add(ring);
     // The ring samples the far imagery at its outer edge; until it arrives use the ring texture.
-    shared.uFarMap.value = placeholder;
+    shared.uFarMap.value = shared.uCover.value = placeholder;
     timings.ring = Math.round(performance.now() - t0);
 
     // ------------------------------------------------------------------ deferred: ring texture, far backdrop, blocks, Alps
@@ -521,11 +530,13 @@ void main() {
         const bMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0 });
         // subtle window rhythm on the walls (3 m floors, ~3.2 m bays), faded out with distance
         bMat.onBeforeCompile = (shader) => {
+          Object.assign(shader.uniforms, shared);
           shader.vertexShader = shader.vertexShader
             .replace('#include <common>', '#include <common>\nvarying vec3 vBkWorld;\nvarying vec3 vBkNormal;')
             .replace('#include <project_vertex>', '#include <project_vertex>\nvBkWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvBkNormal = normal;');
           shader.fragmentShader = shader.fragmentShader
-            .replace('#include <common>', '#include <common>\nvarying vec3 vBkWorld;\nvarying vec3 vBkNormal;')
+            .replace('#include <common>', `#include <common>\nvarying vec3 vBkWorld;\nvarying vec3 vBkNormal;${SHADE_GLSL}`)
+            .replace('#include <lights_fragment_end>', shadeUse('vBkWorld', 'vBkNormal'))
             .replace('#include <color_fragment>', `#include <color_fragment>
 {
   vec3 n = normalize(vBkNormal);
@@ -538,7 +549,7 @@ void main() {
   }
 }`);
         };
-        bMat.customProgramCacheKey = () => 'horizon-blocks-v1';
+        bMat.customProgramCacheKey = () => 'horizon-blocks-v2';
         const bMesh = await around(bGeo, bMat, 'horizon:buildings');
         bMesh.updateMatrixWorld(true);
         await warm(ctx, bMesh);
@@ -619,7 +630,37 @@ void main() {
       console.error('[horizon] alps Giga-Panorama failed', err);
       report(`horizon alps: ${err.message}`);
     });
-    const ready = Promise.all([primary, farReady, alpsReady]).then(() => { timings.all = Math.round(performance.now() - t0); });
+    // Right round the map, last of all: what covers the ground, then the trees (belt.js). Without the trees layer there are none: they are its pictures.
+    let belt = null, shade = null;
+    const beltReady = Promise.all([farReady, alpsReady]).then(async () => {
+      const B = meta.belt;
+      if (!B) return;
+      const cover = await loadTexture(THREE, ctx, `horizon/${B.cover}`, 'low', { srgb: false, clamp: true });
+      if (!disposed) await uploadTexture(ctx.renderer, cover);
+      if (disposed) { cover.image?.close?.(); cover.dispose(); return; }
+      shared.uCover.value = cover; shared.uCoverOn.value = 1;
+      const impostor = ctx.layers?.trees?.impostor;
+      if (!impostor) return;
+      const { geometry, material } = await beltTrees(THREE, assets, B, impostor);
+      const m = await around(geometry, material, 'horizon:trees', beltCell);
+      m.updateMatrixWorld(true);
+      await warm(ctx, m);
+      if (disposed) { geometry.dispose(); material.dispose(); return; }
+      if (ctx.quality?.shadows) {
+        const own = [];                                       // the map's houses as they cast into the widest shadow map
+        ctx.scene.traverse((o) => { if (o.isMesh && !o.isInstancedMesh && !o.isBatchedMesh && o.layers.mask === 1 << SHADOW_PROXY_LAYER) own.push(o); });
+        shade = await castShade(THREE, ctx, shared, shared.uSunDir.value, [ring, blocks, ...own].filter(Boolean), m);
+        if (disposed) shade.dispose();
+      }
+      belt = m;
+      belt.visible = false;                                   // until the pictures are baked (update)
+      root.add(belt);
+      timings.belt = Math.round(performance.now() - t0);
+    }).catch((err) => {
+      console.error('[horizon] land round the map failed', err);
+      report(`horizon belt: ${err.message}`);
+    });
+    const ready = Promise.all([primary, farReady, alpsReady, beltReady]).then(() => { timings.all = Math.round(performance.now() - t0); });
 
     // Start after the first frame has been rendered (2nd update) — or when loadRest() is called.
     let updates = 0;
@@ -635,6 +676,8 @@ void main() {
       get ringTexture() { return ringTex; },
       farReady,
       alpsReady,
+      beltReady,
+      get belt() { return belt; },
       primary,
       ready,
       timings,
@@ -643,6 +686,7 @@ void main() {
       loadRest: kick,
       update(dt) {
         if (++updates === 2) kick();
+        if (belt && !belt.visible) belt.visible = !!ctx.layers?.trees?.textured;
         shared.uAlpsTime.value += dt || 0;
         // Cylindrical projection stays exact for all riding & flyover altitudes (y < 820 m);
         // fade smoothly back to horizon:far only if a debug camera rises very high overhead.
@@ -663,7 +707,7 @@ void main() {
       },
       stats() {
         const tris = (m) => (m ? m.geometry.index.count / 3 : 0);
-        const meshes = [ring, far, blocks, alpsBack, alpsFront, alpsClouds].filter(Boolean);
+        const meshes = [ring, far, blocks, alpsBack, alpsFront, alpsClouds, belt].filter(Boolean);
         return { drawCalls: meshes.length, triangles: meshes.reduce((n, m) => n + tris(m), 0) };
       },
       dispose() {
@@ -672,6 +716,9 @@ void main() {
         ringGeo.dispose(); ringMat.dispose(); placeholder.dispose(); ringTex?.dispose();
         if (far) { far.geometry.dispose(); const m = far.material; m.map?.dispose(); m.dispose(); }
         if (blocks) { blocks.geometry.dispose(); blocks.material.dispose(); }
+        shade?.dispose(); shade?.depthTexture?.dispose();
+        if (belt) { belt.geometry.dispose(); belt.material.dispose(); }
+        if (shared.uCoverOn.value) shared.uCover.value.dispose();
         for (const m of [alpsBack, alpsFront]) {
           if (m) { m.geometry.dispose(); m.material.uniforms?.uPano?.value?.dispose(); m.material.dispose(); }
         }

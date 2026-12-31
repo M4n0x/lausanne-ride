@@ -63,6 +63,22 @@ export async function drawnWalls() {
   return grid;
 }
 
+/** All triangles of one building of the shipped mesh, [ax, ay, az, bx, ... cz], without those a model takes away. */
+export async function drawnTriangles(id) {
+  await MeshoptDecoder.ready;
+  const buf = read('buildings/buildings.bin.gz'), hl = buf.readUInt32LE(4), head = JSON.parse(buf.subarray(8, 8 + hl)), rings = partsById(hiddenParts(json('hero-palud/palud.json')))?.get(id), out = [];
+  for (const c of head.chunks) {
+    const mine = c.bld.filter((b) => b[0] === id); if (!mine.length) continue;
+    const part = (q) => buf.subarray(8 + hl + q[0], 8 + hl + q[0] + q[1]), pos = new Uint16Array(c.verts * 4), idx = c.indexSize === 4 ? new Uint32Array(c.tris * 3) : new Uint16Array(c.tris * 3);
+    MeshoptDecoder.decodeVertexBuffer(new Uint8Array(pos.buffer), c.verts, 8, part(c.pos)); MeshoptDecoder.decodeIndexBuffer(new Uint8Array(idx.buffer), c.tris * 3, c.indexSize, part(c.idx));
+    for (const [, a, n] of mine) for (let t = a; t < a + n; t++) {
+      const T = [0, 1, 2].flatMap((k) => [0, 1, 2].map((q) => c.origin[q] + pos[4 * idx[3 * t + k] + q] * c.scale));
+      if (!rings || !triangleInRings(...T, rings)) out.push(T);
+    }
+  }
+  return out;
+}
+
 /** Where the segment a-b (both [x, y, z]) meets a triangle: the share along it, or -1. */
 function meets(a, b, T) {
   const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2];

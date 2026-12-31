@@ -6,6 +6,7 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { parseFootprints } from '../src/world/buildings/colliders.js';
+import { dockLayout } from '../src/world/docks/layout.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const json = (f) => JSON.parse(fs.readFileSync(path.join(ROOT, f), 'utf8'));
@@ -90,7 +91,6 @@ const EMPTY = [
   [361.4, -15.7, 0.8, 'single stroke at the end of a row'],
   [549.2, -995.5, 0.8, 'single stroke at the end of a row'],
   [781.5, -289.3, 0.8, 'single stroke at the end of a row'],
-  [888.2, -1029.7, 0.8, 'single stroke at the end of a row'],
   [934.3, -1042.8, 0.8, 'single stroke at the end of a row'],
   [1075.1, -732.9, 0.8, 'single stroke at the end of a row'],
   [1087, -104, 0.8, 'single stroke at the end of a row'],
@@ -103,12 +103,13 @@ test('streets that are lined with cars have their places', () => {
   assert.deepEqual(less, []);
 });
 
-test('every painted bay line touches a place for a car or a motorbike', () => {
+test('every painted bay line touches a place for a car or a motorbike, or a bike of the one station that stands in painted bays', () => {
   const motos = json('pipeline/traffic/data/moto_rows.json').rows.flatMap((r) => Array.from({ length: (r.length - 3) / 3 }, (_, i) => [r[3 + 3 * i], r[4 + 3 * i]]));
   const cells = new Map(), key = (x, z) => `${Math.floor(x / 10)},${Math.floor(z / 10)}`;
   const put = (x, z, v) => { const k = key(x, z); (cells.get(k) ?? cells.set(k, []).get(k)).push(v); };
   for (const p of places) put(p.x, p.z, (x, z) => away(p, x, z) < 0.65);
   for (const [a, b] of motos) put(a, b, (x, z) => Math.hypot(x - a, z - b) < 2.6);
+  for (const L of json('public/data/docks/docks.json').docks.filter((d) => d.painted).map(dockLayout)) for (const p of L.posts()) for (const out of [0.3, 1, 1.7]) { const [a, b] = L.along(p.u, out); put(a, b, (x, z) => Math.hypot(x - a, z - b) < 0.7); }
   const bare = [], used = new Set();
   for (const [way, , , ...q] of survey.bays) {
     let hit = false;

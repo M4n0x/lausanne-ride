@@ -8,7 +8,7 @@
 //   awnings   [x, y, z, heading°, width, c, c2, bulbs 0/1] on the wall, y = upper edge
 //   fronts    [x, y, z, heading°, width, height, cFrame, cBase, cGlass]   y = lowest ground in front
 //   lamps     [x, y, z, heading°, kind 0 lantern / 1 small lamp]
-//   planters, palms [x, z, heading°]; hedges [x0, z0, x1, z1]; bulbs [x0, y0, z0, x1, y1, z1]; bars [x, z, heading°, width]
+//   planters, palms [x, z, heading°, y?]; hedges [x0, z0, x1, z1]; bulbs [x0, y0, z0, x1, y1, z1]; bars [x, z, heading°, width]
 //   things    [x, y, z, heading°, kind, c]                kind: index into THINGS; c: its colour
 //   posts     [x, z]                                       under a free-standing sign board (colliders only)
 //   venues    [{ id, name, address, x, z, sign: [x, z], from: { seats: [first, count], … } }]
@@ -38,8 +38,8 @@ export function parseVenues(d) {
     awnings: at('awnings', ([x, y, z, h, w, c, c2, bulbs]) => ({ x, y, z, h: rad(h), w, c, c2, bulbs })),
     fronts: at('fronts', ([x, y, z, h, w, height, frame, base, glass]) => ({ x, y, z, h: rad(h), w, height, frame, base, glass })),
     lamps: at('lamps', ([x, y, z, h, kind]) => ({ x, y, z, h: rad(h), kind })),
-    planters: at('planters', ([x, z, h]) => ({ x, z, h: rad(h) })),
-    palms: at('palms', ([x, z, h]) => ({ x, z, h: rad(h) })),
+    planters: at('planters', ([x, z, h, y]) => ({ x, z, h: rad(h), y })),
+    palms: at('palms', ([x, z, h, y]) => ({ x, z, h: rad(h), y })),
     things: at('things', ([x, y, z, h, kind, c]) => ({ x, y, z, h: rad(h), kind: THINGS[kind], c })),
     bars: at('bars', ([x, z, h, w]) => ({ x, z, h: rad(h), w })),
   };

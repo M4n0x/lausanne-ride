@@ -11,7 +11,8 @@
 //     row: [sides] where the next strip of one broad flight lies (CHUV): no edge and no wall there, its treads as they are given,
 //     open: [[side, from s, to s]] ways in from the side, nowing: [[end, side]] no wall across there, gap: [[side, from s, to s]] no railing,
 //     steel: 1 an open stair of gratings over the ground (mesh.js steelFlight), ... }], wells: [{ id, x, z, r, y: floor, g: ground round it, ... }],
-//     solids: [{ id, p: convex ring, y: [foot, top], rail: [edges with a railing], c: colour of its walls, under: 1 when it is open below }] }: a terrace beside a flight that no other layer has
+//     solids: [{ id, p: convex ring, y: [foot, top], rail: [edges with a railing] (left out: none), c: colour of its walls, under: 1 when it is open below, own: 1 when a model draws it,
+//       h: heights of its four corners, the two at the foot first: a leaning face instead of a level top (w20) }] }: a terrace beside a flight that no other layer has
 
 // Basins with an outline are openings, too (`pools`, from shore/shore.json: src/world/shore/layout.js basinPool).
 import earcut from 'earcut';
@@ -154,8 +155,8 @@ const size = (P) => { let s = 0; for (let i = 0; i < P.length; i++) { const a = 
 
 /**
  * A basin let into the ground: { id, water, ring: [[x, z], ...] of the water, steps: [{ x, z, nx, nz, top }, ...] along the side where
- * steps lead up from it, away from the water, W: how far }. The ground is cut out along its outline; whatever asks for a height there
- * gets the floor or the slope of the steps.
+ * steps lead up from it, away from the water, W: how far, level: its floor as a function of (x, z) where one can ride over it }. The ground is cut out along
+ * its outline; whatever asks for a height there gets the floor or the slope of the steps.
  */
 export class Pool {
   constructor(d) {
@@ -192,7 +193,7 @@ export class Pool {
   height(x, z) {
     const s = this.onSteps(x, z);
     if (s) return this.water + (s.top - this.water) * Math.min(1, s.d / this.W);
-    return inRing(this.ring, x, z) ? this.floor : NaN;
+    return inRing(this.ring, x, z) ? this.level?.(x, z) ?? this.floor : NaN;
   }
 }
 const inRing = (R, x, z) => {
@@ -240,7 +241,7 @@ export class Pits {
       const [x0, z0, x1, z1] = p.box;
       for (let j = Math.max(0, Math.ceil((z0 - hf.z0) / hf.res)); j <= Math.min(hf.rows - 1, (z1 - hf.z0) / hf.res); j++) for (let i = Math.max(0, Math.ceil((x0 - hf.x0) / hf.res)); i <= Math.min(hf.cols - 1, (x1 - hf.x0) / hf.res); i++) {
         const X = hf.x0 + i * hf.res, Z = hf.z0 + j * hf.res, y = p.height(X, Z), k = j * hf.cols + i, set = (h) => { hf.data[k] = h; if (hf.grid !== hf.data && hf.grid[k] === hf.grid[k]) hf.grid[k] = h; };
-        if (y === y) { const l = p.apron?.(X, Z, true); this.dry.set(k, l < hf.data[k] ? l : hf.data[k]); set(Math.min(hf.data[k], y - (y > p.floor ? 0.4 : 0.05))); continue; }
+        if (y === y) { const l = p.apron?.(X, Z, true); this.dry.set(k, l < hf.data[k] || (p.flush && l === l) ? l : hf.data[k]); set(Math.min(hf.data[k], y - (y > p.floor && !p.level ? 0.4 : 0.05))); continue; }
         const l = p.apron?.(X, Z); if (l < hf.data[k]) { set(l); continue; }
         // (the survey's grid is a mean over the steps and the ground behind them: that goes on level with the top step)
         const s = p.onSteps(X, Z, 3), f = s ? Math.min(1, (p.W + 3 - s.d) / 1.4) : 0;
@@ -275,6 +276,20 @@ export class Pits {
   /** The ground as if there were no stairs. */
   under(x, z) { const { hf } = this, p = hf.pits; hf.pits = null; const h = hf.getHeight(x, z); hf.pits = p; return h; }
 
+  /** Top of the terrace block at (x, z), when that is within JOIN of y; undefined: none. (w20: a flight that leads to a landing of masonry took the level of the ground under it, 0.5 m lower) */
+  block(x, z, y) {
+    for (const { p, y: [, top], h } of this.solids) {
+      if (h || Math.abs(top - y) >= JOIN) continue;
+      let side = 0, inside = true;
+      for (let i = 0, n = p.length; i < n && inside; i += 2) {
+        const c = (p[(i + 2) % n] - p[i]) * (z - p[i + 1]) - (p[(i + 3) % n] - p[i + 1]) * (x - p[i]);
+        if (Math.abs(c) > 1e-9) { if (side && Math.sign(c) !== side) inside = false; side = Math.sign(c); }
+      }
+      if (inside) return top;
+    }
+    return undefined;
+  }
+
   /** Both ends of a flight on the level of the ground they lead to; the rest moves along. */
   fitEnds() {
     const { hf } = this, own = hf.pits; hf.pits = this;
@@ -282,9 +297,10 @@ export class Pits {
       f.fall = [0, 0];                          // how the ground rises away from each end (m per m), for the corners behind it
       if (f.fixed) continue;
       const Y = f.y, Y0 = Y.slice(), m = Y.length - 1, y0 = Y[1], y1 = Y[m], mono = Math.abs(y1 - y0) > 0.3, to = [y0, y1];
-      const before = (e, d) => { f.at(e ? f.L + d : -d, 0, Q); return hf.getHeight(Q.x, Q.z); };
+      const before = (e, d) => { f.at(e ? f.L + d : -d, 0, Q); return this.block(Q.x, Q.z, e ? y1 : y0) ?? hf.getHeight(Q.x, Q.z); };
       hf.pits = f.row ? this : null;            // (before a broad flight the grid's corners lie under its strips: the ground as it is drawn there)
       f.ends = [before(0, 0.3) - y0, before(1, 0.3) - y1]; hf.pits = this;
+      f.landing = [0, 1].map((e) => { f.at(e ? f.L + 0.3 : -0.3, 0, Q); return this.block(Q.x, Q.z, e ? y1 : y0) !== undefined; });   // (w20x: masonry stands there, no ground)
       for (const e of [0, 1]) if (!(f.shut & (e + 1)) && Math.abs(f.ends[e]) < JOIN) to[e] += f.ends[e];
       if (f.own || f.row) {                     // (measured step by step: only the outermost pieces give way)
         Y[1] = to[0]; Y[m] = to[1];
@@ -336,6 +352,7 @@ export class Pits {
     for (const g of e.f) { g.locate(x, z, Q); if (Q.d - g.half < best) { best = Q.d - g.half; f = g; } }
     let side = 0, before = -1;                 // before: the end this point lies in front of
     if (f) { f.locate(x, z, Q); side = Q.t < 0 ? -1 : 1; if (Q.over > 0) before = Q.end; }
+    const top = before >= 0 && f.landing?.[before] ? this.block(x, z, f.height(before ? f.L : 0)) : undefined;   // (on the block of a landing: a sliver of the terrace beside the flight stood 7 m high on it)
     for (let q = 0; q < 4; q++) {
       const a = i + (q & 1), b = j + (q >> 1), X = hf.x0 + a * hf.res, Z = hf.z0 + b * hf.res;
       let h = this.dry.get(b * hf.cols + a) ?? hf.data[b * hf.cols + a];
@@ -353,11 +370,11 @@ export class Pits {
         }
         const near = Q.s < f.L - Q.s ? 0 : 1, wing = f.wings?.find((v) => v.side === side && v.end === (before >= 0 ? before : near));
         const at = Math.min(Q.s, f.L - Q.s), across = Q.t * side < f.half + EDGE, g = f.beside(side, Q.s);
-        if (before >= 0 && f.shut & (before + 1)) { if (across && at < 3) h = f.beside(side, Q.s); }
+        if (before >= 0 && (f.shut & (before + 1) || f.landing?.[before])) { if (across && at < 3) { h = f.beside(side, Q.s); if (top !== undefined) h = Math.min(h, top - 0.06); } }   // (under a terrace, or round the block of a landing: the side's own level goes on)
         else if (wing && before >= 0) { if (Q.over < 1e-6 && at < 3) h = wing.y; } // (behind the wall across: the level in front of it goes on)
         else if (wing && (across || Q.over > 0) && at < 3) h = Q.over > 0 || at < FRONT ? wing.g : g;
         else if (before >= 0 && across && Q.over < 0.2) h = f.height(before ? f.L : 0) - (f.fall?.[before] ?? 0) * (before ? f.L - Q.s : Q.s); // (the ground before the end, carried on under it)
-        else if (across && Q.over < 0.2) { const v = at < FRONT ? f.height(Q.s) : g; if (v === v) h = v; }
+        else if (across && Q.over < 0.2) { const v = at < FRONT && !f.landing?.[near] ? f.height(Q.s) : g; if (v === v) h = v; }
       }
       C.push(h);
     }

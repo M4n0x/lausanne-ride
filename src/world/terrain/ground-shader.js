@@ -23,7 +23,7 @@
 // Cost: zero extra draw calls; 3 extra map taps + noise, ≤ ~14 array taps near the camera only.
 // 'low' quality drops the near-field detail and bump.
 
-import { PAINT_GLSL, WARM_ASPHALT } from './cover.js';
+import { BROKEN_SLABS, PAINT_GLSL, WARM_ASPHALT } from './cover.js';
 import { at as archAt, HOLES as ARCH_HOLES } from '../underpass/plan.js';
 import { HOLES as PARKING_HOLES } from '../riponne/parking.js';
 import { HOLES as REPOS_HOLES } from '../hero-palud/parking-repos.js';
@@ -123,6 +123,19 @@ vec3 gPaving(vec2 p, float pw, bool setts, out float h) {
   m = mix(m, vec3(0.55), b.y);
   h = ((b.z * (setts ? 0.012 : 0.004)) - b.y * 0.006 + grain * 0.0015) * a;
   return mix(vec3(1.0), m, a);
+}
+// (w29) broken slabs, no two alike: this stone's own number (0..1) and how far its edge is (m). A stone is what lies nearer to its own point than to another's.
+vec2 gBroken(vec2 p) {
+  vec2 q = p / 0.56, c = floor(q), f = q - c, n = vec2(0.0), r = vec2(0.0); float d = 9.0, e = 9.0;
+  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+    vec2 g = vec2(i, j), o = g + 0.1 + 0.8 * vec2(gH(c + g + 13.0), gH(c + g + 71.0)) - f; float l = dot(o, o);
+    if (l < d) { d = l; n = g; r = o; }
+  }
+  for (int j = -2; j <= 2; j++) for (int i = -2; i <= 2; i++) {
+    vec2 g = n + vec2(i, j), o = g + 0.1 + 0.8 * vec2(gH(c + g + 13.0), gH(c + g + 71.0)) - f, k = o - r; float l = dot(k, k);
+    if (l > 1e-4) e = min(e, dot(0.5 * (o + r), k) / sqrt(l));
+  }
+  return vec2(gH(c + n + 29.0), e * 0.56);
 }
 // one pebble per cell of size 1/f: (coverage 0..1 anti-aliased, dome height m, shade hash)
 vec3 gPebble(vec2 p, float f, float pw) {
@@ -554,6 +567,16 @@ float gRough = 1.0, gRoughK = 0.0;                   // PBR roughness + its weig
       }
       c *= mix(vec3(1.0), mul, near * procK);
       h *= procK;
+      if (covK > 0.01 && P.x > ${BROKEN_SLABS[0].toFixed(1)} && P.z > ${BROKEN_SLABS[1].toFixed(1)} && P.x < ${BROKEN_SLABS[2].toFixed(1)} && P.z < ${BROKEN_SLABS[3].toFixed(1)}) {
+        float s = covK * near * pave * (1.0 - asph) * (1.0 - smoothstep(0.1, 0.3, pw));     // (far off their mean colour is left)
+        if (s > 0.01) {
+          vec2 b = gBroken(p); float gap = 0.004 + 0.016 * gN(p * 2.3), joint = 1.0 - smoothstep(gap, gap + max(pw * 1.3, 0.01), b.y), fine = gN(p * 23.0) * gAA(23.0, pw);
+          vec3 stone = mix(vec3(1.10, 1.0, 0.85), vec3(0.94, 0.99, 1.03), fract(b.x * 7.0)) * (0.78 + 0.4 * fract(b.x * 13.0)) * (0.8 + 0.3 * gN(p * 6.0) + 0.14 * fine);
+          vec3 moss = mix(vec3(0.080, 0.068, 0.045), vec3(0.070, 0.110, 0.028), smoothstep(0.35, 0.6, gN(p * 3.1 + 40.0))) * (0.7 + 0.6 * fine);
+          c = mix(c, mix(c * stone, moss, joint), s);
+          h += s * (0.010 * smoothstep(gap * 0.5, gap + 0.03, b.y) + 0.004 * fine);
+        }
+      }
       if (pid.x > 0.5) {
         vec4 pa = gPitch(pid.x, p, pw);
         if (pa.a < 0.999 && pid.y > 0.5) { vec4 pb = gPitch(pid.y, p, pw); pa = vec4(mix(pb.rgb, pa.rgb, pa.a), max(pa.a, pb.a)); }
@@ -729,7 +752,7 @@ export function patchGroundMaterial(material, uniforms, { near = true } = {}) {
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n#ifdef TERR_NEAR\nroughnessFactor = mix(roughnessFactor, gRough, gRoughK);\n#endif`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${NORMAL}`);
   };
-  material.customProgramCacheKey = () => (near ? 'terrain-ground-v28-near' : 'terrain-ground-v28-far') + (material.userData?.holes ? '-holes' : '');
+  material.customProgramCacheKey = () => (near ? 'terrain-ground-v30-near' : 'terrain-ground-v30-far') + (material.userData?.holes ? '-holes' : '');
   return material;
 }
 
@@ -902,14 +925,14 @@ export async function loadGroundHoles(assets, uniforms) {
       uniforms.uHoleC.value[n].set(0, 0, 0, 0);
       n++;
     }
-    for (const h of mj?.holes ?? []) {   // track mouths whose grid cell climbs inside the opening
+    for (const h of [...(mj?.holes ?? []), ...(mj?.platformHoles ?? [])]) {   // track mouths whose grid cell climbs inside the opening; w30: the ground under the slabs of the Gare's platforms, along their stairs
       // w17, Grancy: the ground over the tunnel is lower than the top of the opening in front: cut only below `back` there
       const L = Math.hypot(h.b[0] - h.a[0], h.b[1] - h.a[1]), t = h.back ? 0.3 / L : 1; // 0.3 m in: under the headwall
       const x = h.a[0] + (h.b[0] - h.a[0]) * t, z = h.a[1] + (h.b[1] - h.a[1]) * t;
       if (n + (h.back ? 2 : 1) > HOLE_SLOTS) { console.warn('[ground] out of terrain hole slots'); break; }
       uniforms.uHoleA.value[n].set(h.a[0], h.a[1], x, z);
       uniforms.uHoleB.value[n].set(h.w / 2, h.top, h.top, h.h);
-      uniforms.uHoleC.value[n++].set(h.out, 0, 0, 0);
+      uniforms.uHoleC.value[n++].set(h.out ?? 0, 0, 0, 0);
       if (!h.back) continue;
       uniforms.uHoleA.value[n].set(x, z, h.b[0], h.b[1]);
       uniforms.uHoleB.value[n].set(h.w / 2, h.back, h.back, h.h);

@@ -1201,6 +1201,7 @@ export function createTraffic(net, opts = {}) {
         if (!held && !behind && car.reserved < 0 && (j.deg >= 3 || j.merge || green || tight) && toEnd < Math.max(14, (v * v) / (2 * B_COMF) + 8)) {
           const mainComing = !green && !j.round && el.rank < j.maxRank && j.eta < 3.2;
           const free = !mainComing && canEnter(j, nxt, car), shut = free && tight && !claim(car, car.ci + 2);
+          if (!free && !mainComing && tight && car.since < Infinity && car.wish?.[0] === into) ask(car, car.wish);      // (w20) the junction is taken, mostly by those who come out of that street: it still waits for it
           if (free && !shut) {
             reserve(car, nxt); car.wait = 0;
           } else {

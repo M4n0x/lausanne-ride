@@ -7,7 +7,7 @@
 //   rose shutters, hipped half roof against a bare white wall), the Restaurant du Port (two boarded gables), the Crêperie.
 // Node-safe. Signs: pipeline/signs (styles.py, venues.json). Plan points are [x, z]; walls run with the house on their left
 // seen from above (south fronts west to east), so u grows to the right for someone who looks at the wall.
-import { rgb, subtractRects } from './geom.js';
+import { clay, rgb, subtractRects } from './geom.js';
 import { strokes, strokeQuad } from '../../core/letters.js';
 
 const K = {
@@ -16,7 +16,7 @@ const K = {
   trim: rgb('#a3a39d'), trimBlue: rgb('#a2a6ad'), trimWarm: rgb('#a69f8f'), plinth: rgb('#8f8b82'), quoin: rgb('#8f918d'),
   green: rgb('#3f7364'), greenDark: rgb('#365f53'), blue: rgb('#8290a3'), orange: rgb('#b8936f'), teal: rgb('#5c8385'), pink: rgb('#b3786d'), pale: rgb('#b9bcbf'), sky: rgb('#7d97aa'),
   red: rgb('#80403a'), board: rgb('#d5d4cf'), frame: rgb('#dcdad3'), dark: rgb('#35302c'), brown: rgb('#4a3a30'), iron: rgb('#26282a'), gutter: rgb('#54463c'), slab: rgb('#9a9890'),
-  tile: rgb('#ffffff'), tileOld: rgb('#8f7c71'), tileRed: rgb('#b8968a'), flat: rgb('#8b8a85'), glass: rgb('#20262b', 0.55), lines: rgb('#9b9c98'),
+  tile: clay('#8a6c5c'), tileOld: clay('#4e4140'), tileRed: clay('#8f6a56'), tilePort: clay('#967460'), flat: rgb('#736f6c'), glass: rgb('#20262b', 0.55), lines: rgb('#9b9c98'),
   awnWhite: rgb('#cfccc4'), awnCream: rgb('#b9ad8c'), awnRed: rgb('#8a2a28'), awnGrey: rgb('#6c6b68'), marquee: rgb('#8fa9a4'),
 };
 
@@ -142,7 +142,8 @@ export function* port(B, b, near, { STONE, ROOF, PAT, windows }) {
 
   // ------------------------------------------------------------------ roofs
   /** Planar roof polygon of 3D points; tiles run along the eave. */
-  function roof(pts, col = K.tile, kind = ROOF.tile, pat = PAT.terracotta) {
+  let clayNow = K.tile;                        // of the house in work
+  function roof(pts, col = clayNow, kind = ROOF.tile, pat = PAT.terracotta) {
     let n = null;
     for (let i = 2; i < pts.length && !n; i++) {
       const u = pts[1].map((v, k) => v - pts[0][k]), v = pts[i].map((q, k) => q - pts[0][k]);
@@ -150,7 +151,7 @@ export function* port(B, b, near, { STONE, ROOF, PAT, windows }) {
       if (l > 0.05) n = c.map((q) => (q / l) * Math.sign(c[1] || 1));
     }
     if (!n) return;
-    B.set('roof', col === K.tileOld ? K.tile : col, kind, kind !== ROOF.tile ? 0 : col === K.tileOld ? PAT.brown : pat); // (old tiles: brown)
+    B.set('roof', col, kind, kind !== ROOF.tile ? 0 : pat);
     const h = Math.hypot(n[0], n[2]);
     if (h > 0.05) B.uvf = (p) => [(p[0] * -n[2] + p[2] * n[0]) / h, (p[1] - 380) / h];
     B.poly(pts, n[1] > 0.02 ? [n[0], n[1], n[2]] : n);
@@ -175,7 +176,7 @@ export function* port(B, b, near, { STONE, ROOF, PAT, windows }) {
    * Gabled dormer on a slope that rises from (out 0, y0) by `tan` per metre: front `s` m behind the wall, half width hw,
    * eaves ye, ridge ya; col of the front, cheeks and roof; wins = windows in it.
    */
-  function* gable(w, { u, hw, s, y0, tan, ye, ya, front, cheek = front, roofCol = K.tile, kind = ROOF.tile, wins = [], ov = 0.25, boards = false, S = { trim: front, wall: front, surround: 0.06 }, base = null }) {
+  function* gable(w, { u, hw, s, y0, tan, ye, ya, front, cheek = front, roofCol = clayNow, kind = ROOF.tile, wins = [], ov = 0.25, boards = false, S = { trim: front, wall: front, surround: 0.06 }, base = null }) {
     const f = { ...w, P: (a, y, o = 0) => w.P(a, y, o - s) }, yb = base ?? y0 + s * tan - 0.05, reach = (y) => Math.max(0.05, (y - y0) / tan - s);
     paint(front);
     for (const pc of subtractRects([[u - hw, yb], [u + hw, yb], [u + hw, ye], [u, ya], [u - hw, ye]], near ? wins.map(hole) : [])) B.poly(pc.map(([a, y]) => f.P(a, y)), w.N);
@@ -394,6 +395,7 @@ export function* port(B, b, near, { STONE, ROOF, PAT, windows }) {
   yield;
 
   // ================================================================== Restaurant du Port and Crêperie d'Ouchy
+  clayNow = K.tilePort;
   const wR = wallOf(...PLAN.resto), wO = wallOf(...PLAN.crepe);
   {
     const us = [1.0, 2.55, 4.1, 6.15, 7.7, 9.3], o = { w: 0.8, sh: K.teal, lw: 0.4 };

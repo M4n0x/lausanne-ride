@@ -72,13 +72,18 @@ export const COLORS = {
   // (ashlar is pale dressed stone since QA w11 flon-14: its tints sit close to 1)
   tint: [1, 1, 1], impost: [1.14, 1.13, 1.1], coping: [1.1, 1.09, 1.07], fascia: [1.75, 1.75, 1.72],
   recess: [0.16, 0.16, 0.16], pierStone: [1.04, 1.03, 1.01], vouA: [1.12, 1.11, 1.08], vouB: [0.84, 0.83, 0.81],
-  castIron: hex(0x8d9293), castIronDark: hex(0x2f3133), screen: hex(0xa4a8a9), screenPost: hex(0x8c9193),
+  castIron: hex(0x8d9293), castIronDark: hex(0x2f3133), slat: hex(0x777a7c), slatPost: hex(0x85898b),   // (the grille of the Pont Bessières: bessieres-top.js)
   // footbridges of the Place de la Navigation (street photos): galvanised steel, light concrete
   galv: hex(0xc9cdcf), galvDark: hex(0x8b9093), pale: hex(0xc4c0b6), paleTop: hex(0xd6d3ca), shade: hex(0x3c3a37),
-  // Bessières paint (Commons photos: light olive / sage green), with the riveted angle highlight and the shaded
-  // floor beams and bracing
-  reseda: hex(0x6b7a55), resedaLight: hex(0x84926a), resedaDark: hex(0x515e43),
+  // paint of the Pont Bessières: a grey green (photograph of May 2020, against the grey band over it in the same shade), flat bars in front paler, what lies under the deck darker
+  reseda: hex(0x7d8556), resedaLight: hex(0x8d9567), resedaDark: hex(0x5c6340),
 };
+
+// target mean albedo (linear) per texture layer (SETS in index.js): real-world values, natural and slightly desaturated
+// (gravel: the middle of 243 paths in the aerial photo, 1.7 times as pale as the carriageways and hardly warmer)
+export const TARGET = [[0.20, 0.20, 0.20], [0.28, 0.27, 0.253], [0.355, 0.337, 0.308], [0.255, 0.245, 0.228],
+  [0.30, 0.295, 0.285], [0.15, 0.125, 0.10],
+  [0.25, 0.24, 0.222], [0.40, 0.40, 0.385]];  // dressed pale grey-beige ashlar (QA w11 flon-14), weathered light concrete
 
 /** Growable geometry buffer: position, normal, uv, lvl (+ colour). */
 const PER_VERTEX = [['pos', 3], ['nrm', 3], ['uv', 2], ['lvl', 1], ['col', 3], ['inf', 4], ['tags', 1]];
@@ -1029,43 +1034,50 @@ function halfAt(x, z, sg) {
   const rx = x - sg.x0, rz = z - sg.z0;
   return sg.sec.kerb(sg.s + rx * sg.tx + rz * sg.tz, rz * sg.tx - rx * sg.tz >= 0 ? 1 : -1);
 }
+/** The same to the outer edge of its pavement, where one was measured. */
+function walkAt(x, z, sg) {
+  const rx = x - sg.x0, rz = z - sg.z0, s = sg.s + rx * sg.tx + rz * sg.tz, side = rz * sg.tx - rx * sg.tz >= 0 ? 1 : -1;
+  return sg.sec.kerb(s, side) + Math.max(0, sg.sec.pavement(s, side) || 0);
+}
 
 /**
  * Footbridges start where their way does, often on the middle of a street: slab and paving lay on the asphalt as a pale wedge (w17,
- * Passerelle du Grand-Pont). They are drawn from the street's edge on.
+ * Passerelle du Grand-Pont). They are drawn from the street's edge on; their paving begins behind its pavement, which runs on over the slab (w20).
  * → { decks: Map(structure → the shorter one), ways: Map(way id → [m off its start, m off its end]) }
  */
 export function offStreets(roads, hints, structures, hf) {
   const onCar = carriageways(roads, hints), onDeck = carriageways(roads, hints, true), decks = new Map(), ways = new Map(), MOST = 8;
   const byId = new Map(roads.ways.map((w) => [w.id, w]));
+  const road = (near, x, z) => near(x, z, -0.05), walk = (near, x, z) => { const g = near(x, z, 6); return g && segDist(x, z, g) < walkAt(x, z, g) - 0.05 ? g : null; };     // on its carriageway; or on that or its pavement
   for (const st of structures) {
     const foot = (st.ways || []).map((id) => byId.get(id)).filter((w) => w && w.ys);
     if (st.outline || !foot.length || foot.some((w) => MOTOR.has(w.kind))) continue;
-    const chain = stationChain(st.stations), cut = [0, 0];
+    const chain = stationChain(st.stations), cut = [0, 0], bare = [0, 0];
     for (const end of [0, 1]) {
-      const on = (s) => {
+      const on = (s, over) => {
         const p = chain.at(end ? chain.L - s : s), level = Math.abs(hf.getHeight(p.x, p.z) - p.y) < 0.4;
         return [p.uL, 0, p.uR].some((u) => {
-          const x = p.x + p.nx * u, z = p.z + p.nz * u, d = onDeck(x, z, -0.05);
-          return (level && onCar(x, z, -0.05)) || (d && Math.abs(d.y0 + (d.y1 - d.y0) * ((x - d.x0) * d.tx + (z - d.z0) * d.tz) / Math.hypot(d.x1 - d.x0, d.z1 - d.z0) - p.y) < 0.4);
+          const x = p.x + p.nx * u, z = p.z + p.nz * u, d = over(onDeck, x, z);
+          return (level && over(onCar, x, z)) || (d && Math.abs(levelAt(d, x, z) - p.y) < 0.4);
         });
       };
-      let s = 0;
-      while (s < MOST && on(s)) s += 0.25;
-      if (s < MOST) cut[end] = s;
+      for (const [out, over] of [[cut, road], [bare, walk]]) { let s = 0; while (s < MOST && on(s, over)) s += 0.25; if (s < MOST) out[end] = s; }
+      bare[end] = Math.max(cut[end], bare[end]);
     }
-    const [a, b] = cut;
-    if (!(a || b) || chain.L - a - b < 1) continue;
-    const S = [chain.at(a), ...chain.S.filter((q) => q.s > a + 0.05 && q.s < chain.L - b - 0.05), chain.at(chain.L - b)];
-    decks.set(st, {
-      ...st, stations: S.flatMap((q) => [q.x, q.z, q.y, q.uL, q.uR]), gaps: (st.gaps || []).map(([side, s0, s1]) => [side, s0 - a, s1 - a]),
-      ...(st.notch ? { notch: [st.notch[0], st.notch[1] - a, st.notch[2] - a, st.notch[3]] } : {}),
-    });
+    const [a, b] = cut, [aw, bw] = bare;
+    if (!(aw || bw) || chain.L - aw - bw < 1) continue;
+    if (a || b) {
+      const S = [chain.at(a), ...chain.S.filter((q) => q.s > a + 0.05 && q.s < chain.L - b - 0.05), chain.at(chain.L - b)];
+      decks.set(st, {
+        ...st, stations: S.flatMap((q) => [q.x, q.z, q.y, q.uL, q.uR]), gaps: (st.gaps || []).map(([side, s0, s1]) => [side, s0 - a, s1 - a]),
+        ...(st.notch ? { notch: [st.notch[0], st.notch[1] - a, st.notch[2] - a, st.notch[3]] } : {}),
+      });
+    }
     for (const w of foot) {
       const off = [0, 0], n = w.pts.length;
       for (const [q, x, z] of [[0, w.pts[0], w.pts[1]], [1, w.pts[n - 2], w.pts[n - 1]]]) {
-        if (a && Math.hypot(x - chain.S[0].x, z - chain.S[0].z) < 0.3) off[q] = a;
-        else if (b && Math.hypot(x - chain.S.at(-1).x, z - chain.S.at(-1).z) < 0.3) off[q] = b;
+        if (aw && Math.hypot(x - chain.S[0].x, z - chain.S[0].z) < 0.3) off[q] = aw;
+        else if (bw && Math.hypot(x - chain.S.at(-1).x, z - chain.S.at(-1).z) < 0.3) off[q] = bw;
       }
       if (off[0] || off[1]) ways.set(w.id, off);
     }
@@ -1073,28 +1085,66 @@ export function offStreets(roads, hints, structures, hf) {
   return { decks, ways };
 }
 
+/** How high the pavements of a bridge lie over its deck: 2 cm under the top of their kerb (w20: level with the lanes it stood there like a low wall). */
+export const WALK_UP = CURB_H - 0.02;
 /**
- * A pavement mapped as a way of its own beside a carriageway on the same bridge: it begins at the kerb, not on the lane (w19, Pont
- * Marc-Dufour: it covered the cycle line, and drawn 2 m wide it left a strip of bare deck). → ribbon `span` of the way, or null where
- * it neither lies over the street nor leaves up to WALK_GAP between them
+ * The pavements of the streets on bridges, kerb to railing, in straight pieces: [{ way, a: { x, z, y }, b, width }], y with WALK_UP. The renderer
+ * lays them along the kerbs (stripSpan); colliders.js stands riders and walkers on these, `onDeckStreet` finds what was mapped there a second time.
  */
-const WALK_GAP = 1.2;
-export function deckWalkSpan(w, onDeck) {
-  const pl = polyline(w.pts, w.ys), h = w.width / 2, p = {}, S = [], U0 = [], U1 = [], step = pl.L / Math.max(1, Math.ceil(pl.L / 1.5));
-  let most = 0, wide = 0;
-  for (let i = 0; i <= Math.round(pl.L / step); i++) {
-    const s = Math.min(i * step, pl.L); pl.at(s, p);
-    let u0 = h, u1 = -h;                                         // right and left edge
-    const c = onDeck(p.x, p.z, h + WALK_GAP);
-    if (c && Math.abs(c.tx * p.tx + c.tz * p.tz) > 0.8 && Math.abs(c.y0 + (c.y1 - c.y0) * ((p.x - c.x0) * c.tx + (p.z - c.z0) * c.tz) / Math.hypot(c.x1 - c.x0, c.z1 - c.z0) - p.y) < 0.6) {
-      const t = (p.z - c.z0) * c.tx - (p.x - c.x0) * c.tz, over = Math.min(h - (Math.abs(t) - c.hw), w.width - 0.3);     // m of it on the street, < 0: m between them
-      if (Math.abs(over) > 0.02 && over < w.width * 0.8) { most = Math.max(most, Math.abs(over)); wide = Math.max(wide, -over); if (t * (c.tx * p.tx + c.tz * p.tz) > 0) u1 += over; else u0 -= over; }
+export function deckWalks(roads) {
+  const out = [];
+  for (const w of roads.ways) {
+    const sec = w.bridge && w.ys && !w.tunnel && MOTOR.has(w.kind) ? sectionOf(w) : null;
+    if (!sec?.measured) continue;
+    const pl = polyline(w.pts, w.ys), cuts = [...pl.s, ...sec.s].filter((s) => s < pl.L + 0.06).map((s) => Math.min(s, pl.L)).sort((a, b) => a - b).filter((s, i, S) => !i || s - S[i - 1] > 0.05);
+    for (const side of [1, -1]) for (let i = 1; i < cuts.length; i++) {
+      const [a, b] = [cuts[i - 1], cuts[i]].map((s, k) => {
+        const p = pl.at(s + (k ? -1e-3 : 1e-3), {}), r = sec.kerb(s, side), wide = sec.pavement(s, side), d = side * (r + wide / 2);
+        return { x: p.x - p.tz * d, z: p.z + p.tx * d, y: p.y + WALK_UP, wide };
+      });
+      if (Math.min(a.wide, b.wide) > 0.3) out.push({ way: w.id, a, b, width: (a.wide + b.wide) / 2 });
     }
-    S.push(s); U0.push(u0); U1.push(u1);
   }
-  if (most < 0.1) return null;
-  const read = (U, s) => { const f = Math.min(Math.max(s / step, 0), S.length - 1), i = Math.min(Math.floor(f), S.length - 2); return U[i] + (U[i + 1] - U[i]) * (f - i); };
-  return { u0: h, u1: -h, stops: S, widest: w.width + wide, reach: h + wide + 1, at(s) { this.u0 = read(U0, s); this.u1 = read(U1, s); } };
+  return out;
+}
+/** The stretches of a way on a deck that lie beside the street there (onDeckStreet), null: all of it. */
+export function offStreet(pl, onBridge) {
+  const out = [], p = {}, n = Math.max(1, Math.ceil(pl.L / 0.5)); let from = null, met = false;
+  for (let i = 0; i <= n; i++) {
+    const s = (pl.L * i) / n; pl.at(s, p);
+    const free = !onBridge(p.x, p.z, p.y); met ||= !free;
+    if (free) from ??= s;
+    if ((!free || i === n) && from !== null) { if (s - from > 1) { const { pts, ys } = deckPiece(pl, from, s, 0, 0); out.push({ pts, ys }); } from = null; }
+  }
+  return met ? out : null;
+}
+/** The stone at both ends of a raised pavement, down to the deck. */
+function walkEnds(geo, pl, sec, side, from, to, s0) {
+  for (const [s, dir] of [[from, -1], [to, 1]]) {
+    const p = pl.at(s, {}), k = sec.kerb(s + s0, side), y = p.y + DECK_UP + 3.4 * LV, [a, b] = [k, k + sec.pavement(s + s0, side)].map((u) => [p.x - p.tz * side * u, p.z + p.tx * side * u]);
+    const v = ([x, z], h, u) => geo.v(x, h, z, p.tx * dir, 0, p.tz * dir, u, h === y ? 1 : 0, 5), q = [v(a, y - WALK_UP - 0.05, 0), v(b, y - WALK_UP - 0.05, 1), v(b, y, 1), v(a, y, 0)];
+    if ((side > 0) === (dir > 0)) { geo.t(q[0], q[1], q[2]); geo.t(q[0], q[2], q[3]); } else { geo.t(q[0], q[2], q[1]); geo.t(q[0], q[3], q[2]); }
+  }
+}
+/** The level of the segment { x0, z0, x1, z1, tx, tz, y0, y1 } beside (x, z). */
+const levelAt = (g, x, z) => g.y0 + ((g.y1 - g.y0) * ((x - g.x0) * g.tx + (z - g.z0) * g.tz)) / Math.hypot(g.x1 - g.x0, g.z1 - g.z0);
+/**
+ * → (x, z, y): does this point of a deck of the height y lie on one of these pavements or on the roadway between them? What was mapped there as a
+ * way of its own is part of the street: not drawn again (the pavements; the cycle lane of the Pont Marc-Dufour) and no deck of its own to stand on,
+ * which was up to 1.5 m wider than the bridge (w20).
+ */
+export function onDeckStreet(roads) {
+  const walks = deckWalks(roads), lanes = [];
+  for (const w of roads.ways) {
+    const sec = w.bridge && w.ys && !w.tunnel && MOTOR.has(w.kind) ? sectionOf(w) : null;
+    if (sec?.measured) for (let i = 0, s = 0; i < w.pts.length / 2 - 1; i++) {
+      const [x0, z0, x1, z1] = w.pts.slice(2 * i, 2 * i + 4), l = Math.hypot(x1 - x0, z1 - z0);
+      if (l > 1e-3) lanes.push({ x0, z0, x1, z1, tx: (x1 - x0) / l, tz: (z1 - z0) / l, sec, s, y0: w.ys[i], y1: w.ys[i + 1] });
+      s += l;
+    }
+  }
+  return (x, z, y) => walks.some(({ a, b, width }) => Math.abs((a.y + b.y) / 2 - WALK_UP - y) < 1.5 && segDist(x, z, { x0: a.x, z0: a.z, x1: b.x, z1: b.z }) < width / 2 + 0.05)
+    || lanes.some((g) => { const d = segDist(x, z, g); return d < g.sec.widest && d < halfAt(x, z, g) - 0.05 && Math.abs(levelAt(g, x, z) - y) < 1.5; });
 }
 
 /**
@@ -2333,6 +2383,10 @@ function galvBridge(geo, hf, struct, chain) {
   }
 }
 
+/** The walls that stand on a deck (bridges.json `beams`: [from, to m along it, left and right edge m across, height at each]) in straight pieces: [{ a, b: stations, u0, u1, h0, h1 }] */
+export function deckBeams(struct, chain) {
+  return (struct.beams || []).flatMap(([from, to, u0, u1, h0, h1]) => { const P = railPoints(chain, [Math.max(0, from), Math.min(chain.L, to)]); return P.slice(1).map((b, i) => ({ a: P[i], b, u0, u1, h0, h1, first: i === 0, last: i === P.length - 2 })); });
+}
 /** Deck slab, parapets/railings, piers, arches, abutments for one bridge structure. */
 export function bridgeStructure(geo, hf, struct) {
   const chain = stationChain(struct.stations);
@@ -2403,6 +2457,11 @@ export function bridgeStructure(geo, hf, struct) {
     }
   }
   for (const e of closedEnds(struct, chain)) drawEnd(geo, struct, e);
+  for (const { a, b, u0, u1, h0, h1, first, last } of deckBeams(struct, chain)) {
+    const [A, B, C, D] = [[a, u0, h0], [b, u0, h0], [b, u1, h1], [a, u1, h1]].map(([st, u, h]) => [P(st, u, st.y - 0.05), P(st, u, st.y + h)]);
+    for (const [p, q, draw] of [[A, B, true], [D, C, true], [A, D, first], [B, C, last]]) if (draw) geo.quad(p[0], q[0], q[1], p[1], COLORS.concrete);
+    geo.quad(A[1], B[1], C[1], D[1], COLORS.concrete);
+  }
   // piers
   for (const p of struct.piers || []) {
     if (struct.steel) {   // two slim steel columns instead of a concrete wall pier
@@ -2497,7 +2556,10 @@ export const HERO_SURFACES = new Set([342267473, 1587109082, 130073008,
   45779810, 364702432,   // (w19) the stairs of the Palais de justice (hero-palud/justice.js) and of Saint-Laurent (landmarks.js)
   61461052, 342267474, 342267475, 744363603, 744363607, 744363586, 744363596, 342267472, 744363590, 744363597,   // (w19) the forecourt of the Palais de Rumine: hero-palud/perron.js
   8020205, 5118828, 24607569, 44176030, 338140490, 338140489, 25507656, 23413104, 61456949, 1088119043, 1119973983, 956063203, 956063201,
-  340172453, 1086372822, 1086906102]);   // (w19) Délices: the ramp down to the platform, drawn by the metro layer
+  340172453, 1086372822, 1086906102,   // (w19) Délices: the ramp down to the platform, drawn by the metro layer
+  // (w30) across the platforms of the Gare at its stairs, ramps and lifts: the slabs lie over them (rail/platforms.js), in the openings strips of asphalt hung in the air
+  1421524550, 1421524551, 1421524552, 1421524553, 1421524554, 1421524555, 1421524556, 1421524557, 1421524558, 1423871581, 1423871582, 1423871583, 1423871584, 1423871585, 1423871586, 1423871587,
+  1426400964, 1426400965, 1426400966, 1426400967, 1426400968, 1426400969]);
 
 /**
  * Heightfield seen by the roads layer: the ground, except in front of through-tunnel mouths (render.json
@@ -2693,7 +2755,7 @@ export async function buildRoads({ roads, render, bridges, areaData, hf: ground,
     if (before && before[6] === z[6] && Math.hypot(z[0] - before[2], z[1] - before[3]) < 5) mask.addZebra([before[2], before[3], z[0], z[1]], Math.min(z[4], before[4]));
     before = z;
   }
-  const kerbs = offStreets(roads, hints, bridges?.structures || [], hf), onDeck = carriageways(roads, hints, true);
+  const kerbs = offStreets(roads, hints, bridges?.structures || [], hf), onBridge = onDeckStreet(roads);
   const notches = new Map((bridges?.structures || []).filter((s) => s.notch).flatMap((s) => s.ways.map((id) => [id, s.notch])));
   // two at work (street-worker.js): the helper lays the ways from `cut` on, the squares, stairs and bridges, the other the rest
   const helper = !!share?.give, cut = share ? splitAt(roads.ways) : Infinity, take = () => Object.fromEntries(GROUPS.map((g) => [g, geos[g].take()]));
@@ -2726,7 +2788,9 @@ export async function buildRoads({ roads, render, bridges, areaData, hf: ground,
     const sec = sectionOf(w), s0 = clipped === true ? 0 : clipped.s0, ends = clipped === true && pts === w.pts ? joins.get(w.id) : null;
     const under = ys && underStreet(w);                     // (w20) the street under the arch of the Avenue William-Fraisse, from wall to wall
     if (under && mine) for (const p of under.sides) {
+      geos.sidewalk.tag = ASPHALT;
       ribbon(geos.sidewalk, hf, p.pts, p.width, 1, p.ys, { tunnel: true, plain: true });
+      geos.sidewalk.tag = 0;
       curbRun(geos.curb, hf, p, 5, true);
     }
     const off = ys && kerbs.ways.get(w.id);
@@ -2755,8 +2819,10 @@ export async function buildRoads({ roads, render, bridges, areaData, hf: ground,
         const over = ys ? [] : curbPlan.carry.of(w.id).map((c) => ({ side: c.side, from: c.from - 1, to: c.to + 1 }));
         const bare = (side, a, b) => over.filter((c) => c.side === side && Math.min(b, c.to) - Math.max(a, c.from) >= 0.8)
           .reduce((P, c) => P.flatMap(([p, q]) => [[p, Math.min(q, c.from)], [Math.max(p, c.to), q]].filter(([u, v]) => v - u > 0.05)), [[a, b]]);
-        for (const side of [1, -1]) for (const [a, b] of ((!ys && plan?.strips?.[side]) || []).flatMap(([p, q]) => bare(side, p, q))) {
-          ribbon(geos.sidewalk, hf, pts, 0, 3.4, null, { ends, span: stripSpan(sec, side, s0, made.side(w, side)), from: a - s0, to: b - s0 });
+        const up = ys && ys.map((y) => y + WALK_UP);        // (w20: on a bridge as high as its kerb, see deckWalks)
+        for (const side of [1, -1]) for (const [a, b] of (plan?.strips?.[side] || []).flatMap(([p, q]) => bare(side, p, q))) {
+          ribbon(geos.sidewalk, hf, pts, 0, 3.4, up, { ends, span: stripSpan(sec, side, s0, made.side(w, side)), from: a - s0, to: b - s0 });
+          if (ys) walkEnds(geos.curb, polyline(pts, up), sec, side, a - s0, b - s0, s0);
           stats.strips = (stats.strips || 0) + 1;
         }
         // across the mouth of a side street: over its asphalt, with a flush stone at the back
@@ -2778,11 +2844,11 @@ export async function buildRoads({ roads, render, bridges, areaData, hf: ground,
         const along = pts === w.pts || !squares.length ? null : alongWay(w.pts, pts);      // (a path that ends at the kerb begins metres further on than its way)
         const parts = !ys && (FOOT_FIT.has(w.kind) || squares.length) ? footParts(pts, w.width / 2, (x, z, s) => { if (strip && pavedThere(x, z)) return true; const at = along ? along(x, z, s) : s; return squares.some(([a, b]) => at >= a && at <= b); }, onRoad) : null;
         if (parts) stats.footCut = (stats.footCut || 0) + 1;
-        const span = ys && !notch && !off && clipped === true && FOOT_FIT.has(w.kind) ? deckWalkSpan(w, onDeck) : null;
-        if (span) stats.deckWalks = (stats.deckWalks || 0) + 1;
+        const bare = ys && !notch && !under && FOOT_FIT.has(w.kind) ? offStreet(polyline(pts, ys), onBridge) : null;      // (mapped a second time on the street of that bridge)
+        if (bare) stats.deckWalks = (stats.deckWalks || 0) + 1;
         g.hw = w.width / 2; g.tag = walk(w, st) || (plan ? 3 : 0);      // setts along the kerbs
         if (st.mat === 'wood') g.seed = Math.atan2(pts[pts.length - 1] - pts[1], pts[pts.length - 2] - pts[0]);     // boards lie across (index.js)
-        for (const p of notch ? roundNotch(pts, ys, w.width, notch) : parts ? parts.map((q) => ({ pts: q, ys, width: w.width })) : under ? [{ pts: under.middle, ys: under.ys, width: under.width }] : [{ pts, ys, width: w.width, ends }]) ribbon(g, hf, p.pts, p.width, st.level, p.ys, { ...(span ? { span } : {}), tunnel: w.tunnel, plain: plain || !MOTOR.has(w.kind), ends: p.ends });   // (a walk has no trenches: report 86)
+        for (const p of notch ? roundNotch(pts, ys, w.width, notch) : parts ? parts.map((q) => ({ pts: q, ys, width: w.width })) : under ? [{ pts: under.middle, ys: under.ys, width: under.width }] : bare ? bare.map((q) => ({ ...q, width: w.width })) : [{ pts, ys, width: w.width, ends }]) ribbon(g, hf, p.pts, p.width, st.level, p.ys, { tunnel: w.tunnel, plain: plain || !MOTOR.has(w.kind), ends: p.ends });   // (a walk has no trenches: report 86)
         g.hw = 0; g.tag = 0;
       }
       stats.ribbons++;
@@ -2961,7 +3027,12 @@ export async function buildRoads({ roads, render, bridges, areaData, hf: ground,
     add(o.bodies); stats.stairs = o.stairs; stats.structures = o.structures;
   } else {
   // walkways over roofs (public/data/buildings/roofways.json: the edge of the Mon-Repos car park): paved like any path
-  for (const d of roofways?.decks || []) ribbon(geos.sidewalk, hf, d.pts.flatMap((p) => [p[0], p[2]]), d.width, 1, d.pts.map((p) => p[1]), { plain: true });
+  for (const d of roofways?.decks || []) {
+    const w = roads.ways.find((q) => q.id === d.way);
+    geos.sidewalk.tag = w ? made.foot(w) : ASPHALT;
+    ribbon(geos.sidewalk, hf, d.pts.flatMap((p) => [p[0], p[2]]), d.width, 1, d.pts.map((p) => p[1]), { plain: true });
+  }
+  geos.sidewalk.tag = 0;
   // bridges
   // footbridges whose ways are all surface=metal (the Chauderon lift walkways, QA w11 flon-14) are steel
   // gangways: dark painted steel slab and posts, not a pale concrete deck

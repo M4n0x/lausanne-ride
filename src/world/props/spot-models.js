@@ -2,7 +2,8 @@
 // Facing -z, origin on the ground, k = kit(hi). Plain colours, no brand, no copied poster.
 import * as THREE from 'three';
 
-export const SPOT_MATERIALS = { ivy: ['#33482a', 0.85, 0], ivyL: ['#4a6236', 0.85, 0], tubB: ['#26272a', 0.7, 0], boulder: ['#54443f', 0.95, 0, 2], hutWood: ['#c39c70', 0.85, 0, 2], hutWoodD: ['#a88055', 0.88, 0, 2] };
+export const SPOT_MATERIALS = { ivy: ['#33482a', 0.85, 0], ivyL: ['#4a6236', 0.85, 0], tubB: ['#26272a', 0.7, 0], boulder: ['#54443f', 0.95, 0, 2], hutWood: ['#c39c70', 0.85, 0, 2], hutWoodD: ['#a88055', 0.88, 0, 2],
+  washPink: ['#a9877b', 0.95, 0], washBrown: ['#7c564a', 0.95, 0], gateGreen: ['#2f9b67', 0.5, 0.1] };
 const tuft = (k, mat, x, y, z, rx, ry) => k.add(new THREE.SphereGeometry(1, k.hi ? 6 : 4, k.hi ? 4 : 3).scale(rx, ry, rx).translate(x, y, z), mat);
 
 function ivyTub(k) { // Avenue Benjamin-Constant: a black tub, ivy hanging over its rim, a few bare rods
@@ -50,4 +51,42 @@ function liftGate(k) { // the drive to the Tribunal fédéral, both ways shut: a
   k.cyl('galv', 0.03, 0.03, 2.3, 2.15, 1.05, 0, 5); k.add(new THREE.CircleGeometry(0.24, k.hi ? 16 : 7).rotateY(Math.PI / 2).translate(2.19, 1.95, 0), 'flagRd');
 }
 
-export const SPOT_MODELS = { ivyTub, loungeSeat, arrowBlock, boulder, timberHut, liftGate };
+// Avenue de Beaumont (w20x): what keeps the through traffic out, after street photos of 2024; heights from the laser of 2025
+const WASH = 0.42;      // half the width of a block over its flat sides
+const block = (k, mat, y, top, half, cut) => { // a column of washed concrete with its corners cut off: half its width over the flat sides, how far the cuts reach; its upper edge bevelled
+  const P = [[-half, -half + cut], [-half + cut, -half], [half - cut, -half], [half, -half + cut], [half, half - cut], [half - cut, half], [-half + cut, half], [-half, half - cut]], q = 1 - 0.025 / half, v = [];
+  const ring = (k.hi ? [[1, y], [1, top - 0.03], [q, top]] : [[1, y], [1, top]]).map(([f, h]) => P.map(([x, z]) => [x * f, h, z * f]));
+  for (let i = 0; i < 8; i++) { const j = (i + 1) % 8; for (let r = 1; r < ring.length; r++) { const a = ring[r - 1], b = ring[r]; v.push(a[i], b[i], b[j], a[i], b[j], a[j]); } if (i > 0 && i < 7) { const T = ring.at(-1); v.push(T[0], T[j], T[i]); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v.flat(), 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(v.length * 2), 2)); g.computeVertexNormals(); k.add(g, mat);
+};
+const washBlock = (k) => block(k, 'washPink', -0.3, 0.95, WASH, WASH * (2 - Math.SQRT2));
+/** A plate of a block: white with black bars that slope down to the side one passes on (s: 1 at +x, on the left of who comes towards it, -1 at -x); w × h, its foot at y0, its middle at x; it looks to -z, on the far side of the block (z > 0) to +z. */
+function bars(k, w, h, y0, x, z, s) {
+  const y1 = y0 + h, bar = 0.14, black = (P) => (z < 0 ? k.plate('black', P, z - 0.012) : k.add(new THREE.ShapeGeometry(new THREE.Shape(P.map((p) => new THREE.Vector2(...p)))).translate(0, 0, z + 0.012), 'black'));
+  if (k.hi) k.box('evWhite', w, h, 0.014, x, y0 + h / 2, z); else k.add(new THREE.PlaneGeometry(w, h).rotateY(z < 0 ? Math.PI : 0).translate(x, y0 + h / 2, z + Math.sign(z) * 0.007), 'evWhite');
+  const cut = (P, y, f) => P.flatMap((a, i) => { const b = P[(i + 1) % P.length], da = f * (a[1] - y), db = f * (b[1] - y), at = a[0] + ((b[0] - a[0]) * da) / (da - db); return [...(da >= 0 ? [a] : []), ...(da * db < 0 ? [[at, y]] : [])]; });
+  for (let c = y0 - w / 2; c < y1 + w / 2; c += 2 * bar) {
+    const P = cut(cut([[-w / 2, c + (s * w) / 2], [w / 2, c - (s * w) / 2], [w / 2, c - (s * w) / 2 + bar], [-w / 2, c + (s * w) / 2 + bar]], y0, 1), y1, -1);
+    if (P.length > 2) black(P.map(([a, b]) => [a + x, b]));
+  }
+}
+const stripes = (h, s) => (k) => bars(k, 0.33, h, 0.045, 0, -WASH - 0.007, s);
+const signPole = (k) => k.cyl('galv', 0.03, 0.03, 3.2, 0, 1.3, 0, 8);      // (its boards: text.js, panels.js)
+/** At the mouth of a 30 zone, facing who rides in: two green posts on a block, a green square on its corner between their heads (at one the posts end bare), a grid of green wire that carries the boards (text.js); on the side one passes a striped plate before and behind. */
+const zoneGate = (s, square = true) => (k) => {
+  block(k, 'washBrown', -0.3, 0.92, 0.29, 0.127); for (const z of [-0.33, 0.33]) bars(k, 0.2, 0.78, 0.11, 0.265 * s, z, s); k.box('gateGreen', 0.02, 0.95, 0.03, 0.365 * s, 0.44, -0.315);
+  for (const x of [-0.25, 0.25]) k.box('gateGreen', 0.05, 2.28, 0.04, x, 2.03, 0);
+  for (const y of [1.15, 2.86]) k.box('gateGreen', 0.45, 0.04, 0.03, 0, y, 0);
+  if (square) k.box('gateGreen', 0.37, 0.37, 0.026, 0, 3.125, 0, { rz: Math.PI / 4 });
+  if (!k.hi) return;
+  const wire = (w, h, x, y) => { for (const r of [0, Math.PI]) k.add(new THREE.PlaneGeometry(w, h).rotateY(r).translate(x, y, 0), 'gateGreen'); };
+  for (let i = 1; i < 25; i++) wire(0.45, 0.006, 0, 1.17 + i * 0.067); for (const x of [-0.18, -0.09, 0, 0.09, 0.18]) wire(0.006, 1.67, x, 2.005);
+};
+const gateBlock = (k) => { block(k, 'washBrown', -0.3, 0.92, 0.29, 0.127); bars(k, 0.27, 0.78, 0.11, -0.09, -0.3, 1); };      // a second block beside a gate (Avenue Montagibert)
+function payBox(k) { // the machine that serves a whole street: a grey cabinet under a pale sloping lid, the P on its left, a dark recess on its right
+  k.box('camGrey', 0.54, 1.72, 0.38, 0, 0.76, 0, { r: 0.02 }); k.box('alu', 0.58, 0.05, 0.46, 0, 1.66, 0, { rx: -0.14 });
+  k.box('signBlue', 0.13, 0.2, 0.012, 0.15, 1.36, -0.192); k.box('black', 0.17, 0.28, 0.012, -0.13, 1.33, -0.192);
+  if (k.hi) { k.box('evWhite', 0.014, 0.09, 0.004, 0.17, 1.38, -0.2); k.box('evWhite', 0.045, 0.014, 0.004, 0.153, 1.42, -0.2); k.box('evWhite', 0.045, 0.014, 0.004, 0.153, 1.382, -0.2); k.box('evWhite', 0.014, 0.05, 0.004, 0.132, 1.4, -0.2); k.box('anthracite', 0.4, 0.02, 0.01, 0, 0.98, -0.192); }
+}
+
+export const SPOT_MODELS = { ivyTub, loungeSeat, arrowBlock, boulder, timberHut, liftGate, washBlock, stripesL: stripes(0.86, 1), stripesR: stripes(0.86, -1), stripesLowL: stripes(0.5, 1), stripesLowR: stripes(0.5, -1), signPole, gateBlock, zoneGateBareL: zoneGate(1, false), zoneGateL: zoneGate(1), zoneGateR: zoneGate(-1), payBox };

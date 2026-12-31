@@ -10,7 +10,9 @@ Straight from a (top) to b (foot), w = between the outer faces of the parapets.
            tube (the subway behind it is built: pipeline/subways) | join (meets another cut)
   doors    glazed side doors, pass: dark side mouths: [m along, side (+1 right of a->b), width, 1 = open: the subway is built]
   gaps     where a side has no wall because another cut joins there: [side, from, to]
-  guard    glass (default) | wall (solid parapet, `gh` m high) | rail (white steel railing)
+  guard    glass (default) | wall (solid parapet, `gh` m high; [left, right] where they differ) | rail (white steel railing) |
+           pane (sheets of glass between posts of steel, a handrail 1.05 m over the floor: no parapet, the wall ends in the floor)
+  bar      a steel rail so high over the wall (guard='wall');  wall: how thick the parapets are (default 0.2)
   rails    escalator balustrades / centre handrails, m right of the axis; esc = escalator lanes [from, to]
   lane     m right of the axis where a rider goes down (default 0)
   canopy   portico over it (Riponne): [from, to] m along, width, height;  roof: light vault [from, to], height
@@ -18,6 +20,7 @@ Straight from a (top) to b (foot), w = between the outer faces of the parapets.
   glaze    sheet of glass over the cut on its parapets, [from, to] m along (Délices)
   level    the 2 m survey blurs the pit into a hollow: the ground within `level` m of the cut is filled to the level
            around it (pipeline/terrain/level_wells.py)
+  hall     it goes down inside a hall of the station: the name of its opening in that floor (HALL_STAIRS; the floor over it is drawn by src/world/hero-gare)
   y, cut   in a house, where the ground map lies too high: level of the floor at a (and of `rim`), height up to which the
            ground is cut away;  enter: [m along, m right], where one comes in when that is not over the end a;  lines
 """
@@ -119,6 +122,93 @@ UNDERPASSES = [
 ]
 STAIRWELLS = M2_WELLS + UNDERPASSES
 
+# The Gare (w30): from its two underpasses up to the platforms, open cuts in the slabs of the platforms. Feet, tops and steps of the flights: OpenStreetMap; walls 0.3 m thick and 0.88 m
+# high, a steel rail 0.2 m over them, how far each cut is open: photos of 2004 to 2021 (the stairs as long as the flight, or up to the column of the hall that stands in their end wall: 0.4 m of steel, the wall before it hides its foot). The
+# floors below: pipeline/subways/subways.json. Station axes: u to the east, v to the south; `y` = the asphalt of the platform.
+_GO, _GC, _GS = (-470.4, -349.578), .976378, .216067
+
+
+def _gare(u, v):
+    return _GO[0] + _GC * u - _GS * v, _GO[1] + _GS * u + _GC * v
+
+
+def _quay(platform, part, top, foot, end, y, floor, to, w=3.3, **k):
+    """top, foot: [u, v] of a flight (steps=[n]) or a ramp; end: u where the cut closes; to: u where the well ends and the passage begins"""
+    run, s = math.dist(top, foot), abs(foot[0] - top[0]) / math.dist(top, foot)
+    a, b = _gare(*top), _gare(*foot)
+    return _cut(f'Gare, {platform} {part}', a, (b[0] - a[0], b[1] - a[1]), round(abs(to - top[0]) / s, 2), platform=platform, w=w, wall=.3, y=y, head=2.4, cover=round(abs(end - top[0]) / s, 2),
+                prof=[[0, 0], [round(run, 2), round(y - floor, 3)]], ends=['open', 'tube'], guard='wall', **{'gh': .88, 'bar': .2, **k})
+
+
+PLATFORM_STAIRS = [
+    # along the wall of the building: that side has no parapet
+    _quay('1', 'ouest', (34.5, 23.225), (43.9, 23.225), 43.9, 447.6, 443.8, 44.5, w=2.95, steps=[24], gh=[0, .88]),
+    _quay('3-4', 'ouest', (36.2, 44.9), (45.7, 45.05), 45.8, 447.75, 443.68, 46.4, steps=[28]),
+    _quay('3-4', 'rampe', (85.0, 45.15), (54.3, 45.15), 64.5, 447.75, 443.68, 54.0),
+    _quay('3-4', 'centre ouest', (170.5, 45.1), (180.0, 45.1), 179.2, 447.73, 443.743, 180.5, steps=[28]),
+    _quay('3-4', 'centre est', (203.9, 45.0), (194.4, 45.0), 195.3, 447.69, 443.743, 193.9, steps=[28]),
+    _quay('5-6', 'ouest', (37.6, 60.1), (47.1, 60.4), 47.1, 447.74, 443.6, 47.7, steps=[28]),
+    _quay('5-6', 'rampe', (85.1, 60.4), (54.3, 60.4), 64.5, 447.74, 443.6, 54.0),
+    _quay('5-6', 'centre ouest', (170.8, 60.45), (180.3, 60.45), 180.3, 447.72, 443.67, 180.5, steps=[28]),
+    _quay('5-6', 'centre est', (201.6, 60.3), (192.1, 60.3), 192.6, 447.7, 443.67, 191.6, steps=[28]),
+    _quay('7-8', 'ouest', (37.6, 74.3), (47.1, 74.6), 46.0, 447.7, 443.55, 47.7, steps=[28]),
+    _quay('7-8', 'rampe', (85.1, 75.65), (54.3, 75.65), 64.5, 447.71, 443.55, 54.0),
+    # (the map has these two 0.4 m farther north, with the edge of the platform: the game's edges lie as much farther south, along its tracks)
+    _quay('7-8', 'centre ouest', (170.9, 74.0), (180.4, 74.0), 179.2, 447.72, 443.615, 180.5, steps=[28]),
+    _quay('7-8', 'centre est', (203.7, 74.1), (194.2, 74.1), 195.3, 447.725, 443.615, 193.7, steps=[28]),
+]
+
+# In the western wing of the station (w30), from the square and from the great hall down to the western underpass; cut into its floor, along one wall each, a parapet on the free side only (`gh`). The map (OSM 52064917,
+# 59688027) has 16 steps on the first 12.6 m, uphill all along: 2.7 m of steps, behind their foot the floor falls on by a tenth; and a ramp as long and as steep as those of the islands behind the wall of platform 1.
+# `hall`: their name for the tests; `ways`: gone from the streets of the game; `hole`: m along where the ground is cut away.
+_GW = dict(wall=.3, head=2.4, ends=['open', 'tube'], guard='wall', bar=.2)
+
+
+def _wing(name, a, b, hall, **k):
+    (ax, az), (bx, bz) = _gare(*a), _gare(*b)
+    return _cut(f'Gare, {name}', (ax, az), (bx - ax, bz - az), math.dist(a, b), hall=hall, **{**_GW, **k})
+
+
+HALL_STAIRS = [
+    _wing('escalier ouest', (48.35, 1.3), (48.35, 11.5), 'escalier', w=2.7, y=447.46, prof=[[0, 0], [4.8, 2.72], [10.2, 3.22]], steps=[16], cover=4.95, gh=[.88, 0], ways=[52064917]),
+    # (it closes 0.3 m behind the front of the shop windows that stand over its lower part)
+    _wing('rampe ouest', (83.3, 18.45), (54.0, 18.45), 'rampe', w=3.3, y=447.52, prof=[[0, 0], [29.0, 3.66]], cover=21.3, gh=[0, .88], ways=[59688027]),
+    # In the hall of the eastern pavilion, down to the central underpass: a stair of 26 steps, beside it to the east two escalators (OSM 52064918, 1224488622); open over its whole length, a railing of glass on three
+    # sides (photo of 2022). One slope for all three: the escalators are a little steeper in truth.
+    _wing('escalier central', (184.4, 11.4), (184.4, 21.4), 'centre', w=6.3, y=447.47, prof=[[0, 0], [.9, 0], [8.4, 3.606]], steps=[26], cover=8.55, wall=.2, guard='pane', bar=None, rails=[.55, -1.1, -2.75],
+          esc=[[-2.75, -1.1], [-1.1, .55]], lane=1.75, ways=[52064918]),
+]
+OPEN = STAIRWELLS + PLATFORM_STAIRS + HALL_STAIRS
+
+
+def openings(platform):
+    """[ax, az, bx, bz, half width] of the cuts in the slab of a platform: its edges lie inside the parapets, at the head it ends at the first step"""
+    out = []
+    for w in PLATFORM_STAIRS:
+        if w['platform'] == platform:
+            (ax, az), (bx, bz) = w['a'], w['b']
+            t = (w['cover'] + w['wall'] / 2) / math.dist(w['a'], w['b'])
+            out.append([ax, az, round(ax + (bx - ax) * t, 2), round(az + (bz - az) * t, 2), round(w['w'] / 2 - w['wall'] / 2, 3)])
+    return out
+
+
+def under_platforms():
+    """The ground under a platform is cut away in one piece along all its stairs: the slab lies over it (a square of the ground has few holes to give). Those of the western wing one by one."""
+    out = []
+    for name in dict.fromkeys(w['platform'] for w in PLATFORM_STAIRS):
+        C = [w for w in PLATFORM_STAIRS if w['platform'] == name]
+        P = [footprint(w, .05, covered=False) for w in C]
+        uv = [((x - _GO[0]) * _GC + (z - _GO[1]) * _GS, (z - _GO[1]) * _GC - (x - _GO[0]) * _GS) for r in P for x, z in r]
+        v0, v1 = min(v for _, v in uv), max(v for _, v in uv)
+        a, b = _gare(min(u for u, _ in uv), (v0 + v1) / 2), _gare(max(u for u, _ in uv), (v0 + v1) / 2)
+        out.append(dict(name=f'Gare, {name}', a=[round(q, 2) for q in a], b=[round(q, 2) for q in b], w=round(v1 - v0 - .2, 2), top=round(max(w['y'] for w in C) + .1, 2), h=5))
+    # in the western wing the ground is the floor: it ends in the middle of the parapets and at the first step
+    for w in HALL_STAIRS:
+        (ax, az), (bx, bz) = w['a'], w['b']
+        t = (w['cover'] + w['wall'] / 2) / math.dist(w['a'], w['b'])
+        out.append(dict(name=w['name'], a=w['a'], b=[round(ax + (bx - ax) * t, 2), round(az + (bz - az) * t, 2)], w=round(w['w'] - w['wall'], 2), top=round(w['y'] + .3, 2), h=5))
+    return out
+
 
 def footprint(w, grow=0.0, covered=True):
     """Corner ring of a cut, `grow` m wider all round; covered=False: only the part open to the sky."""
@@ -137,7 +227,7 @@ def in_underpass(x, z, grow=None, cuts=UNDERPASSES):
         (ax, az), (bx, bz) = w['a'], w['b']
         L = math.hypot(bx - ax, bz - az)
         u, v = ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / L, ((z - az) * (bx - ax) - (x - ax) * (bz - az)) / L
-        if -grow < u < L + grow and abs(v) < w['w'] / 2 + grow:
+        if -grow < u < (w['cover'] if w.get('platform') or w.get('hall') else L) + grow and abs(v) < w['w'] / 2 + grow:        # (over the covered end of a stair in a platform its slab goes on)
             return True
     return False
 

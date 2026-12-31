@@ -3,15 +3,16 @@
 // Owner: rail agent.
 import { drain } from '../../core/slice.js';
 import { GAUGE_HALF } from './materials.js';
-import { hash01 } from './format.js';
 
 // Ballast cross-section (offset m, height m relative to the bed level = sleeper top)
-const BALLAST = [[-4.4, -0.85], [-3.75, -0.4], [-3.05, -0.15], [-2.35, -0.068], [-1.6, -0.058], [-0.75, -0.05], [0.75, -0.05], [1.6, -0.058], [2.35, -0.068], [3.05, -0.15], [3.75, -0.4], [4.4, -0.85]];
+const BALLAST = [[-4.4, -0.85], [-3.75, -0.4], [-3.05, -0.14], [-2.35, -0.05], [-1.6, -0.038], [-0.75, -0.03], [0.75, -0.03], [1.6, -0.038], [2.35, -0.05], [3.05, -0.14], [3.75, -0.4], [4.4, -0.85]];
 
 // Rail profile (UIC 54-ish), x across, y up from the rail foot (on the sleeper top)
 const RAIL = [[-0.075, 0.0], [-0.075, 0.012], [-0.012, 0.032], [-0.009, 0.045], [-0.009, 0.122], [-0.036, 0.133], [-0.036, 0.162],
-  [-0.028, 0.172], [0.028, 0.172], [0.036, 0.162], [0.036, 0.133], [0.009, 0.122], [0.009, 0.045], [0.012, 0.032], [0.075, 0.012], [0.075, 0.0]];
-const SHINE = (i) => (i >= 6 && i <= 8 ? 1 : i === 5 || i === 9 ? 0.35 : 0); // running surface + gauge corner
+  [-0.022, 0.172], [0.022, 0.172], [0.036, 0.162], [0.036, 0.133], [0.009, 0.122], [0.009, 0.045], [0.012, 0.032], [0.075, 0.012], [0.075, 0.0]];
+// how bright each corner is: 1 polished by the wheels, a band of 4 to 5 cm in the middle of the head; 0 rusty; below 0 = dark, the web in the shade of the head
+const SHINE = [0, 0, 0, -0.15, -0.6, -0.8, 0.08, 1, 1, 0.08, -0.8, -0.6, -0.15, 0, 0, 0], BAND = 7; // (the band's own face keeps its 1 to the edge)
+const shineAt = (e, k) => (e === BAND ? 1 : e === BAND - 1 || e === BAND + 1 ? 0.08 : e === 5 || e === 9 ? 0.05 : SHINE[e + k]);
 
 export const SLEEPER_STEP = 0.6;
 
@@ -91,26 +92,44 @@ function beside(polys) {
 // On a bridge the bed ends at the inner face of the parapet (structures.js: 3.25 m); its shoulders hung out over the street below (w19).
 const BED_ON_BRIDGE = 3.2;
 
+// Under a platform the shoulder of the bed runs on, and it stood in the stairs that come up through some of them (w30): there it ends at their walls.
+const PARAPET = 0.17;
+/** (x, z on the axis, left normal nx, nz, side: 1 left, -1 right) → how far the bed may reach to that side; stairs: [x, z, x, z, half width] each */
+function room(stairs) {
+  const S = stairs.map(([x, z, x1, z1, h]) => { const L = Math.hypot(x1 - x, z1 - z); return { x, z, dx: (x1 - x) / L, dz: (z1 - z) / L, L, h: h + PARAPET }; });
+  return (x, z, nx, nz, side) => {
+    let r = Infinity;
+    for (const q of S) {
+      const ax = x - q.x, az = z - q.z, u = ax * q.dx + az * q.dz, v = az * q.dx - ax * q.dz, c = nz * q.dx - nx * q.dz;
+      if (Math.abs(v) > 9 || Math.abs(v) < q.h || Math.abs(c) < 0.5) continue;
+      const o = ((v > 0 ? q.h : -q.h) - v) / c, at = u + o * (nx * q.dx + nz * q.dz);
+      if (o * side > 0 && at > -DRAPE_STEP - 0.1 && at < q.L + DRAPE_STEP + 0.1) r = Math.min(r, Math.abs(o));
+    }
+    return r;
+  };
+}
+
 /**
- * Ballast strips for all tracks → { position, normal, track (s, offset, kind), index }.
+ * Ballast strips for all tracks → { position, normal, track (s, offset, kind + 0.5 where the sleepers are of concrete), index }.
  * heightAt(x, z) (optional): terrain mesh height, enables draping (tracks resampled every DRAPE_STEP m).
+ * stairs: open stairs in the platforms (rail.json `open`), kept free.
  */
-export function buildBallast(tracks, heightAt = null) {
+export function buildBallast(tracks, heightAt = null, stairs = []) {
   const polys = tracks.map((tr) => (heightAt ? densify(tr.P, DRAPE_STEP) : tr.P));
   let nv = 0, ni = 0;
   for (const P of polys) { const n = P.length / 3; nv += n * BALLAST.length; ni += (n - 1) * (BALLAST.length - 1) * 6; }
   const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), trk = new Float32Array(nv * 3);
   const idx = new Uint32Array(ni);
   let v = 0, k = 0;
-  const next = heightAt && beside(polys), side = [], seen = new Float64Array(BALLAST.length);
+  const next = heightAt && beside(polys), side = [], seen = new Float64Array(BALLAST.length), free = stairs.length ? room(stairs) : null;
   tracks.forEach((tr, ti) => {
     const P = polys[ti], { t, s, n } = frames(P);
     const v0 = v;
     for (let i = 0; i < n; i++) {
       const nx = -t[2 * i + 1], nz = t[2 * i]; // left normal (x,z)
-      const v1 = v, near = next ? next(ti, P[3 * i], P[3 * i + 1], P[3 * i + 2], nx, nz, side) : 0;
+      const v1 = v, near = next ? next(ti, P[3 * i], P[3 * i + 1], P[3 * i + 2], nx, nz, side) : 0, wide = [-1, 1].map((e) => (tr.bridge ? BED_ON_BRIDGE : free ? free(P[3 * i], P[3 * i + 1], nx, nz, e) : Infinity));
       for (let j = 0; j < BALLAST.length; j++, v++) {
-        const h = BALLAST[j][1], o = tr.bridge ? Math.max(-BED_ON_BRIDGE, Math.min(BED_ON_BRIDGE, BALLAST[j][0])) : BALLAST[j][0];
+        const h = BALLAST[j][1], o = Math.max(-wide[0], Math.min(wide[1], BALLAST[j][0]));
         const x = P[3 * i] + nx * o, z = P[3 * i + 1] + nz * o;
         let y = P[3 * i + 2] + h;
         seen[j] = y;
@@ -124,7 +143,7 @@ export function buildBallast(tracks, heightAt = null) {
           seen[j] = Math.max(y, g); // where the ground lies higher, it is what one sees
         }
         pos[3 * v] = x; pos[3 * v + 1] = y; pos[3 * v + 2] = z;
-        trk[3 * v] = s[i]; trk[3 * v + 1] = o; trk[3 * v + 2] = tr.kind;
+        trk[3 * v] = s[i]; trk[3 * v + 1] = o; trk[3 * v + 2] = tr.kind + (tr.concrete ? 0.5 : 0);
       }
       // section normal: slope of the neighbouring cross-section edges, as they lie
       for (let j = 0; j < BALLAST.length; j++) {
@@ -166,10 +185,11 @@ export function buildRails(tracks) {
           const dO = b[0] - a[0], dH = b[1] - a[1], L = Math.hypot(dO, dH) || 1;
           // outward normal of the profile edge (profile is ordered left→over the top→right; outward = (dH, -dO))
           const no = dH / L, ny = -dO / L;
-          for (const p of [a, b]) {
+          for (let q = 0; q < 2; q++) {
+            const p = q ? b : a;
             pos[3 * v] = cx + nx * p[0]; pos[3 * v + 1] = cy + p[1]; pos[3 * v + 2] = cz + nz * p[0];
             nor[3 * v] = nx * -no; nor[3 * v + 1] = -ny; nor[3 * v + 2] = nz * -no;
-            shine[v] = SHINE(e);
+            shine[v] = shineAt(e, q);
             v++;
           }
         }
@@ -177,8 +197,8 @@ export function buildRails(tracks) {
       const R = E * 2;
       for (let i = 0; i < n - 1; i++) for (let e = 0; e < E; e++) {
         const a = v0 + i * R + 2 * e, b = a + R;
-        idx[k++] = a; idx[k++] = b; idx[k++] = a + 1;
-        idx[k++] = a + 1; idx[k++] = b; idx[k++] = b + 1;
+        idx[k++] = a; idx[k++] = a + 1; idx[k++] = b;      // (until w30 the other way round: every rail was drawn inside out, its bright head left out)
+        idx[k++] = a + 1; idx[k++] = b + 1; idx[k++] = b;
       }
     }
   }
@@ -208,7 +228,6 @@ export function* sleeperSteps(tracks, cell = 32) {
   for (const ti of order) {
     const tr = tracks[ti], P = tr.P, n = P.length / 3;
     let carry = SLEEPER_STEP * 0.5;
-    const isWood = tr.kind >= 2 && hash01(tr.id) < 0.7;
     for (let i = 0; i < n - 1; i++) {
       const x0 = P[3 * i], z0 = P[3 * i + 1], y0 = P[3 * i + 2];
       const dx = P[3 * i + 3] - x0, dz = P[3 * i + 4] - z0, dy = P[3 * i + 5] - y0;
@@ -220,7 +239,7 @@ export function* sleeperSteps(tracks, cell = 32) {
         const x = x0 + dx * f, z = z0 + dz * f;
         if (!near(x, z)) {
           const j = xs.length;
-          xs.push(x); zs.push(z); ys.push(y0 + dy * f); yaw.push(Math.atan2(dx, dz)); wood.push(isWood ? 1 : 0);
+          xs.push(x); zs.push(z); ys.push(y0 + dy * f); yaw.push(Math.atan2(dx, dz)); wood.push(tr.concrete ? 0 : 1);
           const kk = key(x, z);
           if (!grid.has(kk)) grid.set(kk, []);
           grid.get(kk).push(j);

@@ -13,7 +13,7 @@ finished file: `stone.py --put`. The surest source first:
 1. `looks.json`: walls judged by eye on open street photos (Panoramax and KartaView, CC BY-SA 4.0, 2016 to 2026; no photo is in the repository). One line
    per wall: `at` (a place on it: it is found again by its name within 6 m, else by its place within 1.2 m), `what` (`rubble`, `blocks`, `concrete`,
    `render` = plaster or roughcast, `green` = covered all over, `none` = no wall to be seen on the photo: a building, a fence, or a car before it), `tone`, `red`, `blue` (its lightness over that of
-   the road before it on the same photo, its red and blue over its green, `n` photos), `green` (share of the face), `date`, `sure`. New photo, new line.
+   the road before it on the same photo, its red and blue over its green, `n` photos), `green` (share of the face), `date`, `sure`; `only`: it says nothing about the walls round it (new concrete between old stone walls, w30). New photo, new line.
 2. `CONCRETE` and `LOOK`, by name. Many of these are judgements nobody has checked.
 3. The nearest wall of `looks.json` within 100 m says stone or concrete; where there is none it is stone, 14 % of it cut blocks (19 of 138 seen).
 
@@ -30,7 +30,7 @@ The three walls of ribbed concrete on the Avenue de Tivoli (-1110, -760) are dra
 Sources: OSM `barrier=retaining_wall` (low side read from the DTM), way-edge banks (`bank`, ground rises
 > 1.6 m beyond a rideable way) and drops (`drop`, falls > 1.8 m; carries a 1 m parapet), hand-placed
 `SPOTS` (Beau-Rivage), and road tunnel portals. No wall point stands on a riding surface (+0.3 m), in a
-building, on a bridge deck, in a dock keep-out or at the lake, where the water layer draws the quay's wall (`at_quay`,
+building, on a bridge deck or at the lake, where the water layer draws the quay's wall (`at_quay`,
 `test/walls.test.js`). None stands where a metro
 train passes in the open either (w14, `on_metro`): a road or path beside the line gets its parapet between its own
 edge and the trains (`edge_walls`).
@@ -337,6 +337,31 @@ mounds before the houses. Each has the ground at its foot and on top; `test/yard
 Three more (w19, ledges), where a way climbed a sheer wall that the game did not have: `yard-treppe-238`, `yard-hof-455`, `yard-universite-142`.
 The yard west of the children's hospital: `yard-chuv-rampe` (platform and ramp up, over the street), `yard-chuv-tor` (the ramp down between them, which ends under the yard) and `yard-chuv-nord`. They
 replace the mapped wall 46824918 (`MOVED`); 121 corners in `terrain/path_levels.json` (`hand`) hold the levels between them.
+Three keys more (w20): `crest` = the wall's top is one level line at the measured heights; `instead` = [ids of the map] the walls it takes the place of; `hidden` = only the ground steps along the line and
+nothing is drawn: a hand-made house stands on it and brings its own face (`palmiers-rand`, the pit of the hotel at the Rue du Petit-Chêne, `src/world/hero-palud/palmiers.js`). `gaps.py` leaves hidden walls alone.
+Put an extra point right beside a step in the top or the foot: `heights()` takes the highest top and the lowest foot of three neighbours, so a step reaches one point further than it is written.
+
+The north end of the bridge of the Chemin du Château-Sec (w20): `chateau-sec-nw` and `-ne`, its parapets of concrete, which swing round to the street on both sides (`what`: "concrete", seen on the photo). The deck's railing begins
+behind them (`OPEN_EDGES` in `pipeline/roads/build_roads.py`), its first 2.5 m lie on the ground (`SOLID` in `pipeline/terrain/joints.py`). Before that the railing stood straight on to the street with a hole of 2.4 m beside it.
+
+The end of the metro's bridge over the Avenue Edouard-Dapples (w20): `dapples-metro-ouest` (its embankment with a parapet a metre over the track, 43 m) and `-est` (the platform the footbridge ends on). Between the two the wall
+under the bridge leans back by 24 degrees: a block with a sloping face (`h` of `solids` in `pipeline/stairs/by_hand.json`), the 2 m grid stays at the level of the pavement behind it.
+
+### Nothing that is laid out later moves a wall (w20)
+
+A wall on a step the survey measured keeps off bridges, not off parked cars or bike stations. Those are laid out after the walls, from a list the walls had read before: 700 m of wall came and went with it, and three stretches had
+been missing since a car of an old list was parked there. Only walls guessed off the 2 m grid still give way to them (`blocked()`). `test/walls.test.js`: "keeps its wall, whatever is parked before it".
+
+### Two walls one behind the other (w20)
+
+A terrace between two walls went wrong in two ways, both found by measuring the ground 0.6 to 1.5 m before every wall against the laser of 2025.
+- **The top was read across the second wall.** `heights()` takes the highest ground up to 4.5 m behind the face; with another wall on the way that was the ground above both, and 140 m of wall stood as high as the two steps
+  together. `terrace_behind()` finds that second wall and reads the half-metre survey between the two. 111 m of it can be compared with the laser: 109 m came nearer, one went away, the mean error fell from 3.1 to 0.9 m.
+- **The ground before the upper wall was filled up.** `settleVertex` in `src/world/walls/cut.js` puts a corner that lies before one wall and behind another on the terrace, because the bake digs the ground behind every wall.
+  Where the lower wall only ends there or passes by, that put a heap up to 7 m high against the upper one: 100 of 127 corners it raised should have stayed. Now most of the corners round it, on its side of the walls, must lie
+  up there already (`onLevel`): 549 places before walls are better, 45 worse, the mean error of those that changed fell from 1.7 to 0.6 m. Thirteen strips too narrow for such neighbours have their level in `path_levels.json` (`hand`).
+
+Tests: "before a wall it stays at its foot" and "one with a second wall behind it" in `test/walls.test.js`.
 
 ### Terrace of the cathedral (w19)
 
@@ -380,6 +405,6 @@ The count: `node tools/steep-ground.mjs` (bare ground steeper than 50 degrees be
 misses another wall moves up to 35 cm to it, or gets a short piece more, where both stand over the same ground. Not across a way, a deck, a stair's opening or a house; six are left for such a reason. Test: "two that should meet do" in `test/walls.test.js`.
 
 **Beside the ends of stairs** (`walls` in the same file): the ground right before the first or last step fell into a hole or stood up in a spike where the step beside the stair had no wall, and no wall ended near enough to
-be carried on. The steps were traced on the laser from points round the end and laid where they brought the ground nearer to it; only the part outside the stair's own opening and off the ways is built (12 walls).
+be carried on. The steps were traced on the laser from points round the end and laid where they brought the ground nearer to it; only the part outside the stair's own opening and off the ways is built (11 walls; a twelfth stood at the Escaliers des Grandes-Roches, which a model draws since w28).
 31 corners of the grid round such ends are in `terrain/path_levels.json` (`hand`), each kept because it helped. The count: `node tools/stair-ends.mjs`: 99 ends before, 84 after, 25 of them right as they are
 (`test/stair_ends.test.js` lists them with the reason).

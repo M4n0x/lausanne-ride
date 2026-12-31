@@ -1,7 +1,8 @@
 // Subways for people on foot one can ride and push the bicycle through (w19). Data: pipeline/subways/. Shapes: layout.js, mesh.js. Owner: subways.
-// Two draw calls for each one near the camera, none otherwise, and nothing in the shadow pass.
+// Two draw calls for each one near the camera (a third for the pictures under the station), none otherwise, and nothing in the shadow pass.
 import { parseSubways, SUBWAYS_FILE } from './layout.js';
 import { buildSubway } from './mesh.js';
+import { stationAtlas } from './station.js';
 
 const REACH = 90; // m from the camera to the outline of a subway
 
@@ -19,6 +20,10 @@ const SURFACE = /* glsl */`
     else if (k == 1) c *= g * (0.94 + 0.12 * sV(p * 7.0)) * (1.0 - 0.25 * joint(p, vec2(2.4, 1.2), 0.004));
     else if (k == 2) c *= g * (0.86 + 0.28 * sV(p * 60.0) * clamp(1.0 - 30.0 * fwidth(p.x), 0.0, 1.0));
     else if (k == 5) c *= g * (1.0 - 0.6 * joint(p, vec2(0.5, 100.0), 0.006));
+    else if (k == 6) c *= g * (0.95 + 0.1 * sN(p / vec2(0.1, 0.15))) * (1.0 - 0.35 * joint(p, vec2(0.1, 0.15), 0.003));
+    else if (k == 7) c *= g * mix(1.0, 0.62 + 0.76 * sV(p * 55.0), clamp(1.6 - 60.0 * max(fwidth(p.x), fwidth(p.y)), 0.0, 1.0)) * (0.9 + 0.2 * sN(p / vec2(1.2, 0.7))) * (1.0 - 0.4 * joint(p, vec2(1.2, 0.7), 0.003));
+    else if (k == 8) c *= 1.0 - 0.4 * joint(p, vec2(0.13, 100.0), 0.009);
+    else if (k == 9) c *= g * (1.0 - 0.5 * joint(p, vec2(0.9, 100.0), 0.004));
     return c;
   }`;
 
@@ -28,7 +33,7 @@ function patched(mat, basic) {
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vMat;${SURFACE}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n  diffuseColor.rgb = surface(diffuseColor.rgb);${basic ? '\n  if (vMat.x > 2.5 && vMat.x < 3.5) diffuseColor.rgb = vec3(1.5, 1.45, 1.3);' : ''}`);
   };
-  mat.customProgramCacheKey = () => `subways-${basic ? 'in' : 'out'}`;
+  mat.customProgramCacheKey = () => `subways-2-${basic ? 'in' : 'out'}`;
   return mat;
 }
 
@@ -39,13 +44,16 @@ export default {
     root.name = 'layer:subways';
     const list = parseSubways(await ctx.assets.loadJSON(SUBWAYS_FILE).catch(() => null));
     const inside = patched(new THREE.MeshBasicMaterial({ vertexColors: true }), true), outside = patched(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0 }), false);
-    const all = list.map((s) => ({ s, group: null }));
+    const all = list.map((s) => ({ s, group: null })), shown = new THREE.MeshBasicMaterial({ vertexColors: true });
+    // the pictures are drawn when the first passage that has some comes near
+    const drawn = () => { if (shown.map) return; const t = shown.map = new THREE.CanvasTexture(stationAtlas()); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; };
     const make = (e) => {
       const g = buildSubway(e.s, ctx.heightfield); e.group = new THREE.Group(); e.group.name = `subway:${e.s.id}`;
-      for (const [kit, mat, name] of [[g.inside, inside, 'inside'], [g.outside, outside, 'outside']]) {
-        if (!kit.idx.length) continue;
+      for (const [kit, mat, name] of [[g.inside, inside, 'inside'], [g.outside, outside, 'outside'], [g.pictures, shown, 'pictures']]) {
+        if (!kit.idx.length) continue; if (name === 'pictures') drawn();
         const b = new THREE.BufferGeometry();
         for (const [n, a] of [['position', kit.pos], ['normal', kit.nrm], ['color', kit.col], ['aMat', kit.mat]]) b.setAttribute(n, new THREE.Float32BufferAttribute(a, 3));
+        if (name === 'pictures') b.setAttribute('uv', new THREE.Float32BufferAttribute(kit.mat.filter((_, i) => i % 3), 2));
         b.setIndex(kit.idx); b.computeBoundingSphere();
         const m = new THREE.Mesh(b, mat); m.name = `subway:${e.s.id}:${name}`; m.matrixAutoUpdate = false; m.receiveShadow = name === 'outside';
         e.group.add(m);
@@ -63,7 +71,7 @@ export default {
           if (e.group) e.group.visible = on;
         }
       },
-      dispose() { scene.remove(root); root.traverse((m) => m.geometry?.dispose()); inside.dispose(); outside.dispose(); },
+      dispose() { scene.remove(root); root.traverse((m) => m.geometry?.dispose()); inside.dispose(); outside.dispose(); shown.map?.dispose(); shown.dispose(); },
     };
   },
 };

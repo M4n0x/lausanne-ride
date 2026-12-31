@@ -713,7 +713,8 @@ def fit_sidewalks(ways, report, walls=(), houses=()):
     pavement as surveyed; where it steps aside for a bus bay or parked cars they get points of their own (node ids 8e12 + n). None
     moves against a wall or a house as drawn (public/data/walls, buildings): there it goes past in front of it, or stays where it is mapped.
     The walls beside the streets themselves (`street-...`) do not count: they stand behind the pavement, and give way to a sidewalk that
-    is not on one. If both gave way to the other, wall and sidewalk would change places at every rebuild."""
+    is not on one. If both gave way to the other, wall and sidewalk would change places at every rebuild.
+    `held` (w20): node ids of a way that lie where they are by hand, and the way between two of them."""
     faces = [LineString(np.reshape(e['p'], (-1, 4))[:, :2]) for e in walls if e.get('k') not in ('portal', 'barrel') and len(e['p']) > 7
              and not str(e.get('id')).startswith('street-')]
     face_tree, house_tree = STRtree(faces), STRtree(list(houses))
@@ -723,6 +724,7 @@ def fit_sidewalks(ways, report, walls=(), houses=()):
     sec = [(w, Section(list(zip(w['x'], w['z'])), w['width'], w['e'])) for w in ways if w.get('e') and not w['bridge']]
     tree = STRtree([LineString(c.p) for _, c in sec])
     fixed = {n for w in ways if w['tunnel'] or not w['hidden'] and (w['bridge'] or w['area'] or w['kind'] in ROADS or w['kind'] == 'steps') for n in w['nodes']}
+    fixed |= {n for w in ways for n in w.get('held', ())}
     parked = collections.defaultdict(list)                      # bays painted across the kerb (`astride`): people walk in what is left behind the cars, {way: [(side, from m, to m, m from the street's line to the back of the bays)]}
     for w, c in sec:
         for way, sd, a, b in survey().get('astride', []):
@@ -808,6 +810,7 @@ def fit_sidewalks(ways, report, walls=(), houses=()):
             return None
         S = np.unique(np.r_[cum, np.arange(0, cum[-1], 2.5)])
         X, Z = np.interp(S, cum, xs), np.interp(S, cum, zs)
+        held = [(cum[i], cum[i + 1]) for i, (m, n) in enumerate(zip(w['nodes'], w['nodes'][1:])) if {m, n} <= set(w.get('held', ()))]
         out, room = [], []
         for k, s in enumerate(S):
             tx, tz = np.interp(min(s + 1, cum[-1]), cum, xs) - np.interp(max(s - 1, 0), cum, xs), np.interp(min(s + 1, cum[-1]), cum, zs) - np.interp(max(s - 1, 0), cum, zs)
@@ -817,7 +820,7 @@ def fit_sidewalks(ways, report, walls=(), houses=()):
             key = nid if nid is not None else (w['osm']['id'], round(float(s), 1))
             if nid in moved:
                 x, z = moved[nid]
-            elif nid in fixed or key in stuck:
+            elif nid in fixed or key in stuck or any(a < s < b for a, b in held):
                 x, z = X[k], Z[k]
             else:
                 q = target(X[k], Z[k], tx / n, tz / n, w['width'] / 2)

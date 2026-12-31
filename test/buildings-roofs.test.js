@@ -27,7 +27,7 @@ test('roofs: every building has a material and a plausible colour, parts have pl
       const m = Math.max(...rgb);
       assert.ok(m > 30 && m < 245, `building ${l.id}: ${rgb}`);
     }
-    if (l.pitched[0] === ROOF.TILE) { tiled++; assert.ok(l.pitched[1] > l.pitched[3] * 1.2, `tile is red-brown: ${l.id} ${l.pitched}`); }
+    if (l.pitched[0] === ROOF.TILE) { tiled++; assert.ok(l.pitched[1] > l.pitched[3] * 1.04 && l.pitched[1] < l.pitched[3] * 1.9, `tile is brown, no grey and no orange: ${l.id} ${l.pitched}`); }
     for (const p of l.parts) {
       kinds[p.kind]++;
       if (p.kind === PART.CHIMNEY) assert.ok(p.w >= 0.5 && p.w <= 3.5 && p.d <= 3.5 && Math.min(p.w, p.d) <= 1.7 && p.h > 0.8 && p.h < 3.5);
@@ -36,6 +36,40 @@ test('roofs: every building has a material and a plausible colour, parts have pl
   }
   assert.ok(tiled / looks.size > 0.8, 'Lausanne is a town of tiled roofs');
   assert.ok(kinds.every((n) => n > 100), `${kinds}`);
+});
+
+// (w28) How warm a roof is: red less blue, over its light, in linear light. A clay tile fresh from the kiln has 1.4, asphalt 0.
+const linear = (rgb) => rgb.map((v) => (v / 255) ** 2.2), light = (rgb) => { const [r, g, b] = linear(rgb); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+const warmth = (rgb) => (linear(rgb)[0] - linear(rgb)[2]) / light(rgb), median = (a) => a.toSorted((x, y) => x - y)[a.length >> 1];
+
+test('roofs: old tiles are as brown as in the street photos, not orange (w28)', async () => {
+  const { looks } = await load();
+  // read on the roof itself in street photos of 2016 to 2024, through the fitted cameras of the house fronts
+  const seen = { 598: 0.42, 633: 0.62, 641: 0.35, 747: 0.48, 783: 0.47, 843: 0.33, 873: 0.45, 1592: 0.26, 1694: 0.25, 1772: 0.53, 1969: 0.46 };
+  for (const [id, w] of Object.entries(seen)) {
+    const [code, ...rgb] = looks.get(+id).pitched;
+    assert.equal(code, ROOF.TILE, `house ${id} is tiled`);
+    assert.ok(Math.abs(warmth(rgb) - w) < 0.2, `house ${id}: ${warmth(rgb).toFixed(2)}, ${w} in the photo (${rgb})`);
+  }
+  // (the test above asked for 1.2 times as much red as blue on every tile, which 8 of the 20 roofs measured from the street do not have)
+  // the whole town: 0.31 in the middle on the aerial photo of 2023, a quarter more from the street
+  const all = [...looks.values()].filter((l) => l.pitched[0] === ROOF.TILE).map((l) => warmth(l.pitched.slice(1)));
+  assert.ok(median(all) > 0.28 && median(all) < 0.5, `the middle one: ${median(all).toFixed(2)}`);
+  assert.ok(all.filter((w) => w > 0.95).length < all.length * 0.02, `${all.filter((w) => w > 0.95).length} of ${all.length} tiled roofs orange`);
+  assert.ok(Math.min(...all) > 0.12, `no tile is grey: ${Math.min(...all).toFixed(2)}`);
+});
+
+test('roofs: slate is slate (w28)', async () => {
+  const { looks } = await load();
+  // mansards and roofs of slate in the street photos; all but one of them were brown tiles
+  const tiled = [515, 793, 885, 1044, 1408, 1454, 1543, 1549, 1658, 1703, 1768, 2091, 2500].filter((id) => looks.get(id).pitched[0] === ROOF.TILE);
+  assert.deepEqual(tiled, []);
+});
+
+test('roofs: no chimney and no box on a terrace where people sit', async () => {
+  // Terrasse Jean-Monnet (800: its lift, trees and tents) and the terrace of the eye hospital's cafe (3531: its tables). A second list in roofs.py had emptied the first one (w28)
+  const { looks } = await load();
+  for (const id of [800, 3531]) assert.deepEqual((looks.get(id)?.parts ?? []).map((p) => `${p.kind} at ${p.x.toFixed(1)}, ${p.z.toFixed(1)}`), [], `house ${id}`);
 });
 
 test('roofs: dressRoofs colours slopes and flat parts apart and appends closed runs of parts', () => {

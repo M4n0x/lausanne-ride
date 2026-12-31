@@ -101,6 +101,7 @@ SURFACES = {44314699: 'sett',      # the drive up to the terrace of the Tribunal
             329819569: 'paving_stones', 329819570: 'paving_stones', 329819571: 'paving_stones', 329819572: 'paving_stones',      # to the four basins at the Rue du Bugnon (photo, w19)
             339247313: 'paving_stones', 1024238811: 'paving_stones',      # Olympic park, the terrace of the kiosk and the canal: small pale pavers, no setts (photo, w19)
             614748454: 'asphalt',                                         # Place de la Madeleine: the way round the lawn, old asphalt with grit, no setts (photos of 2020, report 127)
+            333458761: 'fine_gravel',                                         # Esplanade de Montbenon, the promenade before the water mirror: pale gravel (laser of 2025, photo of 2023, report 157)
             995955407: 'asphalt'}                                         # Plateforme 10, in front of the arcades: coarse asphalt, no cobbles (photos of 2019 to 2023, w20)
 # measured on the aerial photo, where one lane is squeezed between a wall and a sidewalk
 WIDTHS = {**LANES, 329819569: 1.1, 329819570: 1.1, 329819571: 1.1, 329819572: 1.1,   # the ways of rough slabs to the basins at the Rue du Bugnon (photo, w19)
@@ -214,6 +215,30 @@ RESHAPE = {
     560084448: [(5401239963, None, -502.95, -733.2), (5401239964, None, -500.9, -731.88), (5401239965, None, -498.3, -731.19), (5401239966, None, -495.7, -730.5), (5401239967, None, -495.65, -728.9),
                 (5401239968, None, -495.6, -727.3), (5401239969, None, -497.2, -727.25), (5401239970, None, -498.8, -727.2), (5401239971, None, -500.4, -727.15), (5401239962, None, -502.0, -727.1)],
     862069089: [(288883205, -311.7, -213.5)],      # Place des Saugettes: round the end of a bench
+    # two paths led through the columns of buried containers: past them on the side one walks (aerial photo of 2023, laser 2025, w28)
+    914791085: [(9965552335, -1084.75, -293.3), (9965552335, -1085.1, -289.0)],
+    345036308: [(3459235153, None, 239.6, 872.4), (4601334963, 238.4, 876.5)],
+    223257474: [(2321769694, None, -656.7, -1367.0)],      # Rue du Petit-Beaulieu: ends 1 m before the doors of the garage it was mapped into (laser 2025, w27)
+    # Avenue de la Gare, at the bike station Mirabeau: mapped through its column and the two street trees; people walk behind them, along the shops
+    # (photos of 2017 and 2023, both trees in the laser of 2025; w20x, report 150)
+    1355621909: [(12546021712, None, 176.4, -307.4), (12546021712, 190.5, -306.45), (12546021712, 186.5, -306.95), (12546021712, 181.5, -307.4), (12546021712, 177.9, -307.5)],
+    # avenue west of the station: mapped right through two street trees; people walk between them and the wall of the terrace (photos of 2016, laser 2025, w30)
+    1034154455: [(9527106590, None, -492.22, -361.45), (9527106591, None, -517.38, -358.75), (9527106595, None, -537.68, -347.92)],      # (its last point lay on the very face of a wall: see below)
+    # pavements on which the gate of a 30 zone or a post stands: the path passes beside it (laser 2025, w20x)
+    1087669683: [(9527106526, -730.42, -292.27), (9527106526, -728.72, -291.29), (12574594861, None, -731.98, -292.35)],      # Avenue du Mont-d'Or
+    919950546: [(8542784898, 390.13, -789.54), (8542784899, None, 390.42, -788.7)],      # Rue de l'Ancienne-Douane
+    713462258: [(6708224050, 931.78, -873.44), (6708224050, 929.91, -874.54), (6708224050, 929.37, -876.26), (6708224050, 930.28, -878.2),      # Avenue de Beaumont
+                (12640887610, 912.83, -943.28), (12640887610, 912.06, -944.72), (12640887610, 911.5, -946.43), (12640887610, 911.3, -948.04)],
+    1355664230: [(12546401036, -705.09, -275.3), (12546401036, -703.62, -276.07), (12546401036, -701.87, -276.48)],      # Avenue de Milan
+    1359071523: [(12579121812, -625.13, -539.14), (12579121812, -626.75, -539.28), (12579121812, -628.49, -539.74), (12579121812, -629.96, -540.43)],      # Chemin de Mornex
+    1356397811: [(12553809728, -21.79, -264.14), (12553809728, -23.26, -264.8), (12553809728, -24.84, -265.67), (12553809728, -26.18, -266.54)],      # Avenue de la Rasude
+    919950555: [(8542795240, 384.36, -640.0), (8542795240, 383.09, -639.04), (8542795241, None, 385.65, -640.78)],      # Avenue du Tribunal-Fédéral
+    1356430451: [(12554075373, 739.1, 564.04), (12554075373, 738.3, 562.8), (12554075374, None, 739.66, 564.77)],      # Chemin de Chamblandes
+    541582113: [(5236825175, None, 736.2, 643.2)],      # the cycle lane passes the refuge with the board of the 30 zone on its right, not over it (photo of 2023, laser 2025, w20x)
+    48580016: [(617026806, 910.5, -984.0), (3372346309, None, 915.0, -986.0)],      # Avenue de Beaumont: the drive runs north of the planted bed, the map had it over the end of its wall (w20x)
+    # Rue Saint-Martin, before the police headquarters: in the middle between the house and the green bollards along the kerb, the map had it on their line (laser 2025, w27)
+    1086735509: [(9957377056, 256.35, -1213.2), (9957377056, 257.1, -1210.2), (9957377057, None, 256.15, -1215.5), (9957377057, 255.5, -1219.9), (9957377057, 255.85, -1217.6),
+                 (9957377058, None, 255.25, -1221.3), (9957377058, 254.65, -1223.0)],
     # Rue Centrale under the Grand-Pont: a pier stands in the strip between its two lanes (photo of 2023); the map's straight line led through the lane beside it (w20)
     86072783: [(367379238, -186.11, -695.64), (367379238, -196.22, -689.17)],
     # Avenue des Jordils: the narrow lane between the two pale squares, mapped 1.6 m beside its middle (photo of 2023, w19)
@@ -361,9 +386,13 @@ RESHAPE = {
     1355620605: [(12546013432, None, 855.5, 155.7), (12546013435, None, 858.4, 181.1)], 1355620604: [(12546013435, None, 858.4, 181.1)],
     1485120225: [(13615691875, None, -1080.4, -1056.6)],                # Rue de Genève: its middle was mapped along the corner of a house
     # Pont Bessières, its sidewalks: mapped 0.5 m from the edge, on the obelisks (w17)
-    1086374543: [(9954226020, None, 166.3, -796.2), (9954226021, None, 180.3, -781.1), (9954226022, None, 223.4, -735.4)],
-    916821925: [(9954226020, None, 166.3, -796.2), (11668672108, None, 18.2, -914.7)], 1086374544: [(9954226022, None, 223.4, -735.4)],
-    919950549: [(8542795315, None, 174.8, -804.0)], 919950620: [(8542795315, None, 174.8, -804.0)],
+    # ... and its north end: mapped 2.2 m short of the joint beside the obelisks (laser 2025, w20)
+    1086374543: [(9954226020, None, 164.62, -797.63), (9954226021, None, 180.3, -781.1), (9954226022, None, 223.4, -735.4)],
+    916821925: [(9954226020, None, 164.62, -797.63), (11668672108, None, 18.2, -914.7)], 1086374544: [(9954226022, None, 223.4, -735.4)],
+    # (the eastern one ran out to 7.4 m from the middle, under the railing that leans in at 7.6 m: along the middle of its pavement, w28)
+    919950549: [(8542795315, None, 173.6, -805.89), (8542795585, None, 196.6, -781.04), (8542795584, None, 200.35, -776.99), (8542795583, None, 231.8, -742.97)],
+    919950620: [(8542795315, None, 173.6, -805.89)], 919950621: [(8542795583, None, 231.8, -742.97)],
+    1576963663: [(35295147, None, 169.04, -801.69)], 5119054: [(35295147, None, 169.04, -801.69)],
     # way along the foot of the 7 m wall north of the Rue du Nord: mapped 1.7 m too far west, on top of the wall (w19)
     1350691615: [(12496102838, None, 203.1, -1089.9), (12496102840, None, 203.5, -1088.6)],
     1350691616: [(12496102840, None, 203.5, -1088.6), (12496102841, None, 206.0, -1079.9)],
@@ -380,8 +409,8 @@ RESHAPE = {
     25507652: [(1041280415, None, -554.8, -986.4), (1041280415, -550.0, -983.95)],     # Rue des Terreaux: the ramp, midway between its walls
     1077688688: [(11752486469, None, -742.4, -507.2)],
     44384495: [(567148190, None, -735.3, -1001.4)], 824827080: [(567148190, None, -735.3, -1001.4)],    # Escaliers de Bel-Air: along the wall of the street above
-    995955407: [(9196523494, None, -707.3, -478.3)],                    # Avenue William-Fraisse: its start 1.4 m from the wall
-    1083132614: [(9196523494, None, -705.2, -479.6), (9926430779, None, -687.7, -473.9)],   # its stairs, mapped 1 m too far north
+    995955407: [(9196523494, None, -708.2, -481.0)],                    # Avenue William-Fraisse: its start before the foot of the stairs, clear of the corner of their wall (w30)
+    1083132614: [(9926430779, None, -687.63, -473.7), (9926430779, -705.14, -479.91), (9196523494, None, -708.2, -481.0)],   # its stairs, mapped 1 m too far north: down the middle of the last flight, then out between the two walls (w30)
     293267941: [(2968464036, None, 47.4, -714.0), (2968464036, 58.5, -714.1)],   # stairs below the wall of Rue du Rôtillon
     # Chemin de Boston, below the wall of the Avenue d'Echallens: mapped 1.8 m from it, in the parked cars
     24597148: [(9140146466, None, -894.7, -1064.3), (563021264, None, -910.6, -1067.9)],
@@ -475,7 +504,7 @@ RESHAPE = {
     # further on it was mapped on the deck's wall round the corner over the Avenue d'Ouchy and fell 7 m there: 2.5 m behind the wall
     46784988: [(597811162, None, -74.6, -177.5), (597811164, None, -76.0, -172.9), (597811164, -91.0, -174.2), (597811164, -80.0, -173.1), (597811111, None, -97.9, -175.5)],
     # Ways that ended on the very face of a wall, their last point on the ground above it, 6 to 8 m up: they stop before it (laser 2025, w19, ledges)
-    44387757: [(3491832610, None, -113.15, -950.94)], 1034154455: [(9527106595, None, -537.68, -347.92)], 53644679: [(677500432, None, -974.3, -977.0), (677500434, None, -956.26, -973.91)],
+    44387757: [(3491832610, None, -113.15, -950.94)], 53644679: [(677500432, None, -974.3, -977.0), (677500434, None, -956.26, -973.91)],
     24813746: [(564181654, None, 1182.1, 74.95)],      # (at the foot of the stair along that wall)
     # Stairs that lie beside their mapped line, up to 4 m (laser 2025, w19, ledges): on their flights in pipeline/stairs/by_hand.json, and the paths to them
     333880803: [(11773920818, None, 380.5, -1352.0, 'apart'), (3409221515, None, 378.9, -1352.8), (3409211506, None, 371.9, -1352.7), (3409211504, None, 369.4, -1350.65), (11773920826, None, 361.9, -1344.5), (3409211503, None, 361.2, -1339.0)],
@@ -490,7 +519,7 @@ RESHAPE = {
     1355620590: [(13115744924, None, 508.2, -153.6), (13115744925, None, 507.9, -155.4)],      # round the corner of a raised bed, not over it (laser 2025, w19, ledges)
     46824929: [(428330453, None, 612.2, -1239.5, 'apart'), (3493602366, None, 612.2, -1230.0)],      # in the middle of its yard, not along the edge
     24967827: [(6636992863, None, 236.2, -1043.7)],      # clear of the front of its terrace
-    669988153: [(3499085055, None, 822.3, -1431.3, 'apart'), (6274493384, None, 828.5, -1430.9), (3499089656, None, 829.3, -1428.6, 'apart')],      # over the terrace, not over the stair at its edge
+    669988153: [(3499085055, None, 824.6, -1431.3, 'apart'), (6274493384, None, 828.5, -1430.9), (3499089656, None, 829.3, -1428.6, 'apart')],      # over the terrace, not over the stair at its edge
     # the drive between two yards: mapped across the 1.2 m wall between them, the ramp round its end is 2 m further north (laser 2025, w19, ledges)
     36846935: [(428330453, None, 609.5, -1241.0), (428330453, 607.5, -1241.0)],
     # the pavement beside the ramp of the Parking Riponne: half a metre from its edge, which has a railing (w19)
@@ -521,6 +550,16 @@ RESHAPE[330256802] = [(3372114795, None, 545.31, -526.04), (3372114800, None, 55
 RESHAPE[1329922322] = RESHAPE[330256800] = [(3372114795, None, 545.31, -526.04)]    # (they meet in the middle of the gate's opening)
 # the path along the north side of the Place Liliane-Bergier: 1.6 m between the lawn and the edge stone of the square (photo of 2023, w20)
 RESHAPE[1368643494] = [(12675779415, None, -836.7, -1396.5), (12675779415, -830.3, -1396.5), (12675779416, None, -823.5, -1397.5)]
+# round a fountain that stands where the laser of 2025 has it, or past a drinking tap one sees from the air (w28): Rue Saint-Roch (the pavement goes on between its step and the kerb), Place de la Louve,
+# Rue Cheneau-de-Bourg, a garden at the Avenue de Cour, Boulevard de Grancy, Avenue du Vingt-Quatre-Janvier
+RESHAPE[1267082140] = [(11768708806, None, -363.6, -1124.1), (11768708805, None, -365.2, -1125.1), (11768708800, None, -368.4, -1125.95)]
+RESHAPE[337140170] = [(3517263037, -121.5, -823.45)]
+RESHAPE[352463578] = [(3582555498, 197.6, -717.1)]
+RESHAPE[688001347] = [(6450177992, None, -310.75, 444.2), (6450177996, None, -310.9, 443.3), (6450178008, None, -311.25, 442.55), (6450178006, None, -312.65, 441.8)]
+RESHAPE[1264600405] = [(11748748125, -484.0, -197.8), (11748748125, -489.9, -201.05), (11748748125, -495.5, -202.4)]
+RESHAPE[1368643488] = [(12675779418, -817.6, -1381.8), (12675779418, -812.45, -1387.7), (12675779418, -807.0, -1395.7)]
+RESHAPE[338140490], RESHAPE[338140489] = [(3452064952, None, -1.08, -597.41)], [(3452064950, None, 0.92, -595.61)]      # (the stairs behind the fountain of the Kiosque Saint-François)
+RESHAPE[338140492] = RESHAPE[338140490] + RESHAPE[338140489]
 RESHAPE.update(parks_theatre.RESHAPE)
 # Mapped ways left out: from the loop at the foot of that wall to the delivery door in it (w15); on the roof of the hospital's
 # lower building, 5-10 m over the ground (w17: 592 m in the 2025 survey); inside its connecting wing over the yard; the lift in
@@ -562,6 +601,9 @@ assert not _twice, f'listed twice in one table, the first entry would be lost: {
 STAYS = {164244499, 45269833, 1024238811, 342363414, 411343384, 1368677924, 333166538, 1164427998, 63873752, 342145006, 435635576, 342973172, 706341384, 329827200, 1374864811, 333880803, 1331979694, 1253965727}      # (their points in RESHAPE are final: beside the end of a wall no later step knows its side)
 
 
+HELD = {1355621909, 1086735509, 1267082140, 1264600405, 1368643488, 688001347}      # (w20: the points RESHAPE gives them are final, the rest of the way is fitted to its pavement: between a station's column and the shops, between bollards and a house)
+
+
 def reshape(ways):
     for w in ways:
         for k, r in enumerate(RESHAPE.get(w['osm']['id'], [])):
@@ -575,6 +617,8 @@ def reshape(ways):
                 w['x'], w['z'] = np.insert(w['x'], i + 1, r[1]), np.insert(w['z'], i + 1, r[2])
         if w['osm']['id'] in STAYS:
             w['laser'] = True
+        if w['osm']['id'] in HELD:
+            w['held'] = {r[0] for r in RESHAPE[w['osm']['id']] if r[1] is None} | {n for n in w['nodes'] if n // 10 == 920_000_000_000 + w['osm']['id']}
         own = COLOMBES['ways'].get(str(w['osm']['id']))
         if own:
             w['x'], w['z'], w['own_ys'] = (np.array([p[k] for p in own], float) for k in range(3))
@@ -705,6 +749,7 @@ ELEVATED = {
 # node (None = its end); what is left on either side stays, pieces under 2 m go too. Found with the colliders (w15);
 # door stubs that end at a façade are fine and stay.
 CUTS = {
+    303295273: (0.0, 136.3, 'Avenue de Beaumont, east side: there is no pavement, a wall and parked cars stand at the edge of the roadway from the bend on (street photos of 2024, laser of 2025; w20x)'),
     128555678: (0.0, 5.0, 'on under the house to the metro: it drew the ground there up to the house, 6 m'),
     956063203: (3.8, None, 'steps on into the lake'),
     650010741: (0.0, 3.6, 'through the wall under the stair 126785736, 10 m up'),
@@ -723,6 +768,9 @@ CUTS = {
     304120824: (5.1, 6.3, 'from the landing of a stair down a 3.7 m wall into the yard'),
     977422047: (0.0, None, 'from the square down a 2.2 m wall into the lane below'),
     304688830: (18.4, None, 'from the pavement up a 3.5 m wall into the shrubs'),
+    1265063709: (0.0, None, 'from the yard down a 1.9 m wall into the building pit beside it (laser 2025, w20)'),
+    375436471: (53.0, None, 'its last metre stood on the wall at the end of the yard, 1.9 m high (laser 2025, w20)'),
+    1365317228: (79.0, None, 'its end hung over the edge of the wall above the garage yard (laser 2025, w20)'),
     643719039: (37.0, 41.6, 'from the yard up a 3.5 m wall to the terrace'),
     672536643: (0.0, 5.2, 'from the ramp down a 3 m wall into the garden'),
     46824929: (9.4, None, 'off the edge of the yard, 2.6 m down to the path beside it'),
@@ -831,7 +879,7 @@ def classify(w):
 # Bridge ends pinned to the real street level: way id -> (height at the first node, at the last node).
 # See bridge_heights() for the Pont Bessieres sources. bridge_structures() doesn't extend the deck past them.
 HOUSE_DECKS = {360123305}    # (w19, report 145) the path on the roof of the car park Mon-Repos: its piers would stand in the open hall below (hero-palud/parking-repos.js)
-DECK_ENDS = {5119055: (515.64, None), 1576963663: (None, 515.74),   # (w16) surveyed, see deck_survey.py
+DECK_ENDS = {5119055: (515.64, None), 1576963663: (None, 515.66),   # (w16) surveyed, see deck_survey.py
 
              # Pont Marc-Dufour (w14): the avenue climbs at an even 6.6 % from 453.4 m (raw swissALTI3D, 6 m before the
              # south end) to 457.4 m (10 m behind the north end); the end nodes lie on the DTM's abutment cliffs, the
@@ -842,17 +890,33 @@ DECK_ENDS = {5119055: (515.64, None), 1576963663: (None, 515.74),   # (w16) surv
 # outlines of these bridges are turned by about a degree and end askew: the Grand-Pont was 3 m too narrow at its north end, the
 # Pont Chauderon 2.6 m, and at the ends the decks shrank to the carriageway with the pavements hanging in the air beside them
 DECK_EDGES = {
-    934480363: [(0, -5.5, 7.1), (60, -7.1, 7.1), (70, -8.3, 7.1), (144, -8.4, 7.1)],
+    # (w20: along the house at its south end the pavement ends at the wall, 6.3 m; where the house ends the bridge widens at once, not over 50 m)
+    934480363: [(0, -5.5, 6.75), (28, -6.3, 6.75), (45.5, -6.3, 6.75), (47.5, -6.3, 7.1), (66.8, -6.3, 7.1), (67.6, -8.45, 7.1), (144, -8.45, 7.1)],
     # from the pylons on, 205 m, the bridge's street lies on solid ground (OPEN_EDGES)
-    934480362: [(0, -9.5, 9.0), (45, -9.3, 9.2), (90, -8.9, 9.6), (170, -8.7, 10.1), (206, -8.5, 10.1), (208, -4.88, 4.88)],
-    1265082473: [(0, -7.1, 8.1), (45, -7.1, 8.1)],
+    934480362: [(0, -9.55, 9.0), (11, -9.5, 9.05), (33, -9.35, 9.25), (55, -9.1, 9.5), (78, -8.9, 9.65), (103, -8.85, 9.75), (128, -8.75, 9.85), (153, -8.65, 9.95), (178, -8.6, 10.05), (206, -8.6, 10.05), (208, -4.88, 4.88)],
+    1265082473: [(0, -7.4, 8.4), (45, -7.4, 8.4)],
+    1265082474: [(0, -8.0, 8.15), (84, -8.0, 8.15)],      # Pont Charles-Bessieres (w20, report 154): the outline lies 1.1 m too far to the north-east
+    # bridges without an outline (way ids), from railing to railing: the pavements lie on the same deck (ONE_DECK)
+    25748535: [(0, -9.0, 9.65), (42, -9.0, 9.65)],        # Avenue Juste-Olivier over the railway
+    24811789: [(0, -3.7, 3.75), (35, -3.7, 3.75)],        # Chemin du Chateau-Sec
     281308703: [(0, -2.9, 4.35), (8, -2.9, 4.35), (25, -2.75, 4.2)],     # Chemin du Trabandan (way id: it has no outline; laser 2025)
+    # Passerelle du Grand-Pont (way id): beside the shop it lies between the wall of the house and the parapet under the outer beam of the eaves (laser 2025, report 156)
+    44613019: [(0, -2.1, 2.1), (7.0, -2.1, 2.1), (7.6, -2.2, 2.35), (20.4, -1.8, 2.55), (21.1, -2.1, 2.1), (108, -2.1, 2.1)],
 }
+# Pavements mapped as bridges of their own beside a street on the same deck (w20): street -> pavements. Built one by one they crossed the railway side by side,
+# each between railings of its own (Avenue Juste-Olivier: three bridges, 2.6 m, 10.7 m and 2.6 m wide, for one of 18.6 m)
+ONE_DECK = {25748535: (1356397820, 1356399201), 281308703: (1355620605,), 24811789: (1245913104,)}
+# Walls that stand on a deck (laser 2025, aerial picture 2023): way id -> (from, to: m along the axis; left and right edge, m from it; height at each)
+DECK_BEAMS = {25748535: [(3.0, 41.8, 4.0, 5.7, 1.0, 0.7),      # the girder between the lanes and the west pavement, its top slopes to that
+                         (4.5, 33.0, -4.2, -3.75, 0.75, 0.75)]}   # the low wall along the cycle lane
+DECK_RAIL = {25748535: 'rail'}      # railings where the style would give it stone parapets
 # How a footbridge is made where the photos show it (src/world/roads/build.js): 'galv' = a slim deck of boards between light steel
 # beams, galvanised railing with flat posts and wires; 'pale' = solid light parapets
 FINISH = {347619286: 'galv', 24717832: 'galv', 24717834: 'galv', 24717836: 'galv', 24717830: 'pale'}       # over the basin of the Place de la Navigation
 # m along the axis: no railing, the ground beside the deck is level with it; 1: on its right side only, -1: on its left. By outline or way id
 OPEN_EDGES = {934480362: [(-1, 5.8), (205.5, 230)],
+              44613019: [(7.0, 21.0, -1)],    # Passerelle du Grand-Pont along the wall of the shop
+              24811789: [(-1, 5.3, 1)],       # Chemin du Château-Sec, north end: the parapet swings round there, a wall of its own (pipeline/walls/yards.json chateau-sec-nw)
               360123305: [(-1, 140, 1)]}    # the walk along the edge of that garden, 7 m over the avenue: a railing on the avenue's side (w20)
 # A stair that comes up through a deck (w17, aerial picture): way id -> (side: 1 right, -1 left; from, to: m along the way; the deck's
 # edge beside the opening, m from its axis). The railing goes round it, and is open where the stair starts
@@ -1199,6 +1263,7 @@ def bridge_structures(ways, groups, elements, hf, report):
             uL, uR = uL + 0.2, uR - 0.2
         thick = 0.26 if finish == 'galv' else {'arch': 1.0, 'beam': 1.3, 'foot': 0.55, 'low': 0.45}[style]
         parapet = 'stone' if style in ('arch', 'beam') else 'rail'
+        parapet = DECK_RAIL.get(edge_id, parapet)
         if deck and deck.get('parapet'):
             parapet = deck['parapet']
         L = float(s[-1])
@@ -1275,6 +1340,8 @@ def bridge_structures(ways, groups, elements, hf, report):
                            'stations': st, 'piers': piers, 'arches': arches})
         if finish:
             structures[-1]['finish'] = finish
+        if edge_id in DECK_BEAMS:
+            structures[-1]['beams'] = [list(b) for b in DECK_BEAMS[edge_id]]
         level = next((OPEN_EDGES[i] for i in (outline_id, *(w['osm']['id'] for w in members)) if i in OPEN_EDGES), None)
         if level:
             structures[-1]['open'] = level
@@ -1461,8 +1528,10 @@ def bridge_structures(ways, groups, elements, hf, report):
         report['bridges'][-1]['nodesSnappedToDeck'] = moved
         remember(o['members'])
     # 2) other bridge groups: one structure per merged chain
+    beside = {p for ps in ONE_DECK.values() for p in ps}
+    by_id = {w['osm']['id']: w for w in ways if w['bridge']}
     for gi in list(group_lines):
-        if gi in used:
+        if gi in used or group_lines[gi][0][0]['osm']['id'] in beside:
             continue
         reattach(gi)
         members, lines = group_lines[gi]
@@ -1481,6 +1550,11 @@ def bridge_structures(ways, groups, elements, hf, report):
             width = max(w['width'] for w in ms) + 0.6
             style = 'foot' if foot_like(ms) else 'beam'
             build(f"chain/{ms[0]['osm']['id']}" + (f"-{ci}" if ci else ''), name, list(ln.coords), None, width, style, ms, None)
+            # its pavements ride on it: at its height, nodes past its ends too
+            st = np.array(structures[-1]['stations'], dtype=float).reshape(-1, 5)
+            for w in (by_id[p] for m in ms for p in ONE_DECK.get(m['osm']['id'], ()) if p in by_id):
+                structures[-1]['ways'].append(w['osm']['id'])
+                w['ys'] = [float(st[int(np.argmin((st[:, 0] - x) ** 2 + (st[:, 1] - z) ** 2)), 2]) for x, z in zip(w['x'], w['z'])]
 
     # lift and stair towers beside a deck are solid
     for w in ways:
@@ -1924,7 +1998,7 @@ def build_areas(ways, elements, hf, report):
     taken = None
     Us = {}
     inside_all = set()
-    well_ways = {i for w in open_wells.STAIRWELLS for i in w.get('ways', [])}
+    well_ways = {i for w in open_wells.OPEN for i in w.get('ways', [])}
     solid_u = unary_union(solid).difference(unary_union([Polygon(CURATED_SQUARES[k][1]).buffer(0) for k in ON_ROOFS])).buffer(0) if solid else None
     for mat in AREA_MATS:                      # setts > slabs > gravel > asphalt where they overlap
         ps = polys[mat]
@@ -1992,7 +2066,7 @@ def build_areas(ways, elements, hf, report):
             U = U.difference(junctions).buffer(0)
         # (w15) no paving over the open stairs of the underpasses; over their covered end it goes on. The skylight
         # of the Passage des Jumelles stands on its own plinth.
-        U = U.difference(unary_union([Polygon(open_wells.footprint(w, covered=False)) for w in open_wells.STAIRWELLS])).buffer(0)
+        U = U.difference(unary_union([Polygon(open_wells.footprint(w, covered=False)) for w in open_wells.OPEN])).buffer(0)
         # none under the water of the basins (w19: it showed through from above)
         U = U.difference(unary_union(basins())).buffer(0)
         U = U.difference(Polygon(BESIDE_CHATEAU)).buffer(0)
@@ -2475,7 +2549,8 @@ def main():
     ids = {str(w['osm']['id']) for w in ways}
     with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'yard_paths.json')) as f:         # (yard_paths.py)
         far = {str(w['osm']['id']): round(float(np.hypot(np.diff(w['x']), np.diff(w['z'])).sum()), 1) for w in ways}      # (a path may have become shorter since the photo was read: straightened, or cut at a wall)
-        yards = {k: [[a, min(b, far[k])] for a, b in v if min(b, far[k]) - a > 2] for k, v in json.load(f).items() if k in ids}
+        # (what is left of a run must be longer than 2 m; a way that is a line from end to end stays one, however short it is: w30)
+        yards = {k: [[a, min(b, far[k] + 0.5)] for a, b in v if min(b, far[k]) - a > 2 or (a == 0 and b >= far[k])] for k, v in json.load(f).items() if k in ids}      # (a row given past the way's end takes the round end of its strip along)
         yards = {k: v for k, v in yards.items() if v}
     for w, runs in street.on_strips(ways):      # (a walking strip painted on the roadway is no surface of its own)
         k = str(w['osm']['id'])

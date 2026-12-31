@@ -1,0 +1,35 @@
+{
+ "about": "Escaliers des Grandes-Roches (report 155). The car park under the Pont Bessieres reaches the painted foot of its pier: asphalt. The yard between the house and the masonry is bare mineral ground, the place at the head of the stairs pale paving: aerial photo of 2023. Under the flights nothing grows. Outlines: the laser of 2025 as in src/world/hero-palud/roches-plan.js.",
+ "pieces": [
+  {
+   "k": "asphalt",
+   "n": "the car park under the bridge up to the pier",
+   "rgb": [ 128, 132, 135 ],
+   "p": [ [ 163.6, -789.5 ], [ 163.4, -797.2 ], [ 166.4, -798.2 ], [ 168.4, -800.2 ], [ 171.2, -803.6 ], [ 174.6, -803.6 ], [ 176.4, -802 ], [ 179.4, -801.2 ], [ 186.4, -800.4 ], [ 187.6, -797 ], [ 187.6, -789.5 ] ]
+  },
+  {
+   "k": "paving",
+   "n": "under the lower flights",
+   "rgb": [ 180, 173, 159 ],
+   "p": [ [ 167.65, -777.77 ], [ 171.29, -779.15 ], [ 167.09, -790.18 ], [ 162.4, -798.02 ], [ 160.25, -797.21 ] ]
+  },
+  {
+   "k": "paving",
+   "n": "under the upper flights and the wall of the terrace",
+   "rgb": [ 180, 173, 159 ],
+   "p": [ [ 161.91, -798.22 ], [ 146.62, -795.13 ], [ 147.21, -792.24 ], [ 162.5, -795.32 ] ]
+  },
+  {
+   "k": "loose",
+   "n": "the yard at the foot of the masonry",
+   "rgb": [ 139, 135, 125 ],
+   "p": [ [ 161.41, -795.16 ], [ 143.86, -791.61 ], [ 144.7, -789.0 ], [ 141.4, -787.8 ], [ 141.9, -785.4 ], [ 159, -789.6 ], [ 162.4, -791.2 ] ]
+  },
+  {
+   "k": "paving",
+   "n": "the place at the head of the stairs",
+   "rgb": [ 180, 173, 159 ],
+   "p": [ [ 146.25, -796.99 ], [ 142.72, -796.28 ], [ 143.78, -791.03 ], [ 147.3, -791.75 ] ]
+  }
+ ]
+}

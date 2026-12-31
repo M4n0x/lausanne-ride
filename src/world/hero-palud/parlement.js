@@ -28,7 +28,7 @@ export const pvHideHall = () => flat(PV.hideHall);
 
 const K = {
   stone: rgb('#928c74'), light: rgb('#9d977f'), plinth: rgb('#aaa89e'), parapet: rgb('#a3a195'), oak: rgb('#8e6248'), oakLight: rgb('#a27557'), frame: rgb('#7c4a33'), brown: rgb('#35241f'), letters: rgb('#4d5248'),
-  tile: rgb('#96604a'), ridge: rgb('#7a5344'), lead: rgb('#6d7070'), wood: rgb('#7d7668'), gravel: rgb('#9d9588'), concrete: rgb('#aba9a2'), soffit: rgb('#97958e'), steel: rgb('#2a2d30'), bronze: rgb('#a17d58'), leaf: rgb('#6b4231'), render: rgb('#cfc9ba'), hallTile: rgb('#b07253'), hallBase: rgb('#86857f'), black: rgb('#25272a'),
+  tile: rgb('#ac927c'), ridge: rgb('#8d7867'), lead: rgb('#6d7070'), wood: rgb('#7d7668'), gravel: rgb('#9d9588'), concrete: rgb('#aba9a2'), soffit: rgb('#97958e'), steel: rgb('#2a2d30'), bronze: rgb('#a17d58'), leaf: rgb('#6b4231'), render: rgb('#cfc9ba'), hallTile: rgb('#a5866b'), hallBase: rgb('#86857f'), black: rgb('#25272a'),
 };
 const S = { pat: 1, col: K.stone, trim: K.light, bar: K.frame, reveal: K.light };
 const disc = (u, y, r, n = 14, ry = r) => Array.from({ length: n }, (_, k) => [u + r * Math.cos((k * 2 * Math.PI) / n), y + ry * Math.sin((k * 2 * Math.PI) / n)]);

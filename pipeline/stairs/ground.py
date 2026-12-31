@@ -132,13 +132,17 @@ def beside_stairs(H, meta, log=print):
             n += 1; most = max(most, abs(h - H[j, i])); H[j, i] = h
     # in front of both ends: the ground meets the first and the last step, where it is at most ENDS off (a path was drawn by the 2 m grid)
     on = lambda i, j: any(streets.geometries[k].contains(shapely.Point(x0 + i * res, z0 + j * res)) for k in streets.query(shapely.Point(x0 + i * res, z0 + j * res)))
+    blocks = [(shapely.Polygon(np.array(q['p']).reshape(-1, 2)), q['y'][1]) for q in S.get('solids', []) if not q.get('h')]
     ends, first = 0, {}
     for _ in range(3):
         for f, p in lines:
             for a, b, y, bit in ((p[0], p[1], f['y'][1], 1), (p[-1], p[-2], f['y'][-1], 2)):
                 if f.get('shut', 0) & bit or f.get('row'):     # (`row`: the corners beside it lie under its neighbours; src/world/stairs/pits.js sets the ground before a broad flight)
                     continue
-                u = (a - b) / np.hypot(*(a - b)); e = a + u * 0.3; c, r = (e[0] - x0) / res, (e[1] - z0) / res; i, j = int(c), int(r)
+                u = (a - b) / np.hypot(*(a - b)); e = a + u * 0.3
+                if any(abs(top - y) < 0.6 and q.contains(shapely.Point(e)) for q, top in blocks):
+                    continue                               # (a landing of masonry carries itself, pits.js: the ground raised under one stood 4.8 m high before the wall below it, report 155)
+                c, r = (e[0] - x0) / res, (e[1] - z0) / res; i, j = int(c), int(r)
                 if not (2 < i < meta['cols'] - 3 and 2 < j < meta['rows'] - 3):
                     continue
                 fx, fz = c - i, r - j; A, B, C, D = H[j, i], H[j, i + 1], H[j + 1, i], H[j + 1, i + 1]

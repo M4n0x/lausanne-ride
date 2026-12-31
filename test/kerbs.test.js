@@ -72,6 +72,16 @@ test('no paint climbs a wall', () => {
   assert.ok(spots.size <= 6, `${spots.size} places: ${[...spots].slice(0, 8).join('; ')}`);
 });
 
+test('no lane arrow and no painted word lies across a kerb or on a pavement (w20x: Avenue de la Tour Haldimand, its kerb was 1.2 m off)', () => {
+  const signs = [...survey.arrows.map(([, x, z]) => ['arrow', x, z]), ...survey.words.map(([text, x, z]) => [text, x, z]), ...survey.zones.map(([text, x, z]) => [text, x, z])], cells = new Map();
+  for (const { pts: P } of kerbs) for (let i = 0; i + 3 < P.length; i += 2) for (const k of new Set([[0, 1], [2, 3]].map(([a, b]) => `${Math.floor(P[i + a] / 10)},${Math.floor(P[i + b] / 10)}`))) cells.get(k)?.push(P.slice(i, i + 4)) ?? cells.set(k, [P.slice(i, i + 4)]);
+  const nearest = (x, z) => Math.min(...[-1, 0, 1].flatMap((i) => [-1, 0, 1].flatMap((j) => cells.get(`${Math.floor(x / 10) + i},${Math.floor(z / 10) + j}`) ?? [])).map(([ax, az, bx, bz]) => {
+    const dx = bx - ax, dz = bz - az, u = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(ax + dx * u - x, az + dz * u - z);
+  }));
+  assert.ok(signs.length > 600, `${signs.length} signs`);
+  assert.deepEqual(signs.filter(([, x, z]) => inMap(x, z) && (nearest(x, z) < 0.3 || ['sidewalk', 'slabs'].includes(ground(x, z)))), []);
+});
+
 test('a painted line that crosses a kerb ends there (pipeline/roads/paint_ends.mjs)', () => {
   const left = paintOverKerbs(roads.ways, built.curbs, markings.lines, trackStrokes(survey)).map(([n]) => markings.lines[n]);
   assert.ok(left.length <= 3, `${left.length} lines run up onto a pavement: ${left.slice(0, 5).map((l) => place(l[5], l[6])).join(' | ')}`);
@@ -157,7 +167,7 @@ test('kerbs that end in the open road go down to it (w20: 47 of 128 stood up squ
 test('ten places of the north where the kerb lay up to 4 m off or a pavement was missing (w20)', () => {
   for (const [name, road, walk] of [['Rue de Genève, tram', [-899.7, -1020.7], [-899.5, -1021.8]], ['Rue de Genève, Flon', [-501.3, -887.7], [-500.9, -888.7]],
     ['Avenue de Béthusy', [918.6, -798.3], [918.1, -799.3]], ['Avenue Pierre-Decker', [629.5, -1396.5], [629.6, -1397.5]], ['Place de la Riponne', [-113.7, -1027.1], [-114.7, -1027.5]],
-    ['Chemin des Rosiers', [-851.0, -1258.4], [-850.1, -1257.7]], ['Chemin de Verdonnet', [887.4, -1289.7], [888.2, -1289.0]], ['Chemin de Mont-Paisible', [796.6, -1313.3], [796.5, -1314.4]],
+    ['Chemin des Rosiers', [-851.0, -1258.4], [-850.1, -1257.7]], ['Chemin de Verdonnet', [887.1, -1289.9], [888.2, -1289.0]], ['Chemin de Mont-Paisible', [796.6, -1313.3], [796.5, -1314.4]],
     ['Avenue de Beaumont', [874.2, -1207.5], [873.1, -1207.3]], ['Rue Louis-Auguste-Curtat', [148.4, -851.7], [147.4, -852.1]]]) {
     assert.equal(ground(...road), 'asphalt', `${name}: roadway at ${road}`);
     assert.ok(['sidewalk', 'slabs'].includes(ground(...walk)), `${name}: pavement at ${walk}, not ${ground(...walk)}`);

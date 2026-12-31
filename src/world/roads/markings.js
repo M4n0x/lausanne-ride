@@ -1,126 +1,21 @@
 // Swiss road markings (SSV ch. 6) laid out by pipeline/roads/markings.py (markings.json.gz), draped here
 // into the shared `markings` geometry group (vertex colour = paint; the road shader wears it).
 //   lines   [colour, width, dash, gap, wayId, x0, z0, ...]    glyphs [type, x, z, dx, dz, length, width, colour, wayId]
-//   type: bike, barrow, arrow…, tooth, tri, a word in capitals or digits, cheq<columns>a|b (the edge of a raised crossing)
+//   type: bike, barrow…, arrow…, tooth, tri, children (the warning triangle before a school), charge (the car with a plug of the charging bays), a word in capitals or digits, cheq<columns>a|b (the edge of a raised crossing)
 //   strips  [wayId, colour, x, z of the left edge, x, z of the right edge, ...]
-// Glyphs are drawn in their own frame: u across (−0.5..0.5 of the width, + = right of the reading
-// direction), v along (0 = the end nearest the driver .. 1 of the length). Lettering is elongated the way
-// road text is, so strokes are defined in glyph units and stretched with it.
+// The shapes of the glyphs: stencils.js.
 import { OFF, LV, PAINT_UP, COLORS, waySeed } from './build.js';
+import { stencil } from './stencils.js';
+
+export { canPaint, chequers } from './stencils.js';
 
 /** level of the paint that lies on the ground itself, with no street drawn under it: index.js pulls it forward less near the camera, else it looks like a board */
 export const ON_GROUND = -1;
 
-// paint colours: white, yellow, blue (zone bleue), red (cycle lanes across junctions), beige (strips in the middle of a street), concrete (slabs at bus stops); filled on first use (build.js imports this module
+// paint colours: white, yellow, blue (zone bleue), red (cycle lanes across junctions), beige (strips in the middle of a street), concrete (slabs at bus stops), green (bays for charging cars), rust (old rails flush with the asphalt), pale (bands of concrete in it), ochre (worn yellow), grate (dark gratings) and steel (a drain) of the museums' square; filled on first use (build.js imports this module
 // before its own COLORS exist)
-const PAINT = [];
+const PAINT = [], OWN = {};      // OWN: colours of single pieces (stencils.js)
 const lin = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
-
-// ---------------------------------------------------------------------------------------- stroke font
-// letters in a unit box (x 0..1 across, y 0..1 along = bottom .. top of the letter)
-const R = (pts) => pts;
-const FONT = {
-  B: [R([[0, 0], [0, 1], [0.66, 1], [0.86, 0.9], [0.86, 0.62], [0.66, 0.52], [0, 0.52]]), R([[0.62, 0.52], [0.92, 0.42], [0.92, 0.1], [0.72, 0], [0, 0]])],
-  U: [R([[0, 1], [0, 0.18], [0.16, 0], [0.84, 0], [1, 0.18], [1, 1]])],
-  S: [R([[1, 0.84], [0.84, 1], [0.16, 1], [0, 0.84], [0, 0.64], [0.16, 0.53], [0.84, 0.47], [1, 0.36], [1, 0.16], [0.84, 0], [0.16, 0], [0, 0.16]])],
-  Z: [R([[0, 1], [1, 1], [0, 0], [1, 0]])],
-  O: [R([[0.16, 0], [0.84, 0], [1, 0.16], [1, 0.84], [0.84, 1], [0.16, 1], [0, 0.84], [0, 0.16], [0.16, 0]])],
-  N: [R([[0, 0], [0, 1], [1, 0], [1, 1]])],
-  E: [R([[1, 1], [0, 1], [0, 0], [1, 0]]), R([[0, 0.52], [0.78, 0.52]])],
-  T: [R([[0, 1], [1, 1]]), R([[0.5, 1], [0.5, 0]])],
-  A: [R([[0, 0], [0.42, 1], [0.58, 1], [1, 0]]), R([[0.16, 0.34], [0.84, 0.34]])],
-  X: [R([[0, 0], [1, 1]]), R([[0, 1], [1, 0]])],
-  I: [R([[0.5, 0], [0.5, 1]])],
-  P: [R([[0, 0], [0, 1], [0.8, 1], [1, 0.86], [1, 0.62], [0.8, 0.48], [0, 0.48]])],
-  C: [R([[1, 0.84], [0.84, 1], [0.16, 1], [0, 0.84], [0, 0.16], [0.16, 0], [0.84, 0], [1, 0.16]])],
-  G: [R([[1, 0.84], [0.84, 1], [0.16, 1], [0, 0.84], [0, 0.16], [0.16, 0], [0.84, 0], [1, 0.16], [1, 0.45], [0.55, 0.45]])],
-  L: [R([[0, 1], [0, 0], [1, 0]])],
-  V: [R([[0, 1], [0.5, 0], [1, 1]])],
-  K: [R([[0, 0], [0, 1]]), R([[1, 1], [0, 0.42]]), R([[0.3, 0.6], [1, 0]])],
-  H: [R([[0, 0], [0, 1]]), R([[1, 0], [1, 1]]), R([[0, 0.52], [1, 0.52]])],
-  R: [R([[0, 0], [0, 1], [0.8, 1], [1, 0.86], [1, 0.62], [0.8, 0.48], [0, 0.48]]), R([[0.5, 0.48], [1, 0]])],
-  Y: [R([[0, 1], [0.5, 0.45], [1, 1]]), R([[0.5, 0.45], [0.5, 0]])],
-  2: [R([[0, 0.84], [0.16, 1], [0.84, 1], [1, 0.84], [1, 0.62], [0, 0], [1, 0]])],
-  3: [R([[0, 0.84], [0.16, 1], [0.84, 1], [1, 0.84], [1, 0.64], [0.84, 0.53], [0.36, 0.53]]), R([[0.84, 0.53], [1, 0.42], [1, 0.16], [0.84, 0], [0.16, 0], [0, 0.16]])],
-  0: [R([[0.18, 0], [0.82, 0], [1, 0.16], [1, 0.84], [0.82, 1], [0.18, 1], [0, 0.84], [0, 0.16], [0.18, 0]])],
-  // P under a roof: the way into a car park
-  '^': [R([[0.24, 0], [0.24, 0.68], [0.64, 0.68], [0.76, 0.6], [0.76, 0.44], [0.64, 0.35], [0.24, 0.35]]), R([[0, 0.76], [0.5, 1], [1, 0.76]])],
-};
-
-/** Is there a shape for every letter of a painted word? */
-export const canPaint = (word) => [...word].every((c) => FONT[c]);
-
-/** Text -> strokes in the glyph's unit frame (u −0.5..0.5, v 0..1). */
-function textStrokes(s) {
-  const n = s.length, gap = 0.28, cw = 1 / (n + gap * (n - 1));
-  const out = [];
-  for (let i = 0; i < n; i++) {
-    const x0 = -0.5 + i * cw * (1 + gap);
-    for (const st of FONT[s[i]]) out.push(st.map(([x, y]) => [x0 + x * cw, y]));
-  }
-  return { strokes: out, th: [0.17 * cw, 0.1] };   // stroke thickness (u, v units)
-}
-
-// bicycle, 1.05 m wide and 1 m long: upright for the rider, wheels side by side at the near end, facing right (SWISSIMAGE 10 cm)
-const circle = (cu, cv, r, n = 10) => Array.from({ length: n + 1 }, (_, k) => [cu + r * Math.cos((k / n) * 2 * Math.PI), cv + r * Math.sin((k / n) * 2 * Math.PI)]);
-const BIKE = (() => {
-  const s = (pts) => pts.map(([u, v]) => [u / 1.05 - 0.5, v]);
-  return {
-    strokes: [
-      s(circle(0.25, 0.26, 0.2)), s(circle(0.8, 0.26, 0.2)),
-      s([[0.25, 0.26], [0.5, 0.27], [0.4, 0.66], [0.25, 0.26]]),        // chain stay, seat tube, seat stay
-      s([[0.5, 0.27], [0.72, 0.66], [0.4, 0.66]]),                       // down tube, top tube
-      s([[0.8, 0.26], [0.68, 0.84], [0.84, 0.9]]),                       // fork, handlebar
-      s([[0.4, 0.66], [0.375, 0.8]]), s([[0.27, 0.81], [0.48, 0.81]]),   // seat post, saddle
-    ],
-    th: [0.085 / 1.05, 0.085],
-  };
-})();
-
-// lane arrows (6.06) as painted in Lausanne: 6.4 m long, a thin shaft and a long open head, 2.1 m and 0.84 m wide; u in m from the lane's
-// centre, v in m along. A turn leans out of the lane by 0.6 m; beside a straight one it is a small arrow low on the shaft
-const ARROW_L = 6.4;
-function arrowShapes(code) {
-  const polys = [];   // filled polygons (convex pieces)
-  const shaft = (u0, v0, u1, v1, w = 0.085) => {
-    const dx = u1 - u0, dv = v1 - v0, l = Math.hypot(dx, dv), nu = -dv / l * w, nv = dx / l * w;
-    polys.push([[u0 + nu, v0 + nv], [u1 + nu, v1 + nv], [u1 - nu, v1 - nv], [u0 - nu, v0 - nv]]);
-  };
-  const head = (u, v, du, dv, L = 2.1, hw = 0.42) => {
-    // tip at (u, v), pointing (du, dv): two barbs and a deep notch
-    const bu = u - du * L, bv = v - dv * L, nu = -dv, nv = du;
-    const nU = u - du * L * 0.62, nV = v - dv * L * 0.62;
-    polys.push([[u, v], [bu + nu * hw, bv + nv * hw], [nU, nV]]);
-    polys.push([[u, v], [nU, nV], [bu - nu * hw, bv - nv * hw]]);
-  };
-  const S = code.includes('S'), main = code[0];
-  if (S) { shaft(0, 0, 0, 5.2); head(0, ARROW_L, 0, 1); }
-  for (const [ch, sg] of [['L', -1], ['R', 1]]) {
-    if (!code.includes(ch)) continue;
-    if (ch !== main) {
-      const l = Math.hypot(0.4, 1.2);
-      shaft(0, 0.4, sg * 0.5, 1.95);
-      head(sg * 0.82, 2.9, (sg * 0.4) / l, 1.2 / l, 1.35, 0.34);
-    } else {
-      const l = Math.hypot(0.35, 1);
-      shaft(0, 0, 0, 4.5); shaft(0, 4.45, sg * 0.28, 5.3);
-      head(sg * 0.6, 6.3, (sg * 0.35) / l, 1 / l, 1.95);
-    }
-  }
-  return polys.map((p) => p.map(([u, v]) => [u, v / ARROW_L]));
-}
-const ARROWS = {};
-
-/** 6.31, the edge of a raised crossing: `n` columns in two rows of squares, every other one white; the far row starts with one if `first` is 0. */
-export function chequers(n, first) {
-  const out = [];
-  for (let k = 0; k < n; k++) for (const row of [0, 1]) {
-    if ((k + row + first) % 2) continue;
-    const u0 = k / n - 0.5, u1 = (k + 1) / n - 0.5, v0 = row ? 0 : 0.5;
-    out.push([[u0, v0], [u1, v0], [u1, v0 + 0.5], [u0, v0 + 0.5]]);
-  }
-  return out;
-}
 
 // ---------------------------------------------------------------------------------------- draping
 const nrm = { x: 0, y: 1, z: 0 };
@@ -130,29 +25,15 @@ function put(geo, hf, x, z, level, color) {
   return geo.v(x, y, z, nrm.x, nrm.y, nrm.z, 0, 0, hf.bare ? ON_GROUND : level, color);
 }
 
-/** Quad strip between two rows of (x, z), subdivided so it follows the terrain. */
-function strip(geo, hf, a0, a1, b0, b1, level, color, maxSeg = 0.9) {
-  const L = Math.max(Math.hypot(b0[0] - a0[0], b0[1] - a0[1]), Math.hypot(b1[0] - a1[0], b1[1] - a1[1]));
-  const n = Math.max(1, Math.ceil(L / maxSeg));
-  let pa = put(geo, hf, a0[0], a0[1], level, color), pb = put(geo, hf, a1[0], a1[1], level, color);
-  for (let k = 1; k <= n; k++) {
-    const f = k / n;
-    const qa = put(geo, hf, a0[0] + (b0[0] - a0[0]) * f, a0[1] + (b0[1] - a0[1]) * f, level, color);
-    const qb = put(geo, hf, a1[0] + (b1[0] - a1[0]) * f, a1[1] + (b1[1] - a1[1]) * f, level, color);
-    geo.up(pa, qa, pb); geo.up(pb, qa, qb);
-    pa = qa; pb = qb;
-  }
-}
-
-/** Lateral offsets for a zebra bar from u0 to u1: ends, middle, and every 0.45 m sample where the drawn surface under any
- *  row departs > 4 mm from the straight line between the kept neighbours (3 passes). */
+/** Lateral offsets for a zebra bar from u0 to u1: its ends, and every 0.45 m sample where the drawn surface under any
+ *  row departs > 4 mm from the straight line between the kept neighbours (4 passes). */
 function barColumns(hf, rows, u0, u1) {
   const n = Math.max(2, Math.ceil((u1 - u0) / 0.45));
   const U = [], keep = new Uint8Array(n + 1), Y = rows.map(() => new Float64Array(n + 1));
   for (let i = 0; i <= n; i++) U.push(u0 + ((u1 - u0) * i) / n);
   rows.forEach(([px, pz, tx, tz], r) => { for (let i = 0; i <= n; i++) Y[r][i] = hf.getHeight(px - tz * U[i], pz + tx * U[i]); });
-  keep[0] = keep[n] = keep[n >> 1] = 1;
-  for (let pass = 0; pass < 3; pass++) {
+  keep[0] = keep[n] = 1;
+  for (let pass = 0; pass < 4; pass++) {
     let a = 0;
     for (let b = 1; b <= n; b++) {
       if (!keep[b]) continue;
@@ -252,7 +133,7 @@ function onOneLevel(hf, rows, hw, at) {
   return best.filter((_, k) => k === best.length - 1 || k % 5 === 0);
 }
 
-/** The rows a line needs: one goes where every edge of the paint runs straight past it, to 2 mm, over at most 18 m (w19). */
+/** The rows a line needs: one goes where every edge of the paint runs straight past it, to 3 mm of the 9 it lies over the asphalt, over at most 18 m (w19). */
 function needed(hf, lay, us) {
   if (lay.length < 3) return lay;
   let bare = false;      // (paint on the ground itself stays in short pieces)
@@ -260,7 +141,7 @@ function needed(hf, lay, us) {
   if (bare) return lay;
   const bends = (p, a, b) => {
     const dx = b[0] - a[0], dz = b[2] - a[2], q = dx * dx + dz * dz || 1e-9, f = ((p[0] - a[0]) * dx + (p[2] - a[2]) * dz) / q;
-    return Math.abs(a[1] + (b[1] - a[1]) * f - p[1]) > 0.002 || Math.abs((p[0] - a[0]) * dz - (p[2] - a[2]) * dx) > 0.004 * Math.sqrt(q);
+    return Math.abs(a[1] + (b[1] - a[1]) * f - p[1]) > 0.003 || Math.abs((p[0] - a[0]) * dz - (p[2] - a[2]) * dx) > 0.004 * Math.sqrt(q);
   };
   for (let a = 0, b = 2; b < lay.length; b++) {
     let keep = Math.hypot(lay[b][0] - lay[a][0], lay[b][1] - lay[a][1]) > 18;
@@ -368,59 +249,48 @@ function paintStrip(geo, hf, p, color) {
   }
 }
 
-/** One glyph: unit-frame strokes / polygons -> draped triangles. */
-function drawGlyph(geo, hf, type, x, z, dx, dz, len, wid, color, level = 6) {
-  const rx = -dz, rz = dx;                                     // right of the reading direction
-  const W = (u, v) => [x + rx * u * wid + dx * v * len, z + rz * u * wid + dz * v * len];
-  // filled shapes (arrows, teeth) are split until their edges are ≤ 0.8 m, so they follow the surface
-  const tri = (a, b, c) => sub(W(...a), W(...b), W(...c), 0);
-  const sub = (A, B, C, depth) => {
-    const ab = Math.hypot(B[0] - A[0], B[1] - A[1]), bc = Math.hypot(C[0] - B[0], C[1] - B[1]), ca = Math.hypot(A[0] - C[0], A[1] - C[1]);
-    const m = Math.max(ab, bc, ca);
-    if (m > 0.8 && depth < 5) {
-      // split the longest edge
-      if (m === ab) { const M = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2]; sub(A, M, C, depth + 1); sub(M, B, C, depth + 1); }
-      else if (m === bc) { const M = [(B[0] + C[0]) / 2, (B[1] + C[1]) / 2]; sub(A, B, M, depth + 1); sub(A, M, C, depth + 1); }
-      else { const M = [(C[0] + A[0]) / 2, (C[1] + A[1]) / 2]; sub(A, B, M, depth + 1); sub(M, B, C, depth + 1); }
-      return;
+/** One glyph: the pieces of its stencil, draped. */
+function drawGlyph(geo, hf, type, x, z, dx, dz, len, wid, color, yellow, level = 6) {
+  const W = ([u, v]) => [x - dz * u * wid + dx * v * len, z + dx * u * wid + dz * v * len];
+  const wall = (p, y) => p.some((a, i) => { const j = (i + 1) % p.length; return isWall(a[0], y[i], a[1], p[j][0], y[j], p[j][1]); });
+  let paint = color;
+  const lay = (p) => {
+    if (wall(p, p.map((a) => hf.getHeight(a[0], a[1])))) return;
+    const v = p.map((a) => put(geo, hf, a[0], a[1], level, paint));
+    for (let k = 1; k < v.length - 1; k++) geo.up(v[0], v[k], v[k + 1]);
+  };
+  // Where the street bends under the sign all its pieces are cut across, in one line (paint lies 9 mm over the asphalt: up to 3.5 mm do not matter).
+  // What is not straight even so, across its width or on the ground itself, is halved until no edge is over 0.8 m
+  const TOL = 0.0035, high = (p) => hf.getHeight(p[0], p[1]), N = Math.min(40, Math.ceil(len / 0.15)), rows = [0];
+  if (len > 0.8) {
+    let bare = false; const E = Array.from({ length: N + 1 }, (_, k) => [-0.5, 0, 0.5].map((u) => { const y = high(W([u, k / N])); bare ||= !!hf.bare; return y; }));
+    for (let a = 0, b = 2; b <= N && !bare; b++) for (let k = a + 1; k < b; k++) if (E[k].some((y, c) => Math.abs(y - E[a][c] - ((E[b][c] - E[a][c]) * (k - a)) / (b - a)) > TOL)) { a = b - 1; rows.push(a / N); break; }
+  }
+  rows.push(1);
+  const even = (T) => {
+    const H = T.map(high); if (hf.bare) return false;
+    for (let i = 0; i < T.length; i++) { const j = (i + 1) % T.length, y = hf.getHeight((T[i][0] + T[j][0]) / 2, (T[i][1] + T[j][1]) / 2); if (hf.bare || Math.abs(y - (H[i] + H[j]) / 2) > TOL) return false; }
+    return true;
+  };
+  const sub = (T, depth) => {
+    const L = T.map((p, i) => { const q = T[(i + 1) % 3]; return Math.hypot(q[0] - p[0], q[1] - p[1]); }), i = L.indexOf(Math.max(...L));
+    if (L[i] <= 0.8 || depth > 4 || even(T)) { lay(T); return; }
+    const A = T[i], B = T[(i + 1) % 3], C = T[(i + 2) % 3], M = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2]; sub([A, M, C], depth + 1); sub([M, B, C], depth + 1);
+  };
+  /** The part of a convex piece between two rows. */
+  const between = (P, v0, v1) => [[v0, 1], [v1, -1]].reduce((Q, [v, up]) => Q.flatMap((a, i) => {
+    const b = Q[(i + 1) % Q.length], da = (a[1] - v) * up, db = (b[1] - v) * up;
+    return [...(da >= 0 ? [a] : []), ...(da * db < 0 ? [[a[0] + ((b[0] - a[0]) * da) / (da - db), v]] : [])];
+  }), P);
+  const short = (p) => p.every((a, i) => { const b = p[(i + 1) % p.length]; return Math.hypot(b[0] - a[0], b[1] - a[1]) <= 0.8; });
+  for (const piece of stencil(type, yellow, wid, len)) {
+    const whole = piece.map(W); paint = OWN[piece.paint] || color;
+    if (short(whole) || even(whole)) { lay(whole); continue; }
+    const V = piece.map((p) => p[1]), lo = Math.min(...V), hi = Math.max(...V), cuts = [-9, ...rows.slice(1, -1).filter((v) => v > lo + 1e-6 && v < hi - 1e-6), 9];
+    for (let k = 1; k < cuts.length; k++) {
+      const p = between(piece, cuts[k - 1], cuts[k]).map(W);
+      if (p.length > 2 && (short(p) || even(p))) lay(p); else for (let j = 1; j < p.length - 1; j++) sub([p[0], p[j], p[j + 1]], 0);
     }
-    const y = [A, B, C].map((p) => hf.getHeight(p[0], p[1]));
-    if (isWall(A[0], y[0], A[1], B[0], y[1], B[1]) || isWall(B[0], y[1], B[1], C[0], y[2], C[1]) || isWall(C[0], y[2], C[1], A[0], y[0], A[1])) return;
-    geo.up(put(geo, hf, A[0], A[1], level, color), put(geo, hf, B[0], B[1], level, color), put(geo, hf, C[0], C[1], level, color));
-  };
-  const polys = (list) => {
-    for (const p of list) for (let k = 1; k < p.length - 1; k++) tri(p[0], p[k], p[k + 1]);
-  };
-  const strokes = ({ strokes: S, th }) => {
-    for (const st of S) {
-      for (let k = 0; k < st.length - 1; k++) {
-        const [u0, v0] = st[k], [u1, v1] = st[k + 1];
-        // perpendicular in the glyph's unit frame, thickness anisotropic (th[0] across, th[1] along)
-        const du = u1 - u0, dv = v1 - v0, l = Math.hypot(du * wid, dv * len) || 1;
-        const pu = (-dv * len / l) * th[0] * 0.5, pv = (du * wid / l) * th[1] * 0.5;
-        // extend each segment by half a thickness: closed joints
-        const eu = (du * wid / l) * th[0] * 0.5, ev = (dv * len / l) * th[1] * 0.5;
-        const a0 = W(u0 - eu + pu, v0 - ev + pv), a1 = W(u0 - eu - pu, v0 - ev - pv);
-        const b0 = W(u1 + eu + pu, v1 + ev + pv), b1 = W(u1 + eu - pu, v1 + ev - pv);
-        strip(geo, hf, a0, a1, b0, b1, level, color, 1.6);
-      }
-    }
-  };
-  if (type === 'barrow') polys([[[-0.13, 0], [0.13, 0], [0.13, 0.62], [-0.13, 0.62]], [[-0.5, 0.56], [0.5, 0.56], [0, 1]]]);
-  else if (/^[A-Z0-9]+$/.test(type)) strokes(textStrokes(type));       // BUS, TAXI, ZONE, 30, STOP
-  else if (type === 'bike') strokes(BIKE);
-  else if (type.startsWith('arrow')) {
-    const code = type.slice(5);
-    const shapes = ARROWS[code] || (ARROWS[code] = arrowShapes(code));
-    // arrow u is in metres: scale by 1/width so W() maps it back
-    polys(shapes.map((p) => p.map(([u, v]) => [u / wid * Math.min(1, wid / 0.9), v])));
-  } else if (type.startsWith('cheq')) polys(chequers(parseInt(type.slice(4), 10), type.endsWith('b') ? 1 : 0));
-  else if (type === 'tooth') polys([[[-0.5, 0], [0.5, 0], [0, 1]]]);
-  else if (type === 'tri') {
-    const t = 0.22;
-    // the base reads at a glance from the driver's seat: thicker along the road
-    strokes({ strokes: [[[0, 0], [0.5, 1]], [[-0.5, 1], [0, 0]]], th: [t / wid, t / len] });
-    strokes({ strokes: [[[0.5, 1], [-0.5, 1]]], th: [t / wid, 2.2 * t / len] });
   }
 }
 
@@ -482,7 +352,8 @@ export function offKerb(pts, walk) {
 export async function buildMarkings(geo, hf, data, inside, tick = null, mask = null, glyphOk = null, on = () => hf) {
   const stats = { lines: 0, strips: 0, zebras: 0, glyphs: 0, masked: glyphOk ? glyphOk.filter((v) => !v).length : 0 };
   if (!data) return stats;
-  if (!PAINT.length) PAINT.push(COLORS.white, COLORS.yellow, [0x1e, 0x5a, 0xc8].map((v) => lin(v / 255)), [0x96, 0x40, 0x38].map((v) => lin(v / 255)), [0xc4, 0xb9, 0xab].map((v) => lin(v / 255)), [0x9c, 0x99, 0x91].map((v) => lin(v / 255)));
+  if (!PAINT.length) PAINT.push(COLORS.white, COLORS.yellow, [0x1e, 0x5a, 0xc8].map((v) => lin(v / 255)), [0x96, 0x40, 0x38].map((v) => lin(v / 255)), [0xc4, 0xb9, 0xab].map((v) => lin(v / 255)), [0x9c, 0x99, 0x91].map((v) => lin(v / 255)), [0x58, 0x96, 0x5a].map((v) => lin(v / 255)), [0xa8, 0x95, 0x88].map((v) => lin(v / 255)), [0xc3, 0xc2, 0xbd].map((v) => lin(v / 255)), [0xc9, 0xb3, 0x70].map((v) => lin(v / 255)), [0x80, 0x80, 0x7e].map((v) => lin(v / 255)), [0xa6, 0xad, 0xb0].map((v) => lin(v / 255)));
+  OWN.signRed ||= [0xb5, 0x44, 0x3f].map((v) => lin(v / 255));
   for (const l of data.lines) {
     const [col, width, dash, gap, wid] = l;
     const pts = l.slice(5);
@@ -517,7 +388,7 @@ export async function buildMarkings(geo, hf, data, inside, tick = null, mask = n
     const [type, x, z, dx, dz, len, wid, col, way] = data.glyphs[gi];
     if ((glyphOk && !glyphOk[gi]) || !inside(x, z)) continue;
     geo.seed = waySeed(way + Math.round(x * 13 + z * 7));
-    drawGlyph(geo, on(way), type, x, z, dx, dz, len, wid, PAINT[col]);
+    drawGlyph(geo, on(way), type, x, z, dx, dz, len, wid, PAINT[col], col === 1);
     stats.glyphs++;
     if (tick && (stats.glyphs & 63) === 0) await tick();
   }

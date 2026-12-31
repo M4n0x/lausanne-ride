@@ -111,6 +111,8 @@ export const coverPicture = (ctx) => (ctx.coverPicture ??= { uCovCol: { value: n
 export const PAINTS = [[38, 134, 190], [92, 184, 224], [146, 214, 190], [198, 208, 146], [224, 233, 192]];
 /** (report 113) Warm grey-brown asphalt: the colour that marks its pieces (sRGB), what it throws back, the same for the flush stone lines in it (`line`, `stone`), where such pieces lie (x0, z0, x1, z1: the street shader looks nowhere else). */
 export const WARM_ASPHALT = { rgb: [150, 132, 112], albedo: [0.42, 0.342, 0.262], line: [214, 200, 172], stone: [0.66, 0.6, 0.49], box: [-465, 262, -378, 345] };
+/** (w29) What is paving in this box (x0, z0, x1, z1) is laid with broken slabs, grass in their joints: the place round the fountain before the Casino de Montbenon and the kerbs of its beds. */
+export const BROKEN_SLABS = [-710.9, -665.8, -678.1, -651.2];
 const paint3 = (c) => `vec3(${c.map((v) => (v / 255).toFixed(4)).join(', ')})`;
 /** coverPaint(cs, px): colour of the paint (sRGB) and how much of it lies here, from a colour of that picture and the metres per pixel. The picture has
  *  16 cm texels: close by, its soft edges are read as so much paint on so much stone and cut where half is paint, as sharp as the screen shows it. */

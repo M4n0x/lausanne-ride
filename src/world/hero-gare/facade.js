@@ -4,11 +4,12 @@
 // reveals, a pane / infill at depth, sills and stone surrounds. Glass panes map 0..1 into regions of the glazing
 // atlas (textures.js, GLASS_REGIONS) via B.uvFn.
 import { faceNormal } from './geom.js';
+import { QUAY } from './quay-pictures.js';
 
 export const GLASS_REGIONS = {
   // [x0, y0, x1, y1] in the 1024² glazing atlas (canvas pixels, y down)
-  lattice: [0, 0, 256, 1024], latticeTop: [256, 0, 512, 512], sash: [512, 0, 768, 512], shop: [768, 0, 1024, 512],
-  oval: [256, 512, 512, 768], skylight: [512, 512, 768, 768], door: [768, 512, 1024, 1024], glazing: [256, 768, 512, 1024],
+  lattice: [0, 0, 256, 512], grid: [0, 512, 256, 1024], casement: [512, 768, 768, 1024], fan: [256, 768, 512, 1024], latticeTop: [256, 0, 512, 512], sash: [512, 0, 768, 512], shop: [768, 0, 1024, 512],
+  oval: [256, 512, 512, 768], skylight: [512, 512, 768, 768], door: [768, 512, 1024, 1024],
 };
 const ATLAS = 1024;
 
@@ -133,7 +134,7 @@ function opening(B, F, o, cols, revealJt, jt) {
     B.use(prev);
   }
   B.use('stone'); B.jt = 0;
-  if (o.sill) fbox(B, F, o.s0 - 0.08, o.s1 + 0.08, o.y0 - 0.14, o.y0, -0.02, 0.1, cols.sill ?? cols.wall, 'fdulr');
+  if (o.sill) fbox(B, F, o.s0 - 0.08, o.s1 + 0.08, o.y0 - 0.14, o.y0, 0, 0.1, cols.sill ?? cols.wall, 'fdulr');
   if (o.frame) {
     const w = o.frame, p = o.frameOut ?? 0.06;
     fbox(B, F, o.s0 - w, o.s0, o.y0, spring, 0, p, cols.frame ?? cols.wall, 'flr');
@@ -209,3 +210,19 @@ export function corniceProfile(proj, h) {
     [p * 0.82, q * 0.5], [p, q * 0.55], [p, q * 0.82], [p * 0.92, q * 0.88], [p * 0.92, q], [0, q]];
 }
 export const bandProfile = (proj, h) => [[0, 0], [proj, h * 0.15], [proj, h * 0.85], [0, h]];
+
+/** Parts of the sign atlas (textures.js), 1024 x 512, pixels from the top left. */
+export const SIGN_SIZE = [1024, 2048];
+export const SIGN_REGIONS = {
+  clock: [0, 0, 256, 256], sbbBox: [256, 0, 564, 128], sbbText: [0, 384, 822, 512], hallText: [0, 256, 1024, 352],
+  track: [564, 0, 1024, 72], services: [564, 72, 1024, 144], visitor: [564, 144, 824, 184], info: [824, 144, 936, 184], cafe: [564, 184, 794, 220], station: [794, 184, 1024, 220], flowers: [564, 220, 794, 256], bakery: [794, 220, 1024, 256],
+  departures: [256, 128, 356, 256], map: [356, 128, 456, 256], lake: [456, 128, 564, 256], ticket: [822, 352, 922, 512], alps: [922, 352, 1024, 512],
+  ...QUAY,                                                                                // (platforms: quay-pictures.js)
+};
+/** Corners of a region: foot left, foot right, head right, head left. */
+export const signUV = (key) => { const [x0, t, x1, b] = SIGN_REGIONS[key], [W, H] = SIGN_SIZE, [a, c, e, f] = [x0 / W, x1 / W, 1 - b / H, 1 - t / H]; return [[a, e], [c, e], [c, f], [a, f]]; };
+/** A picture of the sign atlas on a face, the right way round for whoever looks at it. */
+export function picture(B, F, s0, s1, y0, y1, d, key) {
+  const flip = F.t[0] * F.n[1] - F.t[1] * F.n[0] < 0, [l, r] = flip ? [s1, s0] : [s0, s1];
+  B.use('sign'); B.jt = 0; polyDir(B, [F.P(l, y0, d), F.P(r, y0, d), F.P(r, y1, d), F.P(l, y1, d)], [1, 1, 1], F.N, signUV(key));
+}

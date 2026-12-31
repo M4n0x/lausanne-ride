@@ -228,10 +228,12 @@ export function createStaticMaterial(THREE, atlas, onRoad = false) {
           float fine = (sh(floor(mod(vWPos.xz * 45.0, 256.0))) - 0.5) * (1.0 - smoothstep(0.01, 0.04, far)), stone = (sn(mod(vWPos.xz * 21.0, 256.0)) - 0.5) * (1.0 - smoothstep(0.02, 0.09, far));
           diffuseColor.rgb *= 1.0 + k * (0.75 * fine + 0.9 * stone * k) + min(k, 0.3) * (sn(vWPos.xz * 0.45) - 0.5) * 0.7;
         } else if (vRM.z > 0.0) {
-          // weathering: blotches + vertical streaks (concrete, stone)
-          vec2 q = vec2(vWPos.x + vWPos.z, vWPos.y);
+          // weathering: blotches + vertical streaks (concrete, stone); streaks run down a wall, not across a floor or the underside of a bridge
+          vec3 fN = normalize(cross(dFdx(vWPos), dFdy(vWPos)));
+          float lies = smoothstep(0.55, 0.75, abs(fN.y));
+          vec2 q = lies > 0.5 ? vWPos.xz : vec2(vWPos.x + vWPos.z, vWPos.y);
           float b = sn(q * 0.35) * 0.6 + sn(q * 1.7) * 0.4;
-          float streak = sn(vec2(q.x * 3.1, q.y * 0.15));
+          float streak = mix(sn(vec2(q.x * 3.1, q.y * 0.15)), 0.5, lies);
           float g = vRM.z * (0.22 * b + 0.18 * streak);
           diffuseColor.rgb *= 1.0 - g;
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.2, 0.19, 0.15) * diffuseColor.rgb * 3.0, 0.08 * vRM.z * sn(q * 0.08));
@@ -240,7 +242,7 @@ export function createStaticMaterial(THREE, atlas, onRoad = false) {
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vRM.y;')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += signEmit + (vSUv.x < 0.0 ? diffuseColor.rgb * vRM.w : vec3(0.0));');
   };
-  mat.customProgramCacheKey = () => (onRoad ? 'metro-track-v2' : 'metro-static-v1');
+  mat.customProgramCacheKey = () => (onRoad ? 'metro-track-v2' : 'metro-static-v2');
   return mat;
 }
 

@@ -3,10 +3,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import * as THREE from 'three';
 import { Heightfield } from '../src/core/heightfield.js';
 import { parseProps } from '../src/world/props/format.js';
 import { MeshBuilder } from '../src/world/metro/structures.js';
-import { meshEntrance, meshWell, mouthRiser, wellFrame } from '../src/world/metro/entrances.js';
+import { meshEntrance, meshWell, mouthRiser, wellFrame, wellRails } from '../src/world/metro/entrances.js';
+import { look } from './rays.js';
 
 const data = JSON.parse(readFileSync(new URL('../public/data/metro/metro.json', import.meta.url), 'utf8'));
 const hf = await Heightfield.load();
@@ -171,4 +173,25 @@ test('walls and roofs of the station houses look outwards: a face that looks inw
     assert.ok(up > 0.9 * roof, `${e.name}: ${up.toFixed(0)} of ${roof.toFixed(0)} m2 of the roof look up`);
     if (e.kind === 'station') assert.ok(out > 0.85 * walls, `${e.name}: ${out.toFixed(0)} of ${walls.toFixed(0)} m2 of the walls look out`);
   }
+});
+
+test('the handrail of an escalator turns round at both ends: no box cut off square, and none one looks into (w30)', () => {
+  const bad = []; let ends = 0;
+  for (const w of [...data.stairwells, ...(data.platformStairs ?? [])].filter((q) => q.esc && q.rails)) {
+    const F = wellFrame(w), B = new MeshBuilder(); meshWell(B, new MeshBuilder(), w, H, null); const T = Array.from({ length: B.idx.length / 3 }, (_, i) => [0, 1, 2].flatMap((k) => { const j = 3 * B.idx[3 * i + k]; return [B.pos[j], B.pos[j + 1], B.pos[j + 2]]; }));
+    const [o, q] = [F.at(0, 0), F.at(1, 0)], along = [q[0] - o[0], 0, q[1] - o[1]];
+    for (const r of wellRails(w)) for (const v of w.rails) for (const [u, k, room] of [[r[0], -1, r[1] - r[0]], [r.at(-1), 1, r.at(-1) - r.at(-2)]]) {
+      if (room < 0.3) continue; ends++;                                                     // (the foot stands at a door)
+      const from = F.at(u + k * 0.6, v), deep = (h, side) => { const p = [from[0] - along[2] * side, F.floor(u) + h, from[1] + along[0] * side], t = look(T, p, along.map((c) => -k * c), 1.6)?.t; return t === undefined ? Infinity : t - 0.6; }, at = (h) => Math.max(...[-0.05, 0.05].map((s) => deep(h, s)));
+      const mid = at(0.57), up = at(0.88), down = at(0.3), name = `${w.name} at ${u.toFixed(1)}, ${v}`; if (Math.abs(mid) > 0.08) bad.push(`${name}: its middle ${mid.toFixed(2)} m behind the end`); if (up < mid + 0.12 || up > 0.5) bad.push(`${name}: above ${up.toFixed(2)}`); if (down < mid + 0.05 || down > 0.4) bad.push(`${name}: below ${down.toFixed(2)}`);
+      for (let h = 0.03; h < 0.9; h += 0.05) if (at(h) > 0.55) bad.push(`${name}: open at ${h.toFixed(2)}`);
+      for (let h = 0.25; h < 0.88; h += 0.01) if (deep(h, 0) > at(h) - 0.02) bad.push(`${name}: the handrail has a gap at ${h.toFixed(2)}`);
+    }
+    for (let i = 0; i < B.nor.length; i += 3) if (Math.abs(Math.hypot(B.nor[i], B.nor[i + 1], B.nor[i + 2]) - 1) > 1e-3) { bad.push(`${w.name}: a face without a side, it would be black`); break; }
+  }
+  assert.ok(ends > 12, `only ${ends} ends looked at`); assert.deepEqual(bad.slice(0, 6), [], `${bad.length} of ${ends} ends`);
+});
+
+test('the glass of the railings lies in the shade of the houses round it: in the hall of the station the evening sun lit it through the wall (w30)', async () => {
+  const { glassMesh } = await import('../src/world/metro/index.js'), m = glassMesh(THREE, new THREE.BufferGeometry()); assert.equal(m.name, 'metro-glass'); assert.equal(m.receiveShadow, true); assert.ok(m.material.transparent && !m.castShadow, 'and throws none itself');
 });

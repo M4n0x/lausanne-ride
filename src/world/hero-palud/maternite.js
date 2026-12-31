@@ -12,7 +12,7 @@ export const MT = {
   // the drawn walls go down to the lowest ground or roof before them
   foot: [580.5, 580.5, 589, 586],
 };
-const K = { plaster: rgb('#bcb1a3'), agg: rgb('#a19e96'), panel: rgb('#8b979a'), blue: rgb('#5d7886'), sky: rgb('#4d7590'), pale: rgb('#b4bfc0'), mixed: rgb('#7f98a4'), soffit: rgb('#a98a66'), roof: rgb('#a19d94'), steel: rgb('#596a74'), dark: rgb('#17191b'), glass: rgb('#44545a'), plant: rgb('#8e989e'), white: rgb('#dadad5') };
+const K = { plaster: rgb('#bcb1a3'), agg: rgb('#a19e96'), panel: rgb('#8b979a'), blue: rgb('#5d7886'), sky: rgb('#4d7590'), pale: rgb('#b4bfc0'), mixed: rgb('#7f98a4'), soffit: rgb('#a98a66'), roof: rgb('#989590'), steel: rgb('#596a74'), dark: rgb('#17191b'), glass: rgb('#44545a'), plant: rgb('#8e989e'), white: rgb('#dadad5') };
 /** Rings (world, flat) of the surveyed parts that go. */
 export const mtHide = () => { const [a, b, c, d] = MT.slab.plan, e = 0.25; return [[a[0] - e, a[1] + e, b[0] + e, b[1] + e, c[0] + e, c[1] - e, d[0] - e, d[1] - e], MT.wing.plan.flat()]; };
 const shrink = (P, e) => { const n = P.length, D = P.map((a, i) => { const b = P[(i + 1) % n], l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; }); return P.map((p, i) => { const u = D[(i + n - 1) % n], v = D[i]; return [p[0] + (v[0] - u[0]) * e, p[1] + (v[1] - u[1]) * e]; }); };

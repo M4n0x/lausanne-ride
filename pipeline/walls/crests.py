@@ -34,6 +34,9 @@ KINDS = ('osm', 'drop', 'bank')
 # drawn by a model or in another way: behind a front, by a hero, under a bridge, round a stairwell, over a room
 OWN = 'ghufo'
 KEEP = {'riponne-terrasse-n', 'riponne-terrasse-s'}     # src/world/riponne/parking.js cuts these two itself
+# (w28) No stone on these, though the laser counts them as 1.33 m of it: the grille of the Pont Bessières goes on along them, 13 bars to a metre (photos of 2017), on a
+# sill of its own. src/world/roads/bessieres-top.js draws both and holds a rider back; the wall ends under the pavement behind it.
+GRILLE, UNDER = {'bessieres-no', 'bessieres-so'}, 0.05
 
 
 def line(w):
@@ -75,6 +78,10 @@ def mark(walls, crossed):
     tree, m = STRtree(L), {'stone instead of a railing': 0.0, 'a railing instead of stone': 0.0, 'lower stone with a railing': 0.0, 'higher edge': 0.0}
     for w in walls:
         w.pop('t', None)
+        if w.get('id') in GRILLE:
+            w.pop('r', None)
+            w['t'] = [[0, round(float(length(line(w))[-1]), 1), -PARAPET - UNDER]]
+            continue
         if w['k'] not in KINDS or any(w.get(k) for k in OWN) or w.get('nt') or w.get('id') in KEEP or isinstance(w.get('r'), float) and w['r'] > 1.05:
             continue
         p = line(w)

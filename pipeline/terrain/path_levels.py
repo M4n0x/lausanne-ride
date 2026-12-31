@@ -79,7 +79,7 @@ def under(H, meta, log=print):
     return new
 
 
-def ride(H, meta):
+def ride(H, meta, extra=None):
     """All ways as the game rides them on this ground (public/data is as before afterwards)."""
     raw, about = (os.path.join(OUT, 'terrain', f) for f in ('height.bin', 'meta.json'))
     old, old_meta = open(raw, 'rb').read(), open(about).read()
@@ -87,6 +87,7 @@ def ride(H, meta):
         try:
             m = json.loads(old_meta)
             m.pop('encoded', None)                      # (the game then reads height.bin itself)
+            m.update(extra or {})
             json.dump(m, open(about, 'w'))
             np.round((H - meta['offset']) / meta['scale']).astype('<u2').tofile(raw)
             subprocess.run(['node', os.path.join(HERE, '..', '..', 'tools', 'way-audit.mjs'), os.path.join(d, 'r.json')], check=True, capture_output=True)
@@ -102,15 +103,15 @@ def steps(w):
     return np.abs(y[np.minimum(np.searchsorted(s, s + .7), len(s) - 1)] - y) if len(s) else y
 
 
-def proven(want, meta, H, before):
-    """Only the corners that make no way worse."""
+def proven(want, meta, H, before, extra=lambda kept: None):
+    """Only the corners that make no way worse. `extra`: what meta.json says about them."""
     kept, r = dict(want), meta['res']
     for near in (3.5, 3.5, 4, 5, 6, 7, 8, 8):
         T = H.copy()
         for (i, j), (_, t) in kept.items():
             T[j, i] = t
         bad = []
-        for a, b in zip(before, ride(T, meta)):
+        for a, b in zip(before, ride(T, meta, extra(kept))):
             if len(a['S']) == len(b['S']) and len(a['S']):
                 d, e = steps(a), steps(b)
                 bad += [b['S'][k][1:3] for k in np.flatnonzero((e > .45) & (e > d + .1))]

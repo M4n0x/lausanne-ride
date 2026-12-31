@@ -30,7 +30,7 @@ test('posts stand where laser and photo have them, not in the middle of the pave
   const lists = { lamp: props.lamps, signals: props.signals, roadsigns: props.roadsigns };
   for (const q of json('pipeline/props/posts.json')) {
     assert.ok(near(lists[q.k], ...q.to, 0.15).length, `${q.k} at ${q.to}`);
-    if (Math.hypot(q.to[0] - q.from[0], q.to[1] - q.from[1]) > 0.5) assert.equal(near(lists[q.k], ...q.from, 0.4).length, 0, `${q.k} still at ${q.from}`);
+    if (q.from && Math.hypot(q.to[0] - q.from[0], q.to[1] - q.from[1]) > 0.5) assert.equal(near(lists[q.k], ...q.from, 0.4).length, 0, `${q.k} still at ${q.from}`);
   }
 });
 

@@ -173,7 +173,7 @@ test('flights are no wider than their treads', () => {
 
 test('robot: out of a yard round the houses, and never from the street into the subway under it', () => {
   const g = buildGraph(roads, { heightfield: hf, world, bounds: config.bounds });
-  const d = JSON.parse(read('public/data/docks/docks.json')), { spawn: s } = (d.docks ?? d).find((q) => q.id === 'mirabeau');
+  const s = { x: 179.3, z: -342.9 };      // the yard behind the Avenue de la Gare 4, where a bike station stood until w20x (report 150)
   const r = wayOut(g, world, s.x, s.z, hf.getHeight(s.x, s.z));
   assert.ok(r && r.pts.length > 2);
   for (let i = 1; i < r.pts.length; i++) {

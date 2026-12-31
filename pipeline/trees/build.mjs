@@ -10,7 +10,7 @@ import { decodeAreas } from '../../src/world/roads/build.js';
 import { colliderShapes } from '../../src/world/hero-lakeside/models.js';
 import { pieces, edgeGap, Corner } from '../../src/world/roads/edges.js';
 import { registerColliders as buildings } from '../../src/world/buildings/colliders.js';
-import { dockLayout } from '../../src/world/docks/layout.js';
+import { dockLayout, dockCircles } from '../../src/world/docks/layout.js';
 import { loadExclusions } from './exclusions.mjs';
 import { loadOverhead } from './overhead.mjs';
 import { stemCheck } from './stems.mjs';
@@ -25,8 +25,9 @@ const root = new URL('../../', import.meta.url);
 const T0 = performance.now(), lap = (what) => console.log(`${((performance.now() - T0) / 1000).toFixed(1)} s ${what}`);
 const input = JSON.parse(fs.readFileSync(new URL('data-raw/trees/local.json', root)));
 const PLANTED = JSON.parse(fs.readFileSync(new URL('pipeline/trees/planted.json', root)));
-const GONE = PLANTED.filter((t) => t.gone);     // (w19) a tree the laser saw that does not belong there: none within `gone` m
-input.trees.push(...PLANTED.filter((t) => !t.gone).map(({ x, z, h, r }) => ({ x, z, h, r, tags: {} })));    // trees neither the map nor the laser has: young, or as high as `h` says
+const GONE = PLANTED.filter((t) => t.gone);     // (w19) a tree the laser saw or the map has that does not belong there: none within `gone` m
+input.trees = input.trees.filter((n) => !GONE.some((t) => Math.hypot(t.x - n.x, t.z - n.z) < t.gone));
+input.trees.push(...PLANTED.filter((t) => !t.gone).map(({ x, z, h, r, genus }) => ({ x, z, h, r, set: true, tags: genus ? { genus } : {} })));    // trees neither the map nor the laser has: young, or as high as `h` says (`genus` as in OSM)
 const measured = JSON.parse(gunzipSync(fs.readFileSync(new URL('measured.json.gz', import.meta.url)))); // measure.py
 const roads = JSON.parse(fs.readFileSync(new URL('public/data/roads/roads.json', root)));
 const hf = await Heightfield.load();
@@ -82,16 +83,17 @@ function roadHit(x, z, margin) {
   }
   return best;
 }
-// Docks: trunks >= 3 m from the row, and nothing in the chase camera's view (10 m behind the spawn).
+// Docks: trunks >= 3 m from the row, and nothing in the chase camera's view (10 m behind the spawn). A station at its measured place (`painted`)
+// has the trees that really stand beside it: they only keep off its posts and bikes, and out of the camera's middle.
 const docks = JSON.parse(fs.readFileSync(new URL('public/data/docks/docks.json', root))).docks
-  .map((d) => ({ layout: dockLayout(d), spawn: d.spawn }));
+  .map((d) => ({ layout: dockLayout(d), spawn: d.spawn, real: d.painted ? dockCircles(d, false) : null }));
 function nearDock(x, z) {
-  return docks.some(({ layout, spawn }) => {
-    if (layout.distance(x, z) < 3.1) return true;
+  return docks.some(({ layout, spawn, real }) => {
+    if (real ? real.some((c) => Math.hypot(c.x - x, c.z - z) < c.r + 0.3) : layout.distance(x, z) < 3.1) return true;
     const ux = Math.sin(spawn.heading), uz = -Math.cos(spawn.heading), dx = x - spawn.x, dz = z - spawn.z;
     const along = dx * ux + dz * uz;
     const side = Math.abs(dz * ux - dx * uz);
-    return (along > -11 && along < 1 && side < 5) // half-width covers the canopy
+    return (along > -11 && along < 1 && side < (real ? 2.5 : 5)) // half-width covers the canopy
       || (along >= 1 && along < 27 && side < 1.5); // open road ahead of the start
   });
 }
@@ -194,7 +196,7 @@ function toll(what) {
   if (had) { let n = 0, lost = 0, less = 0; for (const [t, a] of had) if (!now.has(t)) { n++; lost += a; if (near(t)) console.log(`   ${what}: lost ${t.at ?? 'mapped'}, trunk (${t.x}, ${t.z}), ${t.height} m high, radius ${t.radius.toFixed(1)}`); } else less += a - now.get(t); console.log(`   ${what}: ${n} trees gone, ${lost.toFixed(2)} ha, narrower ${less.toFixed(2)} ha`); }
   had = now;
 }
-const REPLANTED = [[-600, -880, -430, -780]]; // x0, z0, x1, z1: Esplanade du Flon
+const REPLANTED = [[-600, -880, -430, -780], [-792, -464, -760, -446], [-484, 468, -462, 497]]; // x0, z0, x1, z1: Esplanade du Flon; Plateforme 10, the terrace over the railway; the squares at the Avenue des Jordils
 const stats = { lidar: 0, osmOnly: 0, planted: 0, moved: 0, dropped: 0 };
 // Trunks stay out of every rideable corridor: nudge (the crown still covers the same spot), else drop.
 function nudge(x, z, reach) {
@@ -227,8 +229,8 @@ function put(c, tags, src) {
   // replanted squares: LiDAR heights are right, but the crowns are young and open (flon-1/2 photos)
   const young = src === 'osmOnly' || (c.h <= 12 && REPLANTED.some(([x0, z0, x1, z1]) => c.x > x0 && c.x < x1 && c.z > z0 && c.z < z1));
   const type = young ? TYPE.YOUNG : species(c, tags);
-  trees.push({ at: src === 'lidar' || src === 'planted' ? [c.x, c.z] : null, x: Math.round(p[0] * 10) / 10, z: Math.round(p[1] * 10) / 10, height: c.h,
-    radius: young ? Math.max(1.1, Math.min(c.r * 0.85, c.h * 0.22)) : Math.max(1, c.h * 0.16, Math.min(c.r * 1.12, c.h * 0.7, 11)), type, seed: Math.floor(rnd() * 256), rgb: c.rgb, bough: src === 'lidar' ? c.bough ?? -1 : -1, slim: c.slim ?? 1, set: src === 'planted' });
+  trees.push({ at: src === 'lidar' || c.set ? [c.x, c.z] : null, x: Math.round(p[0] * 10) / 10, z: Math.round(p[1] * 10) / 10, height: c.h,
+    radius: young ? Math.max(1.1, Math.min(c.r * 0.85, c.h * 0.22)) : Math.max(1, c.h * 0.16, Math.min(c.r * 1.12, c.h * 0.7, 11)), type, seed: Math.floor(rnd() * 256), rgb: c.rgb, bough: src === 'lidar' ? c.bough ?? -1 : -1, slim: c.slim ?? 1, set: !!c.set });
   const last = trees[trees.length - 1];
   if (type === TYPE.PLANE && src !== 'lidar') last.radius = Math.max(last.radius, Math.min(last.height * 0.4, 7));
   stats[src]++;
@@ -238,7 +240,7 @@ for (const c of crowns) if (!GONE.some((t) => Math.hypot(t.x - c.x, t.z - c.z) <
 for (const n of input.trees) {
   if (!inCore(n.x, n.z) || crownAt(n.x, n.z, 4.5)) continue;
   cast(n.x, n.z);
-  put({ x: n.x, z: n.z, h: n.h ?? range(4, 6), r: n.r ?? range(1.2, 2), peaked: 0.2, lum: 255, rgb: meanRgb }, n.tags, n.h ? 'planted' : 'osmOnly');
+  put({ x: n.x, z: n.z, h: n.h ?? range(4, 6), r: n.r ?? range(1.2, 2), peaked: 0.2, lum: 255, rgb: meanRgb, set: n.set }, n.tags, n.h ? 'planted' : 'osmOnly');
 }
 
 toll('placed');
@@ -435,14 +437,15 @@ toll('colonnade');
 const walls = new Map();
 for (const w of JSON.parse(gz('public/data/walls/walls.json.gz')).walls) {
   for (let i = 0; i + 7 < w.p.length; i += 4) {
-    const g = [w.p[i], w.p[i + 1], w.p[i + 4], w.p[i + 5]];
+    const g = [w.p[i], w.p[i + 1], w.p[i + 4], w.p[i + 5], ...(w.k === 'barrel' ? [Math.max(w.p[i + 3], w.p[i + 7])] : [])];     // (a tunnel: what stands on the ground over it need not keep off, report 157)
     for (let a = Math.floor((Math.min(g[0], g[2]) - 12) / CELL); a <= Math.floor((Math.max(g[0], g[2]) + 12) / CELL); a++)
       for (let b = Math.floor((Math.min(g[1], g[3]) - 12) / CELL); b <= Math.floor((Math.max(g[1], g[3]) + 12) / CELL); b++) {
         const k = `${a},${b}`; if (!walls.has(k)) walls.set(k, []); walls.get(k).push(g);
       }
   }
 }
-const toWall = (x, z) => Math.min(Infinity, ...(walls.get(`${Math.floor(x / CELL)},${Math.floor(z / CELL)}`) || []).map(([x0, z0, x1, z1]) => {
+const toWall = (x, z) => Math.min(Infinity, ...(walls.get(`${Math.floor(x / CELL)},${Math.floor(z / CELL)}`) || []).map(([x0, z0, x1, z1, tube]) => {
+  if (tube < hf.getHeight(x, z)) return Infinity;
   const dx = x1 - x0, dz = z1 - z0, u = Math.max(0, Math.min(1, ((x - x0) * dx + (z - z0) * dz) / (dx * dx + dz * dz || 1)));
   return Math.hypot(x - x0 - dx * u, z - z0 - dz * u);
 }));

@@ -239,7 +239,7 @@ ART = {
     11065686370: ('cyclists', 98, 1.2, None), 11065686371: ('athlete', 200, 0, None), 11065686372: ('runner', 200, 1.2, None), 11065686373: ('runner', 200, 0, None), 11065686374: ('athlete', 200, 0, None),
     11990179211: ('athlete', 200, 1.0, None), 11990179212: ('flagMast', 200, 0, None), 11990179213: ('flameBowl', 200, 1.0, None), 11990179214: ('footballers', 270, 1.5, None), 11990179215: ('jumpingHorse', 200, 1.0, None),
     11990179216: ('heavyTorso', 294, 1.5, None), 11990179219: ('tallPlayers', 174, 1.5, None), 11990179226: ('gymnast', 189, 1.5, None), 11990179236: ('standingGentleman', 200, 0, None),
-    3631354621: ('frog', 200, 1.2, None), 13911933409: ('athlete', 180, 0, (149.7, -528.2)), 2484951292: ('recliningWoman', 187, 1.2, None), 6403445356: ('kneelingBather', 200, 1.5, None),
+    3631354621: ('frog', 200, 1.2, None), 2484951292: ('recliningWoman', 187, 1.2, None), 6403445356: ('kneelingBather', 200, 1.5, None),
     744464506: ('greenEngine', 28, 2, None), 1380917030: ('wireRock', 0, 1, None), 968929484: ('countdownClock', 152, 1.5, None), 564149034: ('stele', 290, 0, None), 6425120003: ('stele', 200, 0, None),
     6184560048: ('majorMonument', 180, 0, (143.1, -1160.3)), 10540205092: ('standingStatesman', 201, 1.5, None), 2484951279: ('stele', 220, 0, (704.6, -637.0)), 6465330069: ('athlete', 200, 0, None),
 }
@@ -253,9 +253,7 @@ for i, (k, h, r, at) in ART.items():
     elif r:
         print('no laser for', k, t.get('name'))
     add(k, x, z, h, [1.7, 1.2, .9] if i == 8555363628 else None, 'laser' if q or at else 'map', i)
-# four discs on poles round a plinth beside the museums' square
-for x, z in ((-740.0, -495.7), (-736.6, -499.1), (-736.8, -495.3), (-740.2, -499.0)):
-    add('discMast', x, z, 0, None, 'laser', 11752468157)
+# (w30) the sculpture of the map beside the museums' square (11752468157: one mast, four arms with a disc each, on the photos of 2022 to 2025) is gone on the photo of April 2026
 # dark stone balls in the park above the Vallée du Flon: unnamed artworks of one size (0.6-0.9 m, 0.8 m high)
 for i, x, z, t, g in ALL:
     if t.get('tourism') == 'artwork' and i not in ART and -845 < x < -750 and -760 < z < -688:

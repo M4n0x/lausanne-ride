@@ -8,7 +8,7 @@ import { CollisionWorld } from '../src/physics/collision.js';
 import { registerColliders } from '../src/world/roads/colliders.js';
 import { buildRoads, decodeAreas, fitFootways, mouthField, offStreets, GROUPS, CURB_H, LV, PAINT_UP, stationChain, stairs, stoneThrough } from '../src/world/roads/build.js';
 import { paintField } from '../src/world/roads/surface.js';
-import { paintLine, ON_GROUND } from '../src/world/roads/markings.js';
+import { paintLine, paintZebra, ON_GROUND } from '../src/world/roads/markings.js';
 import { bridgeLayout } from '../src/world/roads/bridges.js';
 import { WALLS_FILE, parseWalls, unpackWalls } from '../src/world/walls/format.js';
 
@@ -507,6 +507,25 @@ test('zebra bars stop at kerbs and islands (w15: Place du Tunnel)', () => {
   assert.equal(bar.length, 1);
   assert.ok(bar[0][0] > -1.3 && bar[0][1] < 1.01 && bar[0][1] - bar[0][0] > 1.5, JSON.stringify(bar));
   assert.deepEqual(pf.bar(0, 3, 1, 0, 1), []);
+});
+
+test('a zebra bar has as many pieces as the street under it asks for, and lies on it (w20: every one was cut in its middle, on even ground too)', () => {
+  const lay = (h) => {
+    const v = [], out = { v, t: 0 };
+    paintZebra({ v: (x, y, z) => v.push([x, y, z]) - 1, up: () => { out.t++; } }, { getHeight: h, getNormal: (x, z, o) => o }, [0, 0, 3, 0, 4, 0, 1, [50, 150]], null, (x, z, tx, tz, hw) => [[-hw, hw]]);
+    return out;
+  };
+  assert.equal(lay(() => 0).t, 4, 'two bars on even ground');
+  assert.equal(lay((x, z) => 0.08 * z + 0.03 * x).t, 4, 'on an even slope');
+  const lift = lay(() => 0).v[0][1];
+  for (const [what, h] of Object.entries({ crown: (x, z) => -0.01 * z * z, ridge: (x, z) => -0.03 * Math.abs(z), waves: (x, z) => 0.03 * Math.sin(2 * z), edge: (x, z) => 0.05 * Math.max(0, z - 0.7) })) {
+    const { v, t } = lay(h), row = v.filter(([x]) => Math.abs(x - 0.25) < 1e-6).map(([, y, z]) => [z, y - lift]).sort((a, b) => a[0] - b[0]);
+    assert.ok(row.length > 2 && t < 60 && Math.abs(row[0][0] + 2) < 1e-6 && Math.abs(row.at(-1)[0] - 2) < 1e-6, `${what}: ${t} triangles`);
+    for (let z = -2; z <= 2; z += 0.05) {
+      const i = Math.max(1, row.findIndex((q) => q[0] >= z - 1e-9)), [a, b] = [row[i - 1], row[i]], y = a[1] + (b[1] - a[1]) * (z - a[0]) / (b[0] - a[0]);
+      assert.ok(Math.abs(y - h(0, z)) < 0.007, `${what}: ${((y - h(0, z)) * 1000).toFixed(1)} mm off at ${z.toFixed(2)}`);
+    }
+  }
 });
 
 test('road paint: stencils stay between the lane lines (w17)', async () => {

@@ -172,6 +172,14 @@ test('no blade grows through a street or through the treads of a stair (w19, sta
   assert.ok(c.roads.every((m) => m.userData.box), 'each with its box: only what lies in the picture is drawn');
 });
 
+test('no ground is as blue as the car that was parked on it: the photo\'s shadows, cars and roofs give no blue or violet floor (w20, a blue patch before the Hôtel Alpha-Palmiers)', () => {
+  const drawn = new Set(fs.readdirSync(new URL('../pipeline/cover/', import.meta.url)).filter((f) => f.endsWith('.json')).flatMap((f) => [...String(read(`pipeline/cover/${f}`)).matchAll(/"rgb":\s*\[(\d+),\s*(\d+),\s*(\d+)\]/g)].map((m) => m.slice(1, 4).join())));      // (what is drawn by hand is meant to be blue: pools, courts)
+  const blue = [], hue = ([r, g, b]) => { const M = Math.max(r, g, b), d = M - Math.min(r, g, b); return d ? ((M === r ? (g - b) / d : M === g ? (b - r) / d + 2 : (r - g) / d + 4) * 60 + 360) % 360 : 0; };
+  const laid = [...parseCover(gz('public/data/terrain/cover.bin.gz')).tiles.values()].flat();
+  for (const p of laid) { const h = hue(p.rgb), M = Math.max(...p.rgb), s = (M - Math.min(...p.rgb)) / M; if (h > 170 && h < 345 && s > 0.09 && !drawn.has(p.rgb.join())) blue.push(`${p.rings[0][0].toFixed(0)}, ${p.rings[0][1].toFixed(0)}: ${p.rgb}`); }
+  assert.ok(laid.length > 5000); assert.deepEqual(blue.slice(0, 5), [], `${blue.length} pieces`);
+});
+
 test("a yard keeps its own colour: the photo's shadows and parked cars do not show in it (w20)", () => {
   // the shader's own lines, worked out with numbers: greys for colours, `nat` 1 = lawn, bed or gravel, 0 = asphalt or paving
   const src = String(read('src/world/terrain/ground-shader.js')), a = src.indexOf('float own = max(gLum(covC)'), b = src.indexOf('covWarm = covK * covAsph', a);

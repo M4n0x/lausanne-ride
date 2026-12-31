@@ -5,7 +5,7 @@ for years, a shaft under what is a playground today, or a footbridge and a house
 makes cliffs and trenches of it. Inside `poly` the ground is laid anew as a smooth membrane from the good ground around
 it: cells just outside the polygon whose height is within [lo, hi]; other cells outside do not pull.
 
-With `ramp` a strip along a line takes the heights given at the line's points (a stair the survey never saw: half = m to either
+`flat` pieces are level at the height given with them (where two overlap, the later one). With `ramp` a strip along a line takes the heights given at the line's points (a stair the survey never saw: half = m to either
 side). With `survey25` the vertices inside first take the surface survey of 2025 (surface.py) where it shows open ground: even over
 2 m, within [lo, hi]. The membrane fills what is left (trees, cars, the line of a wall).
 """
@@ -32,6 +32,23 @@ def strip(name, half, pts):
 
 
 EVEN = 0.35   # m: over 2 m the surface survey varies less than this on open ground
+
+# the pit of the Hôtel Alpha-Palmiers: the line `palmiers-rand` of walls/yards.json, closed under the house on the street
+PALMIERS = [(-333.2, -476.2), (-333.2, -484.5), (-333.2, -491.5), (-333.2, -492.05), (-332.4, -492.1), (-332.25, -494.5), (-332, -497.5), (-330.4, -497.6),
+            (-329.95, -504.75), (-331.9, -504.8), (-331.7, -508), (-331.65, -511.2), (-332.1, -513.2), (-332.1, -515.3), (-331.15, -515.4), (-330.75, -515.4),
+            (-327.55, -514.2), (-326.15, -514.15), (-325.27, -515.67), (-326.25, -516.23), (-327.07, -517.01), (-327.66, -517.98), (-327.99, -519.06), (-328.03,
+            -520.19), (-327.79, -521.29), (-327.28, -522.3), (-326.53, -523.15), (-325.59, -523.78), (-324.53, -524.15), (-324.7, -524.85), (-324.62, -526),
+            (-324.2, -527.05), (-323.45, -527.7), (-323.18, -528.31), (-323.39, -529.45), (-323.31, -530.6), (-322.93, -531.7), (-322.29, -532.66), (-321.42,
+            -533.43), (-320.38, -533.95), (-319.25, -534.19), (-318.09, -534.13), (-316.98, -533.77), (-316.01, -533.15), (-314.1, -533.96), (-313.85, -534.62),
+            (-313.47, -535.22), (-313.65, -535.72), (-312.86, -536.43), (-311.92, -536.92), (-310.89, -537.17), (-309.83, -537.16), (-308.81, -536.89), (-307.88,
+            -536.39), (-307.11, -535.66), (-307.2, -535.6), (-304.15, -535.5), (-303.8, -535), (-304.4, -531.7), (-304.2, -531.25), (-300.4, -531.1), (-297.5,
+            -531.45), (-295.2, -531.65), (-293.7, -531.05), (-293.47, -530.85), (-292.3, -530.75), (-291.2, -530.36), (-290.21, -529.73), (-289.42, -528.87),
+            (-288.85, -527.85), (-288.55, -526.72), (-288.53, -525.55), (-288.79, -524.41), (-288.4, -524.15), (-287.6, -523.65), (-287.31, -523.41), (-285.63,
+            -523.82), (-283.9, -523.84), (-282.21, -523.48), (-280.65, -522.76), (-279.28, -521.7), (-278.18, -520.37), (-277.4, -518.83), (-276.98, -517.15),
+            (-276.94, -515.43), (-277.29, -513.74), (-276.95, -512.6), (-276.3, -509.1), (-275.5, -506.1), (-274.5, -503.1), (-273.75, -500.3), (-273.45, -499.3),
+            (-272.6, -499.85), (-270.7, -500.72), (-268.35, -501.12), (-267, -499.95), (-266.85, -499.45), (-266.6, -496.3), (-266.8, -494.6), (-269.5, -493),
+            (-274.5, -491.3), (-279.4, -488.6), (-286.5, -486.2), (-292.9, -482.8), (-296.5, -483.4), (-300.6, -482), (-303, -480), (-309, -478.5), (-317.5,
+            -475.6), (-330.5, -471.4), (-333.2, -471.4)]
 
 FIXES = [
     # Plateforme 10: the survey was flown while mudac / Photo Elysée was a 12 m deep pit. Since 2022 an asphalt forecourt
@@ -109,6 +126,11 @@ FIXES = [
     dict(name='pont-bessieres-sud', survey25=True, lo=514.0, hi=516.3,
          poly=[(221.68, -733.89), (223.68, -731.72), (224.6, -730.9), (225.5, -729), (231, -731), (240, -739), (239.5, -743.4),
                (236.9, -742.5), (235.87, -742.90), (233.88, -745.08)]),
+    # Under its north end (w20): the bare earth of 2025 has a slope there, laid from the edge of the street down to the next ground seen, 8 m before the pier; the m2
+    # comes out of the pier over level ground (photos, and the laser on both sides of the deck). East of its portal a terrace, 505.5, up to a wall 80.3 m along the
+    # bridge (pipeline/terrain/tops.json h772-5, laser 2025: a straight edge over 8 m, +/- 0.1 m)
+    dict(name='pont-bessieres-culee-n', lo=491.5, hi=493.8, poly=[(170.40, -788.54), (163.43, -796.12), (176.75, -808.38), (183.72, -800.80)],
+         flat=[dict(y=492.25, poly=[(170.40, -788.54), (163.43, -796.12), (176.75, -808.38), (183.72, -800.80)]), dict(y=493.0, poly=[(177.26, -799.48), (178.2, -800.0), (180.2, -800.5), (181.3, -801.9), (181.42, -803.30), (180.14, -804.70), (175.98, -800.87)]), dict(y=505.5, poly=[(175.98, -800.87), (172.59, -804.55), (176.75, -808.38), (180.14, -804.70)])]),
     # Plateforme 10 (w17): the street and its parking above the forecourt, up to the wall between them...
     dict(name='plateforme-10-rue', survey25=True, lo=453.5, hi=455.0,
          poly=[(-760.5, -523.9), (-757, -522.5), (-754.7, -520), (-752.5, -518), (-749, -516), (-746.7, -514), (-744.8, -512),
@@ -180,6 +202,16 @@ FIXES = [
     # Chauderon, the bus platform under the long roof: a cut in the survey down to the subway, level today (surface.py REBUILT has the same)
     # the rockery at the garden path off the Avenue Auguste-Verdeil: the bank under its stones and shrubs (laser 2025: 536.8 beside the path, 539 three metres on)
     dict(name='verdeil', lo=535, hi=540.5, poly=[(1083.9, -412.1), (1088.2, -412.1), (1088.2, -406.2), (1086.2, -406.2), (1084.2, -408.4)]),
+    # Hôtel Alpha-Palmiers (w20): the house is dug into the hill, the bare earth ran on through it as if it were not there and came out of its roofs. One pit down to the lowest
+    # floor inside the line `palmiers-rand` of walls/yards.json: the garden (laser 2025: 464.6, its northern part 465.7), the light wells, the yards; the model has their floors
+    dict(name='palmiers', lo=0, hi=9999,
+         poly=PALMIERS,
+         flat=[dict(y=464.6, poly=PALMIERS), dict(y=465.7, poly=[(-312.2, -512.5), (-286.5, -512.5), (-286.5, -503.5), (-312.2, -503.5)]),
+               dict(y=465.3, poly=[(-276, -501.4), (-272, -501.4), (-272, -491), (-276, -491)]), dict(y=466.7, poly=[(-272, -501.4), (-270, -501.4), (-270, -491), (-272, -491)]),
+               dict(y=468.3, poly=[(-270, -501.4), (-266.2, -501.4), (-266.2, -491), (-270, -491)])]),
+    # ... and the yard of the school beside it goes on under the roof of its covered walk, to the wall of the garden
+    dict(name='palmiers-ecole', lo=0, hi=9999, poly=[(-352.3, -490.5), (-349.8, -489.7), (-344.6, -488.1), (-341.5, -487.1), (-335.3, -485.2), (-333.5, -491.8), (-345, -492.4), (-351.8, -493.1)],
+         flat=[dict(y=470.2, poly=[(-353, -494), (-342, -494), (-342, -484), (-353, -484)]), dict(y=470.36, poly=[(-342, -494), (-333, -494), (-333, -484), (-342, -484)])]),
     dict(name='chauderon-bus', lo=493.0, hi=493.95, poly=[(-581, -1028.5), (-553, -1028.5), (-553, -1039.5), (-581, -1039.5)]),
 ]
 

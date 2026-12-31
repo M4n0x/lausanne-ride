@@ -31,17 +31,20 @@ import { loadMaybeGz } from '../src/world/buildings/load.js';
 const UP = [0, 1, 0];
 
 // ------------------------------------------------------------------ the new houses
-/** Every model at close range: [{ key, tri: Float32Array(9 n) }], and what its layer hides. */
+/** Every model at close range: [{ key, tri: Float32Array(9 n), col: Float32Array(3 n) }], and what its layer hides. */
 export async function heroes(hf) {
   const out = [], hidden = new Set(), parts = [];
   const add = (key, builders, to = null) => {
-    const list = [];
+    const list = [], col = [];
     for (const B of builders) for (const p of Object.values(B.parts)) {
       const a = p.pos?.array ?? p.pos ?? [], n = p.pos?.n ?? a.length;
       const v = p.idx?.length ? Array.from(p.idx.slice?.(0, p.ni ?? p.idx.length) ?? p.idx, (i) => 3 * i) : null, m = v ? v.length : n / 3;
       for (let i = 0; i < m; i++) { const o = v ? v[i] : 3 * i; if (to) { const [x, z] = to(a[o], a[o + 2]); list.push(x, a[o + 1], z); } else list.push(a[o], a[o + 1], a[o + 2]); }
+      // the stored colour (linear, 0..1) of every triangle: that of its first corner
+      const c = p.col?.array ?? p.col, k = c ? Math.round((p.col.n ?? c.length) / a.length * 3) : 0, one = c instanceof Uint8Array ? 255 : 1;
+      for (let i = 0; i < m; i += 3) { const o = k * (v ? v[i] / 3 : i); for (let q = 0; q < 3; q++) col.push(c ? c[o + q] / one : 1); }
     }
-    out.push({ key, tri: Float32Array.from(list) });
+    out.push({ key, tri: Float32Array.from(list), col: Float32Array.from(col) });
   };
   const ground = (x, z) => hf.getHeight(x, z), mod = (p) => import(`../src/world/${p}`), json = (p) => assets.loadJSON(p);
   { // Ouchy
@@ -67,11 +70,12 @@ export async function heroes(hf) {
     add('flon', [b.near]); b.ids.forEach((i) => hidden.add(i)); parts.push(...b.parts);
   }
   { // Station
-    const { Builder } = await mod('hero-gare/geom.js'), { stationTasks } = await mod('hero-gare/station.js'), { makeFrame, platformAt } = await mod('hero-gare/layout.js'), D = await json('hero-gare/gare.json');
+    const { Builder } = await mod('hero-gare/geom.js'), { pieceTasks } = await mod('hero-gare/pieces.js'), { makeFrame, platformAt } = await mod('hero-gare/layout.js'), D = await json('hero-gare/gare.json');
     const fr = makeFrame(D.frame), p1 = platformAt(D, '1'), env = { ground: (u, v) => ground(...fr.toWorld(u, v)) };
     env.south = (u) => { const p = p1(u); return p ? p[2] : env.ground(u, D.station.wing.vS + 3); };
-    const B = new Builder(); for (const t of stationTasks(B, D, env, 'near', {})) t();
-    add('gare', [B], (x, z) => fr.toWorld(x, z)); D.ids.forEach((i) => hidden.add(i));
+    const B = new Builder(); for (const t of pieceTasks(B, D, env, 'near')) t();
+    const { buildCanopies } = await mod('hero-gare/canopy.js'), C = new Builder(); buildCanopies(C, D, 'near');      // (the roofs over the platforms)
+    add('gare', [B, C], (x, z) => fr.toWorld(x, z)); D.ids.forEach((i) => hidden.add(i));
   }
   { // cathedral, Colombes
     const { buildCathedral, CATHEDRAL_ID } = await mod('heroes/cathedral.js'), { buildColombes, COLOMBES } = await mod('heroes/colombes.js');
@@ -100,11 +104,12 @@ export function rays(models) {
   function hit(p, d, far, from = 0.01, test = null) {
     stamp++;
     let best = far, who = -1;
-    const h = Math.hypot(d[0], d[2]) * far, steps = Math.max(1, Math.ceil(h / 0.7));
-    let last = NaN;
-    for (let s = 0; s <= steps; s++) {
-      const x = p[0] + (d[0] * far * s) / steps, z = p[2] + (d[2] * far * s) / steps, k = cellOf(Math.floor(x / CELL), Math.floor(z / CELL));
-      if (k === last) continue; last = k;
+    // from cell to cell along the ray: at toX it crosses the next line x = ..., at toZ the next line z = ... (distances from p)
+    let cx = Math.floor(p[0] / CELL), cz = Math.floor(p[2] / CELL);
+    const line = (v, q, c) => (v ? ((c + (v > 0 ? 1 : 0)) * CELL - q) / v : Infinity);
+    for (let at = 0; at <= far;) {
+      const toX = line(d[0], p[0], cx), toZ = line(d[2], p[2], cz), k = cellOf(cx, cz);
+      at = Math.min(toX, toZ); if (toX <= toZ) cx += d[0] > 0 ? 1 : -1; else cz += d[2] > 0 ? 1 : -1;
       for (const i of grid.get(k) ?? []) {
         if (seen[i] === stamp) continue; seen[i] = stamp;
         const o = 9 * i, e0 = T[o + 3] - T[o], e1 = T[o + 4] - T[o + 1], e2 = T[o + 5] - T[o + 2], f0 = T[o + 6] - T[o], f1 = T[o + 7] - T[o + 1], f2 = T[o + 8] - T[o + 2];
@@ -147,7 +152,8 @@ const LOOK = [0.3, 1.2, 3]; // m over the ground
  * a yard the new house has roofed over, or a wall it has moved out, is no hole.
  */
 export function misses(R, more, at, N, h) {
-  const I = [-N[0], 0, -N[2]], x = at[0] + N[0] * 1.5, z = at[2] + N[2] * 1.5, hit = (p, d, far) => R.hit(p, d, far) || more.some((m) => m.hit(p, d, far));
+  const I = [-N[0], 0, -N[2]], x = at[0] + N[0] * 1.5, z = at[2] + N[2] * 1.5; // (a look begins 2 cm earlier: a wall may stand at the very place, w27)
+  const hit = (p, d, far) => { const o = p.map((v, i) => v - d[i] * 0.02); return R.hit(o, d, far + 0.02, 0) || more.some((m) => m.hit(o, d, far + 0.02, 0)); };
   const f = R.hit([x, at[1], z], UP, 2.5), floor = f && f.n[1] > 0.9 && R.hit([x, at[1] + f.r + 0.05, z], UP, 60) ? f.r : 0;
   return LOOK.filter((dy) => { const p = [x, at[1] + floor + dy, z]; return dy < h - 0.2 && !hit(p, I, 8.5) && !(R.hit(p, UP, 60) && hit(p, N, 60)); });
 }
@@ -185,7 +191,7 @@ const SPOTS = [
   ['hole', 628, -1107, 4.6, 'CHUV: the small house on the south terrace is gone, the laser sees flat ground at 563.5 m'],
   ['hole', 744.7, -1288.9, 2, 'children\'s hospital: this corner of the old wing is open ground now (582 m)'],
   ['hole', 730.9, -1287.5, 1.5, 'children\'s hospital: the old wing reached further south, ground at 579 m now'],
-  ['roof', 315.2, -563.6, 1.8, 'Avenue d\'Etraz: a surveyed plant box stands on the new flat roof (529.5 m), as in the laser'],
+  ['roof', 314.55, -563.1, 2.2, 'Avenue d\'Etraz: a surveyed plant box (2.8 x 3.3 m) stands on the new flat roof (529.5 m), as in the laser'],
   ['roof', -201.4, -601.3, 1.2, 'Lausanne Palace: the main roof (523.1 m) begins over the back of the dormer (521.9 m), the laser sees both'],
   // small houses of their own before a new front (their walls face it since every wall of the city faces the street, before they were seen from behind and not counted)
   ['roof', -74.5, -938.4, 3.2, 'Place de la Riponne 4: the roof of the south part is 0.9 to 1 m higher and overhangs the new slope by half a metre, in the laser too'],
@@ -197,6 +203,7 @@ const SPOTS = [
   ['hole', 73.2, -281, 2.6, 'Tour Edipresse: the drive passes under the lobby to the yard behind it (street photo of 2018, the laser sees 458.4 m on both sides)'],
   ['hole', 63.4, -284.7, 0.8, 'Tour Edipresse: the jamb of the same drive, at its west mouth'],
   ['hole', 80.9, -1102.9, 1.4, 'Parlement: over the low house on the garden side one looks into the yard'],
+  ['hole', 208.4, -391, 3.2, 'opera: the survey has a niche in the back of the stage that is not there; the steel front stands 2.7 m before this bit of the outline (laser of 2025)'],
   ['hole', -18.5, -234, 1, 'the kiosk at Montriond: this bit of the outline lies in the shaft of the ramp, between its own walls and under the lawn'],
 ];
 // the Tribunal cantonal has a hand of its own (its yard)

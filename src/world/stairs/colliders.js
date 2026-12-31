@@ -1,6 +1,7 @@
 // Stairs colliders (w19). Node-safe. Owner: stairs. The way up and down is the ground itself (Heightfield.getHeight, pits.js); here only
 // what stands beside it: walls, railings over a drop, the round well's ring and lift.
 import { across, sides, runs, openAt, gapAt, rimParts, GUARD, RIM } from './mesh.js';
+import { upright } from './coping.js';
 
 export async function registerColliders(world, { heightfield: hf }) {
   const pits = hf.pits; let n = 0;
@@ -13,7 +14,8 @@ export async function registerColliders(world, { heightfield: hf }) {
     for (const r of runs(f, side, P)) {
       if (r.kind === 'hand') continue;
       for (let i = r.a, j; i < r.b; i = j) {
-        j = Math.min(r.b, i + 3); while (j > i + 1 && !straight(P, i, j)) j--;   // (round a bend: from point to point)
+        if (upright(P[i], P[i + 1])) { j = i + 1; continue; }                                                              // (the end of a wall: both stand in one place)
+        j = Math.min(r.b, i + 3); while (j > i + 1 && (upright(P[j - 1], P[j]) || upright(P[j - 2], P[j - 1]) && j - 2 > i || !straight(P, i, j))) j--;   // (round a bend: from point to point)
         const a = P[i], b = P[j], L = P.slice(i, j + 1);
         if (L.some((o) => gapAt(f, side, o.s)) && (r.kind === 'drop' || Math.max(...L.map((o) => o.g - o.y)) < 0.6)) continue;   // a path on the edge, a step beside it
         const lo = Math.min(...L.map((o) => Math.min(o.y, o.lo))) - 0.4, hi = Math.max(...L.map((o) => o.top));
@@ -39,10 +41,11 @@ export async function registerColliders(world, { heightfield: hf }) {
     if (w.lift) world.addCircle(w.lift[0], w.lift[1], w.lift[2] - 0.12, { yMin: w.y - 1, yMax: w.lift[3], kind: 'building', id: 'stairs:lift' });
     for (const [x, z, , R, h] of w.skylights ?? []) world.addCircle(x, z, R, { yMin: w.g - 1, yMax: w.g + h, kind: 'wall', id: 'stairs:skylight' });
   }
-  for (const { id, p, y: [y0, y1], rail } of pits.solids) {
+  for (const { id, p, y: [y0, y1], h, rail = [] } of pits.solids) {
     const N = p.length / 2, at = (i) => [p[2 * (i % N)], p[2 * (i % N) + 1]], ring = Array.from({ length: N }, (_, i) => at(i));
     world.addPolygon(ring, { yMin: y0, yMax: y1 - 0.1, kind: 'building', id: `stairs:${id}` });
     for (const i of rail) add(at(i), at(i + 1), y1 - 0.3, y1 + GUARD, 'railing');
+    if (h) continue;          // a leaning face, nobody stands on it
     // its top carries people: a deck along the longest edge, as wide as the terrace
     let e = 0, L = 0; for (let i = 0; i < N; i++) { const l = Math.hypot(at(i + 1)[0] - at(i)[0], at(i + 1)[1] - at(i)[1]); if (l > L) { L = l; e = i; } }
     const a = at(e), b = at(e + 1), ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L, t = ring.map((q) => -(q[0] - a[0]) * uz + (q[1] - a[1]) * ux).reduce((m, q) => Math.abs(q) > Math.abs(m) ? q : m, 0);

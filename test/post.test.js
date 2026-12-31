@@ -184,6 +184,13 @@ test('exposure meter: darker streets are lifted more than bright squares are low
   assert.equal(meterGain(20), POST_LOOK.meterMin);
 });
 
+test('exposure meter: in a hall the picture is exposed for its walls, as a photographer does it (w29)', () => {
+  const L = -4.3, street = meterGain(L), half = meterGain(L, POST_LOOK, 0.5), hall = meterGain(L, POST_LOOK, 1);
+  assert.ok(hall / street > 1.25 && hall / street < 1.6, `${(hall / street).toFixed(2)} times as bright`); assert.ok(street < half && half < hall); assert.equal(meterGain(-20, POST_LOOK, 1), POST_LOOK.meterMax);
+  const keys = [0, 1].map((room) => { const c = chain(['EXT_color_buffer_float']); c.post.room = room; return c.picture(1000).map((d) => d.u?.uMeter?.x).find((k) => k !== undefined); });
+  assert.equal(keys[0], POST_LOOK.meterKey); assert.equal(keys[1], POST_LOOK.meterKey + POST_LOOK.roomKey, 'the final pass takes it');
+});
+
 /** The chain with a renderer that only takes notes: → [{ target, material, u }] of the picture at `ms` */
 function chain(extensions, opts) {
   const gl = { getExtension: (n) => (extensions.includes(n) ? {} : null) }; let target = null, out = [], ms = 0;

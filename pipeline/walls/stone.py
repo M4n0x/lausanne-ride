@@ -10,7 +10,7 @@ What is known, the surest first:
   looks.json  walls judged by eye on open street photos (w19 stones): what it is, tone and colour over those of the asphalt before it, how green
   CONCRETE, LOOK  by name
 The rest follows the nearest wall of looks.json within NEAR m (stone or concrete), and is stone where there is none: of the walls seen, four in five are.
-README.md says how often that is right. From looks.json come three more keys:
+README.md says how often that is right. A record with `only` says nothing about the walls round it. From looks.json come three more keys:
   q  [tone, red, blue], hundredths: how light the wall is over asphalt, its red and blue over its green; shared by walls that meet
   v  1: concrete under plaster or roughcast: no joints between pours, no drain holes
   i  tenths of the face under ivy or creeper (9: all of it); without it, chance has it
@@ -25,10 +25,10 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [p for p in (HERE, os.path.join(HERE, '..', 'terrain')) if p not in sys.path]
-import corners, flon_sud, grancy, montolivet, north, simplon, southeast, tops, vaults, wall_pack, west  # noqa: E401,E402
+import corners, flon_sud, grancy, montolivet, north, simplon, southeast, tops, vaults, wall_pack, west, yards  # noqa: E401,E402
 
 BLOCKS, PLAIN, RUBBLE = 0, 1, 2
-CONCRETE = grancy.CONCRETE | west.CONCRETE | north.CONCRETE | corners.CONCRETE | southeast.CONCRETE | set(flon_sud.NAMES) | set(montolivet.WALLS) | simplon.CONCRETE \
+CONCRETE = grancy.CONCRETE | west.CONCRETE | north.CONCRETE | corners.CONCRETE | southeast.CONCRETE | set(flon_sud.NAMES) | set(montolivet.WALLS) | simplon.CONCRETE | yards.CONCRETE \
     | {f"top-{a['name']}.{n}" for a in tops.records() if a.get('stone') is None for n in range(len(a.get('walls', [])))}
 # By name. Rubble as on photos: beside the fronts of the Tunnel de la Barre, the ramp and the big stair at the Riponne, the viaduct at the Rue du Simplon. The other names
 # are a judgement nobody has checked on a photo: cut blocks for the terraces of the cathedral, the castle and the Palais de Rumine, the abutments of the Pont Bessières and
@@ -36,7 +36,7 @@ CONCRETE = grancy.CONCRETE | west.CONCRETE | north.CONCRETE | corners.CONCRETE |
 LOOK = {**{n: BLOCKS for n in ('cathedrale-sud', 'cathedrale-ouest', 'eveche-cour', 'chateau-esplanade', 'chateau-parapet', 'chateau-cour', 'chateau-cour-s', 'rumine-terrasse', 'rumine-palier',
                                'bessieres-culee-n', 'bessieres-culee-s', 'bessieres-ne', 'bessieres-no', 'bessieres-se', 'bessieres-so', 'chauderon-culee', 'chauderon-pont',
                                'beau-rivage-west', 'beau-rivage-east')},
-        **{n: RUBBLE for n in (*vaults.WALLS, *vaults.DROPS, *simplon.STONE, 'grandes-roches', 'grandes-roches-cour', 'riponne-escalier', 'madeleine-garten', 'madeleine-spielplatz', 'madeleine-rand-n', 'madeleine-rand-s', 'valentin-rampe')}}
+        **{n: RUBBLE for n in (*vaults.WALLS, *vaults.DROPS, *simplon.STONE, 'grandes-roches', 'grandes-roches-cour', 'yard-grandes-roches-cour-n', 'yard-grandes-roches-palier-e', 'grotte-nord', 'riponne-escalier', 'madeleine-garten', 'madeleine-spielplatz', 'madeleine-rand-n', 'madeleine-rand-s', 'valentin-rampe')}}
 LOOKS = json.load(open(os.path.join(HERE, 'looks.json')))
 WHAT = {'rubble': RUBBLE, 'blocks': BLOCKS, 'concrete': PLAIN, 'render': PLAIN}     # (the others say nothing about the stone: 'green' all over, 'none': no wall on the photo)
 NEAR = 100                                      # m
@@ -156,7 +156,7 @@ def finish(walls, looks=None):
         for a, b in ((i, j), (j, i)):
             if fix[a] is None and fix[b] is not None:
                 (beside if straight else corner)[a].append(b)
-    spots = [(*middle(walls[i]), v) for i, v in sorted(photo.items())]
+    spots = [(*middle(walls[i]), v) for i, v in sorted(photo.items()) if not S[i].get('only')]        # (`only`: a wall of its own kind, no hint what stands round it)
     for g in groups(len(walls), [(i, j) for i, j, _ in J if fix[i] is None and fix[j] is None]):
         if fix[g[0]] is not None:
             continue

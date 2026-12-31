@@ -16,6 +16,7 @@
 // - The university hospital (CHUV): chuv.js, bugnon44.js, enfants.js (children's hospital), maternite.js (parts of its block), nestle.js and instituts.js (fronts only); bands, panels and rows of windows as single quads (facade.js, facade-shader.js).
 // - known.js: houses that keep their surveyed roof and collider and get their real fronts (fronts.js): Académie, Lausanne Palace …; the Royal Savoy brings its own roofs and its gate too (savoy.js, savoy-roof.js: `ownRoof`)
 // - horloge.js, horloge-show.js: the Horloge de la Palud with its show (report 90): front of the house and stage in the model of the Hôtel de Ville, all that moves in one mesh.
+// - roches.js, arcades.js: stairs and walls in the open, no houses (PLACES): the Escaliers des Grandes-Roches; the north side of the museums' square with its arches, stairs and lift tower, the old wall beside it, two low houses on that wall and the fence of flat bars along the railway (w30).
 // - Shadows (ARCHITECTURE §5.3): near meshes cast on SHADOW_NEAR_LAYER (near cascades); while a building is near, a
 //   position-only proxy of its far model casts into the far cascade (SHADOW_PROXY_LAYER).
 import { Builder, makeFrame } from './geom.js';
@@ -54,6 +55,9 @@ import { buildPaix, phHide, phCeiling } from './paix.js';
 import { rpCeiling } from './parking-repos.js';
 import { PARKS, goneShops } from './car-parks-plan.js';
 import { buildPark, parkCeiling } from './car-parks.js';
+import { buildRoches } from './roches.js';
+import { buildArcades, buildVaults, buildRailside } from './arcades.js';
+import { lowsHide } from './arcades-plan.js';
 import { acCeiling } from './arcade.js';
 import { buildHorloge, hlHide } from './horloge.js';
 import { createHorloge } from './horloge-show.js';
@@ -63,6 +67,9 @@ import { SHADOW_NEAR_LAYER, SHADOW_PROXY_LAYER } from '../sky/math.js';
 import { pbrMaps } from '../../core/pbr.js';
 import { FACADE_PARS } from './facade-shader.js';
 import { glassShader, panes, F0 } from './glass.js';
+import { ROCKFACE } from '../walls/rockface.js';
+import { leafy } from '../walls/leaves.js';
+import { barsShader } from '../../core/bars.js';
 
 export const NEAR_DIST = 160; // m (hysteresis ±15 m)
 
@@ -72,6 +79,8 @@ const MATS = {
   paint: { roughness: 0.62, metalness: 0.15, shadow: true },
   glass: { roughness: 0.07, metalness: 0.0, envMapIntensity: 1.4, shadow: true },
   pane: { roughness: 0.05, metalness: 0.0, envMapIntensity: 1.4, shadow: false, opacity: 0.4 }, // glass to look through (the hall of the Piscine de Mon-Repos, the canopies of the Capitole)
+  leaves: { roughness: 0.85, shadow: true }, // ivy (roches.js)
+  bars: { shadow: false }, // railings of upright bars, one sheet each (arcades.js, src/core/bars.js)
   neon: { roughness: 0.6, metalness: 0, shadow: false, glow: 3 }, // tubes, lit signs and screens (Capitole): as bright as their colour says, lights nothing
 };
 
@@ -124,7 +133,7 @@ function stoneShader(m) {
       .replace('#include <common>', '#include <common>\nattribute float pat;\nvarying float vPat;\nvarying vec2 vSUv;')
       .replace('#include <uv_vertex>', '#include <uv_vertex>\nvPat = pat;\nvSUv = uv;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', `#include <common>\n${STONE_PARS}\n${FACADE_PARS}`)
+      .replace('#include <common>', `#include <common>\n${STONE_PARS}\n${ROCKFACE}\nfloat hpRise = 0.0;\n${FACADE_PARS}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         vec4 hpM = hpMasonry(vSUv, vPat);
         float hpTone = vPat > 4.5 ? 0.74 + 0.48 * hpM.y : (vPat > 1.5 && vPat < 2.5 || vPat > 3.5 ? 0.84 + 0.3 * hpM.y : 0.92 + 0.16 * hpM.y);
@@ -134,24 +143,40 @@ function stoneShader(m) {
         // weathering: soot streaks running down (stretched noise), broad patches
         float hpS = hpNoise(vec2(vSUv.x * 1.3, vSUv.y * 0.09)) * 0.6 + hpNoise(vec2(vSUv.x * 0.21, vSUv.y * 0.21)) * 0.4;
         // -1: smooth white or cream render (Notre-Dame du Valentin): no stone grain, faint streaks
-        if (vPat < -0.5) diffuseColor.rgb = vColor.rgb * mix(1.0, 0.9, smoothstep(0.35, 0.95, hpS));
+        // -2: squared stone with rough faces, -3: darker, longer and flatter; -4: old render, -5: stained concrete, -6: washed concrete (rockface.js)
+        if (vPat < -1.5) {
+          float pw = max(length(dFdx(vSUv)), length(dFdy(vSUv)));
+          if (vPat > -3.5) { vec4 r = vPat > -2.5 ? rockFace(vSUv, pw, vec4(0.25, 0.44, 0.034, 0.026)) : rockFace(vSUv, pw, vec4(0.24, 0.6, 0.016, 0.018)); hpRise = r.z; diffuseColor.rgb = rockColour(vColor.rgb, r, vec2(vPat > -2.5 ? 0.42 : 0.3, 1.0), mix(vColor.rgb, vec3(0.46, 0.45, 0.42), 0.65)); }   // (its joints stay pale where the stones are sooty)
+          else diffuseColor.rgb = vPat > -4.5 ? oldRender(vColor.rgb, vSUv, pw) : vPat > -5.5 ? oldConcrete(vColor.rgb, vSUv, pw) : washed(vColor.rgb, vSUv, pw);
+        }
+        else if (vPat < -0.5) diffuseColor.rgb = vColor.rgb * mix(1.0, 0.9, smoothstep(0.35, 0.95, hpS));
         else if (vPat < 5.5) diffuseColor.rgb *= mix(1.05, 0.74, smoothstep(0.35, 0.95, hpS));
-        else diffuseColor.rgb = hpFacade(vSUv, vPat, vColor.rgb); // panels and rows of windows (facade-shader.js)`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nif (vPat > 5.5) roughnessFactor = mix(0.9, 0.08, hpGlass);')
-      .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>\nif (vPat > 15.5) { material.specularColor = mix(material.specularColor, vec3(${F0}), hpGlass); material.specularColorBlended = material.specularColor; }`)
+        else {
+          if (vPat > 20.5) { // what a mirror shows depends on where it hangs and who looks
+            vec3 V = normalize(vViewPosition), n = normalize(vNormal); if (dot(n, V) < 0.0) n = -n;
+            hpP = cameraPosition - (vec4(vViewPosition, 0.0) * viewMatrix).xyz; hpN = (vec4(n, 0.0) * viewMatrix).xyz; hpR = (vec4(reflect(-V, n), 0.0) * viewMatrix).xyz;
+          }
+          diffuseColor.rgb = hpFacade(vSUv, vPat, vColor.rgb); // panels and rows of windows (facade-shader.js)
+        }`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nif (vPat > 5.5) roughnessFactor = hpF0 >= 0.0 ? hpRough : mix(0.9, 0.08, hpGlass);')
+      .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>\nif (vPat > 15.5) { material.specularColor = hpF0 >= 0.0 ? vec3(hpF0) : mix(material.specularColor, vec3(${F0}), hpGlass); material.specularColorBlended = material.specularColor; }`)
+      .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nif (hpF0 >= 0.0) reflectedLight.directSpecular = min(reflectedLight.directSpecular * (hpRough > 0.2 ? 0.3 : 1.0), vec3(1.2));') // the sun in polished steel: a glint, no flash
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         float hpB = vPat > 1.5 && vPat < 2.5 ? 0.05 : (vPat > 4.5 ? 0.012 : (vPat > 3.5 ? 0.035 : 0.012));
         vec2 hpD = vec2(dFdx(hpM.z), dFdy(hpM.z)) * hpB * hpM.w;
-        if (vPat > 5.5) normal = nonPerturbedNormal;
+        if (vPat < -1.5) normal = hpPerturb(-vViewPosition, nonPerturbedNormal, vec2(dFdx(hpRise), dFdy(hpRise)), faceDirection);
+        else if (vPat > 5.5) normal = nonPerturbedNormal;
+        else if (vPat < -1.1) normal = normalize(mix(nonPerturbedNormal, normal, 0.18));
         else if (vPat > 0.5 && hpM.w > 0.0) normal = hpPerturb(-vViewPosition, normal, hpD, faceDirection);`);
   };
-  m.customProgramCacheKey = () => 'hero-palud-stone-v12';
+  m.customProgramCacheKey = () => 'hero-palud-stone-v19';
 }
 
 function createMaterials(ctx) {
   const { THREE } = ctx;
   const mats = {};
   for (const [name, d] of Object.entries(MATS)) {
+    if (name === 'bars') { const m = mats.bars = new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0, alphaTest: 0.5, alphaToCoverage: true, side: THREE.DoubleSide }); m.name = 'hero-palud:bars'; m.defines.THIN = ''; barsShader(m, { code: 'pat', key: 'hero-palud-bars-v1' }); continue; }
     const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: d.roughness, metalness: d.metalness ?? 0, side: THREE.DoubleSide });
     // double-sided everywhere: the Rumine courts and its through-passages (open ground floors of the generic
     // collider) let riders see walls from behind; a culled back leaves window planes floating (visual QA oldtown-01)
@@ -164,6 +189,7 @@ function createMaterials(ctx) {
     }
     if (name === 'stone') stoneShader(m);
     if (name === 'glass') glassShader(m);
+    if (name === 'leaves') leafy(m);
     if (name === 'roof') { // the ambient light of the generic roofs (buildings/facade.js FRAG_AO)
       m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= 2.3;'); };
       m.customProgramCacheKey = () => 'hero-palud-roof-v1';
@@ -196,7 +222,7 @@ function toMeshes(THREE, B, mats, name) {
     const uv = new THREE.BufferAttribute(new Float32Array(p.uv), 2);
     g.setAttribute('uv', uv);
     g.setAttribute('uv1', uv);
-    if (m === 'stone') g.setAttribute('pat', new THREE.BufferAttribute(new Float32Array(p.pat), 1));
+    if (m === 'stone' || m === 'bars') g.setAttribute('pat', new THREE.BufferAttribute(new Float32Array(p.pat), 1));
     if (m === 'glass') { const w = panes(p); g.setAttribute('pane', new THREE.BufferAttribute(w.pane, 4)); g.setAttribute('room', new THREE.BufferAttribute(w.room, 1)); }
     g.computeBoundingSphere();
     const mesh = new THREE.Mesh(g, mats[m]);
@@ -256,6 +282,8 @@ export function flattenFar(B) {
   return B;
 }
 
+/** Places without a house of the survey: always there. Mouths of car parks; the Escaliers des Grandes-Roches (report 155); the walls and stairs north of the museums' square and its fence along the railway (w30). */
+const PLACES = { ...Object.fromEntries(Object.keys(PARKS).map((k) => [k, (B, data, lod) => buildPark(B, k, { lod })])), roches: (B, data, lod) => buildRoches(B, { lod }), arcades: (B, data, lod) => buildArcades(B, { lod }), vaults: (B, data, lod) => buildVaults(B, { lod }), railside: (B, data, lod) => buildRailside(B, { lod }) };
 /** Model builders by key (data → Builder). */
 const MODELS = {
   hdv: (B, data, lod, o) => { // with the passage under it, and the clock on the house beside it
@@ -291,18 +319,18 @@ const MODELS = {
   nestle: (B, data, lod) => buildNestle(B, { lod }),
   instituts: (B, data, lod) => buildInstituts(B, { lod }),
   ...Object.fromEntries(Object.entries(KNOWN).map(([k, h]) => [k, (B, data, lod, o) => h.build(B, { lod, ground: o?.hf ? (x, z) => o.hf.getHeight(x, z) : undefined })])),
-  ...Object.fromEntries(Object.keys(PARKS).map((k) => [k, (B, data, lod) => buildPark(B, k, { lod })])),   // (mouths of car parks: no house of the survey, always there)
+  ...PLACES,
   ...Object.fromEntries(Object.keys(CH).map((k) => [k, (B, data, lod, o) => buildChurch(B, k, data[k], { lod, ground: o?.hf ? (x, z) => o.hf.getHeight(x, z) : undefined })])),
 };
 /** Hotels and dwellings: curtains behind their windows (glass.js). */
-const HOMES = new Set(['palace', 'savoy', 'paix', 'closelet', 'treyblanc', 'mercier']);
+const HOMES = new Set(['ruchonnet', 'ruchonnet19', 'palace', 'savoy', 'paix', 'closelet', 'treyblanc', 'mercier']);
 const buildOne = (key, data, lod, o) => { const B = new Builder(); B.home = HOMES.has(key); MODELS[key](B, data, lod, o); B.F = null; return lod === 'far' ? flattenFar(B) : B; };
 
 /** Build all models (Node-safe; used by tests): → { hdv: {near, far}, rumine: …, stmaire: …, stlaurent: … }. */
 export function buildAll(data, hf, { deep = data.hdv.hide.length > 0 } = {}) {
   const out = {};
   for (const key of Object.keys(MODELS)) {
-    if (!data[key] && !PARKS[key]) continue;
+    if (!data[key] && !PLACES[key]) continue;
     for (const lod of ['near', 'far']) (out[key] ??= {})[lod] = buildOne(key, data, lod, { deep, hf });
   }
   return out;
@@ -321,6 +349,7 @@ export function hiddenParts(data) {
   if (data.croixouchy?.block != null) myParts.push({ id: data.croixouchy.block, ring: coHide() });
   if (data.piscine?.block != null) myParts.push({ id: data.piscine.block, ring: pmHide(), ownSigns: ['Piscine de Mon-Repos'] });
   if (data.capitole?.block != null) myParts.push(...cpHide().map((ring) => ({ id: data.capitole.block, ring, ownSigns: ['Capitole'] })));
+  if (data.vaults?.block != null) myParts.push({ id: data.vaults.block, ring: lowsHide() });   // (w30: the two low houses on the old wall of the museums' square)
   if (data.paix?.block != null) myParts.push(...phHide().map((ring) => ({ id: data.paix.block, ring })));
   if (data.horloge?.block != null) myParts.push({ id: data.horloge.block, ...hlHide() });
   if (data.eveche?.block != null) myParts.push({ id: data.eveche.block, ring: evHide() });
@@ -386,7 +415,7 @@ export default {
       if (k === farKeys) return;
       farKeys = k; pool.show((key) => far.includes(key));
     };
-    const buildings = Object.keys(MODELS).filter((k) => data[k] || PARKS[k]).map((key) => ({
+    const buildings = Object.keys(MODELS).filter((k) => data[k] || PLACES[k]).map((key) => ({
       key, build: (lod) => buildOne(key, data, lod, { deep: hdvDeep, hf }),
     }));
     /** Shadow proxy (layer 6) of the far model: the far cascade's caster while the near model is shown. */

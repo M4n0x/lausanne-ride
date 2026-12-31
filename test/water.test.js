@@ -13,6 +13,7 @@ import { quayEdges } from '../src/world/shore/layout.js';
 import { registerColliders as registerShore } from '../src/world/shore/colliders.js';
 import * as THREE from 'three';
 import { nearPlaneAt } from '../src/world/water/reflection.js';
+import { poolMaterial } from '../src/world/water/pool.js';
 
 const assets = { loadBinary, loadJSON };
 const mask = await loadWaterMask(assets);
@@ -286,5 +287,16 @@ test('mirror: the near plane lies on the water, for both directions of depth (w1
       }
     }
     assert.ok(above > 2000 && below > 500, `${above} above, ${below} below`);
+  }
+});
+
+test('basins: the sun lights the floor as the level floor it is, the ripples above it tilt only the mirror (w28: with the low sun a film of water looked like gravel)', () => {
+  const sh = { uniforms: {}, vertexShader: THREE.ShaderLib.standard.vertexShader, fragmentShader: THREE.ShaderLib.standard.fragmentShader };
+  poolMaterial({ THREE }, { depth: 0.05 }).onBeforeCompile(sh);
+  const level = /reflectedLight\.directDiffuse \*= ([^;]+);[^\n]*level/.exec(sh.fragmentShader)?.[1]; assert.ok(level, 'nothing evens the light on the floor out');
+  // three has multiplied the light by nl = normal of the ripple · sun; up = the same for the floor
+  const even = new Function('nl', 'up', 'clamp', 'max', 'min', `return ${level}`), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), sun = 13 * Math.PI / 180, up = Math.sin(sun);
+  for (const slope of [-0.17, -0.1, -0.034, 0, 0.034, 0.1, 0.17]) {
+    const nl = (up + slope * Math.cos(sun)) / Math.hypot(1, slope), lit = nl * even(nl, up, clamp, Math.max, Math.min); assert.ok(Math.abs(lit / up - 1) < 0.02, `a ripple of slope ${slope}: ${(lit / up).toFixed(2)} times the light of the level floor`);
   }
 });

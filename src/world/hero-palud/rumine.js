@@ -23,7 +23,7 @@ const TOP = { wing: 525.4, wingBack: 526.2, end: 529.5, pav: 531.9, tower: 541.4
 const C = {
   stone: rgb('#c2b395'), stoneLight: rgb('#cbbfa4'), rustic: rgb('#b0a795'), rusticDark: rgb('#8d8677'), dressed: rgb('#bcae92'),
   reveal: rgb('#a89a7c'), interior: rgb('#1c1a18'), door: rgb('#3a2c20'), glass: rgb('#1f282d'), frame: rgb('#6a4a38'),
-  white: rgb('#d8d2c4'), bronze: rgb('#5d8c7c'), bronzeDark: rgb('#3f6457'), tile: rgb('#6f4437'), tileDark: rgb('#603a2f'),
+  white: rgb('#d8d2c4'), bronze: rgb('#5d8c7c'), bronzeDark: rgb('#3f6457'), tile: rgb('#967a65'), tileDark: rgb('#846b5a'),
   skylight: rgb('#7f8b90'), skyFrame: rgb('#5e6567'), letters: rgb('#4a4030'), marble: rgb('#a8786a'), red: rgb('#8e2a26'),
   lead: rgb('#6d6f6c'), wall: rgb('#87806f'),
 };

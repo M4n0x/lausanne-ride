@@ -110,7 +110,7 @@ cache in two phases (phase 1 = heights + small files; phase 2, once the heights 
 files). `assets.loadBinary/loadJSON` dedupe by path (layer and colliders share one request). Module
 imports for player/HUD/flyover start at boot. Shaders are compiled with `renderer.compileAsync`
 before the first flyover frame. The horizon loads its ring mesh first (placeholder colour) and
-streams ring imagery, building blocks and the far backdrop after the first frame. Imagery: low-res
+streams ring imagery, building blocks, the far backdrop and last the land right round the map (trees, streets, shadows: `belt.js`, `shade.js`) after the first frame. Imagery: low-res
 tiles come from 4 atlases (`imagery/low-atlas/`), the first frame uses crops of `overview.webp`,
 high-res tiles are prefetched along the flyover path (4 in flight). **If you add a data file to a
 layer, add it to the lists in `src/core/preload.js`.**
@@ -204,6 +204,10 @@ export default {
 - Depth: the renderer uses `reversedDepthBuffer: true` (float depth where available), near plane
   0.25–40 m (adaptive), far 60 km. Don't write gl_FragDepth / set gl_Position.z by hand; no
   logarithmic depth. Coplanar decals: use polygonOffset or a small lift, not a depth hack.
+  A material with polygonOffset may carry level faces only: upright and sloping ones, seen edge on, come through the walls before them (w30: panes on a roof
+  drew white lines on the front of the museum). Where one material has both, lift its level faces by a few centimetres (`liftLevel` in `src/world/hero-lakeside/index.js`).
+- Railings and fences one looks through (w30): one sheet per straight piece with `barsShader` of `src/core/bars.js`, which works out per pixel how much the bars
+  cover. A box per bar is finer than a pixel from twenty metres on and makes waves.
 - What hides behind houses must not be shaded (w17). A material with `discard` or alpha test shades everything it covers, seen or
   not: keep it on the few triangles that need it (the ground splits off the triangles beside tunnel mouths and metro stairs:
   `splitAtHoles` in `src/world/terrain/ground-shader.js`). And don't leave the order to three.js, which sorts opaque objects by
@@ -278,6 +282,12 @@ a tilting horizon makes people sick, a tilting bar brings the outer sleeve up in
   with walk-under roofs push one in `load()` (`(ctx.cameraCeilings ??= []).push(fn)`) and remove it in
   `dispose()`. The camera rig keeps the chase camera at least 0.3 m under any ceiling it is beneath.
   First user: heroes (the covered Escaliers du Marché).
+- Rooms: the map of the sky's light (`src/world/sky/visibility.js`) sees the town from above and finds no light under a roof. A layer
+  with a hall one can ride into returns `rooms: [{ ring, light, top }]` from `load()`: four corners `[x, z]` (convex), how much light there is
+  (0 … 1), height of the ceiling. Rider, people and all other standard materials get the light of a room in there, and the exposure
+  meter is set for its walls (`src/world/sky/rooms.js`). First user: hero-gare (the halls of the station).
+- Thin things the sun lights from both sides (bars, thin sheet, glass with dust): `defines.THIN = ''` on their material (`thinShadow` in `src/world/sky/chunks.js`), and
+  `receiveShadow` on their mesh: a mesh without it is lit by the sun through every wall.
 - Building replacement (Wave 8): a layer that draws its own model of a swissBUILDINGS3D building hides
   the generic one: `(ctx.hiddenBuildings ??= new Set()).add(id)` for each id, then
   `ctx.events.emit('buildings:hidden', { ids })`. Do it in `load()`, before or after the buildings layer
@@ -334,6 +344,16 @@ a tilting horizon makes people sick, a tilting bar brings the outer sleeve up in
   known to the camera (`acCeiling`). Three of the arches have a low wall and are no way in. Test: `test/arcade.test.js`.
   Ouchy, report 134 (w19): `rhodanie2.js` (round corner house with the Migros shop: positions on its front are metres `s` along `RH.line`, the walls to the avenue and over the wing are new, roofs and colliders of block 2576 stay) and
   `navigation16.js` (balcony house, replaces its part of block 2639 whole, and the front of the shops 3327). Their names hang from `pipeline/signs/places.json` with `exact`; the terrace wall is a collider. Test: `test/ouchy-corner.test.js`.
+  Hôtel Alpha-Palmiers behind its street front (w20, report 153): `palmiers-plan.js` (outlines, levels, sources, what is assumed), `palmiers.js` (court of glass, gallery and garden, planted roofs,
+  light wells). It replaces the surveyed boxes behind the front of `petit-chene.js`; the collider of the blocks 1130 and 3495 is cut. The hotel is dug into the hill: `PALMIERS` in `pipeline/terrain/survey_fixes.py`
+  lowers the ground under it, `palmiers-rand` in `pipeline/walls/yards.json` (`hidden`) cuts it along the edge, `pipeline/cover/palmiers.json` lays the floors. Test: `test/palmiers.test.js`.
+  Back of the Opéra (w20, report 151): `opera-dos.js`, called by `opera.js`; the skin of steel panels is pattern 21 (`STEEL`) of `facade-shader.js`: which panel is brushed, blasted or a mirror comes from its place in the
+  row. The surveyed roofs of block 1234 stay but for the lid over the yard and the ceiling of a niche. Test: `test/opera-dos.test.js`.
+  Music school (w20, report 152): `conservatoire.js` (heads, halls with their glass ridge, pavilion, roof terraces) and `conservatoire-front.js` (front to the forecourt) replace block 1124 whole; its collider stays, the feet of
+  the pilasters are added (`ownSigns`: its names are part of the front, the signs step hangs none of them). Dressed stone all in one piece is pattern 14.3 (`DRESSED` in `facade.js`), with joints 14. Glass drawn after
+  stone needs its own `B.pat` again. Test: `test/conservatoire.test.js` (its points are laser heights).
+  Rue du Grand-Pont 1 (w20, report 156): `grandpont1.js`, a part with `cut: true`: the start of the footbridge runs in the open through block 974, so `SPACES` in `pipeline/buildings/deck_cuts.mjs` takes the walls and the roof that
+  stood across it out of the surveyed mesh, `collider_patches.json` out of its collider. Test: `test/passerelle-grand-pont.test.js`.
   Church of the Croix-d'Ouchy (w19, report 135): `croix.js`, called by `churches.js`; replaces block and collider. Test: `test/croix.test.js`.
   Window glass (w19, `glass.js`): models draw flat panes with `B.use('glass')`; `panes()` finds where each begins and ends and the shader puts a dim room behind it and the sky in it. `HOMES` in `index.js`
   names the hotels and dwellings with curtains, `drape` of an opening (0 none, 2 long curtains) overrides it. In the far models upright panes are pattern 16 of `facade-shader.js`. Test: `test/hero-glass.test.js`.
@@ -404,8 +424,8 @@ a tilting horizon makes people sick, a tilting bar brings the outer sleeve up in
   comes up. `line.js` smooths the track and lays out halls and tunnels; `tunnel.js`, `station.js` build them (light baked into the colours, `kit.js`).
   In the halls it lays track 1 parallel to the platforms (on the map it strays by up to 0.4 m there).
   - What is drawn: everything below is on camera layer 12. Underground the camera sees only that layer, in the open and near a mouth the town as well. `mouths.js` puts the two
-    together at each mouth (town, then plates that wipe what the hill has there, then the rooms). Both ends of the bridge at Bessières are filled by the hill: from inside one
-    sees the glare of the day there until one is out.
+    together at each mouth (town, then plates that wipe what the hill has there, then the rooms). At the bridge at Bessières the mouths stand in the openings of its piers, whose
+    dark back wall has a hole there (`roads/bridges.js` `BS.tunnel`); from a platform a mouth is only a glare behind the glass.
   - The view is the street's own: `cameraRig.carry()` looks out of the rider's eyes in every mode, and the mode comes back afterwards. `twins.js`: rider and bike in the light down there,
     copies on the same bones; shape, textures and how much of the rider is seen follow the originals before every picture.
   - The train (`src/world/metro/m2/`): `shape.js` all its measures, `body.js` the car from outside, `livery.js` its paint, lamps and what one sees through its windows from afar (seats, poles,
@@ -439,6 +459,8 @@ a tilting horizon makes people sick, a tilting bar brings the outer sleeve up in
   The gate of the Parc de Mon-Repos and the fountain behind it are models of their own: `pipeline/props/gates.json`, `src/world/props/gates.js`, `gate-models.js`, `test/park-gate.test.js`.
   The Place du Tunnel as it has been since June 2024 likewise: plan `src/world/props/tunnel.js`, models `tunnel-models.js`, places `pipeline/props/tunnel.json`, ground
   `pipeline/cover/tunnel.json`, ways `pipeline/roads/tunnel_2024.json`, `test/place-tunnel.test.js`.
+  The fountains of the city (w28): `pipeline/props/fountains.json`, `src/world/props/fountains.js`, `fountain-models.js`, `test/fountains.test.js`; those that lie in the ground open it through `fountainPools()`
+  (`shore/layout.js`, `stairs/pits.js`). The garden before the Casino de Montbenon (w29): `src/world/props/casino-garden.js`, `garden-models.js`, its plants in `grass/hedge.js`, `test/casino-garden.test.js`.
 
 - Language: one for the whole game, `src/lang/index.js`. `t(key)` gives a text at this moment, `tr(key)` (`ui/dom.js`) a text node that follows every switch
   (only for what is built once), `setLang` / `onLang`. Texts: `src/lang/{en,fr,de}.js`, same keys; a new text goes into all three (`test/lang.test.js` finds what is
@@ -547,6 +569,8 @@ Bollards, blocks and gates across a street (w21): `pipeline/traffic/data/barrier
 `public/data/traffic/network.json`: a link's thirteenth value holds the curves of its lanes, `[[one per lane along], [one per lane against]]`, each `[s dm, cm to the right, …]`
 in the direction of travel (0: straight on). Take the lanes from `buildLanes` in src/world/traffic/sim.js, never from the offsets alone.
 They lead past the painted parking bays; where that leaves too little for two lanes these lie on one another and cars take turns (`el.against`).
+Where two lanes of a narrow street lie on one another a car asks for the street before it turns in (`ask`, `claim`). It keeps asking while the junction before it is taken, mostly by those who come out of that very street (w20):
+it had lost its turn each time.
 How many cars drive (`src/world/traffic/sim.js`): at most `maxCars`, and no more than the lanes within 330 m of the rider hold (`ROOM`, main roads count most): 150 in the centre, about 20 in a
 quiet quarter by the edge of the map (w20).
 
@@ -574,6 +598,7 @@ gives it to the street shader as a picture of the map. `render.json` `yards`: { 
                "capacity": 10, "source": "osm-history:node/123",
                "spawn": { "x": 0, "z": 0, "heading": 0 } } ] }
 ```
+The posts stand in a row along `heading`, 0.9 m apart, the bikes to its right. A station on painted bays of a street says what differs: `step` (m between posts), `slant` (radians its bikes are turned from square to the row, + towards `heading`), `totem` ([along, across] m of the terminal in the frame of the row), `painted` (true: it stands on the white bays of the street survey, no plate is drawn under it).
 
 ### `public/data/landmarks/landmarks.json` (landmarks agent)
 ```json

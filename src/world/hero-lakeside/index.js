@@ -6,7 +6,7 @@
 //   - Pavillon thaïlandais (thai.js): open hall on twelve gilded columns, crossing roofs of orange tiles, gold spire,
 //   - Église Anglaise / Christ Church (anglaise.js): Gothic Revival stone church with slate roofs and its flèche,
 //   - MCBA at Plateforme 10 (mcba.js): the long pale-brick volume with its fin façade, entrance box, and the 1911
-//     locomotive-hall gable on the trackside,
+//     locomotive-hall gable on the trackside; measured in seven photos whose cameras are solved (w30),
 //   - mudac / Photo Élysée next to it (mudac.js): the white concrete cube with its zigzag slit of glass.
 // Data: public/data/hero-lakeside/lakeside.json (pipeline/hero-lakeside/build.mjs, ~1 KB: measured frames, ids,
 // OSM positions); geometry is generated here (Node-safe models.js, ~25 ms for every site and LOD).
@@ -15,7 +15,7 @@
 // low priority after the layer is up (flat vertex colours = real albedo until then).
 // Shadows: the batches cast into the near cascades (SHADOW_NEAR_LAYER); a merged far-LOD proxy casts into the far one.
 import { buildSite } from './models.js';
-import { DATA_FILE, MATS, PBR } from './layout.js';
+import { CASTERS, DATA_FILE, MATS, PBR } from './layout.js';
 import { engrave } from './olympic-names.js';
 import { STAIRS_FILE } from '../stairs/pits.js';
 import { pbrMaps } from '../../core/pbr.js';
@@ -36,19 +36,34 @@ const DEF = {
   brick: { roughness: 0.9 },
 };
 
-function createMaterials(ctx) {
+/**
+ * Level water lies on the ways of the map, which are pulled towards the eye by the slope of their depth (roads/index.js: GROUND_OFFSET, as four pixels' worth). So the level faces of the mirror glass are
+ * lifted by hand, in the depth only: over a level plane 1 / depth grows by (pixels / focal length in pixels) / height of the eye. Upright and sloping panes keep their own depth: with a polygonOffset on
+ * the whole material a pane that one sees edge on comes through the walls before it (the north lights of the MCBA showed as white hairlines on its front).
+ */
+export const LEVEL_LIFT = 7 / 500;
+function liftLevel(m) {
+  m.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+  if (normal.y > 0.999) gl_Position.z += gl_Position.w * projectionMatrix[3][2] * ${LEVEL_LIFT.toFixed(4)} / max(0.5, abs(cameraPosition.y - (modelMatrix * vec4(transformed, 1.0)).y));`);
+  };
+  m.customProgramCacheKey = () => 'hero-lakeside-level-1';
+}
+
+export function createMaterials(ctx) {
   const { THREE } = ctx;
   const mats = {}, own = [];
   for (const name of MATS) {
     const d = DEF[name];
     const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: d.roughness, metalness: d.metalness ?? 0, side: THREE.DoubleSide });
     m.name = `hero-lakeside:${name}`;
-    if (name === 'granite' || name === 'glass') { m.polygonOffset = true; m.polygonOffsetFactor = -7; m.polygonOffsetUnits = -7; } // slabs and water of the Olympic forecourt lie on the ways of the map, which have -4 themselves (roads layer)
+    if (name === 'glass') liftLevel(m);
+    if (name === 'granite') { m.polygonOffset = true; m.polygonOffsetFactor = -7; m.polygonOffsetUnits = -7; } // slabs of the Olympic forecourt lie on the ways of the map, which have -4 themselves (roads layer)
     mats[name] = m;
     const p = PBR[name];
     if (!p) continue;
     pbrMaps(ctx, m, p.set, {
-      repeat: [1 / p.tile, 1 / p.tile],
+      repeat: [0, 1].map((k) => 1 / (p.tile[k] ?? p.tile)),
       slots: ['map', 'normalMap', 'roughnessMap', 'aoMap'], // no metalness: all dielectric
       apply: (r) => {
         if (r.maps.roughnessMap) m.roughness = 1;
@@ -141,7 +156,7 @@ export default {
     let proxy = null;
     {
       const parts = [];
-      for (const it of items) for (const m of ['ashlar', 'rubble', 'marble', 'slate']) if (it.far.parts[m].pos.length) parts.push(it.far.parts[m].pos);
+      for (const it of items) for (const m of CASTERS) if (it.far.parts[m].pos.length) parts.push(it.far.parts[m].pos);
       const pos = new Float32Array(parts.reduce((s, p) => s + p.length, 0));
       let o = 0;
       for (const p of parts) { pos.set(p, o); o += p.length; }

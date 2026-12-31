@@ -43,7 +43,7 @@ export function mbHide() {
 export const mbDetails = () => { const { terreaux: T, corner: C, mauborget: M } = LINE; return strips(makeFrame([0, 0], [1, 0], [0, 1]), [[at(T, MB.terreaux.westEnd - 2, 0), at(T, T.L, 0)], [at(C, 0, 0), at(C, C.L, 0)], [at(M, 0, 0), at(M, MB.mauborget.end, 0)]], DETAIL, 1.4); };
 
 const K = {
-  wall: rgb('#cfcabd'), trim: rgb('#d9d4c8'), base: rgb('#bdb096'), baseT: rgb('#c6baa1'), plinth: rgb('#c9c3b4'), slate: rgb('#5c6471'), zinc: rgb('#7c8a95'), metal: rgb('#8d949a'), iron: rgb('#1d1f22'), frame: rgb('#e9e7e0'), dark: rgb('#26282b'),
+  wall: rgb('#cfcabd'), trim: rgb('#d9d4c8'), base: rgb('#bdb096'), baseT: rgb('#c6baa1'), plinth: rgb('#c9c3b4'), slate: rgb('#5c6471'), zinc: rgb('#7c8a95'), metal: rgb('#868c94'), iron: rgb('#1d1f22'), frame: rgb('#e9e7e0'), dark: rgb('#26282b'),
   canopy: rgb('#5f7f7a'), steel: rgb('#24443f'), white: rgb('#dfe0dc'), court: rgb('#c6c0b2'), wood: rgb('#6b4a30'), sill: rgb('#a9824f'), deck: rgb('#8a7358'), leaf: rgb('#4c6a34'), glass: rgb('#2b3a40'), brick: rgb('#8a5544'), grey: rgb('#b9b6ad'),
 };
 const UPPER = { pat: 1, col: K.wall, trim: K.trim, bar: K.frame }, BANDED = { pat: 2, col: K.wall, trim: K.trim, bar: K.frame }, GROUND = { pat: 2, col: K.base, trim: K.baseT, bar: K.dark };

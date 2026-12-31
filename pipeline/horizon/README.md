@@ -36,6 +36,25 @@ node pipeline/horizon/build_mesh.mjs        # env: FAR_K, RING_K (error per metr
 node pipeline/horizon/build_alps_mesh.mjs
 ```
 
+## The land right round the map (w19)
+
+```sh
+export BELT_RAW=<empty folder>; sh pipeline/horizon/belt_fetch.sh $BELT_RAW       # 430 MB: surface model, aerial photo at 1 m, streets
+node pipeline/horizon/belt_blocks.mjs $BELT_RAW/blocks.json && .venv/bin/python -I pipeline/horizon/belt_houses.py $BELT_RAW
+.venv/bin/python -I pipeline/horizon/belt_cover.py $BELT_RAW                      # before the trees: no stem on a street
+.venv/bin/python -I pipeline/horizon/belt_trees.py $BELT_RAW && node pipeline/horizon/belt_pack.mjs $BELT_RAW/trees.json   # 1 min
+node pipeline/horizon/belt.mjs                                                    # belt/ -> public/data/horizon, 2 s: all that a rebuild needs
+```
+
+`belt/` holds what was measured and is committed. Run `belt.mjs` again after `build_mesh.mjs` (new ground, new blocks: then `belt_blocks.mjs` and `belt_houses.py` first) and after the trees
+of the map change (a tree at the edge is not drawn twice; `rebuild.sh city` does that).
+
+- **Trees** (`belt-trees.bin.gz`): surface less ground, green in the photo, not on a house. All of them up to 1.3 km from the map, thinner to 2.5 km. Measured: place, height, width, colour. Guessed: the kind.
+  Drawn with the baked pictures of the trees layer (`src/world/trees/materials.js`), one mesh in cells, near ones first.
+- **Ground** (`belt-cover.webp`): street, lawn, paving, water at 1 m, up to 780 m from the map, from OpenStreetMap and the photo. No photo in it. Layout: `src/world/horizon/belt-format.js`.
+- **Houses**: roof tone and material from the photo with the rules of `../buildings/roofs.py`; walls drawn by lot from the mixture in `../buildings/looks.json` (guessed). A roof under a crown has the tone of another one.
+- **Shadows** (`src/world/horizon/shade.js`): one depth picture from the sun, drawn once after loading, read by the ground and the houses of the ring. Trees do not read it.
+
 ## How it fits together
 
 - **Seam with the core.** The ring grid points inside the core take the *core heightfield's* display

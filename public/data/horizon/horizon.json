@@ -73,14 +73,16 @@
   "Terrain Tiles on AWS (terrarium; SRTM, EU-DEM, … ) — far terrain",
   "Sentinel-2 cloudless 2016 by EOX IT Services GmbH (CC BY 4.0; contains modified Copernicus Sentinel data 2016) — far imagery",
   "IGN France (RGE ALTI, MNS, BD ORTHO — Licence Ouverte Etalab 2.0) — Chablais Alps",
-  "swissSURFACE3D Raster © swisstopo — Alpine forest canopy"
+  "swissSURFACE3D Raster © swisstopo — Alpine forest canopy",
+  "swissSURFACE3D Raster and SWISSIMAGE © swisstopo — trees round the map",
+  "OpenStreetMap contributors (ODbL) — streets round the map"
  ],
  "buildings": {
   "file": "buildings.bin.gz",
   "count": 7522,
   "vertexCount": 207600,
   "indexCount": 294252,
-  "vertexBytes": 948543,
+  "vertexBytes": 948260,
   "indexBytes": 98101,
   "xyScale": 0.25,
   "hOff": 300,
@@ -121,5 +123,10 @@
    "hScale": 0.1,
    "texture": "alps_back.webp"
   }
+ },
+ "belt": {
+  "trees": "belt-trees.bin.gz",
+  "count": 70828,
+  "cover": "belt-cover.webp"
  }
 }

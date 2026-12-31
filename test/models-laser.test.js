@@ -13,7 +13,8 @@ const LEVELS = [
   ['flon', 'Bel-Air, terrace of the tower', -387, -866.9, 543.9], ['flon', 'Bel-Air, penthouse', -386, -872, 546.5], ['flon', 'Bel-Air, attic north of the tower', -381.7, -882, 518],
   ['flon', 'Bel-Air, hall', -402, -873, 498.7], ['flon', 'Bel-Air, attic on Rue de Geneve', -420, -872, 517.5], ['flon', 'Bel-Air, canopy over Rue de Geneve', -425, -864, 493.8],
   ['poste', 'yard', -62, -532, 494.4], ['poste', 'raised roof over the front', -55, -563, 530.8],
-  ['mcba', 'roof terrace in the west', -728, -443, 464.9], ['mcba', 'roof', -690, -430, 467.8],
+  ['mcba', 'yard for the machines in the west', -729.2, -444.9, 464.9], ['mcba', 'deck in the west', -715.7, -438.2, 467.3], ['mcba', 'deck in the middle', -663.2, -419.9, 467.3], ['mcba', 'upper edge of a north light', -701.4, -439.9, 469.1],
+  ['mcba', 'edge in the south', -706.5, -424.9, 469.25], ['mcba', 'engine shed, ridge', -660.5, -405.4, 462.5], ['mcba', 'engine shed, west slope', -668.6, -406.1, 457.8],
   ['chuv', 'terrace west of the slab', 703, -1140, 576.6], ['chuv', 'terrace south-east of the slab', 743, -1130, 576.4], ['chuv', 'slab', 714, -1140, 621.5],
   ['enfants', 'patio', 594, -1338, 591.2], ['enfants', 'box on the long wing', 643, -1311, 590.4],
 ];

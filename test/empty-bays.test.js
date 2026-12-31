@@ -51,3 +51,12 @@ test('a cycle lane lies between its line and the kerb, not in the road, whicheve
   });
   assert.ok(n > 200 && wrong <= 0.03 * n, `${wrong} of ${n} on the wrong side of their line`);
 });
+
+test('where cars stand nose-in on the level of the street the kerb runs behind them, not before their wheels (w20x)', () => {
+  // the laser of 2025 has its step 2.0 to 2.7 m behind the middle of these cars and none before them
+  const behind = [[417098234, -520.32, -519.41, 'Chemin de Préville'], [417098234, -508.05, -549.6, 'the same, further up'], [417098234, -501.7, -571, 'the same, the upper row'], [24857230, -522.1, 659.25, 'Rue du Liseron'], [24857230, -527.31, 658.1, 'the same'],
+    [23407536, -884.3, -753.2, 'Avenue Louis-Ruchonnet'], [1539338362, -884.15, -758, 'the same, at the corner'], [26486561, 192.57, -1227.21, 'Chemin de Couvaloup'], [26486561, 191.52, -1224.94, 'the same']];
+  for (const [way, x, z, name] of behind) { const w = ways.get(way), q = on(w, x, z), k = sectionOf(w).kerb(q.s, q.t > 0 ? 1 : -1); assert.ok(k > q.d + 1.4 && k < q.d + 3.6, `${name}, ${x}, ${z}: the kerb is ${(k - q.d).toFixed(1)} m behind the middle of the car`); }
+  // between two streets, before a house on the level of the street: no kerb at all
+  for (const [way, x, z, name] of [[24497358, 96.75, 422, 'Avenue Fantaisie'], [24497358, 94.1, 429.7, 'the same'], [229151145, -202, -437.2, 'Avenue Sainte-Luce'], [229151145, -194.8, -434.9, 'the same']]) { const w = ways.get(way), q = on(w, x, z); assert.equal(sectionOf(w).pavement(q.s, q.t > 0 ? 1 : -1), 0, `${name}, ${x}, ${z}: no kerb`); }
+});

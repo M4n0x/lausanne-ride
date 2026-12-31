@@ -48,6 +48,11 @@
   {"building": 767, "way": 1493604434, "do": "clear", "why": "covered stairs of the Escaliers du Marché: the hero layer draws their timber roof, a beam and a post of the house next door hung in them", "h": 3.4, "w": 5.0, "always": 56},
   {"building": 1007, "way": 345573044, "do": "open", "w": 5.9, "pts": [[60.78, -576.54], [79.59, -648.52]], "top": [[0, 501.5], [17.9, 501.5], [18.0, 507.4], [58.4, 507.4], [58.5, 506.6], [74.4, 506.6]], "light": {"ring": [[62.33, -593.96], [68.04, -592.47], [78.64, -633.01], [72.93, -634.5]], "to": 512.0}, "why": "Galerie Saint-Francois from front to front: one opening along the middle of its glass vault (laser 2025: 1.2 m west of the mapped line); between the two houses the roof is glass. All that is to be seen inside: src/world/galerie"},
   {"building": 1007, "way": 1265001185, "do": "skip", "pts": [[60.78, -576.54], [79.59, -648.52]], "why": "lies in the opening of 345573044"},
-  {"building": 1007, "way": 1265001184, "do": "skip", "pts": [[60.78, -576.54], [79.59, -648.52]], "why": "lies in the opening of 345573044"}
+  {"building": 1007, "way": 1265001184, "do": "skip", "pts": [[60.78, -576.54], [79.59, -648.52]], "why": "lies in the opening of 345573044"},
+  {"building": 3530, "way": 46882057, "do": "door", "why": "the drive ends at the doors of the low building in the yard (laser of 2025, w27)"},
+  {"building": 3531, "way": 1164437970, "do": "door", "why": "the path ends at the low building behind the house, steps on both sides of it (laser of 2025, w27)"},
+  {"building": 3531, "way": 1535650669, "do": "door", "why": "the same, its steps from the yard"},
+  {"building": 3531, "way": 1535650670, "do": "door", "why": "the same, its steps to the garden"},
+  {"building": 3534, "way": 223257474, "do": "door", "why": "the Rue du Petit-Beaulieu ends at the doors of this garage (laser of 2025, w27)"}
  ]
 }

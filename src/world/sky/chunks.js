@@ -17,6 +17,7 @@
 // the point is sampled (blended into the next one near its border), then RE_Direct runs once.
 
 import { SKY_VIS_PARS } from './visibility.js';
+import { ROOM_MIRROR, roomGlsl } from './rooms.js';
 export const SKY_CASCADES = 3;
 
 const f = (x) => {
@@ -181,6 +182,9 @@ function cascadedDirectional(original, n) {
 		}
 		#endif
 
+		#ifdef SKY_FACE
+			directLight.color *= smoothstep( - 0.2, 0.0, dot( SKY_FACE, directLight.direction ) );
+		#endif
 		RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
 
 		${extraLoop}
@@ -230,7 +234,7 @@ let installed = null;
 export function cityAmbient(original, bounce) {
   const re = /irradiance \+= getIBLIrradiance\( geometryNormal \);/;
   if (!re.test(original)) return null;
-  return ('float skyOpen = 1.0;\n' + original).replace(/radiance \+= iblRadiance;/, 'radiance += iblRadiance * skyOpen;').replace(re, `vec3 skyIblIrr = getIBLIrradiance( geometryNormal );
+  return ('float skyOpen = 1.0, skyRoom = 0.0;\n' + original).replace(/radiance \+= iblRadiance;/, `radiance += mix( iblRadiance * skyOpen, ${vec3(ROOM_MIRROR)}, skyRoom );`).replace(re, `vec3 skyIblIrr = getIBLIrradiance( geometryNormal );
 			#if defined( STANDARD ) && defined( USE_FOG )
 			vec3 skyN = inverseTransformDirection( geometryNormal, viewMatrix );
 			float skyV = skyVisibility( cameraPosition + vFogRay, skyN );
@@ -238,10 +242,22 @@ export function cityAmbient(original, bounce) {
 			vec3 skyN = vec3( 0.0, 1.0, 0.0 );
 			float skyV = 1.0;
 			#endif
+			skyRoom = clamp( - skyV, 0.0, 1.0 ); // in a room (rooms.js): its light instead of all this
+			skyV = max( skyV, 0.0 );
 			skyOpen = mix( 0.35, 1.0, skyV );
 			float skyWalls = ( 1.0 - skyV ) * mix( 0.3, 1.0, skyV ); // façades around: none on a wide square, unlit in an alley
 			float skyFloor = ( 0.5 - 0.5 * skyN.y ) * mix( 0.45, 1.0, skyV ); // the ground, as walls and soffits see it
-			irradiance += skyIblIrr * mix( ${f(bounce.floor)}, 1.0, skyV ) + ( ${f(bounce.wall)} * skyWalls + ${f(bounce.ground)} * skyFloor ) * ${vec3(BOUNCE_TINT.map((t, i) => t * (bounce.low?.[i] ?? 1)))};`);
+			irradiance += mix( skyIblIrr * mix( ${f(bounce.floor)}, 1.0, skyV ) + ( ${f(bounce.wall)} * skyWalls + ${f(bounce.ground)} * skyFloor ) * ${vec3(BOUNCE_TINT.map((t, i) => t * (bounce.low?.[i] ?? 1)))}, ${roomGlsl('skyN')}, skyRoom );`);
+}
+
+/** Thin sheets one sees from either side (a material with `defines.THIN`): before the map is asked for a shadow three.js takes a step off the face, along its normal. On the back of a sheet
+ *  that step leads through it, into its own shadow; here it goes towards the sun on both sides (the first two rows of the shadow's matrix are its right and its up, their cross product points
+ *  to the sun, whichever way the depth is counted). What looks down keeps its step: the sun never comes from below, and above the roof it would find light. Rounded bodies keep their normal:
+ *  where it turns away from the sun, the two steps would cancel each other out. */
+export function thinShadow(original) {
+  const step = (k) => `shadowWorldPosition = worldPosition + vec4( shadowWorldNormal * ${k}directionalLightShadows[ i ].shadowNormalBias, 0 );`, row = (c) => `vec3( ${[0, 1, 2].map((q) => `directionalShadowMatrix[ i ][ ${q} ].${c}`).join(', ')} )`;
+  if (!original.includes(step(''))) return null;
+  return original.replace(step(''), `#ifdef THIN\n\t\t\t${step(`( shadowWorldNormal.y > - 0.5 && dot( shadowWorldNormal, cross( ${row('x')}, ${row('y')} ) ) < 0.0 ? - 1.0 : 1.0 ) * `)}\n\t\t\t#else\n\t\t\t${step('')}\n\t\t\t#endif`);
 }
 
 /** Colour of the town's bounce light (luminance 1): sunlight off molasse, limestone and cream plaster. */
@@ -255,7 +271,7 @@ export function installSkyChunks(THREE, c, { cascades = SKY_CASCADES, curve = nu
   const SC = THREE.ShaderChunk;
   if (!installed) {
     installed = {};
-    for (const k of ['fog_pars_vertex', 'fog_vertex', 'fog_pars_fragment', 'fog_fragment', 'tonemapping_fragment', 'tonemapping_pars_fragment', 'lights_fragment_begin', 'lights_fragment_maps']) installed[k] = SC[k];
+    for (const k of ['fog_pars_vertex', 'fog_vertex', 'fog_pars_fragment', 'fog_fragment', 'tonemapping_fragment', 'tonemapping_pars_fragment', 'lights_fragment_begin', 'lights_fragment_maps', 'shadowmap_vertex', 'normal_fragment_begin']) installed[k] = SC[k];
   }
   if (curve) {
     const tp = installed.tonemapping_pars_fragment;
@@ -269,6 +285,10 @@ export function installSkyChunks(THREE, c, { cascades = SKY_CASCADES, curve = nu
   SC.tonemapping_fragment = TONEMAPPING_FRAGMENT;
   const ambient = cityAmbient(installed.lights_fragment_maps, bounce);
   SC.lights_fragment_maps = ambient ?? installed.lights_fragment_maps;
+  const thin = thinShadow(installed.shadowmap_vertex);
+  SC.shadowmap_vertex = thin ?? installed.shadowmap_vertex;
+  // a face turned away from the sun has no sunlit bumps: at the corner of a wall the shadow map lets a few centimetres of light through, and every joint of the brick there glittered
+  SC.normal_fragment_begin = installed.normal_fragment_begin.replace(/vec3 nonPerturbedNormal = normal;/, '$&\n#ifdef USE_NORMALMAP_TANGENTSPACE\n#define SKY_FACE nonPerturbedNormal\n#endif\n');
   let csm = false;
   const orig = installed.lights_fragment_begin;
   const a = orig.indexOf('#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )');
@@ -278,7 +298,7 @@ export function installSkyChunks(THREE, c, { cascades = SKY_CASCADES, curve = nu
     const repl = cascadedDirectional(block, cascades);
     if (repl) { SC.lights_fragment_begin = orig.slice(0, a) + repl + '\n' + orig.slice(b); csm = true; }
   }
-  return { csm, ambient: !!ambient, originals: installed };
+  return { csm, ambient: !!ambient, thin: !!thin, originals: installed };
 }
 
 export { FOG_PARS_VERTEX, FOG_VERTEX, FOG_FRAGMENT, TONEMAPPING_FRAGMENT, fogParsFragment, cascadedDirectional };

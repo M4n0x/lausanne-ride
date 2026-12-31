@@ -23,6 +23,7 @@ import { createFollower } from '../src/robot/controller.js';
 import { placeOn } from '../src/robot/mission.js';
 import { createBikeState, stepBike, STEP } from '../src/physics/bike-physics.js';
 import { EDGE, JOINT } from '../src/world/stairs/pits.js';
+import { look } from './rays.js';
 
 const ROOT = new URL('../', import.meta.url).pathname;
 const data = JSON.parse(readFileSync(`${ROOT}public/data/metro/metro.json`, 'utf8'));
@@ -165,6 +166,19 @@ test('structures: m2 cutting, Bessières deck, m1 viaduct, tram rails; finite bu
   assert.ok(S.opaque.triangles > 10_000 && S.opaque.triangles < 400_000, `${S.opaque.triangles} triangles`);
   for (const v of S.opaque.position) assert.ok(Number.isFinite(v));
   for (const v of S.wires.position) assert.ok(Number.isFinite(v));
+});
+
+test('the m2 goes into the piers of the Pont Bessières at the level of its deck, through a mouth in the pier: no walls of a cutting stand out before it (report 155)', () => {
+  // s = m along the bridge from its south end, u = m to its east side (test/bessieres.test.js)
+  const plan = planStructures(data, hf), su = (x, z) => [-(x - 227) * 0.6771 - (z + 738.7) * 0.7359, (x - 227) * 0.7359 - (z + 738.7) * 0.6771], near = (s, u, d) => s > -3 && s < 88 && Math.abs(u) < d;
+  const mouths = plan.portals.filter((p) => near(...su(p.x, p.z), 4)); assert.equal(mouths.length, 2);
+  for (const p of mouths) assert.ok(Math.abs(p.y - 500.4) < 0.4, `a mouth ${p.y.toFixed(1)} m high, the deck lies at 500.4`);
+  const tile = () => [0, 0, 1, 1]; tile.wide = () => [[0, 0], [1, 0], [1, 1], [0, 1]];
+  const P = buildStatic(plan, hf, { entrances: [], stairwells: [], tile }).opaque.position, bad = [];
+  // (the bridge's own handrail: 3.68 m beside the north-east track, 1.94 m over its bed, 1.98 at its bend — test/saint-martin.test.js)
+  const own = (x, y, z) => { const t = plan.tracks.m2[1], q = t.project(x, z); return Math.abs(q.d - 3.68) < 0.05 && y < t.at(q.s, {}).y + 2; };
+  for (let i = 0; i < P.length; i += 3) { const [s, u] = su(P[i], P[i + 2]); if (P[i + 1] > 502 && s > 72 && s < 83.9 && Math.abs(u) > 4.5 && Math.abs(u) < 6 && !own(P[i], P[i + 1], P[i + 2])) bad.push(`${s.toFixed(1)}, ${u.toFixed(1)}, ${P[i + 1].toFixed(1)}`); }
+  assert.deepEqual([...new Set(bad)], [], 'stands before the north pier');
 });
 
 test('colliders: the cutting is fenced, the street under the Bessières deck is free', () => {
@@ -341,6 +355,26 @@ test('ground cut-outs: every stair and track mouth has a slot, and none opens a 
     for (let d = h.glass ? STATION_FLOOR : PORTAL_CAP; d <= L; d += 0.25) for (let a = -h.w / 2; a <= h.w / 2; a += 0.25) low = Math.min(low, hf.getHeight(h.a[0] + tx * d - tz * a, h.a[1] + tz * d + tx * a));
     assert.ok(low > cut, `${h.name}: ground at ${low.toFixed(2)} m, cut up to ${cut} m`);
   }
+});
+
+test('whoever looks into a tunnel mouth of the metro looks into the dark: no ground, no rock with ivy stands in the opening', async () => {
+  // (behind the piers of the Pont Bessières the face of the ground under the end of the street hung in both of them)
+  const slots = () => Array.from({ length: HOLE_SLOTS }, () => ({ x: 0, y: 0, z: 0, w: 0, set(x, y, z, w) { Object.assign(this, { x, y, z, w }); } }));
+  const u = { uHoleA: { value: slots() }, uHoleB: { value: slots() }, uHoleC: { value: slots() }, uHoleN: { value: 0 } }; await loadGroundHoles(assets, u);
+  const { cols, rows } = chunkCounts(hf), bad = [];
+  for (const p of planStructures(data, hf).portals) {
+    const f = [Math.sin(p.heading), 0, -Math.cos(p.heading)], T = [];
+    for (let cz = 0; cz < rows; cz++) for (let cx = 0; cx < cols; cx++) {
+      const e = chunkExtents(hf, cx, cz); if (p.x < e.x0 - 12 || p.x > e.x1 + 12 || p.z < e.z0 - 12 || p.z > e.z1 + 12) continue;
+      const { positions: P, indices } = buildChunkArrays(hf, cx, cz, 1, { skirts: false }), holes = holesIn(u, [e]), [I] = (holes && splitAtHoles(P, indices, holes)) ?? [indices];
+      for (let q = 0; q < I.length; q += 3) { const t = [0, 1, 2].flatMap((k) => [...P.slice(3 * I[q + k], 3 * I[q + k] + 3)]); if (Math.hypot(t[0] - p.x, t[2] - p.z) < 16) T.push(t); }
+    }
+    for (const a of [-2.4, -1.2, 0, 1.2, 2.4]) for (const h of [1.2, 2.2, 3.2]) {
+      const q = look(T, [p.x - f[2] * a - f[0] * 4, p.y + h, p.z + f[0] * a - f[2] * 4], f, 11.5);
+      if (q) bad.push(`${p.line} at ${p.x.toFixed(0)}, ${p.z.toFixed(0)}: ground ${(q.t - 4).toFixed(1)} m behind the mouth, ${h} m over the rails, ${a} m beside the middle`);
+    }
+  }
+  assert.deepEqual(bad.slice(0, 8), [], `${bad.length} places`);
 });
 
 test('ground cut-outs: only the triangles at an opening use the material that discards (w17)', async () => {

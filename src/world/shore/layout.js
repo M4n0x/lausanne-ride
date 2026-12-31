@@ -2,6 +2,10 @@
 // rider stands on (colliders.js) and the tests. Node-safe. Data: public/data/shore/shore.json (pipeline/shore/).
 // Heights in the data are metres over the lake (data.lake).
 import { OF, olympicPool } from './olympic-plan.js';
+import { MB, mirrorPool, sound as mirrorSound } from './montbenon-plan.js';
+import { fountainPools } from '../props/fountains.js';
+import { turntablePool } from '../hero-gare/turntable-plan.js';
+import { arcadesPool } from '../hero-palud/arcades-plan.js';
 
 export const SHORE_FILE = 'shore/shore.json';
 export const LIP = 0.025;        // m: coping over the paving
@@ -213,6 +217,7 @@ export function splashes(data) {
   out.push({ x: data.basin.spring[0], z: data.basin.spring[1], style: 1 });
   for (const f of data.fountains) {
     if (f.osm === OF.osm) { out.push({ x: OF.sound[0], z: OF.sound[1], style: 1 }); continue; }
+    if (f.osm === MB.osm) { out.push({ x: mirrorSound[0], z: mirrorSound[1], style: 1 }); continue; }
     let x = 0, z = 0, r = 0; const n = f.ring.length / 2;
     for (let i = 0; i < n; i++) { x += f.ring[2 * i] / n; z += f.ring[2 * i + 1] / n; }
     for (let i = 0; i < n; i++) r = Math.max(r, Math.hypot(f.ring[2 * i] - x, f.ring[2 * i + 1] - z));
@@ -222,8 +227,8 @@ export function splashes(data) {
 }
 
 export const basinPool = ({ basin: B, lake }) => ({ id: 'basin', water: lake + B.water, ring: basinRing(B), steps: basinCurve(B, lake), W: B.tread * B.treads });
-/** All basins that lie in an opening of the ground. */
-export const groundPools = (data) => [basinPool(data), olympicPool()];
+/** All basins that lie in an opening of the ground, the pit of the old turntable, the open stairs north of the museums' square. */
+export const groundPools = (data) => [basinPool(data), olympicPool(), mirrorPool(), ...fountainPools(), turntablePool(), arcadesPool()];
 export const pairs = (flat) => { const r = []; for (let i = 0; i < flat.length; i += 2) r.push([flat[i], flat[i + 1]]); return r; };
 
 /** Height of the ground round a fountain's outline (its rim stands on the highest of it). */

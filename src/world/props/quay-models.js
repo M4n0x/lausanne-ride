@@ -174,7 +174,7 @@ function portPavilion(k) { // lift and stairs of the car park under the square: 
   const W = 12.3, D = 9.6, U = -4.7, Q = -0.7, F = 3.3; // the room: U..Q, -F..F
   for (const s of [-1, 1]) { k.box('white', W, 0.26, 0.1, 0, 3.22, s * D / 2); k.box('white', 0.1, 0.26, D, s * W / 2, 3.22, 0); }
   const nx = k.hi ? 8 : 1, nz = k.hi ? 5 : 1;
-  for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) k.box('paneG', W / nx - (k.hi ? 0.05 : 0.1), 0.03, D / nz - (k.hi ? 0.05 : 0.1), ((i + 0.5) / nx - 0.5) * W, 3.3, ((j + 0.5) / nz - 0.5) * D);
+  for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) for (const [t, y] of [[-1, 3.315], [1, 3.285]]) k.add(new THREE.PlaneGeometry(W / nx - (k.hi ? 0.05 : 0.1), D / nz - (k.hi ? 0.05 : 0.1)).rotateX(t * Math.PI / 2).translate(((i + 0.5) / nx - 0.5) * W, y, ((j + 0.5) / nz - 0.5) * D), 'paneG'); // (both faces; a pane's edge lies in the frame)
   if (k.hi) { for (let i = 1; i < nx; i++) k.box('white', 0.06, 0.12, D, (i / nx - 0.5) * W, 3.22, 0); for (let j = 1; j < nz; j++) k.box('white', W, 0.09, 0.05, 0, 3.25, (j / nz - 0.5) * D); }
   k.box('cladG', Q - U, 3.6, 2 * F, (U + Q) / 2, 1.35, 0);
   for (let y = 0.55; y < 3 && k.hi; y += 0.52) k.box('joint', Q - U + 0.012, 0.018, 2 * F + 0.012, (U + Q) / 2, y, 0);

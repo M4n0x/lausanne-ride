@@ -3,10 +3,12 @@
 import earcut from 'earcut';
 import { OF } from './olympic-plan.js';
 import { buildOlympic } from './olympic.js';
+import { MB, sound as mirrorSound } from './montbenon-plan.js';
+import { buildMontbenon } from './montbenon.js';
 import { Kit, hex, mul, rnd } from '../hero-lakeside/kit.js';
 import { deckFrame, copingPoints, parapets, cheeks, basinCurve, basinRing, rimGround, pairs, deckSteps, moles, quayEdges, within, SLAB_UP } from './layout.js';
 
-export const MATS = ['stone', 'wood', 'concrete', 'paint', 'water', 'pave', 'flute', 'curtain'];   // flute, curtain: olympic.js
+export const MATS = ['stone', 'wood', 'concrete', 'paint', 'water', 'pave', 'flute', 'curtain', 'film', 'leaves'];   // flute, curtain: olympic.js; film, leaves: montbenon.js
 const C = {
   coping: hex('#c6c5bf'), walk: hex('#aeaca6'), step: hex('#c9c3b2'), riser: hex('#8f8a7c'), rim: hex('#b9b4a8'), parapet: hex('#b7b6b0'), stage: hex('#a9a69c'), side: hex('#7d7a72'),
   plank: hex('#9b9384'), bath: hex('#a97564'), joint: hex('#5d3d34'), pile: hex('#5b5348'), steel: hex('#a7adb0'), white: hex('#e8e8e2'),
@@ -174,13 +176,18 @@ export function buildParapet(k, { w, high, pts: P }) {
   };
   const cuts = [...new Set([...S, ...Array.from({ length: n + 1 }, (_, j) => (L * j) / n)].map((s) => Math.round(s * 100) / 100))].sort((a, b) => a - b).filter((s, i, A) => i === 0 || s - A[i - 1] > 0.05);
   cuts[cuts.length - 1] = L;
+  const led = high - 0.02, piece = (a, b, v) => {                              // led: the ledge lies about level with the paving
+    const out = [a.nx + b.nx, 0, a.nz + b.nz], c = mul(C.coping, v), body = mul(C.parapet, v);
+    return { out, c, body, back: [-out[0], 0, -out[2]], face: (d, y0, e, y1, col, m) => k.quad('concrete', q(a, d, a.top - y0), q(b, d, b.top - y0), q(b, e, b.top - y1), q(a, e, a.top - y1), col, m) };
+  };
   for (let i = 0; i + 1 < cuts.length; i++) {
-    const a = at(cuts[i]), b = at(cuts[i + 1]), out = [a.nx + b.nx, 0, a.nz + b.nz], back = [-out[0], 0, -out[2]];
-    const v = 0.95 + 0.09 * rnd(Math.floor(((cuts[i] + cuts[i + 1]) / 2 / L) * n), P[0].x * 7, 3), c = mul(C.coping, v), body = mul(C.parapet, v), face = (d, y0, e, y1, col, m) => k.quad('concrete', q(a, d, a.top - y0), q(b, d, b.top - y0), q(b, e, b.top - y1), q(a, e, a.top - y1), col, m);
-    const led = high - 0.02;                                                   // the ledge lies about level with the paving
+    const { out, back, c, body, face } = piece(at(cuts[i]), at(cuts[i + 1]), 0.95 + 0.09 * rnd(Math.floor(((cuts[i] + cuts[i + 1]) / 2 / L) * n), P[0].x * 7, 3));
     face(-w, 0, 0, 0, c, up);
     face(-w, 0, -w, high + 0.45, body, back);
     face(0, 0, 0, led, body, out);
+  }
+  for (let i = 0; i + 1 < P.length; i++) {                                     // the ledge and the wall under it have no blocks: from bend to bend
+    const { out, c, body, face } = piece(P[i], P[i + 1], 0.995);
     face(0, led, LEDGE.out, led, mul(c, 0.96), up);
     face(LEDGE.out, led, LEDGE.out, led + LEDGE.thick, mul(body, 0.97), out);
     face(0.1, led + LEDGE.thick - 0.01, 0.1, 2.6, mul(body, 0.72), out);
@@ -365,10 +372,12 @@ export function* buildAll(data, ground) {
   k = newKit();
   for (const at of data.masts.at) buildMast(k, at, data.masts, ground);
   yield { name: 'masts', kit: k };
-  for (const f of data.fountains) if (f.osm !== OF.osm) { k = newKit(); buildFountain(k, f, ground); yield { name: `fountain-${f.osm}`, kit: k }; }
-  // the Olympic Museum's: a light one from OLYMPIC.far m on
+  for (const f of data.fountains) if (f.osm !== OF.osm && f.osm !== MB.osm) { k = newKit(); buildFountain(k, f, ground); yield { name: `fountain-${f.osm}`, kit: k }; }
+  // the Olympic Museum's and the mirror of Montbenon: a light one from OLYMPIC.far m on
   yield { name: 'fountain-olympic', kit: buildOlympic(newKit()), at: OF.sound, reach: OLYMPIC.far };
   yield { name: 'fountain-olympic-far', kit: buildOlympic(newKit(), false), at: OF.sound, from: OLYMPIC.far, reach: OLYMPIC.reach };
+  yield { name: 'fountain-montbenon', kit: buildMontbenon(newKit(), true, ground), at: mirrorSound, reach: OLYMPIC.far };
+  yield { name: 'fountain-montbenon-far', kit: buildMontbenon(newKit(), false, ground), at: mirrorSound, from: OLYMPIC.far, reach: OLYMPIC.reach };
 }
 
 /** One angular block of quarry stone, about 1 m across, no two faces alike: { position, normal } (flat). */

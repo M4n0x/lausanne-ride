@@ -8,9 +8,10 @@ import { fileURLToPath } from 'node:url';
 import { Heightfield } from '../src/core/heightfield.js';
 import { parseWalls } from '../src/world/walls/format.js';
 import { Pits, without } from '../src/world/stairs/pits.js';
-import { treads, sides, runs, across, sill, openAt, stepped } from '../src/world/stairs/mesh.js';
+import { treads, sides, runs, rails, handrails, across, sill, openAt, wayIn, stepped, buildStairs, HAND, GAP } from '../src/world/stairs/mesh.js';
 import { registerColliders } from '../src/world/stairs/colliders.js';
 import { CollisionWorld } from '../src/physics/collision.js';
+import { Geo } from '../src/world/roads/build.js';
 
 const data = (rel) => fileURLToPath(new URL(`../public/data/${rel}`, import.meta.url));
 const json = JSON.parse(fs.readFileSync(data('stairs/stairs.json')));
@@ -144,6 +145,68 @@ test('stairs: where the ground beside a flight ends at a wall its cheek ends upr
     }
   }
   assert.deepEqual(bad, []);
+});
+
+/** The top of a side, wall or edge stone: how often it bends (against the level and against the steps; the upright end of a wall is no bend, nor is what lies at a way in), and how deep
+ *  it dips between two higher places at most 5 m apart, up to 1 m. */
+function topline(P, way = () => false) {
+  let bends = 0, dip = 0;
+  const g = (a, b, f) => (f(b) - f(a)) / Math.max(0.02, b.s - a.s), T = (o) => o.top, O = (o) => o.top - o.y, near = (a, b) => b.s - a.s < 0.13;
+  for (let k = 1; k + 1 < P.length; k++) if (!way(P[k]) && !near(P[k - 1], P[k]) && !near(P[k], P[k + 1]) && [T, O].every((f) => Math.abs(g(P[k - 1], P[k], f) - g(P[k], P[k + 1], f)) > 0.08)) bends++;
+  for (let a = 0; a < P.length; a++) for (let b = a + 2, lo = Infinity; b < P.length && P[b].s - P[a].s <= 5 && !way(P[b - 1]); b++) { lo = Math.min(lo, P[b - 1].top); const d = Math.min(P[a].top, P[b].top) - lo; if (d <= 1) dip = Math.max(dip, d); }
+  return { bends, dip };
+}
+
+test('stairs: the wall beside a flight is built in straight lines, not over every hump of the ground behind it (w28, report 155)', () => {
+  // the same cut into the terrace as above; the survey sees its edge between 102.7 and 103.1 m, and at the head of the steps the ground 40 cm lower than there
+  const edge = [103, 102.75, 103.1, 102.8, 103.05, 102.7, 102.95, 102.6], h = terrace([{ id: 1, p: [21, 18, 21, 25], w: 2, y: [0, 100, 7, 103], n: [18], l: edge, r: [103, 103, 103, 103], m: 0, h: 3 }]);
+  const f = h.pits.flights[0], P = sides(f, -1, h), { bends, dip } = topline(P);
+  assert.ok(bends <= 1 && dip < 0.03, `the top bends ${bends} times and dips by ${dip.toFixed(2)} m: ${P.map((o) => o.top.toFixed(2)).join(' ')}`);
+  for (const o of P) { f.at(Math.min(6.95, Math.max(0.05, o.s)), -(f.half + 0.25), Q); const g = h.getHeight(Q.x, Q.z); assert.ok(o.top > Math.max(g, o.y) && o.top < 103.5, `at ${o.s.toFixed(1)} m: ${o.top.toFixed(2)} beside ground at ${g.toFixed(2)}`); }
+  // all over the city: 3,477 bends and 198 sides with a dip before
+  let bends2 = 0, wavy = 0;
+  for (const q of F) if (!q.own && !q.steel) for (const side of [-1, 1]) if (!q.row?.includes(side)) { const S = sides(q, side, hf), t = topline(S, (o) => openAt(q, side, o.s, S)); bends2 += t.bends; if (t.dip > 0.06) wavy++; }
+  assert.ok(bends2 < 740 && wavy < 55, `${bends2} bends, ${wavy} sides with a dip`);
+});
+
+test('stairs: a wall ends upright, and the railing on it ends there with a post: it does not plunge to the steps (w28, report 155)', () => {
+  const steep = [];
+  for (const f of F) if (!f.own && !f.steel) for (const side of [-1, 1]) if (!f.row?.includes(side)) {
+    const P = sides(f, side, hf);
+    for (const r of runs(f, side, P)) if (r.kind === 'guard') for (const L of rails(P, r)) for (let k = 1; k < L.length; k++) { const a = L[k - 1], b = L[k], d = Math.abs(b.top - a.top); if (d > 0.5 && d > 1.1 * (b.s - a.s)) steep.push(`${f.id} side ${side} at ${a.s.toFixed(1)} m: ${d.toFixed(1)} m in ${(b.s - a.s).toFixed(2)} m`); }
+  }
+  assert.deepEqual(steep, []);
+});
+
+/** Every side of a flight that this layer draws, with its stations. */
+function* everySide() { for (const f of F) if (!f.own && !f.steel) for (const side of [-1, 1]) if (!f.row?.includes(side)) yield [f, side, sides(f, side, hf)]; }
+
+test('stairs: no railing of a step or two, that is a ladder on a wall: it goes on along its wall, or there is none (w28, report 155)', () => {
+  const short = []; let n = 0;
+  for (const [f, side, P] of everySide()) for (const r of runs(f, side, P)) if (r.kind === 'guard') for (const L of rails(P, r)) { n++; const d = L.at(-1).s - L[0].s; if (d < 0.9) short.push(`${f.id} side ${side} at ${L[0].s.toFixed(1)} m: ${d.toFixed(2)} m`); }
+  assert.deepEqual(short.slice(0, 8), [], `${short.length} of ${n}`);      // 151 of 673 before
+});
+
+test('stairs: a handrail is held by the wall as long as that is higher than it, from there on it stands on posts (w28, report 155)', () => {
+  // a level wall 2.2 m over the lowest tread, the steps climb 2 m beside it: the rail comes out of it 1 m under its top
+  const st = (s, y, top) => ({ s, y, top, g: top, lo: top, x: s, z: 0, ox: s, oz: 0.24 }), L = handrails([st(0, 0, 2.2), st(4, 2, 2.2)], { a: 0, b: 1 }, []);
+  assert.equal(L.map((l) => (l.high ? 'wall' : 'posts')).join(), 'wall,posts'); assert.ok(Math.abs(L[0].line.at(-1).o.s - 2.4) < 0.01 && L[1].line[0].o.s === L[0].line.at(-1).o.s, `it changes at ${L[0].line.at(-1).o.s} m`);
+  const loose = [];
+  for (const [f, side, P] of everySide()) { const R = runs(f, side, P), G = R.filter((r) => r.kind === 'guard');
+    for (const r of R) if (r.kind === 'hand') for (const { high, line } of handrails(P, r, G)) if (high) for (const { o } of line) if (o.top - o.y < HAND) loose.push(`${f.id} side ${side} at ${o.s.toFixed(1)} m: ${(HAND - o.top + o.y).toFixed(2)} m over the wall`); }
+  assert.deepEqual(loose.slice(0, 8), [], `${loose.length} places`);
+});
+
+test('stairs: where a side is open the ground beside it says, not the few stations its wall needs (w28: a gap in the low wall round a landing)', () => {
+  const off = []; let sum = 0;
+  for (const [f, side, P] of everySide()) {
+    const S = []; for (let s = 0.1; s < f.L - 0.1; s += 0.1) S.push(s);
+    const g = S.map((s) => Math.abs(Math.max(...[0.27, 0.46].map((d) => { f.at(s, side * (f.half + d), Q); return hf.getHeight(Q.x, Q.z); })) - f.height(s))), lim = S.map((s) => wayIn(f, side, s)), want = g.map((v, k) => v <= lim[k]);
+    for (let a = 0, b; a < S.length; a = b) { b = a + 1; while (b < S.length && want[b] === want[a]) b++; if (want[a] && a && b < S.length && (b - a) / 10 < GAP) want.fill(null, a, b); }      // (a gap of a step's width: the wall goes on, or not)
+    const bad = S.filter((s, k) => want[k] !== null && openAt(f, side, s, P) !== want[k] && Math.abs(g[k] - lim[k]) > 0.04), m = bad.length / 10; sum += m;
+    if (m > 0.75) off.push(`${f.id} side ${side} from ${bad[0].toFixed(1)} m: ${m.toFixed(1)} m`);
+  }
+  assert.deepEqual(off.slice(0, 8), [], `${off.length} sides, ${sum.toFixed(0)} m in all`);
 });
 
 test('stairs: the terrace beside the Escalier de Bel-Air carries people, a rider on the steps passes between the walls', async () => {
@@ -363,4 +426,86 @@ test('stairs: up to the garden of "Les Jardins" one climbs an open steel stair, 
     assert.deepEqual(R.map((r) => r.kind), ['guard'], `side ${side}: one railing, no wall`);
     assert.ok(P[R[0].a].s <= a + 0.1 && P[R[0].b].s >= b - 0.1, `side ${side}: along all its steps`);
   }
+});
+
+test("under the metro viaduct at the Avenue Edouard-Dapples stands a leaning wall, 5 m high, between two upright ones (laser of 2025; w20: a heap of rock and ivy lay there)", async () => {
+  const o = json.solids.find((s) => s.id === 'dapples-metro-talus'); assert.ok(o, 'the leaning wall');
+  const geos = { concrete: new Geo(true), rails: new Geo(true) }; await buildStairs(geos, { pits: { flights: [], wells: [], solids: [o] } });
+  const { position: P, normal: N, index: I } = geos.concrete.arrays(), face = Array.from({ length: I.length / 3 }, (_, k) => [0, 1, 2].map((j) => I[3 * k + j])).filter(([a]) => N[3 * a + 1] > 0.1 && N[3 * a + 1] < 0.9);
+  assert.ok(face.length >= 2 && face.every(([a]) => N[3 * a + 2] < -0.8 && N[3 * a + 1] > 0.36 && N[3 * a + 1] < 0.45), 'it looks at the street and leans back by some 24 degrees');
+  const y = face.flat().map((i) => P[3 * i + 1]); assert.ok(Math.min(...y) < 416.5 && Math.abs(Math.max(...y) - 421.35) < 0.1, `${Math.min(...y)} to ${Math.max(...y)}`);
+  // [x, z, height of the slope there] in the laser
+  for (const [x, z, h] of [[-415, 0.5, 418.9], [-413.5, 0.5, 418.2], [-412.5, 1, 418.85], [-411.5, 1.5, 419.3], [-410.5, 1.5, 418.5], [-409.5, 2, 418.75], [-408.5, 2.5, 419.6]]) {
+    const w = hf.getHeight(x, z), best = Math.min(...face.map(([a, b, c]) => { const n = [N[3 * a], N[3 * a + 1], N[3 * a + 2]], q = P[3 * a + 1] - ((x - P[3 * a]) * n[0] + (z - P[3 * a + 2]) * n[2]) / n[1]; return Math.abs(q - h); }));
+    assert.ok(best < 0.5, `the slope at ${x}, ${z}: ${best.toFixed(2)} m off`); assert.ok(w < h - 0.3, `the ground comes through at ${x}, ${z}: ${w.toFixed(2)}`);
+  }
+  for (const [x, z] of [[-416, -1.3], [-413, -0.5], [-410, 0.4], [-407.5, 1.1]]) assert.ok(Math.abs(hf.getHeight(x, z) - 416.4) < 0.3, `the pavement before it at ${x}, ${z}: ${hf.getHeight(x, z).toFixed(2)}`);
+  const walls = parseWalls(JSON.parse(zlib.gunzipSync(fs.readFileSync(data('walls/walls.json.gz')))));
+  for (const [x, z] of [[-417.9, 4], [-418.45, 6], [-405.1, 4.6]]) {
+    const near = walls.some((w) => w.pts.slice(1).some((q, k) => { const p = w.pts[k], dx = q.x - p.x, dz = q.z - p.z, t = Math.max(0, Math.min(1, ((x - p.x) * dx + (z - p.z) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(p.x + dx * t - x, p.z + dz * t - z) < 0.4 && p.yb < 417.8 && p.yt > 420.8; }));
+    assert.ok(near, `an upright wall at ${x}, ${z}`);
+  }
+});
+
+test('across the street stands its twin, 6 m high, and beside it up to the house a leaning wall of squared stone, 4 m (laser of 2025, photo of 2016; w20y: a heap of rock and ivy)', async () => {
+  const by = (id) => { const o = json.solids.find((s) => s.id === id); assert.ok(o, id); return o; };
+  const face = async (o, geo) => {
+    const geos = { concrete: new Geo(true), ashlar: new Geo(true), rails: new Geo(true) }; await buildStairs(geos, { pits: { flights: [], wells: [], solids: [o] } });
+    const { position: P, normal: N, index: I } = geos[geo].arrays(), f = Array.from({ length: I.length / 3 }, (_, k) => [0, 1, 2].map((j) => I[3 * k + j])).filter(([a]) => N[3 * a + 1] > 0.1 && N[3 * a + 1] < 0.9);
+    assert.ok(f.length >= 2 && f.every(([a]) => N[3 * a + 2] > 0.8 && N[3 * a + 1] > 0.18 && N[3 * a + 1] < 0.28), `${o.id}: it looks at the street and leans back by some 13 degrees`);
+    const Y = f.flat().map((i) => P[3 * i + 1]), [a] = f[0], n = [N[3 * a], N[3 * a + 1], N[3 * a + 2]];
+    return { lo: Math.min(...Y), hi: Math.max(...Y), z: (x, y) => P[3 * a + 2] - ((x - P[3 * a]) * n[0] + (y - P[3 * a + 1]) * n[1]) / n[2] };      // where the face is at x, y m high
+  };
+  const metro = await face(by('dapples-metro-talus-n'), 'concrete'), stone = await face(by('dapples-talus-stein'), 'ashlar');
+  assert.ok(metro.lo < 416.5 && Math.abs(metro.hi - 422.3) < 0.15 && stone.lo < 416.7 && Math.abs(stone.hi - 420.5) < 0.15, `${metro.lo} to ${metro.hi}, ${stone.lo} to ${stone.hi}`);
+  // points of the laser on the face: [x, height, z]
+  for (const [x, y, z] of [[-411.15, 418.5, -15.7], [-409.5, 417.5, -15.05], [-409.5, 420.5, -15.55], [-407.6, 417.5, -14.45], [-407.65, 420.5, -15.2], [-405.65, 417.5, -13.95], [-405.55, 421.5, -14.95], [-403.4, 418.5, -13.45], [-403.5, 420.5, -13.95]])
+    assert.ok(Math.abs(metro.z(x, y) - z) < 0.3, `${x}, ${y} m high: the face at ${metro.z(x, y).toFixed(2)}, the laser at ${z}`);
+  // no ground before or through the faces, the pavement runs level up to their foot
+  for (const [f, xs] of [[metro, [-412, -410.5, -409, -407.5, -406, -404.5, -403]], [stone, [-401.8, -400.9, -400]]]) for (const x of xs) {
+    for (let y = f.lo + 0.9; y < f.hi - 0.4; y += 0.5) { const z = f.z(x, y), g = hf.getHeight(x, z + 0.05); assert.ok(g < y, `the ground comes through at ${x}, ${z.toFixed(1)}: ${g.toFixed(2)} over ${y.toFixed(2)}`); }
+    const z = f.z(x, f.lo) + 0.6, g = hf.getHeight(x, z); assert.ok(Math.abs(g - 416.4) < 0.3, `the pavement before it at ${x}, ${z.toFixed(1)}: ${g.toFixed(2)}`);
+  }
+  // no upright wall comes out of a leaning one (a full build had one there again: the rule reads the ground of the last one)
+  const walls = parseWalls(JSON.parse(zlib.gunzipSync(fs.readFileSync(data('walls/walls.json.gz'))))).filter((w) => !w.g && !w.hidden), inside = [];
+  for (const id of ['dapples-metro-talus', 'dapples-metro-talus-n', 'dapples-talus-stein']) { const { p, h } = by(id), at = (k, m, t) => p[k] + (p[m] - p[k]) * t;
+    for (const s of [0.1, 0.3, 0.5, 0.7, 0.9]) for (const t of [0.2, 0.5, 0.8]) { const x = at(0, 2, s) + (at(6, 4, s) - at(0, 2, s)) * t, z = at(1, 3, s) + (at(7, 5, s) - at(1, 3, s)) * t;
+      for (const w of walls) for (let k = 0; k + 1 < w.pts.length; k++) { const a = w.pts[k], b = w.pts[k + 1], dx = b.x - a.x, dz = b.z - a.z, u = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz || 1))); if (Math.hypot(a.x + dx * u - x, a.z + dz * u - z) < 0.25 && a.yt + (b.yt - a.yt) * u > h[0] + (h[2] - h[0]) * t + 0.7) inside.push(`${w.id} in ${id} at ${x.toFixed(1)}, ${z.toFixed(1)}`); } } }
+  assert.deepEqual([...new Set(inside)], []);
+});
+
+test('the pavement under the metro ends at the foot of the leaning walls (w20: it ran on up to 0.8 m behind them, up the bank there, and stuck out of the wall as a spike)', () => {
+  const ways = JSON.parse(fs.readFileSync(data('roads/roads.json'))).ways, bad = []; let looks = 0;
+  for (const [id, side, name] of [[1209093169, -1, 'dapples-metro-talus'], [1209093169, 1, 'dapples-metro-talus-n'], [1209093169, 1, 'dapples-talus-stein'], [1356306651, 1, 'dapples-talus-stein']]) {
+    const { pts, e } = ways.find((w) => w.id === id), { p } = json.solids.find((s) => s.id === name), [ax, az, bx, bz] = p, L = Math.hypot(bx - ax, bz - az); let s0 = 0;
+    for (let k = 0; k + 3 < pts.length; k += 2) {
+      const dx = pts[k + 2] - pts[k], dz = pts[k + 3] - pts[k + 1], l = Math.hypot(dx, dz);
+      for (let s = 0; s < l; s += 0.25) {
+        const d = (s0 + s) * 10; let r = 0; while (r + 9 < e.length && e[r + 5] <= d) r += 5;
+        const q = r + 5 < e.length ? r + 5 : r, f = q === r ? 0 : (d - e[r]) / (e[q] - e[r]), at = (c) => e[r + c] + (e[q + c] - e[r + c]) * f, t = side * (at(side > 0 ? 2 : 1) + at(side > 0 ? 4 : 3)) / 100;      // outer edge of the pavement
+        const x = pts[k] + (dx * s - dz * t) / l, z = pts[k + 1] + (dz * s + dx * t) / l, u = ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / L, off = -side * ((x - ax) * (bz - az) - (z - az) * (bx - ax)) / L;
+        if (u < 0.1 || u > L - 0.1) continue;
+        looks++; if (off > 0.1 || off < -0.15) bad.push(`${name} at ${x.toFixed(1)}, ${z.toFixed(1)}: ${off.toFixed(2)} m`);
+      }
+      s0 += l;
+    }
+  }
+  assert.ok(looks > 80, `${looks} looks`); assert.deepEqual(bad, []);
+});
+
+test('the path over a landing that stands free of the ground is not drawn on the ground under it (w20x: Escaliers des Grandes-Roches, a scrap of gravel 4 m below the first landing)', () => {
+  const { ways } = JSON.parse(fs.readFileSync(data('roads/roads.json'))), own = new Set(json.flights.flatMap((f) => [f.id, ...(f.with ?? [])])), by = new Map(ways.map((w) => [w.id, w])), at = new Map(), bad = [];
+  for (const f of json.flights) {
+    const w = by.get(f.id); if (!w) continue;
+    for (const e of [0, -1]) {           // the level of the flight at the nodes of its ends
+      const n = w.nodes.at(e), x = w.pts.at(e ? -2 : 0), z = w.pts.at(e ? -1 : 1), first = Math.hypot(f.p[0] - x, f.p[1] - z) < Math.hypot(f.p.at(-2) - x, f.p.at(-1) - z);
+      if (!at.has(n)) at.set(n, []); at.get(n).push(first ? f.y[1] : f.y.at(-1));
+    }
+  }
+  for (const w of ways) {
+    if (own.has(w.id) || w.steps || w.bridge || w.tunnel || w.area || w.ys || w.indoor || !at.has(w.nodes[0]) || !at.has(w.nodes.at(-1))) continue;
+    const x = (w.pts[0] + w.pts.at(-2)) / 2, z = (w.pts[1] + w.pts.at(-1)) / 2, y = Math.min(...at.get(w.nodes[0]), ...at.get(w.nodes.at(-1)));
+    if (Math.hypot(w.pts[0] - w.pts.at(-2), w.pts[1] - w.pts.at(-1)) < 12 && y - hf.getHeight(x, z) > 1.5) bad.push(`${w.id} at ${x.toFixed(1)}, ${z.toFixed(1)}: ${(y - hf.getHeight(x, z)).toFixed(1)} m`);
+  }
+  assert.deepEqual(bad, []);
 });

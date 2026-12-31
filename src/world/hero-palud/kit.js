@@ -6,8 +6,9 @@ export const GLASS = rgb('#1d262b'), DARK = rgb('#17181a');
 const span = (h) => [Math.min(...h.map((p) => p[0])), Math.max(...h.map((p) => p[0])), Math.min(...h.map((p) => p[1])), Math.max(...h.map((p) => p[1]))];
 export const outlineOf = (o, near) => (o.arch ? archOutline(o.u - o.w / 2, o.u + o.w / 2, o.y0, o.y1 - (o.rise ?? o.w / 2), near ? o.seg ?? 9 : 4, o.rise ?? null) : rectOutline(o.u - o.w / 2, o.u + o.w / 2, o.y0, o.y1));
 
-/** Fills an opening at depth c: glass with bars (`cols` x `rows` panes), a leaf (`door`), or darkness. */
+/** Fills an opening at depth c: glass with bars (`cols` x `rows` panes), a leaf (`door`), darkness, or nothing (`open`: a niche, its back is another wall). */
 function fill({ B, near }, F, o, h, c) {
+  if (o.kind === 'open') return;
   const pat = B.pat, m = B.use('glass'); B.pat = 0;
   if (o.kind === 'dark') { B.use('paint'); planeFan(B, F, h, c, DARK); }
   else if (o.kind === 'door') { B.use('paint'); planeFan(B, F, h, c, o.leaf); }
@@ -22,9 +23,9 @@ function fill({ B, near }, F, o, h, c) {
       const glazed = o.panes ?? 0, ym = y0 + (Math.min(y1 - rise, y1) - y0) * (glazed ? 0.35 : 0.5);
       for (const s of [-1, 1]) for (const [a, b, g] of [[y0 + 0.15, ym - 0.08, false], [ym + 0.08, y1 - rise - 0.12, !!glazed]]) if (b > a) { B.use(g ? 'glass' : 'paint'); box(B, F, um + s * r * 0.52 - r * 0.34, um + s * r * 0.52 + r * 0.34, a, b, c, c + 0.03, g ? GLASS : mix(o.leaf, [1, 1, 1], 0.08), 'f'); }
     } else {
-      for (let i = 1; i < cols; i++) { const u = u0 + ((u1 - u0) * i) / cols, e = i * 2 === cols ? w * 1.5 : w; box(B, F, u - e, u + e, y0, top(u), c, c + 0.05, f, 'f'); }
+      for (let i = 1; i < cols; i++) { const u = u0 + ((u1 - u0) * i) / cols, e = i * 2 === cols ? o.mid ?? w * 1.5 : w; box(B, F, u - e, u + e, y0, top(u), c, c + 0.05, f, 'f'); }
       const ys = o.arch ? y1 - rise : y1; for (let i = 1; i < rows + (o.arch ? 1 : 0); i++) { const y = y0 + ((ys - y0) * i) / rows; box(B, F, u0, u1, y - w, y + w, c, c + 0.045, f, 'f'); }
-      for (const s of [u0, u1 - 0.06]) box(B, F, s, s + 0.06, y0, ys, c, c + 0.06, f, 'f'); box(B, F, u0, u1, y0, y0 + 0.07, c, c + 0.06, f, 'f'); if (o.head) box(B, F, u0, u1, y1 - 0.06, y1, c, c + 0.06, f, 'f');
+      const e = o.edge ?? 0.06; for (const s of [u0, u1 - e]) box(B, F, s, s + e, y0, ys, c, c + 0.06, f, 'f'); box(B, F, u0, u1, y0, y0 + 0.07, c, c + 0.06, f, 'f'); if (o.head && !o.arch) box(B, F, u0, u1, y1 - e, y1, c, c + 0.06, f, 'f');
     }
   }
   B.use(m); B.pat = pat;

@@ -24,6 +24,9 @@ LAYER = 0.4         # m: the points this close under the top one of a cell are i
 ON, WIDE = 0.6, 5   # m between the ground of 2021 and a roof it lies on; cells: a narrower strip is the slope that climbs through the roof
 MOST = 0.6          # so much of a cell's surface has to be building
 LEVEL, SHARE, MEET = 0.4, 0.15, 5   # m; share of a roof's edge; m of its edge: where the ground beside it is as high, one walks onto it
+# Halls whose roof lies level with a path along one side and a storey and more over the yard on the other: [why, outline]. Both rules below hold them for gardens
+HALLS = [['the gym hall at the sports field of the Elysée school: 7 m over the pitch, its planted roof was laid under the ground in pieces (w27)',
+          [(-247.9, 609.6), (-177.9, 629.5), (-173.6, 614.05), (-243.4, 593.7)]]]
 _grid = None
 
 
@@ -83,6 +86,7 @@ def flush(roof, top, ground):
 
 
 def make(folder):
+    import shapely
     from scipy import ndimage
     sys.path.insert(0, os.path.join(HERE, '..', 'terrain'))
     from surface import bare
@@ -102,10 +106,13 @@ def make(folder):
                 n += np.bincount(c[m], minlength=len(n))
                 nr += np.bincount(c[m & (k != 2)], minlength=len(n))
     roof = ((nr >= MOST * n) & (n >= 3)).reshape(NZ, NX)
+    laser = roof.copy()
     X, Z = np.meshgrid(X0 + np.arange(NX) + 0.5, Z0 + np.arange(NZ) + 0.5)
     on = roof & (np.abs(top.reshape(NZ, NX) - bare(X, Z)) < ON)
     roof &= ~ndimage.binary_propagation(ndimage.binary_opening(on, np.ones((WIDE, WIDE))), mask=on)
     roof &= ~flush(roof, top.reshape(NZ, NX), (n >= 3).reshape(NZ, NX) & ~((nr >= MOST * n)).reshape(NZ, NX))
+    for _, ring in HALLS:
+        roof |= laser & shapely.contains_xy(shapely.Polygon(ring), X, Z)
     with open(FILE, 'wb') as f:
         f.write(gzip.compress(struct.pack('<II', NZ, NX) + np.packbits(roof).tobytes(), 9, mtime=0))
     print(f'{int(roof.sum())} m2 of roofs, {os.path.getsize(FILE) / 1e3:.0f} KB')

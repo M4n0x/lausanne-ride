@@ -12,12 +12,12 @@ import { buildChurch } from './church.js';
 
 /** Real albedo (sRGB) per building. */
 export const PALETTE = {
-  church: { wall: '#7f7b6e', reveal: '#747063', roof: '#87583f', roof2: '#694a3b', roofN: '#6a4a3a', frame: '#3d3a35', glass: '#4a5350', door: '#3b2b21' },
-  poste: { wall: '#aca496', reveal: '#9b917e', roof: '#46484a', frame: '#dcd8cf', glass: '#2a3337', door: '#3a2b22' },
-  bcv: { wall: '#ada493', reveal: '#9d9079', roof: '#4c4e50', frame: '#e2ded5', glass: '#283135', door: '#2d2a26' },
-  ubs: { wall: '#aea594', reveal: '#a09887', roof: '#65463a', frame: '#e6e2da', glass: '#273034', door: '#2b2420' },
+  church: { wall: '#7f7b6e', reveal: '#747063', roof: '#906c51', roof2: '#745d4e', roofN: '#735c4e', frame: '#3d3a35', glass: '#4a5350', door: '#3b2b21' },
+  poste: { wall: '#aca496', reveal: '#9b917e', roof: '#7c8678', flat: '#7d7e77', frame: '#dcd8cf', glass: '#2a3337', door: '#3a2b22' },
+  bcv: { wall: '#ada493', reveal: '#9d9079', roof: '#869189', flat: '#8b9685', frame: '#e2ded5', glass: '#283135', door: '#2d2a26' },
+  ubs: { wall: '#aea594', reveal: '#a09887', roof: '#856d5c', flat: '#7d7d7e', frame: '#e6e2da', glass: '#273034', door: '#2b2420' },
 };
-const FLAT = '#6b6a66';
+const FLAT = '#6b6a66'; // where nothing else is known
 
 /** → { builder, stats: { [key]: triangles } } */
 export function buildStFrancois(data, { lod = 'near', only = null } = {}) {
@@ -64,7 +64,7 @@ export function buildStFrancois(data, { lod = 'near', only = null } = {}) {
     }
     // roofs
     const rt = bd.roofs.tris, kinds = bd.roofs.kind;
-    const tileCol = rgb(pal.roof), slateCol = rgb(pal.roof), flatCol = rgb(FLAT);
+    const tileCol = rgb(pal.roof), slateCol = rgb(pal.roof), flatCol = rgb(pal.flat ?? FLAT);
     for (let i = 0, k = 0; i < rt.length; i += 9, k++) {
       const kind = kinds[k];
       const a = [rt[i] / 100, rt[i + 1] / 100, rt[i + 2] / 100], b = [rt[i + 3] / 100, rt[i + 4] / 100, rt[i + 5] / 100], c = [rt[i + 6] / 100, rt[i + 7] / 100, rt[i + 8] / 100];

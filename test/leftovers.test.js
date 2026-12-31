@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { partsById, triangleInRings } from '../src/world/buildings/hide.js';
 import { leftovers, misses, rays, roofUnder } from '../tools/leftovers.mjs';
 
-const MAX = { front: 83, opening: 1, roof: 7, small: 0, free: 0, hole: 38, air: 7 }; // m2; holes and walls in the air: m of outline
+const MAX = { front: 83, opening: 1, roof: 7, small: 0, free: 0, hole: 37, air: 6 }; // m2; holes and walls in the air: m of outline
 const PLACE = 46; // the largest single place (the two end walls of the Lausanne Palace, 5 to 9 cm before the edge of the new front)
 
 test('houses with a front of their own: the surveyed house does not stand through them, no wall is missing', async () => {
@@ -43,6 +43,17 @@ test('leftovers: in a new hall one stands on its floor; a wall another layer dra
   assert.deepEqual(misses(model(hall[0], hall[2]), [], [0, 0, 0], SOUTH, 9), [0.3, 1.2], 'the same wall without the floor hangs in the air');
   assert.deepEqual(misses(model(hall[0], hall[1]), [], [0, 0, 0], SOUTH, 9), [0.3, 1.2], 'a terrace in the open is no room');
   assert.deepEqual(misses(none, [model(wall(0, 0, 6))], [0, 0, 0], SOUTH, 9), []);
+});
+
+test('leftovers: a wall moved out to the very place the look begins at is no hole', () => {
+  // (police headquarters, w27: the new front stands 1.5 m before the old outline; neither the look in nor the look out counted a wall within a centimetre)
+  for (const z of [1.495, 1.5, 1.505]) assert.deepEqual(misses(model(wall(z, 0, 6)), [], [0, 0, 0], SOUTH, 9), [], `wall at ${z} m, the look begins at 1.5`);
+});
+
+test('leftovers: a ray meets what stands in the corner of a cell it crosses for a few centimetres only', () => {
+  // (the triangles lie in a grid of 2 m over the plan; walked in steps of 0.7 m a ray left such corners out: two walls were counted as holes, w27)
+  const d = [Math.SQRT1_2, 0, Math.SQRT1_2], post = model(quad([2.03, 0, 1.97], [2.07, 0, 1.93], [2.07, 3, 1.93], [2.03, 3, 1.97])); // the ray is in the cell 2...4, 0...2 from (2, 1.9) to (2.1, 2)
+  const h = post.hit([0, 1, -0.1], d, 8.5); assert.ok(h && Math.abs(h.r - 2.05 * Math.SQRT2) < 0.01, JSON.stringify(h));
 });
 
 test('leftovers: a surveyed roof over a new ceiling stays, over a new roof it is one too many', () => {

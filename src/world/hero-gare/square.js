@@ -89,7 +89,7 @@ export function buildSquare(B, env, lod) {
     // stone plinth and the screen of rails on three sides, a glazed front to the island
     for (const v of [f0, f1]) { box('stone', e0, e1, low, G + 0.5, v - 0.12, v + 0.12, CONC); louvre(e0, v, e1, v, G + 0.5, G + 2.95, 10); }
     box('stone', back - 0.12, back + 0.12, low, G + 0.5, f0 - 0.12, f1 + 0.12, CONC); louvre(back, f0, back, f1, G + 0.5, G + 2.95, 10);
-    pane([[front, low, f0], [front, low, f1], [front, G + 2.95, f1], [front, G + 2.95, f0]]);
+    { const x = front - side * 0.02; pane([[x, low, f0], [x, low, f1], [x, G + 2.95, f1], [x, G + 2.95, f0]]); }
     for (let k = 0; k <= 5; k++) { const v = f0 + ((f1 - f0) * k) / 5; beam([front, low, v], [front, G + 2.98, v], 0.08, 0.08, TEAL); }
     beam([front, G + 2.3, f0], [front, G + 2.3, f1], 0.08, 0.1, TEAL);
     // the shaft in the middle and the block on it
@@ -143,7 +143,7 @@ export function buildSquare(B, env, lod) {
     const top = discTop(g, [u, v, r]);
     B.cyl(u + AT[0], v + AT[1], r, top - 0.75, top, rgb(STONE), { seg, top: true });
     if (!near) continue;
-    B.use('dark');
+    B.use('stone'); B.jt = 0;
     const line = (a, b, w = 0.05) => { const d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = (-(b[1] - a[1]) / d) * w / 2, nz = ((b[0] - a[0]) / d) * w / 2, y = top + 0.004, X = u + AT[0], Z = v + AT[1];
       B.poly([[X + a[0] + nx, y, Z + a[1] + nz], [X + b[0] + nx, y, Z + b[1] + nz], [X + b[0] - nx, y, Z + b[1] - nz], [X + a[0] - nx, y, Z + a[1] - nz]], rgb('#6d6250'), null, [0, 1, 0]); };
     if (rays) {
@@ -163,7 +163,7 @@ export function buildSquare(B, env, lod) {
     ring.push([b[0] - n[0] * r, b[1] - n[1] * r]);
     B.use('metal');
     const P = (q, up) => [q[0] + AT[0], y + up, q[1] + AT[1]];
-    B.poly(ring.map((q) => P(q, 0.3)), rgb('#6b6b66'), null, [0, 1, 0]); B.poly(ring.map((q) => P(q, 0)).reverse(), rgb('#8a8a84'), null, [0, -1, 0]);
+    B.poly(ring.map((q) => P(q, 0.3)).reverse(), rgb('#6b6b66'), null, [0, 1, 0]); B.poly(ring.map((q) => P(q, 0)), rgb('#8a8a84'), null, [0, -1, 0]);
     for (let k = 0; k < ring.length; k++) { const p = ring[k], q = ring[(k + 1) % ring.length]; B.quad(P(p, 0), P(q, 0), P(q, 0.3), P(p, 0.3), rgb('#7d7d77')); }
     for (const [u, v] of posts) beam([u, g(u, v) - 0.3, v], [u, y + 0.02, v], 0.28, 0.28, '#77807c');
     if (near) for (let k = 0; k <= 6; k++) { const s = (L * k) / 6, p = [a[0] + t[0] * s, a[1] + t[1] * s]; beam([p[0] - n[0] * r * 0.98, y + 0.32, p[1] - n[1] * r * 0.98], [p[0] + n[0] * r * 0.98, y + 0.32, p[1] + n[1] * r * 0.98], 0.07, 0.06, '#55554f'); }

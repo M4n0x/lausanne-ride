@@ -7,8 +7,9 @@ import { clamp, fin } from './mapping.js';
 
 export const CAR_VOICES = 4, FOUNTAIN_VOICES = 2;
 export const CAR_RANGE = [5, 48], TABLE_RANGE = [2.5, 15], BIRD_RANGE = [10, 60];
-/** By style in props.json (0 trough or small fountain, 1 large basin with jets, 2 Fontaine de la Justice): [full within m, gone after m, level, lowpass]. */
-export const WATER = [[2, 22, 0.13, 3600], [6, 55, 0.19, 2000], [3, 32, 0.2, 2800]];
+/** By style in props.json (0 trough, 1 large basin with jets, 2 Fontaine de la Justice, 3 still pool, 4 a pipe or two that fall into a basin, 5 jets again, 6 a drinking tap, which runs for who drinks): [full within m, gone after m, level, lowpass]. */
+const SMALL = [2, 22, 0.13, 3600], LARGE = [6, 55, 0.19, 2000];
+export const WATER = [SMALL, LARGE, [3, 32, 0.2, 2800], SMALL, SMALL, LARGE, null];
 /** Churches that strike the hour after the cathedral: [x, z, pitch of the bell in Hz, seconds after it]. Which ones do, and the pitches, are a guess. */
 export const CHURCHES = [
   [-37, -609, 233, 7], [-233, -901, 311, 11], [-235, -1055, 277, 15], [-247, 421, 294, 6], [-328, 329, 392, 12], [-1130, -1464, 262, 5], [692, -272, 330, 9],
@@ -88,8 +89,8 @@ export function createStreet({ ac, set, kit, samples, lake, voices, to, panner, 
     if (!fountains && small && large) fountains = [...large, ...small.filter((f) => !large.some((g) => Math.hypot(f.x - g.x, f.z - g.z) < 5))];
     const near = [];
     for (const f of fountains ?? []) {
-      const w = WATER[f.style] ?? WATER[0];
-      if (Math.abs(f.x - L.x) > w[1] || Math.abs(f.z - L.z) > w[1]) continue;
+      const w = WATER[f.style];
+      if (!w || Math.abs(f.x - L.x) > w[1] || Math.abs(f.z - L.z) > w[1]) continue;
       const p = where(f.x, f.z, w[0], w[1]);
       if (p.gain * w[2] > 0.01) near.push({ f, w, p, loud: p.gain * w[2] });
     }

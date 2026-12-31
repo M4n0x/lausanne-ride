@@ -97,7 +97,16 @@ Named bridges (`src/world/roads/bridges.js`; `bridgeLayout` is shared by the ren
 - Grand-Pont: 19 round arches with 7.2 m openings, dark ashlar, impost and coping bands, a 2022 concrete deck
   slab, and the 1892 cast-iron balustrade (procedural, dithered, its own `roads:iron` mesh).
 - Pont Chauderon: segmental concrete arches of 28.75 m on masonry piers, a spandrel arcade and a dark railing.
-- Pont Bessières: a reseda-green steel arch with 5 ribs, lattice posts, masonry abutments and four obelisks.
+- Pont Bessières: an olive steel arch with 5 ribs, lattice posts, masonry abutments and four obelisks.
+  The arch and the underside of the deck: `src/world/roads/bessieres-arch.js` (wave 28, report 155), after four photographs of May 2020 from Wikimedia Commons whose cameras were fitted to the laser of 2025: line of the ribs,
+  posts every 4 m, one diagonal per field, web closed over the middle 32 m, bars in a zigzag between the ribs, two gangways, ochre plates under the pavements. The north pier over the Escaliers des Grandes-Roches:
+  `bessieres-pier.js`, planes through the points of the laser, stones with rough faces (`src/world/walls/rockface.js`), white paint at its foot (`PAINTED`: concrete without boards or streaks). Colours were measured
+  against that paint and against the bare concrete of the metro's bridge, never by eye: in the shade under a blue sky the olive looks grey.
+  What stands on its deck is in `src/world/roads/bessieres-top.js` (wave 28; laser of 2025, street photos of 2017 from KartaView, CC BY-SA 4.0): the
+  railing of upright steel bars that leans in over the pavement, its posts every 3 m, flat rail and two tubes; the obelisks piece by piece with a block of
+  stone on either side; the same railing along the pavement beyond them and the gate pillar of the school. The bars are one surface per field: `index.js`
+  (`ROAD_IRON`, pattern in `info.w`) works out per pixel how far a look shifts on its way through them, so the railing is open from in front and closed at a flat angle.
+- Pavements on bridges have a surface like all others (`pavement.js`: asphalt, unless measured otherwise).
 
 New sets: road-ashlar (castle_wall_slates) and road-concrete (concrete_wall_008), both CC0 from Poly Haven; the
 set total is 3.1 MB.
@@ -145,6 +154,10 @@ The markings follow SSV chapter 6 (diagrams and photos in reports/roads/ref/, so
 - "ZONE 30" gateways, in the middle of the kerbside lane as painted (an untagged one-way street has two lanes only from
   6.5 m), never across a lane line.
 - A marked crossing way that runs inside one car park (> 12 m): a walkway of 1.8 m bars over the whole lot, way id 0.
+
+- Lines in the ground of the museums' square by hand (`museum_square.json`, w30: colour, width, points): old rails flush with the asphalt, bands of pale concrete, steel strips, gratings beside the yellow strips,
+  sills in the old arches, the edge of the gravel before the art museum. Colours `rust`, `pale`, `ochre`, `grate`, `steel`: `PAINT` in `src/world/roads/markings.js`.
+- Ways that are only a line on the map (`GIVEN`, `DRIVES` in `yard_paths.py`): no asphalt of their own is drawn on a square that is one surface.
 
 Glyphs keep clear of crossings, stop lines and each other. Everything goes into the existing `markings` group, so there are no new draw calls, and it wears through the road shader. The renderer is src/world/roads/markings.js, which uses a stroke font and polygon arrows draped on the heightfield.
 
@@ -213,6 +226,8 @@ area under the ground below 300 m2 (4 cm) and 50 m2 (8 cm).
 `RESHAPE` in `build_roads.py` (w15): mapped centre lines moved where they ran through an open underpass stair (Rue du
 Petit-Chêne, Placette Nora-Gross), a wall, or beside the middle of a narrow trench (slip road at Chauderon, garage ramp at
 Montbenon). The stairs themselves (`ways` in `pipeline/metro/wells.py`) are drawn by the metro layer.
+Later steps still move such points: `fit_sidewalks()` puts a mapped sidewalk onto the middle of its pavement. Ways in `STAYS` stay as they are, whole; of those in `HELD` (w20) only the points
+`RESHAPE` gives them, and the way between two of them (Avenue de la Gare: between the column of the station Mirabeau and the shops, the pavement's middle goes through two trees).
 
 **Tunnels one can ride through** (`tunnel_grades`): a tunnel way that runs along a `barrel` of the walls layer
 (`pipeline/walls/README.md`) lies on its floor and is drawn like a deck. In a wide one (Fraisse) the pavement beside the road does too. Every mouth, open or closed, is listed in

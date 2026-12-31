@@ -37,13 +37,15 @@ X0, Z0, X1, Z1, RES = -1280, -1530, 1280, 1530, 0.5
 W, H = int((X1 - X0) / RES), int((Z1 - Z0) / RES)
 F_SHED = 2048
 SUN = np.array([0.19, 0.82, 0.54])            # the photo's sun (late morning, SSE)
-BARE = {800}      # the Terrasse Jean-Monnet: its lift, trees and tents are not boxes on a roof (src/world/hero-flon/terrace.js)
+# no fire, no attic: the Terrasse Jean-Monnet (its lift, trees and tents, src/world/hero-flon/terrace.js), the terrace of the eye hospital's cafe (its tables);
+# read_mesh adds the roofs on posts
+BARE = {800, 3531}
 TILE, SLATE, METAL, GRAVEL, GREEN = 1, 2, 3, 4, 5   # = src/world/buildings/roofs.js ROOF
 CHIMNEY, DORMER, SKYLIGHT, BOX = 0, 1, 2, 3
 T0 = time.time()
 
 
-OPEN, BARE = 5.0, set()   # m2 of upright faces per metre of a side: a house of one storey has 12, a roof on four posts 1 to 2; the buildings below that
+OPEN = 5.0   # m2 of upright faces per metre of a side: a house of one storey has 12, a roof on four posts 1 to 2; the buildings below that
 
 
 def log(*a):
@@ -197,7 +199,7 @@ def materials(planes, st, lit, era):
 FLAT_NY = 0.97        # flatter than ~14 degrees: no tiles
 L_TILE = 0.23         # the photo's median luminance of tiled roofs
 TILE_LIGHT = 0.100    # their albedo in the game at that luminance
-TILE_SAT = 2.6        # the photo shows less than half of a roof's colour (haze, mixed pixels)
+TILE_SAT = 1.25       # (w28) roofs in the street photos are a quarter warmer than on the aerial photo. It was 2.6: every old roof came out orange
 CLAY = np.array([0.63, -0.15, -0.37])     # clay tile: linear colour over its luminance - 1, per unit of warmth
 
 
@@ -213,13 +215,16 @@ def warmth(c):
 
 
 def tile_tone(c, l):
-    """(w15) Every tiled roof in its own tone: the photo's hue with the colour the haze took given back, between weathered
-    grey-brown and fresh orange, and the photo's light and dark. Three fixed keys made all of them the same salmon: warmth
-    0.98 +- 0.07 on 48 roofs whose photo runs from 0.08 to 0.44."""
+    """(w15) Every tiled roof in its own tone: the photo's hue, between weathered grey-brown and fresh orange, and the photo's
+    light and dark. (w28) How warm: measured on 20 roofs in the street photos (warmth 0.13 to 0.98, most of them 0.35 to 0.5)."""
     off = TILE_SAT * (c / l - 1)
     w = off[0] - off[2]
-    off = (0.5 * off / w + 0.5 * CLAY) * np.clip(w, 0.55, 1.40)      # (the haze takes red first: half way to clay's own hue)
+    off = (0.5 * off / w + 0.5 * CLAY) * np.clip(w, 0.15, 1.25)      # (the haze takes red first: half way to clay's own hue)
     return srgb((1 + off) * TILE_LIGHT * float(np.clip(l / L_TILE, 0.55, 1.7)) ** 0.85)
+
+
+# (w28) slate in the street photos that looks as warm as tile from above: a point on each roof
+SLATES = [(782.0, -252.6), (-24.0, -197.9), (-161.1, -578.4), (548.5, -805.5), (-532.6, 272.0), (474.7, -79.0)]
 
 
 # flat roofs a tree covers on the photo, by hand from the part that is seen: a point on it, its look
@@ -229,16 +234,33 @@ SEEN = [((-560.5, -1121.0), (GRAVEL, np.array([82, 79, 76.])))]      # (w19, rep
 def pitched_look(c, n, era):
     """Tile from brown (old) to orange (new), slate, sheet metal or patina. Checked by eye on 150 roofs sorted by warmth
     in the photo: under 0.1 grey (slate, fibre cement, zinc), over 0.2 tile, from 0.5 on the orange of the last decades.
+    (w28) In between the red decides: on 50 roofs seen from the street slate goes yellowish on the aerial photo, but not red.
     Light: measured from above against the photo (w15): slate, metal and patina were twice as bright, now like the tile."""
     if c is None:
-        return TILE, np.array([110, 85, 71.])
+        return TILE, np.array([99, 88, 82.])
     w, l = warmth(c)
     if c[1] > c[0] * 1.03 and w > -0.05:
         return GREEN, srgb(c * [0.53, 0.60, 0.56])
     if w < (0.08 if 1 <= era <= 3 else 0.12):
         g = 0.5 * np.array([0.97, 1.0, 1.05]) * l + 0.5 * (l + 1.2 * (c - l))
         return (METAL, srgb(g * 0.66)) if l > 0.28 else (SLATE, srgb(g * 0.55))
+    if w < 0.24 and c[0] < c[1] * 1.075:
+        return SLATE, srgb((0.5 * l + 0.5 * c) * 0.55)
     return TILE, tile_tone(c, l)
+
+
+def slate(look):
+    """The same roof in slate: its light, a trace of its colour."""
+    l = lin(look[1]) @ [0.2126, 0.7152, 0.0722]
+    return SLATE, srgb(1.2 * (0.85 * l + 0.15 * lin(look[1])))
+
+
+def houses_at(T, B, x, z):
+    """The buildings with a roof over this point."""
+    A, C, D = T[:, 0][:, [0, 2]], T[:, 1][:, [0, 2]], T[:, 2][:, [0, 2]]
+    side = lambda p, q: (q[:, 0] - p[:, 0]) * (z - p[:, 1]) - (q[:, 1] - p[:, 1]) * (x - p[:, 0])
+    s = np.stack([side(A, C), side(C, D), side(D, A)])
+    return np.unique(B[((s > 0).all(0) | (s < 0).all(0))]).tolist()
 
 
 def flat_look(c, n):
@@ -422,7 +444,7 @@ def find_parts(T, pid, planes, hgt, pl, dsm, photo, looks):
 
 
 def find_skylights(planes, pl, res, photo, looks, frame):
-    tiled = np.array([looks[int(b)][0][0] == TILE for b in planes[:, 7]]) & (planes[:, 1] < FLAT_NY) & (planes[:, 1] > 0.5)
+    tiled = np.array([looks[int(b)][0][0] in (TILE, SLATE) for b in planes[:, 7]]) & (planes[:, 1] < FLAT_NY) & (planes[:, 1] > 0.5)
     big = lambda a: np.repeat(np.repeat(a, 2, 0), 2, 1)
     on = ndi.binary_erosion((pl >= 0) & tiled[pl] & (np.nan_to_num(res, nan=9) < 0.4), iterations=1)
     c = lin(photo)
@@ -494,11 +516,11 @@ def main():
     st, lit = roof_stats(pl, planes, photo)
     looks = materials(planes, st, lit, dict(zip(B.tolist(), ERA.tolist())))
     for (x, z), look in SEEN:
-        A, C, D = T[:, 0][:, [0, 2]], T[:, 1][:, [0, 2]], T[:, 2][:, [0, 2]]
-        side = lambda p, q: (q[:, 0] - p[:, 0]) * (z - p[:, 1]) - (q[:, 1] - p[:, 1]) * (x - p[:, 0])
-        s = np.stack([side(A, C), side(C, D), side(D, A)])
-        for b in np.unique(B[((s > 0).all(0) | (s < 0).all(0))]).tolist():
+        for b in houses_at(T, B, x, z):
             looks[b][1] = look
+    for x, z in SLATES:
+        for b in houses_at(T, B, x, z):
+            looks[b][0] = slate(looks[b][0])
     log('materials', {n: sum(v[0][0] == k for v in looks.values()) for n, k in (('tile', TILE), ('slate', SLATE), ('metal', METAL), ('green', GREEN))})
     parts, done, why = find_parts(T, pid, planes, hgt, pl, dsm, photo, looks)
     parts = [p for p in parts if p[-1] not in BARE]

@@ -8,7 +8,7 @@
 //   --add       puts the looks into pipeline/buildings/see_through.json: the next build of the houses closes those fronts (see_through.py)
 //
 // Left out: places under a roof or where nobody can stand (in a wall: squares are drawn along their outline, and that runs along the fronts),
-// houses that a model draws (tools/leftovers.mjs), walls smaller than a man, and looks that come in through no outline (a wall that stands free).
+// houses that a model draws and what is hidden behind the models (tools/leftovers.mjs), walls smaller than a man, and looks that come in through no outline (a wall that stands free).
 import fs from 'node:fs';
 import path from 'node:path';
 import { gunzipSync } from 'node:zlib';
@@ -42,9 +42,8 @@ async function houses(H) {
       ID.push(isHiddenAt(id, (v[0] + v[3] + v[6]) / 3, (v[2] + v[5] + v[8]) / 3, H.hidden, parts) ? -1 - id : id);
     }
   }
-  const lined = tunnels();
-  T.push(...lined);
-  ID.push(...Array(lined.length / 9).fill(-1));
+  // (w20x: what stands there instead, too: a pavilion drawn as a model before a block whose front was cut away for it counted as 96 looks into that block)
+  for (const lined of [tunnels(), ...H.models.map((m) => m.tri)]) for (let i = 0; i < lined.length; i++) { T.push(lined[i]); if (i % 9 === 0) ID.push(-1); }
   return { F: new Float32Array(T), ID };
 }
 

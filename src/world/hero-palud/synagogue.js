@@ -31,7 +31,7 @@ export const syFrame = () => makeFrame(SY.frame.o, SY.frame.t, SY.frame.n);
 const RENDER = -1, ROUGH = 4;
 const K = {
   white: rgb('#e4e3de'), stone: rgb('#a8a69d'), carved: rgb('#97968e'), light: rgb('#b9b7ad'), rough: rgb('#aba695'), dark: rgb('#191a1b'), glass: rgb('#1d262b'),
-  copper: rgb('#5c6a60'), copperDark: rgb('#434b45'), tile: rgb('#6b5145'), wood: rgb('#4a3526'), iron: rgb('#26282a'), floor: rgb('#8f8c83'),
+  copper: rgb('#5c6a60'), copperDark: rgb('#434b45'), tile: rgb('#817b6a'), wood: rgb('#4a3526'), iron: rgb('#26282a'), floor: rgb('#8f8c83'),
 };
 const disc = (uc, yc, r, n, a0 = 0) => Array.from({ length: n }, (_, k) => [uc + r * Math.cos(a0 + (2 * Math.PI * k) / n), yc + r * Math.sin(a0 + (2 * Math.PI * k) / n)]);
 const arc = (uc, yc, r, a0, a1, n) => Array.from({ length: n + 1 }, (_, k) => { const a = a0 + ((a1 - a0) * k) / n; return [uc + r * Math.cos(a), yc + r * Math.sin(a)]; });

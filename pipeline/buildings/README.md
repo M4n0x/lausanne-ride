@@ -12,6 +12,7 @@ node pipeline/buildings/encode.mjs                 # <1 s  → public/data/build
 .venv/bin/python -I pipeline/buildings/collider_patch.py   # <1 s, after encode.mjs
 node pipeline/buildings/deck_cuts.mjs              # <1 s, after collider_patch.py
 node pipeline/buildings/shopfronts.mjs             # <1 s  → public/data/buildings/shopfronts.bin.gz (after the signs layer)
+node pipeline/buildings/holds.mjs                  # ~10 s → `holds` in roofways.json (after the hand-made models)
 node --test test/buildings.test.js test/passages.test.js
 ```
 
@@ -143,6 +144,12 @@ reality stay rideable while buildings stay solid:
   render-only posts (0.3 m, about 8 m grid) down to the current heightfield.
 - Holes are split into simple rings; the runtime (`src/world/buildings/colliders.js`) skips walls on
   edges shared by two rings of the same building (split seams), so courtyards are not fenced off.
+- **Walls outside the rings** (`holds.mjs`, w28): 76 houses had walls that stand out of their outline on the map, 15 had no ring at all
+  (the pavilion on the underground car park of Montbenon), and nobody was stopped by the posts of a canopy: a rider went through 2.4 km
+  of drawn wall. After the houses and the hand-made models `node pipeline/buildings/holds.mjs` (10 s) looks for every wall and post that is
+  drawn at the height of a rider (0.9 m over the ground before it) and stops nobody, and writes a wall of its own for it: `holds` in
+  `roofways.json`. The middle of a way (1.4 m to either side) stays free: what is drawn there stands across the way, a fault of the
+  drawing, and the step prints a list of those. `node tools/ride-through.mjs` shows what is open, `test/holds.test.js` keeps it.
 
 `npm test` (test/buildings.test.js) checks the 500 solid probes, seams, decks and known passages.
 
@@ -235,16 +242,20 @@ Open street photos (Panoramax, CC BY-SA 4.0, autumn 2024; three fronts on the Av
 record per front that a photo shows well. The photos themselves are not part of the project.
 
 - **Record**: `line` (left to right as seen from the street), `wall`, `ground` (ground floor, where it differs), `era` (the look of the shader that comes closest), `bays`, `storeys`,
-  `shutters`, `balcony` [pattern, floors], `stone` (joints), `blind` (no windows), `low` (the colour of the ground floor reaches so many storeys higher), `cut` (one house of a row that
+  `shutters`, `balcony` [pattern, floors], `stone` (joints: only where the wall is stone, not for a plastered house with stone corners), `blind` (no windows), `awnings` [[from, to, colour], ...] (metres from the left end; what the photo shows unrolled, one canvas each, and nothing else: elsewhere two of three shop windows get one by rule), `low` (the colour of the ground floor reaches so many storeys higher), `cut` (one house of a row that
   is a single wall in the survey: the wall is cut there), `family`, `photo` (date), `address`.
-- **`build.py`** reads them in `house_looks()` after `HOUSE_LOOKS` and `podiums.json`, which win. The other walls of such a house take its colours, storeys and shutters (`same_house`). Flag 2048 together
+- **`build.py`** reads them in `house_looks()` after `HOUSE_LOOKS` and `podiums.json`, which win. A wall takes the record that shows most of it (two fifths of its area at least); an awning ends where its wall ends. The other walls of such a house take its colours, storeys and shutters (`same_house`). Flag 2048 together
   with 4096 in `ext.y` tells the shader: the six bits of the seed are then storey height (3) and shutters (3), and the wall is one house from end to end. No new stream, no new texture.
 - **How the photos were matched**: a street photo has a rough place and direction. Each was fitted to the houses, kerbs and road paint of the model (lens 1.17 x the width of the
   picture, camera 2.24 m over the road). Correction: median 1.9 m and 1.0 degree. Two photos in a row agree within 0.6 to 1.4 m. What did not fit was left out.
 - **What is measured**: the tint of the wall between the windows, over up to all photos of a front, against the asphalt (one front in different photos: median deviation 1.8 in Lab a, b).
   **What is read by eye**: the family (cream, beige, pink ...), shutters, bays, balconies. The lightness is the middle of the family, moved by the measurement inside narrow limits:
   shade and the camera's tone curve do not allow more.
-- **Not there**: the old town, the lake front, Avenue de Cour and Avenue Louis-Ruchonnet have no photo, or none that could be matched. Houses with a model have no record.
+- **Second round (w28, `source` KartaView)**: 274 records on 177 houses of the south, the west and the lake side after the free street photos of KartaView (CC BY-SA 4.0, 2016 to 2021), seven drives. Their GPS is
+  5 to 15 m off, so each drive was first put together from its own pictures (structure from motion) and then fitted to the model as a whole; single photos were then fitted once more to the edges of the houses.
+  Coloured walls: the pixels of the wall that have the colour, against the asphalt, less what the camera of the drive adds (one front in several photos: within 3 in Lab a, b). Plain walls: near the middle of their family.
+  A record of the first round goes first. `line` may be a piece of a wall (`cut`): a fire wall with one column of windows is blind, one bay, blind.
+- **Not there**: the old town and quiet side streets have no photo, or none that could be matched. Houses with a model have no record.
 - **`mixture`**: the colours per age, one per house. The photos follow the main streets of the east and north, so quiet quarters are represented by them.
 
 Test: `test/looks.test.js`. After a change: `build.py`, `encode.mjs` and the steps after them, then the signs.
@@ -348,7 +359,8 @@ LOD2 is from 2020, the laser survey from spring 2025. `laser.py` compares every 
   Built since the flight (w24; outline and floors from the map and the register, heights, roofs and fronts GUESSED, each named in `why`): the classrooms of the Collège de l'Elysée (one
   floor in 2026; the tender adds one in 2027 and one in 2028: raise the roof plane then) and the Collège Champittet in `new`. The pavilion of the Collège de Béthusy (2901, on the map already)
   and Chemin des Allières 5bis (477, on the outline of a house pulled down) keep their numbers: `decide`, the roof in `laser_2025.json` by hand. All four are in `roofs_off_laser.json`,
-  so that `laser_roofs.bin.gz` (written by `tools/roofs-off-laser.py --samples`) does not hold a survey of before against them.
+  so that `laser_roofs.bin.gz` (written by `tools/roofs-off-laser.py --samples`) does not hold a survey of before against them. A house the survey sees only through the roof over it (the club under the road
+  bridge 2885, the room on platform 1 of the station 2837) has its height from `laser_hand.json`, guessed.
 - **No number moves.** A gone building keeps its slot; the wings keep the order of `wings.json`, whatever the ground makes of them (a missing one leaves its slot empty, a new one goes behind `new[]`); new ones are appended after the wings, in the order of `new[]`.
   `build.py` stops if a listed building is no longer at its place. When `laser.py` is run again, the entries of
   `collider_patches.json` with an id from the first new building on must be checked.
@@ -370,9 +382,16 @@ them and writes `laser_parts.json`; `build.py` reads that after `laser_2025.json
 
 - `parts[]` (`apply_parts`, `redraw_part`): within `ring` the block gets the roof planes `parts`, walls down to the roof beside it or to the ground, and loses
   what it had there; what no plane covers is open ground and leaves the outline. The number of the block stays.
+  From 2.0 m on (2.5 m before w27: a set-back top storey is 2.2 to 2.5 m). `"yard": true`: the ring is a court that is a hole in the outline, over which the model has a roof.
 - `new[]` (`new_houses`): low buildings and canopies from 12 m2 on, behind all other houses, so that no number moves. `open` = a roof on posts, `hung` = a canopy on
-  the front of a house, without posts.
+  the front of a house, without posts; `edge` = how deep its edge is (0.2 m by rule), `rgb` = its colour after a photo. The order is the numbers: only append; a row to be
+  taken away gets `"gone": "why"` and keeps its number, with nothing behind it.
+- Entered by hand after the laser (w27), because the tool cannot fit them: the stepped top storeys of 799, the open court of 458, the glass roof of 578, the planted roof of 2531,
+  the pavilion in the Flon, the red vault over a hotel's entrance at (-490, 222); the canopy at the Riponne in its full 42 m.
 - `laser_parts_hand.json`: `yes` and `no` by hand with the reason; `roofs_off_laser.json`: places that another layer draws or that stood for a season, for the tool.
+  Never let the tool take away a house that was built after the flight of April 2025: three stand under `no` with the reason.
+- **Halls held for gardens** (`HALLS` in `seen_roofs.py`): a planted roof with a path at its level on one side was laid under the ground; a hall named there stays a roof. `seen_roofs.bin.gz`
+  got the hall's cells only: a new run of the script would also drop 232 cells of the garden at Montbenon.
 - **Roofs under a hidden owner** (`roofs_of_their_own`): a block's roof belongs to one house; where a model by hand hides that one, the house beside it gets its share.
 
 ```sh
@@ -399,6 +418,9 @@ LASER=... .venv/bin/python -W ignore pipeline/buildings/laser_parts.py places.js
   the outline, else the slit itself from side to side. A piece is refused where one sees a real front or the sky behind it (`hollow`). `anew` in the same
   file: five fronts whose corners are joined askew in the source, built anew over a line. After a change to walls or roofs run the tool again: a look that
   no longer ends in a hole does nothing, a new hole needs its look. Left open on purpose: porches, open corners, passages. Test: `test/hollow-fronts.test.js`.
+  A hand-made model counts as a wall there: what one sees of it is no hole in the house behind (w20; it had counted 96 looks at a glazed shop).
+- **Space that a model leaves open** (`SPACES` in `deck_cuts.mjs`, w20): boxes in the frame of a hand-made model, each a list of half spaces; the triangles of the surveyed house are cut along them. The start of the Passerelle du
+  Grand-Pont had a wall right across it and a roof over it (block 974, report 156). The same space is a ring in `collider_patches.json`, or the rider stops at air.
 - **A way through a low part** (`passages.py`, "notch" by rule) cuts the low part free to the sky; a wall that goes up more than `TALL` = 6 m over the way
   is cut only up to the headroom, or left whole where it runs along the edge of the way (three houses had lost a strip of front up to the roof).
 - **Slopes down to the ground** (`ground_slopes`): below one storey they are the edge of a terrace and get concrete, no tin or tiles (20 houses).
@@ -424,6 +446,10 @@ both while the chunks are decoded, so the parts use the buildings' draw calls, s
 - **Material and colour** come from the planes that face the photo's sun, from the brighter half of their pixels (cast shadows
   and moss are the dark tail). Warmth `(R - B) / luminance` separates grey roofs (< 0.08 to 0.12: slate, fibre cement, zinc)
   from tile, and ranks tile from brown to orange. The key colours in `pitched_look()` were set against ground photos.
+- **How warm a tiled roof is (w28)**: measured on 50 roofs that street photos show from below. Weathered clay is brown-grey, a quarter warmer than on the aerial photo (`TILE_SAT` 1.25; it was
+  2.6, and every old roof came out orange). Between 0.08 and 0.24 of warmth the red decides: slate goes yellowish on the aerial photo, tile red. Six roofs that are slate on a street photo and
+  look like tile from above stand in `SLATES`. For level light the game's colour is 0.70 x the colour on the aerial photo (linear), measured on both from the same places.
+- **Houses with a model** have the colours of their roofs in the model. `test/hero-roofs.test.js` holds, for 57 places, the colour that the aerial photo gives by the same rules.
 - **Parts**: swissSURFACE3D raster 2025 minus the LOD2 roof, minus the plane's median (survey offset). Not used: planes off by
   1.5 m or more (rebuilt), cells within 1 m of a higher roof, green or over 6 m high groups (trees), low or long groups at
   the rim (parapets, gutters). Groups on a slope that are highest at their downhill end are dormers; small, narrow ones
@@ -448,7 +474,7 @@ so chimneys and dormers cast shadows while riding but not in the coarse aerial s
 | `public/data/buildings/meta.json` | counts, sizes, landmarks / notable buildings (OSM name, local x/z, building ids, top y), passages, `colliders` stats, `solidProbes` (500 interior test points) |
 | `public/data/buildings/shopfronts.bin.gz` | `CMS1`, u32 n, n × (f32 x0, z0, x1, z1, yb0, yb1, ytop, u8 interior kind, u8 style, u16 building + 1): shopfront panels from `public/data/signs/shopfronts.json` (render only, `src/world/buildings/shopfronts.js`) |
 | `public/data/buildings/openings.json` | `{version, openings:[{b, way, do, y:[floor, ceiling], p:[x,z,…]}]}` outlines of the openings of `passages.py`; for the pipeline and the tests, not loaded by the game |
-| `public/data/buildings/roofways.json` | `{version, decks:[{building, way, width, pts:[[x,y,z]…]}]}` walkways over walkable roofs (added as `kind:'roof'` decks) |
+| `public/data/buildings/roofways.json` | `{version, decks:[{building, way, width, pts:[[x,y,z]…]}], holds:[[building, x, z, dx, dz (cm), foot, height (dm)]…]}` walkways over walkable roofs (added as `kind:'roof'` decks), and walls for what is drawn outside the rings (`holds.mjs`) |
 
 Note: the Vite dev server serves `*.gz` with `Content-Encoding: gzip`; `src/world/buildings/load.js`
 therefore fetches in the browser itself and gunzips only if the gzip magic is still present.

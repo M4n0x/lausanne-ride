@@ -88,7 +88,8 @@ test('fronts: ground that the laser saw stays where it is (w19: a spike of lawn 
 test('fronts: no heaps of earth beside houses, where the ground is a small raised bed or a landing without its wall (w20, mounds.py)', async () => {
   const hf = await Heightfield.load();
   for (const [x, z, y] of [[-835.5, 197.5, 408.4], [-681.5, -138.5, 423.5], [-336.5, -379.5, 449.2], [-381.5, -1468.5, 534.1], [244.5, -303.5, 472.5],
-    [-1093.5, -778.5, 465.9], [931.5, -1473.5, 593.7], [1003.5, -1415.5, 585.0], [-484.5, 1026.5, 373.9], [-290.5, -929.5, 496.5], [-858.5, -299.5, 431.9]])
+    [-1093.5, -778.5, 465.9], [931.5, -1473.5, 593.7], [1003.5, -1415.5, 585.0], [-484.5, 1026.5, 373.9], [-290.5, -929.5, 496.5], [-858.5, -299.5, 431.9],
+    [-189.5, -1409.3, 540.9]])          // (w20x: 3 m of ivy between a stair and the front of house 197)
     assert.ok(hf.getHeight(x, z) < y + 0.5, `(${x}, ${z}): the ground stands at ${hf.getHeight(x, z).toFixed(2)}, round it at ${y}`);
 });
 test('fronts: a bank that rises to a house in reality stays, a court measured and laid by hand too (w20, banks() in mounds.py)', async () => {
@@ -101,6 +102,13 @@ test('fronts: open ground inside the outline of a house is no roof, the ground d
   for (const [x, z, y] of [[302.5, -966.5, 520.26], [-761.5, -466.5, 447.13], [626.5, -1106.5, 563.75], [-695.5, -867.5, 479.31], [-1078.5, -1341.5, 500.51], [-992.5, -981.5, 462.18],
     [-1162.5, 331.5, 379.62], [694.5, -1327.5, 582.55], [725.5, -1326.5, 582.5]])          // the laser of 2025; the last two before the children's hospital
     assert.ok(Math.abs(hf.getHeight(x, z) - y) < 0.4, `(${x}, ${z}): the ground stands at ${hf.getHeight(x, z).toFixed(2)}, measured ${y}`);
+});
+test('fronts: a house front under a bridge high above it is a front like any other (w20: two cones of rock stood before the windows under the footbridge north of the Rue Edward-Gibbon)', async () => {
+  const hf = await Heightfield.load(), off = [];
+  // 0.3 m before the front of that house, from 4 m west of the footbridge to 4 m east of it; the deck is at 494.7, the yard under it at 485.0 to 485.1 (laser of 2025)
+  const [ax, az, bx, bz] = [-105.16, -533.46, -94.6, -531.03], L = Math.hypot(bx - ax, bz - az), [tx, tz] = [(bx - ax) / L, (bz - az) / L];
+  for (let s = 0.5; s < L; s += 0.5) { const x = ax + tx * s - tz * 0.3, z = az + tz * s + tx * 0.3, y = hf.getHeight(x, z); if (Math.abs(y - 485.05) > 0.4) off.push(`(${x.toFixed(1)}, ${z.toFixed(1)}): ${y.toFixed(1)}`); }
+  assert.deepEqual(off, []);
 });
 test('fronts: the file is small and the game has every cell of it', async () => {
   const [json, hf] = await Promise.all([loadJSON(FRONTS_FILE), Heightfield.load()]), list = parseFronts(json), { cols, rows } = hf;

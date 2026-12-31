@@ -10,8 +10,8 @@ const worst = [...houses].map(([id, q]) => [id, q.length, q[0]]).sort((a, b) => 
 test('houses: from the streets one does not look into hollow blocks (w20: 1,049 looks into 133 houses before)', () => {
   assert.ok(places > 9000, `${places} places`);
   const sum = worst.reduce((s, q) => s + q[1], 0);
-  // (which places are looked from shifts with every street that changes: 302 and 308 looks into the very same houses in two builds of w20)
-  assert.ok(sum <= 360, `${sum} looks into ${worst.length} houses, the worst ${JSON.stringify(worst.slice(0, 5))}`);
+  // (which places are looked from shifts with every street that changes: 302 and 308 looks into the very same houses in two builds of w20. w20x: 282, as what stands behind a model no longer counts)
+  assert.ok(sum <= 310, `${sum} looks into ${worst.length} houses, the worst ${JSON.stringify(worst.slice(0, 5))}`);
 });
 
 test('houses: the fronts that were half missing are whole (Rue William-Haldimand, Rue du Maupas and others: 23 to 118 looks each before)', () => {

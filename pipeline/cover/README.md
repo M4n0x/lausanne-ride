@@ -69,6 +69,9 @@ between them; same fields as `cite.json`. Slabs, pools and columns on it: `src/w
 `tunnel.json`: the Place du Tunnel since June 2024: gravel, wood chips, the soil and shrubs of its planters (laser of 2025; the pattern of the north islet off a photo of 2024). `build_roads.py` cuts its `loose` and `bed` pieces
 out of the asphalt; the timber round them is `src/world/props/tunnel.js`.
 
+`montbenon.json`: the Esplanade de Montbenon round the water mirror (report 157) and, w29, the garden before the casino: two lawns, beds and their kerbs of pale stone, the place of broken slabs round the fountain (the ground
+shader lays what is paving in the box `BROKEN_SLABS` of `src/world/terrain/cover.js` like that), gravel up to the hedge. Aerial photo of 2023; the beds are the same outlines as in `src/world/props/casino-garden.js`.
+
 `tribunal.json`: the Avenue du Tribunal-Federal (report 148): the strips of lawn beside the path, nine places with two benches (set by `pipeline/props/build.py`) and a round shrub, the clipped hedges
 behind the north pavement, the two paved courts and the landing of pale setts before the Tribunal federal. Lines off the photo of 2023, hedges and shrubs by the laser of 2025.
 
@@ -79,9 +82,19 @@ station, gardens, and the soil under fifteen clipped hedges: `bushes.mjs` drops 
 also by the laser of 2025; `guess: 1`: part of the outline lies under a crown. Its hedges by hand are those the masks of houses and ways hide from
 `measure_bushes.py`, whole or in part: along a terrace, between two car parks, beside a street, along a drive and in two car parks. Test: `test/hedges-stand.test.js`.
 
+`palmiers.json`: the courts, garden and yards of the hotel at the Rue du Petit-Chêne, which lie deep between its walls (w20, report 153).
+`floors` in `install.mjs` takes the blue out of measured pieces (418) and the red out of three (a crane, a container, a car): blue in the photo is the sky's light in the shade, a roof or a parked car, never the ground. They keep their brightness.
+Pools and courts are drawn by hand and come on top.
+
 `painted.json`: ground painted in a colour of its own (the terrace with the round seats beside the stairs to the Place de l'Europe).
 
 `riponne.json`: the Place de la Riponne since summer 2025: the painting "Affleurer" (bands and circles), gravel, the garden behind the paling. Traced on street photos of 30 January 2026 laid flat; `guess: 1` marks what no photo shows. The first piece paves over the lawns and hedges of 2023; `pipeline/roads/build_roads.py` lays the slabs there and `src/world/roads/index.js` paints them from the cover picture.
+
+`gare.json` (w30): asphalt under the roofs of the station and at the foot of its buildings, where the photo shows shade.
+`museum-square.json` (w30): the square of the museums west of the station (Plateforme 10): one light asphalt instead of the patchwork of the building years, fields of concrete with old rails, the strip of gravel
+before the art museum with its paved ways to the doors, bark round the trees, the light terraces. Aerial photos of 2020 and 2023, photos of 2019 to 2026. The lines in it: `pipeline/roads/museum_square.json`; slabs to sit on,
+lamps and the green engine: `src/world/props/museum-square.js`.
+`ruchonnet.json` (w30): the avenue over its arches: pavement, lawn and low shrubs between the wall and the street, pale concrete before the garage doors.
 
 `railBeds` in `install.mjs` lays gravel in the tone of the ballast under the tracks of the railway (2.7 m to both sides of an axis), below all that is drawn by hand.
 `growth` lays soil under every bush and hedge of the laser that stands in the open on what the photo calls asphalt or paving (w20: 3,400 places, most of them in the shadow of a house). It lies lowest of all.

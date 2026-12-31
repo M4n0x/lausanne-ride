@@ -5,7 +5,7 @@
 //     data-raw/grass/cover.bin             the class of every half metre (5000 x 6000 bytes, row 0 = north), for pipeline/grass/build_mask.py
 import fs from 'node:fs';
 import { gunzipSync, gzipSync } from 'node:zlib';
-import { parseCover, classAt, KIND } from '../../src/world/terrain/cover.js';
+import { parseCover, classAt, inRing, KIND } from '../../src/world/terrain/cover.js';
 import { Heightfield } from '../../src/core/heightfield.js';
 import { parseDetails } from '../../src/world/buildings/details.js';
 import { parseHedges } from '../../src/world/grass/format.js';
@@ -17,7 +17,19 @@ import { doorPaths, pathPieces } from './paths.mjs';
 
 const root = new URL('../../', import.meta.url), W = 5000, H = 6000;
 const read = (name) => fs.readFileSync(new URL(name, import.meta.url));
-let flat = drawOver(gunzipSync(read('cover.bin.gz')), [...growth(), ...(await railBeds()), ...tramBed(), ...tracks(), ...['tops.json', 'theatre.json', 'cite.json', 'quai.json', 'lakefront.json', 'drives.json', 'painted.json', 'riponne.json', 'simplon.json', 'rhodanie.json', 'savoy.json', 'olympic.json', 'jordils.json', 'basins.json', 'roundabouts.json', 'madeleine.json', 'chateau.json', 'viret.json', 'tunnel.json', 'tribunal.json', 'navigation.json', 'saugettes.json', 'vallon.json', 'bergier.json', 'greens.json'].flatMap((f) => JSON.parse(read(f)).pieces)]);
+let flat = drawOver(floors(gunzipSync(read('cover.bin.gz'))), [...growth(), ...(await railBeds()), ...tramBed(), ...tracks(), ...['tops.json', 'theatre.json', 'cite.json', 'quai.json', 'lakefront.json', 'drives.json', 'painted.json', 'riponne.json', 'simplon.json', 'rhodanie.json', 'savoy.json', 'olympic.json', 'jordils.json', 'basins.json', 'roundabouts.json', 'madeleine.json', 'chateau.json', 'viret.json', 'tunnel.json', 'tribunal.json', 'navigation.json', 'saugettes.json', 'vallon.json', 'bergier.json', 'greens.json', 'palmiers.json', 'montbenon.json', 'roches.json', 'museum-square.json', 'ruchonnet.json', 'gare.json'].flatMap((f) => JSON.parse(read(f)).pieces)]);
+/** The blue in the photo is never the ground's (w20): it is the sky's light in the shade, a roof, a parked car (one of them lay as a blue patch before the Hôtel Alpha-Palmiers). 418 measured pieces
+ *  keep their brightness and lose the blue. Floors that are blue (pools, courts) are drawn by hand and come on top. So do three red ones: a crane, a container, a car. */
+function floors(buf) {
+  const RED = [[1145.5, 824], [618, -1279], [1134, 100]], P = buf.readUInt32LE(4), at = (c, k) => 24 + (3 + c) * P + k, nth = new Map(), seen = parseCover(buf).tiles;
+  for (let k = 0; k < P; k++) {
+    const t = buf[24 + k] | (buf[24 + P + k] << 8), i = nth.get(t) ?? 0; nth.set(t, i + 1);
+    const c = [0, 1, 2].map((j) => buf[at(j, k)]), M = Math.max(...c), d = M - Math.min(...c), s = M ? d / M : 0, h = d ? ((M === c[0] ? (c[1] - c[2]) / d : M === c[1] ? (c[2] - c[0]) / d + 2 : (c[0] - c[1]) / d + 4) * 60 + 360) % 360 : 0;
+    if (s <= 0.06 || !((h > 170 && h < 345) || (h < 20 || h >= 345) && RED.some(([x, z]) => seen.get(t)[i].rings.reduce((n, r) => n + inRing(r, x, z), 0) % 2))) continue;
+    const l = 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2]; for (let j = 0; j < 3; j++) buf[at(j, k)] = Math.round(l + ((c[j] - l) * 0.055) / s);
+  }
+  return buf;
+}
 /** Soil under the hedges and shrubs that stand on asphalt or paving by the photo (w20). It took dark ones, in the shade of a house, for a yard: 1,185 of them were left out for that (nine of ten
  *  stand there, by the aerial photo). What the laser saw grow with nothing over it (pipeline/trees/measure_bushes.py) has a bed under it, a hand wider than itself. */
 function growth() {

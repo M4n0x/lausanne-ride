@@ -20,6 +20,7 @@ import { Track, F_OPEN, F_BRIDGE, F_COVERED, F_CORE } from './track.js';
 import { tramBed } from './bed.js';
 import { atStop, planStops } from './stops-plan.js';
 import { stopGlass, stopMarks } from './stops.js';
+import { FORKS, middleOf, edgeOf, fork, girder, meshFork } from './saint-martin.js';
 
 const STEP = 2.0;
 export const M2 = { wall: 2.45, wallT: 0.28, gauge: 1.435 };
@@ -70,7 +71,7 @@ export function planStructures(data, hf) {
           let side = 0;
           if (pr.d > 1.2 && pr.d < 12) side = Math.sign((pr.x - mid.x) * mid.rx + (pr.z - mid.z) * mid.rz);
           const kind = line.kind === 'tram' ? 'street' : line.kind === 'm2' ? (br ? 'bridge' : 'trench') : (br ? 'viaduct' : 'ballast');
-          plan.runs.push({ line: line.id, kind, k, s0: s, s1: e, P, side, single: pr.d < 1.2 });
+          plan.runs.push({ line: line.id, kind, k, s0: s, s1: e, P, side, single: pr.d < 1.2, pont: kind === 'bridge' && e - s > 60 });
           s = e;
         }
       }
@@ -84,8 +85,10 @@ export function planStructures(data, hf) {
         const dir = openA ? 1 : -1; // tunnel lies towards +s when leaving open track
         const q = tr.at(Math.min(tr.length, Math.max(0, s + dir * 6)), {});
         const hIn = H(q.x, q.z) ?? p.y + 6;
-        plan.portals.push({ line: line.id, k, x: p.x, z: p.z, y: p.y, heading: p.heading + (dir < 0 ? Math.PI : 0),
-          top: Math.min(Math.max(p.y + 5.2, hIn + 0.4), p.y + 7.5), slab: hIn, covered: ((openA ? b : a) & F_COVERED) !== 0 });
+        // (from a bridge the track goes into its pier, level with the deck: the heights of the tunnel begin somewhere else; report 155: 8 m too low)
+        const pier = ((openA ? a : b) & F_BRIDGE) !== 0, y = pier ? tr.at(tr.s[openA ? i - 1 : i], {}).y : p.y;
+        plan.portals.push({ line: line.id, k, x: p.x, z: p.z, y, heading: p.heading + (dir < 0 ? Math.PI : 0), pier,
+          top: Math.min(Math.max(y + 5.2, hIn + 0.4), y + 7.5), slab: hIn, covered: ((openA ? b : a) & F_COVERED) !== 0 });
       }
     });
   }
@@ -108,7 +111,7 @@ export function planStructures(data, hf) {
       const sides = r.side === 0 ? [-1, 1] : [-r.side];
       for (const sd of sides) {
         for (let i = 0; i + 1 < P.length; i++) {
-          const a = off(P[i], sd * M2.wall), b = off(P[i + 1], sd * M2.wall);
+          const o = sd * (r.pont ? edgeOf(r.k) : M2.wall), a = off(P[i], o), b = off(P[i + 1], o);
           const ga = groundOut(H, P[i], sd);
           if (r.kind === 'bridge') {
             // deck parapet only: whatever passes under the deck stays free
@@ -119,20 +122,9 @@ export function planStructures(data, hf) {
           plan.walls.push({ a, b, y0: Math.min(P[i].y, ga ?? P[i].y) - 1.5, y1: top + 1.1, kind: 'wall', line: r.line });
         }
       }
-      if (r.kind === 'bridge' && r.k === 0 && r.s1 - r.s0 > 60) {
-        // Y-shaped forked concrete piers of the Pont Saint-Martin: spans ~27.75 + 32 + 27.75 m (Structurae);
-        // centred between the two tracks
-        const other = plan.tracks[r.line][1];
-        for (const f of [0.317, 0.683]) {
-          const s = r.s0 + (r.s1 - r.s0) * f;
-          const P0 = samplePath(plan.tracks[r.line][0], s, s + 1, 1)[0];
-          const pr = other ? other.project(P0.x, P0.z) : { x: P0.x, z: P0.z };
-          const x = (P0.x + pr.x) / 2, z = (P0.z + pr.z) / 2;
-          const g = H(x, z);
-          if (g == null || P0.y - 1.9 - g < 3.5) continue;
-          const top = P0.y - 1.9;
-          plan.piers.push({ x, z, y0: g - 1, y1: top - 2.3, w: 1.1, d: 1.3, heading: Math.atan2(P0.tx, -P0.tz), fork: { top, spread: 2.3 } });
-        }
+      if (r.pont && r.k === 0) for (const d of FORKS) {
+        const p = samplePath(plan.tracks[r.line][0], r.s0 + d, r.s0 + d + 1, 1)[0], [x, z] = middleOf(p, 0), g = H(x, z);
+        if (g != null) plan.piers.push(fork(x, z, Math.atan2(p.tx, -p.tz), p.y, g));
       }
     } else if (r.kind === 'ballast' || r.kind === 'viaduct') {
       for (const sd of [-1, 1]) {
@@ -371,7 +363,7 @@ export function buildStatic(plan, hf, { entrances = [], tile = null, stairwells 
   const H = (x, z) => { const h = hf.getHeight(x, z); return Number.isFinite(h) ? h : null; };
   for (const r of plan.runs) {
     const P = r.P;
-    if (r.kind === 'trench' || r.kind === 'bridge') m2Track(B, r, H);
+    if (r.kind === 'trench' || r.kind === 'bridge') m2Track(B, r, H, plan.piers.filter((p) => p.pont));
     else if (r.kind === 'ballast' || r.kind === 'viaduct') m1Track(B, r, H, plan.crossings);
     else if (r.kind === 'street') tramTrack(T, r, H);
     void P;
@@ -379,18 +371,8 @@ export function buildStatic(plan, hf, { entrances = [], tile = null, stairwells 
   for (const l of plan.beds) tramBed(T, l.bed, H, l.cross, plan.stops);
   if (plan.stops.length) { stopMarks(T, plan.stops); for (const s of plan.stops) stopGlass(G, s); }
   for (const p of plan.piers) {
+    if (p.pont) { meshFork(B, p, C, RM); continue; }
     B.box(p.x, p.y0, p.z, p.heading, p.d, p.w, p.y1 - p.y0, C.concrete, RM.concrete);
-    if (p.fork) {
-      // two arms leaning out to the box webs, stepped in 4 pieces each, and a bearing plinth under each arm
-      const rx = Math.cos(p.heading), rz = Math.sin(p.heading), n = 4, h = (p.fork.top - p.y1) / n;
-      for (const sd of [-1, 1]) {
-        for (let k = 0; k < n; k++) {
-          const o = sd * (0.35 + ((p.fork.spread - 0.35) * (k + 0.5)) / n);
-          B.box(p.x + rx * o, p.y1 + h * k - 0.05, p.z + rz * o, p.heading, 0.75, p.w * 0.9, h + 0.1, C.concrete, RM.concrete);
-        }
-      }
-      continue;
-    }
     B.box(p.x, p.y1 - 0.6, p.z, p.heading, p.d + 1.6, p.w + 0.3, 0.6, C.concrete, RM.concrete); // pier cap
   }
   for (const p of plan.portals) portal(B, p);
@@ -400,15 +382,15 @@ export function buildStatic(plan, hf, { entrances = [], tile = null, stairwells 
   return { opaque: B.arrays(), track: T.arrays(), glass: G.arrays(), wires: W.arrays() };
 }
 
-function m2Track(B, r, H) {
+function m2Track(B, r, H, forks) {
   const P = r.P;
   const outer = r.side === 0 ? [-1, 1] : [-r.side];
   const inner = r.side === 0 ? [] : [r.side];
   const g = M2.gauge / 2;
   // concrete slab (under everything), with a deck girder on bridges
-  if (r.kind === 'bridge') {
-    // Pont Saint-Martin (2007, under the Pont Bessières): a concrete box girder with chamfered cantilever edges
-    // (photos: the thin edge, the sloped soffit back to the narrower box), not a plain rectangle
+  if (r.pont) girder(B, P, r.k, forks, C, RM);
+  else if (r.kind === 'bridge') {
+    // over the Avenue de Grancy: a box girder with chamfered edges
     const ow = outer.length === 2 ? -M2.wall - M2.wallT : (outer[0] < 0 ? -M2.wall - M2.wallT : -2.0);
     const ow2 = outer.length === 2 ? M2.wall + M2.wallT : (outer[0] > 0 ? M2.wall + M2.wallT : 2.0);
     const L0 = ow < -2.1, R0 = ow2 > 2.1;   // outer edge on that side (cantilever + chamfer)
@@ -453,7 +435,7 @@ function m2Track(B, r, H) {
     B.sweep(P, s > 0 ? [[o, 0.02], [o, WALKWAY], [o2, WALKWAY]] : [[o2, WALKWAY], [o, WALKWAY], [o, 0.02]], C.concrete, RM.concrete);
   }
   // outer walkway (grating) + wall + railing
-  for (const s of outer) {
+  for (const s of r.pont ? [] : outer) {
     const w0 = s * 1.6, w1 = s * M2.wall;
     B.sweep(P, s > 0 ? [[w0, WALKWAY], [w1, WALKWAY]] : [[w1, WALKWAY], [w0, WALKWAY]], C.grating, RM.grating);
     B.sweep(P, s > 0 ? [[w0, 0.02], [w0, WALKWAY]] : [[w0, WALKWAY], [w0, 0.02]], C.concreteDark, RM.concrete);
@@ -561,15 +543,15 @@ export function tramTrack(B, r, H) {
 
 /** Depth (m) of the cap behind a headwall whose ground is cut away; the cut (metro.json `holes`) ends under it. */
 export const PORTAL_CAP = 3.0;
-/** The same under a station (Grancy): how far (m) the floor over the tunnel's ceiling reaches behind the headwall. */
-export const STATION_FLOOR = 4.6;
-const MOUTH = (p) => (p.double ? 3.9 : 2.0), MOUTH_H = 4.4; // half width, height (m)
+/** The same under a station (Grancy): how far (m) the floor over the tunnel's ceiling reaches behind the headwall: as far as the dark tunnel, so that no ground is left standing in it. */
+export const STATION_FLOOR = 9.1;
+const MOUTH = (p) => (p.pier ? 3.5 : p.double ? 3.9 : 2.0), MOUTH_H = 4.4; // half width, height (m; in a pier: BS.tunnel of roads/bridges.js)
 
 /** How far (m, up to 9) the dark recess can go in before the ground over it dips below its ceiling: past that its
  *  corner stood in the grass as a black pyramid (w14, Délices). */
 function recessDepth(H, p) {
   const max = p.out && !p.glass ? PORTAL_CAP : 9, fx = Math.sin(p.heading), fz = -Math.cos(p.heading), m = MOUTH(p) + 0.3;
-  if (p.glass) return max; // a station stands on it
+  if (p.glass || p.pier) return max; // a station, a bridge stands on it
   for (let d = 2; d <= max; d += 0.5) {
     for (let a = -m; a <= m + 1e-6; a += m / 3) {
       const g = H(p.x - fz * a + fx * d, p.z + fx * a + fz * d);
@@ -580,12 +562,13 @@ function recessDepth(H, p) {
 }
 
 function portal(B, p) {
-  // headwall across the corridor with a dark recessed mouth (the trains are clipped at the mouth plane)
-  const hw = p.double ? 5.0 : 2.9, mouth = MOUTH(p), mh = MOUTH_H;
+  // headwall across the corridor with a dark recessed mouth (the trains are clipped at the mouth plane); in the pier of a bridge only the dark inside: the pier is the wall (roads/bridges.js)
+  const hw = p.double ? 5.0 : 2.9, mouth = MOUTH(p), mh = p.pier ? 4.05 : MOUTH_H;
   const h = p.heading;
   const fx = Math.sin(h), fz = -Math.cos(h), rx = -fz, rz = fx;
   const Q = (a, y, d) => [p.x + rx * a + fx * d, y, p.z + rz * a + fz * d];
   const y0 = p.y - 0.8, y1 = p.top;
+  if (p.pier) { inside(0.45); return; }
   // face (towards −forward = open side): left pier, right pier, lintel
   const face = (a0, a1, b0, b1) => B.quad(Q(a1, b0, -0.01), Q(a0, b0, -0.01), Q(a0, b1, -0.01), Q(a1, b1, -0.01), C.concrete, RM.concrete);
   face(-hw, -mouth, y0, y1);
@@ -604,18 +587,19 @@ function portal(B, p) {
     const d = STATION_FLOOR / 2 + 0.1;
     B.box(p.x + fx * d, p.y + mh + 0.01, p.z + fz * d, h, mouth * 2 + 1.4, STATION_FLOOR - 0.2, 0.16, C.concrete, RM.concrete);
   }
-  // recess: dark walls + ceiling going up to 9 m in
-  const D = p.depth ?? 9;
-  B.quad(Q(-mouth, y0, 0), Q(-mouth, y0, D), Q(-mouth, p.y + mh, D), Q(-mouth, p.y + mh, 0), C.black, RM.mouth);
-  B.quad(Q(mouth, y0, D), Q(mouth, y0, 0), Q(mouth, p.y + mh, 0), Q(mouth, p.y + mh, D), C.black, RM.mouth);
-  B.quad(Q(-mouth, p.y + mh, 0), Q(-mouth, p.y + mh, D), Q(mouth, p.y + mh, D), Q(mouth, p.y + mh, 0), C.black, RM.mouth);
-  B.quad(Q(-mouth, p.y + mh, D), Q(-mouth, y0, D), Q(mouth, y0, D), Q(mouth, p.y + mh, D), C.black, RM.mouth);
-  // floor of the recess (the terrain may be cut away inside: metro.json `holes`)
-  const o = -(p.out ?? 0);
-  B.quad(Q(-mouth, p.y - 0.12, o), Q(mouth, p.y - 0.12, o), Q(mouth, p.y - 0.12, D), Q(-mouth, p.y - 0.12, D), C.black, RM.mouth);
+  inside(0);
   // side wing walls back into the slope
   B.box(p.x + rx * (hw - 0.2) - fx * 2, y0, p.z + rz * (hw - 0.2) - fz * 2, h, 0.4, 4, y1 - y0 - 0.3, C.concrete, RM.concrete);
   B.box(p.x - rx * (hw - 0.2) - fx * 2, y0, p.z - rz * (hw - 0.2) - fz * 2, h, 0.4, 4, y1 - y0 - 0.3, C.concrete, RM.concrete);
+  /** recess: dark walls + ceiling going up to 9 m in, and its floor (the terrain may be cut away inside: metro.json `holes`) */
+  function inside(e) {
+    const D = p.depth ?? 9, o = e - (p.out ?? 0);
+    B.quad(Q(-mouth, y0, e), Q(-mouth, y0, D), Q(-mouth, p.y + mh, D), Q(-mouth, p.y + mh, e), C.black, RM.mouth);
+    B.quad(Q(mouth, y0, D), Q(mouth, y0, e), Q(mouth, p.y + mh, e), Q(mouth, p.y + mh, D), C.black, RM.mouth);
+    B.quad(Q(-mouth, p.y + mh, e), Q(-mouth, p.y + mh, D), Q(mouth, p.y + mh, D), Q(mouth, p.y + mh, e), C.black, RM.mouth);
+    B.quad(Q(-mouth, p.y + mh, D), Q(-mouth, y0, D), Q(mouth, y0, D), Q(mouth, p.y + mh, D), C.black, RM.mouth);
+    B.quad(Q(-mouth, p.y - 0.12, o), Q(mouth, p.y - 0.12, o), Q(mouth, p.y - 0.12, D), Q(-mouth, p.y - 0.12, D), C.black, RM.mouth);
+  }
 }
 
 // ---------------------------------------------------------------------------------------------- wires

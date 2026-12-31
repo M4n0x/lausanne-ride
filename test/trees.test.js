@@ -124,6 +124,12 @@ test('big trees measured beside a wall or a house stand near it (w19)', () => {
   assert.ok(lost.length < 100, `${lost.length} of ${big.length} have no tree within their crown: ${lost.slice(0, 8).join('; ')}`);
 });
 
+test('no tree where the laser saw nothing but ivy on a high wall (w20: 56 of them, on asphalt, in yards, on a platform of the metro)', () => {
+  // (their foliage ends less than 2 m before the wall; on the aerial photo of 2023 the ground there is bare)
+  const spots = [[-688.8, -966.8], [-536.6, -270.2], [-501.4, -259.1], [54.7, -791.2], [58.2, -789], [-117, -1192.6], [-911.5, -1132.9], [53.2, -879.7], [393.5, -1491.1], [358, -1135.5], [-418.5, -429.2], [-941.8, -822.2], [819.5, -85], [-1156, -323.3]];
+  assert.deepEqual(spots.filter(([x, z]) => trees.some((t) => Math.hypot(t.x - x, t.z - z) < 1.2)), []);
+});
+
 test('a shrub on a terrace stands on the terrace, not at the foot of its wall (report 28, w19)', () => {
   // the drive before the garages under the garden at (-600, -946): a conifer of nine metres stood in it
   const drive = trees.filter((t) => t.x > -597.6 && t.x < -591 && t.z > -948.5 && t.z < -943 && hf.getHeight(t.x, t.z) < 481);
@@ -234,6 +240,15 @@ test('viewOrders: every order holds the same triangles, whole leaf cards, those 
   assert.equal(sideOf(1, -1e-9), 0);
 });
 
+test('trees set by hand are all there, also those in the asphalt of a square; and where one stands, neither the crown the survey made nor the tree of the map stands beside it (w30)', () => {
+  const rows = JSON.parse(fs.readFileSync(new URL('../pipeline/trees/planted.json', import.meta.url))), set = rows.filter((p) => !p.gone), near = (p, r) => trees.filter((t) => Math.hypot(t.x - p.x, t.z - p.z) < r);
+  const lost = set.filter((p) => !near(p, 4.5).length); assert.deepEqual(lost.map((p) => `${p.x}, ${p.z}: ${p.why}`), []);
+  // a row with `gone` clears its circle; what stands in it is a tree of another row, or one measured outside that had to step in from a steep bank
+  const gone = rows.filter((p) => p.gone), crowns = JSON.parse(gunzipSync(fs.readFileSync(new URL('../pipeline/trees/measured.json.gz', import.meta.url)))).filter(([x, z]) => !gone.some((g) => Math.hypot(g.x - x, g.z - z) < g.gone));
+  const left = gone.flatMap((g) => near(g, g.gone - 0.1).filter((t) => !set.some((p) => Math.hypot(t.x - p.x, t.z - p.z) < 2.2) && !crowns.some(([x, z]) => Math.hypot(t.x - x, t.z - z) < 1.1)).map((t) => `${t.x}, ${t.z}: ${g.why}`));
+  assert.deepEqual(left, []);
+});
+
 test('trees: those planted by hand with a height stand there as high as that (w20: the wooded bank at the Chemin des Epinettes was bald)', () => {
   const want = JSON.parse(fs.readFileSync(new URL('../pipeline/trees/planted.json', import.meta.url))).filter((p) => p.h);
   assert.ok(want.length >= 17);
@@ -256,4 +271,22 @@ test('a raised crown takes its boughs along: none hangs from the foot of the tru
       assert.ok(stretch < 0.02, `model ${k} raised to ${base}: a bough is drawn out by ${stretch.toFixed(3)} of the tree's height`);
     }
   });
+});
+
+test('conifers have green needles, and none is cut off by the edge of its tile', async () => {
+  const { default: sharp } = await import('sharp');
+  const { data, info } = await sharp(new URL('../public/data/materials/trees-foliage/albedo.webp', import.meta.url).pathname).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  const T = info.width / 4;
+  for (const [name, type] of [['spruce', TYPE.SPRUCE], ['pine', TYPE.PINE], ['cedar', TYPE.CEDAR]]) {
+    let solid = 0, brown = 0, edge = 0;
+    for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) {
+      const i = (((type >> 2) * T + y) * info.width + (type & 3) * T + x) * info.channels;
+      if (data[i + 3] <= 128) continue;
+      solid++; if (data[i] > data[i + 1]) brown++;
+      if (x < 1 || y < 1 || x > T - 2 || y > T - 2) edge++;
+    }
+    assert.ok(solid > 0.3 * T * T, `${name}: ${(100 * solid / T / T).toFixed(0)} % of the tile is needles`);
+    assert.ok(brown < 0.03 * solid, `${name}: ${(100 * brown / solid).toFixed(1)} % of the needles are brown`);      // the cedar had 21: the rule that keeps twigs brown had taken its tips for wood
+    assert.equal(edge, 0, `${name}: needles cut off at the edge of the tile`);
+  }
 });

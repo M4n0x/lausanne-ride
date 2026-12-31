@@ -28,6 +28,13 @@ AGREE = 0.10       # m: from where on the two surveys agree again
 NEAR, FAR = 2.5, 30.0   # m in front of the deck, at least and at most (Avenue Juste-Olivier: 23)
 WIDE, BESIDE = 0.6, 3.0   # m beyond the deck's edges: the street itself, and what lies beside it at its level
 LOST = 0.6         # m: still so far apart at the far end: that is no street
+# Decks the map ends metres behind the joint, where their railing or girder ends: m from each end that lie on the ground (laser of 2025: the street counts as
+# ground up to there and as a bridge from there on). The ground runs on SUNK m under that part, its abutment stands at the joint (w20)
+SOLID = {'chain/25748535': (0, 7.45),      # Avenue Juste-Olivier over the railway: the girder beside the west pavement runs on over the street
+         'chain/281308703': (3.9, 3.9),    # Chemin du Trabandan
+         'chain/24811789': (2.5, 2.15),    # Chemin du Château-Sec
+         'chain/32114115': (0, 2.45)}      # the footbridge beside the metro over the Avenue Edouard-Dapples: it ends on a platform of masonry
+SUNK = 0.35
 
 
 def _structures():
@@ -53,8 +60,35 @@ def _level(s, x, z):
     return float(q[np.argmin(np.hypot(q[:, 0] - x, q[:, 1] - z)), 2])
 
 
+def _side(s, end):
+    """(point, direction away from the deck, its left and right edge seen along that, the deck's height by m from this end) at one end of a structure"""
+    q = np.asarray(s['stations'], float).reshape(-1, 5)
+    run = np.r_[0, np.cumsum(np.hypot(np.diff(q[:, 0]), np.diff(q[:, 1])))]
+    back = run if end == 0 else (run[-1] - run)[::-1]
+    p = q if end == 0 else q[::-1]
+    d = p[0, :2] - p[np.argmin(np.abs(back - 2.0)), :2]
+    l, r = (-p[0, 4], -p[0, 3]) if end == 0 else (p[0, 3], p[0, 4])
+    return p[0], d / max(np.hypot(*d), 1e-9), l, r, lambda m: np.interp(m, back, p[:, 2])
+
+
+def solid(structures):
+    """[(outline of the deck, outline of the part of it that lies on the ground, height of the ground there at (x, z))] for every end in SOLID"""
+    out = []
+    for s in structures:
+        for end, back in zip((0, -1), SOLID.get(s['id'], ())):
+            if not back:
+                continue
+            p, n, l, r, level = _side(s, end)
+            t = np.array([-n[1], n[0]])          # to the right of n
+            c = p[:2]
+            part = Polygon([c + t * l, c + t * r, c + t * r - n * back, c + t * l - n * back])
+            out.append((_outline(s), part, lambda x, z, c=c, n=n, level=level: level(-((x - c[0]) * n[0] + (z - c[1]) * n[1])) - SUNK))
+    return out
+
+
 def ends():
-    """[{id, end (0 | -1), x, z, y, nx, nz (away from the deck), l, r (its edges, m to the right of n), span}]"""
+    """[{id, end (0 | -1), x, z, y, nx, nz (away from the deck), l, r (its edges, m to the right of n), span, solid (m of it that lie on the ground), yj (its
+    height at that joint)}]"""
     S = _structures()
     area = [_outline(s) for s in S]
     out = []
@@ -74,7 +108,7 @@ def ends():
             if any(j != k and area[j].contains(Point(px, pz)) and abs(_level(S[j], px, pz) - e[2]) < 1.2 for j in range(len(S))):
                 continue      # it goes on as another deck
             out.append(dict(id=s['id'], name=s.get('name'), end=end, x=float(e[0]), z=float(e[1]), y=float(e[2]), nx=float(nx), nz=float(nz),
-                            l=float(l), r=float(r), span=float(run[-1])))
+                            l=float(l), r=float(r), span=float(run[-1]), solid=(back := SOLID.get(s['id'], (0, 0))[end]), yj=float(_side(s, end)[4](back))))
     return out
 
 

@@ -39,8 +39,8 @@ export const tfFrame = () => makeFrame(TF.frame.o, TF.frame.t, TF.frame.n);
 const ASHLAR = 1;
 const K = {
   stone: rgb('#aaaca7'), light: rgb('#b6b8b3'), shade: rgb('#989a95'), granite: rgb('#a9adae'), step: rgb('#9b9d9b'), relief: rgb('#bdbfb9'),
-  copper: rgb('#93b7a3'), copperDark: rgb('#7fa390'), tile: rgb('#5f4d45'), glass: rgb('#1b2228'), dark: rgb('#1d1c1b'), frame: rgb('#cfcabb'), blind: rgb('#d9c9a8'),
-  bronze: rgb('#2c2b2a'), gold: rgb('#a58a55'), iron: rgb('#26282a'), white: rgb('#e6e6e2'), red: rgb('#c8141f'), slab: rgb('#6f7176'), slabDark: rgb('#54565b'), gravel: rgb('#a5a39c'), sheet: rgb('#d8dadb'), garden: rgb('#5d5a3c'), letters: rgb('#8d8a7c'),
+  copper: rgb('#93b7a3'), copperDark: rgb('#7fa390'), tile: rgb('#796d66'), glass: rgb('#1b2228'), dark: rgb('#1d1c1b'), frame: rgb('#cfcabb'), blind: rgb('#d9c9a8'),
+  bronze: rgb('#2c2b2a'), gold: rgb('#a58a55'), iron: rgb('#26282a'), white: rgb('#e6e6e2'), red: rgb('#c8141f'), slab: rgb('#6f7176'), slabDark: rgb('#54565b'), gravel: rgb('#8e8e8d'), sheet: rgb('#d8dadb'), garden: rgb('#685f49'), letters: rgb('#8d8a7c'),
 };
 const up = [0, 1, 0];
 

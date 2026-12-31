@@ -185,7 +185,7 @@ def gaps(flights, ways):
                 b = a
                 while b + 1 < len(on) and on[b + 1]:
                     b += 1
-                f.setdefault('gap', []).append([side, round(float(max(0, s[a] - .2)), 2), round(float(min(T, s[b] + .2)), 2)]); n += 1
+                f.setdefault('gap', []).append([side, float(np.floor(max(0, s[a] - .2) * 10) / 10), float(np.ceil(min(T, s[b] + .2) * 10) / 10)]); n += 1
     print(n, 'gaps in railings for bridges and paths on the edge')
 
 
@@ -367,6 +367,16 @@ def by_rule(flights, osm):
     return got
 
 
+def fewer(v, tol=0.011):
+    """The ground beside a flight (heights at even distances) on as few of them as give every one of these heights within a centimetre (w20y: a wall that ends level needs two, no seven)."""
+    v = np.array(v, float); u = np.linspace(0, 1, len(v))
+    for m in range(2, len(v)):
+        t = np.linspace(0, 1, m); w = np.round(np.interp(t, u, v), 2)
+        if np.abs(np.interp(u, t, w) - v).max() <= tol:
+            return [float(c) for c in w]
+    return [float(c) for c in v]
+
+
 FOLD = 0.8         # m
 
 
@@ -467,8 +477,12 @@ def main():
     flights += quay
     ways_in([f for f in flights if not f.get('fixed')], ways, held)
     print('handrails by rule:', by_rule(flights, osm))
+    for f in flights:                                  # last of all: everything above counts in the stations of the survey, one per metre
+        for k in 'lr':
+            if len(f.get(k) or ()) > 2:
+                f[k] = fewer(f[k])
     flights = [{k: v for k, v in f.items() if (k not in ('m', 'h') or v) and k != 'why'} for f in flights]      # (0 is what they are without; the reasons stay in by_hand.json)
-    out = dict(flights=flights, wells=hand['wells'], solids=[{k: v for k, v in o.items() if k != 'why'} for o in hand['solids']])
+    out = dict(flights=flights, wells=hand['wells'], solids=[{k: v for k, v in o.items() if k != 'why' and v != []} for o in hand['solids']])      # (no empty lists: `rail` is none when it is left out)
     os.makedirs(os.path.join(ROOT, 'public', 'data', 'stairs'), exist_ok=True)
     p = os.path.join(ROOT, 'public', 'data', 'stairs', 'stairs.json')
     with open(p, 'w') as f:

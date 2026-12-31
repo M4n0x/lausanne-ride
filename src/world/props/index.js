@@ -9,6 +9,9 @@ import { buildWalls, buildFences } from './strips.js';
 import { createSignals } from './signals.js';
 import { createText } from './text.js';
 import { PARK, parkPoint } from './parks.js';
+import { FOUNTAIN_JETS } from './fountain-models.js';
+import { CITY, shelterAt, shelterFloor, shelterGlass, shelterParts } from './shelter-plan.js';
+import { SHELTER_MODELS } from './shelter-models.js';
 import { createCountdown } from './countdown.js';
 import { poolMaterial, jetMesh, poolTick } from '../water/pool.js';
 import { FLAG_MODE } from '../flags/geometry.js';
@@ -19,15 +22,15 @@ import { SHADOW_NEAR_LAYER } from '../sky/math.js';
 const CHUNK = 125;
 const RADIUS = CHUNK * 0.75;
 // big things cast into every shadow cascade; everything else only into the near ones
-const BIG = new Set(['lampTall', 'mast', 'shelter', 'fountain', 'bigBasin', 'lowPool', 'trough', 'recycling', 'flagWhite', 'flagRed', 'table1', 'table2', 'table3']);
+const BIG = new Set(['lampTall', 'mast', ...Object.keys(SHELTER_MODELS), 'lowPool', 'trough', 'recycling', 'flagWhite', 'flagRed', 'table1', 'table2', 'table3']);
 for (const [k, m] of Object.entries(PARK)) if (m.big) BIG.add(k);
 const NEAR = 38; // m, detailed geometry inside this distance
-const FAR = { mast: 700, lampTall: 420, lampStreet: 340, lampHeritage: 300, lampBowl: 340, lanternWall: 140, bench: 170, bin: 90, bollard: 90, refugePost: 220, planter: 150, trough: 200, fountain: 320, bigBasin: 600, shelter: 420, signal: 220, signCrossing: 180, signGiveWay: 180, stopPole: 220, pedHead: 180, postbox: 110, recycling: 180, ticketMachine: 140, meter: 90, hydrant: 90, signOnly: 180, graniteBlock: 120, flagWhite: 600, flagRed: 600, table: 220, rack: 130, poolTrough: 200, pool8: 320, pool48: 600, lowPool: 600, poolLow: 600 };
+const FAR = { mast: 700, lampTall: 420, lampStreet: 340, lampHeritage: 300, lampBowl: 340, lanternWall: 140, bench: 170, bin: 90, bollard: 90, refugePost: 220, planter: 150, trough: 200, signal: 220, signCrossing: 180, signGiveWay: 180, stopPole: 220, pedHead: 180, postbox: 110, recycling: 180, ticketMachine: 140, meter: 90, hydrant: 90, signOnly: 180, graniteBlock: 120, flagWhite: 600, flagRed: 600, table: 220, rack: 130, poolTrough: 200, lowPool: 600, poolLow: 600 };
+for (const [k, [water]] of Object.entries(G.POOLS)) FAR[water] ??= PARK[k].far;
 
 /** [model, x, y, z, heading, scaleXZ or [x, y, z], normal of the ground for flat things] for every instance. */
 const square = (r) => [[-r, -r], [r, -r], [-r, r], [r, r]];
-// benches and shelters stand at their centre with posts reaching 0.35-0.4 m below (level seat / floor on a gentle
-// slope; the pipeline drops steeper spots), which is also where the people layer seats its sitters
+// benches stand at their centre with posts reaching 0.35 m below (level seat on a gentle slope; the pipeline drops steeper spots), which is also where the people layer seats its sitters
 const FEET = { bin: square(0.2), planter: square(0.35), table: square(0.4), recycling: square(0.6), trough: square(0.5) };
 
 export function placements(data, ground) {
@@ -43,7 +46,11 @@ export function placements(data, ground) {
     return y;
   };
   data.lamps.forEach((l, i) => put(['lampTall', 'lampStreet', 'lampHeritage', 'mast', 'lampBowl'][data.lampStyle[i]], l));
-  for (const k of ['bench', 'planter', 'shelter', 'signal']) for (const it of data[{ bench: 'benches' }[k] ?? `${k}s`]) put(k, it);
+  for (const k of ['bench', 'planter', 'signal']) for (const it of data[{ bench: 'benches' }[k] ?? `${k}s`]) put(k, it);
+  for (const s of data.shelters) {      // (as high over its floor as the laser has its roof; the ticket machine on the ground of its own place)
+    const y = shelterFloor(s, ground);
+    for (const [model, u, v, su, sv, own] of shelterParts(s)) { const [x, z] = shelterAt(s, u, v); out.push([model, x, own ? ground(x, z) - 0.03 : y, z, s.heading, [su, own ? 1 : s.h / CITY.high, sv]]); }
+  }
   for (const it of data.bins) put(it.x > -770 && it.x < -250 && it.z > 640 && it.z < 1000 ? 'steelBin' : 'bin', it); // Ouchy has its own
   for (const it of data.bollards) put(it.x < -250 && it.z > 650 ? 'graniteBlock' : 'bollard', it);
   for (const it of data.refugeposts) put('refugePost', it);
@@ -68,13 +75,34 @@ export function placements(data, ground) {
     else out.push([it.kind, it.x, Math.min(ground(it.x, it.z), Math.min(r, l, b, f) + 0.12), it.z, it.heading, scale]); // the plinths and posts run on below
   }
   for (const f of data.fountains) {
-    if (f.style === 2) continue; // Fontaine de la Justice: drawn by the landmarks layer, collider stays here
-    if (f.style === 0 && f.r < 0.9) { put('trough', f, -0.02); continue; }
+    if (!f.style) put('trough', f, -0.02);
+    if (f.style !== 3) continue; // (2, Fontaine de la Justice: drawn by the landmarks layer; 4 and more: each has its own model among the things of the parks, fountains.js)
     let y = ground(f.x, f.z);
     for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) y = Math.max(y, Math.min(y + 0.3, ground(f.x + dx * f.r, f.z + dz * f.r)));
-    out.push([['fountain', 'bigBasin', null, 'lowPool'][f.style], f.x, y, f.z, 0, f.r]);
+    out.push(['lowPool', f.x, y, f.z, 0, f.r]);
   }
   return out;
+}
+
+/** The froth in the fountain that stands there (its places in the model: fountain-models.js), for jetMesh. */
+export function jetsOf([model, x, y, z, heading]) {
+  const c = Math.cos(heading), s = Math.sin(heading);
+  return (FOUNTAIN_JETS[model] ?? []).map(({ at: [u, h, v], ring, ...jet }) => ({ ...jet, x: x + u * c - v * s, y: y + h, z: z + u * s + v * c, ...(ring === undefined ? {} : { ring: y + ring }) }));
+}
+
+/** One mesh of all upright panes of the shelters. */
+export function glassGeometry(shelters, ground) {
+  const pos = [], nor = [];
+  for (const s of shelters) {
+    const y = shelterFloor(s, ground);
+    for (const [u0, v0, u1, v1, a, b] of shelterGlass(s)) {
+      const [p, q] = [shelterAt(s, u0, v0), shelterAt(s, u1, v1)], l = Math.hypot(q[0] - p[0], q[1] - p[1]), n = [(p[1] - q[1]) / l, 0, (q[0] - p[0]) / l];
+      for (const [[x, z], h] of [[p, a], [q, a], [q, b], [p, a], [q, b], [p, b]]) { pos.push(x, y + h, z); nor.push(...n); }
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.computeBoundingSphere();
+  return g;
 }
 
 async function createBatch(name, items, material) {
@@ -103,7 +131,7 @@ async function createBatch(name, items, material) {
     mesh.setMatrixAt(id, o.matrix);
     mesh.setColorAt(id, colour.setScalar(0.9 + (((i * 2654435761) >>> 8) % 1000) / 5000)); // weathering
     mesh.setVisibleAt(id, false);
-    return { id, x, y, z, far: PARK[model]?.far ?? FAR[model] ?? FAR[model.replace(/\d$/, '')], geo: ids.get(model), lod: 1, on: false };
+    return { id, x, y, z, far: PARK[model]?.far ?? FAR[model] ?? (SHELTER_MODELS[model] ? 460 : FAR[model.replace(/\d$/, '')]), geo: ids.get(model), lod: 1, on: false };
   });
   return {
     mesh,
@@ -201,7 +229,7 @@ export default {
     const data = parseProps(await ctx.assets.loadJSON(PROPS_FILE));
     const ground = (x, z) => ctx.heightfield.getHeight(x, z);
     const { material, loadTextures, dispose: disposeMaterial } = createMaterial();
-    const glass = new THREE.MeshPhysicalMaterial({ color: 0xbfd6d8, roughness: 0.04, metalness: 0, transparent: true, opacity: 0.22, depthWrite: false, envMapIntensity: 2 });
+    const glass = new THREE.MeshPhysicalMaterial({ color: 0x5d7072, roughness: 0.04, metalness: 0, transparent: true, opacity: 0.2, depthWrite: false, envMapIntensity: 0.9, side: THREE.DoubleSide });
 
     const items = placements(data, ground);
     const batch = await createBatch('batch', items.filter(([m]) => BIG.has(m)), material);
@@ -209,21 +237,12 @@ export default {
     // the water of fountains and troughs, and the jets of the large ones
     const fountains = items.filter(([m]) => G.POOLS[m]), poolMat = poolMaterial(ctx, { name: 'props:pool', depth: 0.42 });
     const pools = await createBatch('pools', fountains.map(([m, ...at]) => [G.POOLS[m][0], ...at]), poolMat);
-    const jets = jetMesh(ctx, fountains.filter(([m]) => m === 'bigBasin').map(([, x, y, z, , r]) => G.jetOf(x, y, z, r)));
+    const jets = jetMesh(ctx, fountains.flatMap(jetsOf));
     const walls = merged('walls', buildWalls(data.walls, ground), material, 450, 150000);
     const fences = merged('fences', buildFences(data.fences, ground), material, 200, 120000);
 
-    // shelter glass: a small InstancedMesh, hidden with distance
-    const pane = new THREE.InstancedMesh(G.shelterGlassGeometry(), glass, Math.max(1, data.shelters.length));
+    const pane = new THREE.Mesh(glassGeometry(data.shelters, ground), glass);      // the clear glass of the shelters, seen from both sides, hidden with distance
     pane.name = 'props:glass';
-    const o = new THREE.Object3D();
-    data.shelters.forEach((s, i) => {
-      o.position.set(s.x, ground(s.x, s.z) - 0.03, s.z);
-      o.rotation.y = -s.heading;
-      o.updateMatrix();
-      pane.setMatrixAt(i, o.matrix);
-    });
-    pane.computeBoundingSphere();
 
     const signals = createSignals(data, ground);
     const lettering = createText(data, ground);

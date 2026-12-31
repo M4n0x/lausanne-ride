@@ -14,7 +14,7 @@ mask.bin.gz (1 m) is for the other build steps and the tests. Worked at 0.5 m, w
 Hedges: low (0.6-2.6 m), green, narrow canopy from the nDSM, vectorised to short segments
 -> public/data/grass/hedges.bin.gz (see meta.json hedgeFormat).
 """
-import gzip, json, math, pathlib, struct, sys
+import gzip, json, math, pathlib, struct, subprocess, sys
 import numpy as np, tifffile
 from PIL import Image, ImageDraw
 from scipy import ndimage as ndi
@@ -242,6 +242,7 @@ def main():
     shore = json.loads((ROOT / 'public/data/shore/shore.json').read_text())   # (w19) no blade in a basin or on its steps
     c = shore['basin']['curve']
     wet = [[(c[i] + c[i + 2] * 3.4, c[i + 1] + c[i + 3] * 3.4) for i in range(0, len(c), 5)] + [*zip(shore['basin']['edge'][2:-2:2], shore['basin']['edge'][3:-2:2])]]
+    wet += json.loads(subprocess.run(['node', str(ROOT / 'pipeline/props/fountain_rings.mjs')], capture_output=True, text=True, check=True).stdout)   # (w28) nor in one of the others
     for ring in wet + [[*zip(f['ring'][::2], f['ring'][1::2])] for f in shore['fountains']]:
         ed.polygon([px(x, z) for x, z in ring], fill=1)
     for d in json.loads((ROOT / 'public/data/docks/docks.json').read_text())['docks']:

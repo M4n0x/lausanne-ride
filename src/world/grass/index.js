@@ -22,6 +22,9 @@ import { makeGrassMaterial } from './material.js';
 import { groundWindow } from './ground.js';
 import { halfView, pickInView, stale } from './pick.js';
 import { inRing, tileOf } from '../terrain/cover.js';
+import { bedPlants, slabPlants } from '../props/museum-square.js';      // (w30) the planted slabs of the museums' square, the beds round its young trees
+import { lowsPlants } from '../hero-palud/arcades-plan.js';  // (w30) shrubs on the roof terraces of the two low houses beside it
+import { gardenBushes, gardenFlowers, gardenHedges } from '../props/casino-garden.js';      // (w29) before the Casino de Montbenon: a hedge with windows, yews, low flowers
 import { domeRecords } from '../hero-lakeside/olympic-green.js';      // (w19) the yews of the Olympic park, wider than the file of the hedges holds
 import { hedgeGeometry, makeHedgeMaterial, makeHedgeDepthMaterial } from './hedge.js';
 import { RIDE_CASCADES, SHADOW_NEAR_LAYER } from '../sky/math.js';
@@ -222,23 +225,23 @@ export default {
         root.add(m);
         return set;
       };
-      if (hbuf) add(hedge = kindOf('grass:hedges', undefined, HEDGE_R, HEDGE_SHADOW_R, MAX_HEDGES), [...parseHedges(new Uint8Array(hbuf)), ...domeRecords()]);
+      if (hbuf) add(hedge = kindOf('grass:hedges', undefined, HEDGE_R, HEDGE_SHADOW_R, MAX_HEDGES), [...parseHedges(new Uint8Array(hbuf)), ...domeRecords(), ...gardenHedges()]);
       plants = kindOf('grass:plants', PLANT_CARDS, PLANT_R, PLANT_SHADOW_R, MAX_PLANTS, PLANT_RINGS);
       if (bbuf) {
         bushes = kindOf('grass:bushes', BUSH_CARDS, BUSH_R, BUSH_SHADOW_R, MAX_BUSHES, PLANT_RINGS, BUSH_LEAF, 0.04);
-        add(bushes, parseBushes(new Uint8Array(bbuf)));
+        add(bushes, [...parseBushes(new Uint8Array(bbuf)), ...gardenBushes()]);
         bare = parseBare(new Uint8Array(bbuf));
         farBushes = kindOf('grass:bushes-far', FAR_CARDS, BUSH_FAR_R, 0, MAX_FAR_BUSHES, 0, FAR_LEAF, 0.04);
         Object.assign(farBushes, { from: BUSH_R, data: bushes.data, grid: bushes.grid });
       }
-      if (gbuf) add(plants, parsePlants(new Uint8Array(gbuf)));
+      if (gbuf) add(plants, [...parsePlants(new Uint8Array(gbuf)), ...gardenFlowers(), ...slabPlants((x, z) => heightfield.getHeight(x, z)), ...bedPlants((x, z) => heightfield.getHeight(x, z)), ...lowsPlants()]);
     }
 
     const cellOf = (s) => `${Math.floor((s.x0 + s.x1) / 2 / HEDGE_CELL)},${Math.floor((s.z0 + s.z1) / 2 / HEDGE_CELL)}`;
     function add(set, list) {
       for (const s of list) {
-        s.y0 = heightfield.getHeight(s.x0, s.z0);
-        s.y1 = heightfield.getHeight(s.x1, s.z1);
+        s.y0 = s.base?.[0] ?? heightfield.getHeight(s.x0, s.z0);      // (base: it hangs over an opening, or grows on something)
+        s.y1 = s.base?.[1] ?? heightfield.getHeight(s.x1, s.z1);
         if (set === bushes) {
           // on a bank it stands on the ground of its lower side, and reaches as high as it was measured (from the ground under its middle)
           const l = Math.hypot(s.x1 - s.x0, s.z1 - s.z0) || 1, nx = -(s.z1 - s.z0) / l * s.width * 0.42, nz = (s.x1 - s.x0) / l * s.width * 0.42;

@@ -4,6 +4,7 @@
 //
 // aWall = (m above the ground at the foot, m below the top, the wall's seed); y < 0: a coping (x = 1), a cap or a tunnel (x = 0).
 import { ShaderChunk } from 'three';
+import { LEAVES, relief } from './leaves.js';
 
 export const WALL_KEY = 'walls-weather-6';
 /** What a wall is made of, `m` in walls.json.gz (pipeline/walls/stone.py): cut blocks, concrete, squared rubble in courses. */
@@ -13,35 +14,7 @@ const COMMON = /* glsl */ `
 varying vec3 vWall;
 uniform float uTile;
 uniform int uKind;
-float wH(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
-float wN(vec2 p) {
-  vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(wH(i), wH(i + vec2(1, 0)), f.x), mix(wH(i + vec2(0, 1)), wH(i + vec2(1, 1)), f.x), f.y);
-}
-// one turned leaf per 8 cm cell, the highest of the four near ones on top: light, height (as in ground-shader.js gIvy)
-vec2 wLeaf(vec2 p, float pw) {
-  float a = 1.0 - smoothstep(0.03, 0.07, pw);
-  if (a <= 0.0) return vec2(0.8, 0.5);
-  p = mat2(0.8, 0.6, -0.6, 0.8) * p * 12.5;
-  vec2 c0 = floor(p - 0.5), o = vec2(0.34, 0.0);
-  for (int k = 0; k < 4; k++) {
-    vec2 c = c0 + vec2(k & 1, k >> 1);
-    float r = wH(c), r2 = fract(r * 37.7), t = r * 41.0, z = 0.3 + 0.7 * r2;
-    vec2 d = p - c - 0.5 - (vec2(r, fract(r * 91.3)) - 0.5) * 0.7;
-    vec2 q = vec2(cos(t) * d.x + sin(t) * d.y, cos(t) * d.y - sin(t) * d.x);
-    float e = max(abs(q.x) * 1.1 + q.y * 0.5, -q.y * 1.15 + abs(q.x) * 0.25);
-    if (e < 0.5 && z > o.y) o = vec2((0.62 + 0.62 * r2) * (0.92 + q.x * 0.7) * (1.0 - 0.35 * smoothstep(0.34, 0.5, e)), z);
-  }
-  return mix(vec2(0.8, 0.5), o, a);
-}
-// clumps of leaves: three layers turned against each other, the finer ones pushed about by the coarser. (w17: one straight layer
-// showed its cells across a street, squares of 70 cm)
-float wTuft(vec2 p, float pw) {
-  float a = wN(mat2(0.8, 0.6, -0.6, 0.8) * p * 1.3 + 20.0), b = wN(mat2(0.36, 0.93, -0.93, 0.36) * p * 3.1 + a * 1.6);
-  float c = mix(0.5, wN(mat2(0.6, -0.8, 0.8, 0.6) * p * 7.7 + b * 1.3), 1.0 - smoothstep(0.05, 0.16, pw));
-  return smoothstep(0.14, 0.86, a * 0.40 + b * 0.34 + c * 0.26);
-}
-float gSeed = 0.0, gCode = 0.0; bool gPlaster = false; // of vWall.z: the wall's own number, how green it is, under plaster (index.js seed)
+${LEAVES}float gSeed = 0.0, gCode = 0.0; bool gPlaster = false; // of vWall.z: the wall's own number, how green it is, under plaster (index.js seed)
 float gWallIvy = 0.0, gWallBump = 0.0, gWallDamp = 0.0;
 vec2 gWallUv, gWallDx, gWallDy;
 `;
@@ -138,12 +111,7 @@ if (wallSlab) { // slabs of 1.25 m, a joint between them, grey with dirt and lic
 // the leaves have no use for the stone's normal map; their own relief comes from the height above
 const NORMAL = /* glsl */ `
 if (gWallIvy > 0.0) {
-  vec3 base = normalize(mix(normal, nonPerturbedNormal, gWallIvy));
-  vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition);
-  vec3 r1 = cross(sy, base), r2 = cross(base, sx);
-  float det = dot(sx, r1) * faceDirection, hx = dFdx(gWallBump), hy = dFdy(gWallBump);
-  float lim = 0.7 / max(length(vec2(hx, hy)) / max(min(length(sx), length(sy)), 1e-5), 0.7); // no steeper than 0.7
-  normal = normalize(abs(det) * base - sign(det) * lim * (hx * r1 + hy * r2));
+  ${relief('mix(normal, nonPerturbedNormal, gWallIvy)', 'gWallBump')}
 }
 `;
 

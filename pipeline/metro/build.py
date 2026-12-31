@@ -21,7 +21,7 @@ import numpy as np
 from pyproj import Transformer
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from wells import STAIRWELLS  # noqa: E402
+from wells import HALL_STAIRS, PLATFORM_STAIRS, STAIRWELLS, under_platforms  # noqa: E402
 import profile_m2  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
@@ -533,9 +533,9 @@ def entrances():
     return out
 
 
-def stairwells():
+def stairwells(cuts):
     out, base = [], {}
-    for w in STAIRWELLS:
+    for w in cuts:
         (ax, az), (bx, bz) = w['a'], w['b']
         L = math.hypot(bx - ax, bz - az)
         tx, tz = (bx - ax) / L, (bz - az) / L
@@ -549,7 +549,7 @@ def stairwells():
                 for sd in (-1, 1)] for k in range(n + 1)]
         d = dict(name=w['name'], lines=[] if w.get('underpass') else w.get('lines') or M2, a=w['a'], b=w['b'], w=w['w'], y=round(ya, 2),
                  drop=round(ya - min(p[1] for p in prof), 2), prof=prof, rim=rim)
-        for k in ('underpass', 'group', 'part', 'steps', 'cover', 'head', 'ends', 'guard', 'gh', 'gaps', 'doors', 'pass', 'rails', 'esc', 'lane', 'enter', 'cut', 'canopy',
+        for k in ('underpass', 'platform', 'hall', 'group', 'part', 'steps', 'cover', 'head', 'ends', 'guard', 'gh', 'bar', 'wall', 'gaps', 'doors', 'pass', 'rails', 'esc', 'lane', 'enter', 'cut', 'canopy',
                   'roof', 'skylight', 'totem', 'glaze', 'ways', 'osm'):
             if w.get(k) is not None:
                 d[k] = w[k]
@@ -567,9 +567,9 @@ def stairwells():
 # glass = the station's glass wall starts there, over the trains): Délices, where the slab edge rises 4.5 m within one
 # grid cell. a -> b into the tunnel, w clear width, top / h ceiling and height of the opening (top below the
 # ground behind the headwall, or the cut opens a hole in it; back = ceiling behind the headwall, where the ground
-# there is lower than top), out = m before a.
+# there is lower than top; under a station the floor of structures.js, STATION_FLOOR long, closes the cut), out = m before a.
 HOLES = [dict(name='Délices', a=[-452.6, 186.3], b=[-453.2, 189.2], w=7.8, top=412.6, h=4.1, out=1.2),
-         dict(name='Grancy', a=[-398.65, -65.34], b=[-397.0, -74.2], w=7.8, top=428.9, back=424.1, h=4.4, out=3.6, glass=429.05)]
+         dict(name='Grancy', a=[-398.65, -65.34], b=[-397.0, -74.2], w=7.8, top=428.9, back=429.0, h=4.4, out=3.6, glass=429.05)]
 
 
 def wall_gaps(lines, roads):
@@ -768,10 +768,10 @@ def main():
     ent = entrances()
     gaps = wall_gaps(out_lines, roads)
     print('wall gaps (bridges over open track):', gaps)
-    wells = stairwells()
+    wells, quays = stairwells(STAIRWELLS), stairwells(PLATFORM_STAIRS + HALL_STAIRS)
     os.makedirs(OUT, exist_ok=True)
     data = dict(version=1, source='OpenStreetMap contributors (ODbL), Overpass ' + d['osm3s']['timestamp_osm_base'],
-                lines=out_lines, entrances=ent, gaps=gaps, stairwells=wells, holes=HOLES)
+                lines=out_lines, entrances=ent, gaps=gaps, stairwells=wells, platformStairs=quays, holes=HOLES, platformHoles=under_platforms())
     p = os.path.join(OUT, 'metro.json')
     json.dump(data, open(p, 'w'), separators=(',', ':'))
     print('wrote', p, os.path.getsize(p), 'bytes;', len(ent), 'entrances')

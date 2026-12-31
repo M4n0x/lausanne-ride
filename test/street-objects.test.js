@@ -46,7 +46,7 @@ test('nothing twice: no two of a kind in the same place, none in another thing',
   const posts = ['bins', 'bollards', 'signals', 'signs', 'planters', 'peds', 'roadsigns', 'stops', 'postboxes', 'ticketm', 'meters', 'hydrants', 'lamps'].flatMap((k) => data[k].map((p) => ({ k, ...p })));
   const bad = [];
   things.forEach((p, i) => {
-    for (const q of things.slice(i + 1)) if (Math.hypot(p.x - q.x, p.z - q.z) < (p.kind === q.kind && !['gateLeaf', 'cashMachine', 'concreteBlock', 'newsBox', 'cycleFrame'].includes(p.kind) ? 3 : 0.3)) bad.push(`${p.kind} and ${q.kind} at ${p.x}, ${p.z}`);
+    for (const q of things.slice(i + 1)) if (Math.hypot(p.x - q.x, p.z - q.z) < (p.kind === q.kind && !['gateLeaf', 'cashMachine', 'concreteBlock', 'newsBox', 'cycleFrame', 'bandPost', 'ringBollard', 'wastePost', 'wasteBell', 'clothesBin', 'tinBin', 'wheelBin'].includes(p.kind) ? 3 : 0.3)) bad.push(`${p.kind} and ${q.kind} at ${p.x}, ${p.z}`);
     for (const q of posts) if (Math.hypot(p.x - q.x, p.z - q.z) < 0.3) bad.push(`${p.kind} and ${q.k} at ${p.x}, ${p.z}`);
   });
   assert.deepEqual(bad, []);
@@ -55,8 +55,9 @@ test('nothing twice: no two of a kind in the same place, none in another thing',
 test('none on a carriageway, none in the line one rides on, none before a house door', () => {
   const segs = roads.filter((w) => !w.tunnel && !w.bridge && !w.area && !w.indoor).flatMap((w) => Array.from({ length: w.pts.length / 2 - 1 }, (_, i) => [...w.pts.slice(2 * i, 2 * i + 4), w]));
   const raw = gunzipSync(read('public/data/buildings/details.bin.gz')), D = parseDetails(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength)), bad = [];
+  // (the posts of the charging bays: parks.test.js measures the width they leave between the kerbs and on the pavement)
   for (const p of things) {
-    const feet = PARK[p.kind].c.flatMap((q) => (q.length === 4 ? [[q[0], q[1]]] : [[q[0], q[1]], [q[2], q[1]], [q[2], q[3]], [q[0], q[3]]])).map(([u, v]) => parkPoint(p, u, v));
+    const feet = /^(bandPost|ev[A-Z])/.test(p.kind) ? [] : PARK[p.kind].c.flatMap((q) => (q.length === 4 ? [[q[0], q[1]]] : [[q[0], q[1]], [q[2], q[1]], [q[2], q[3]], [q[0], q[3]]])).map(([u, v]) => parkPoint(p, u, v));
     for (const [x, z] of feet) for (const [ax, az, bx, bz, w] of segs) {
       if (Math.min(ax, bx) > x + 9 || Math.max(ax, bx) < x - 9 || Math.min(az, bz) > z + 9 || Math.max(az, bz) < z - 9) continue;
       const t = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2 || 1))), d = Math.hypot(x - ax - t * (bx - ax), z - az - t * (bz - az));

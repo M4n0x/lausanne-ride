@@ -68,6 +68,7 @@ export const POST_LOOK = {
   meterDark: 0.9, meterBright: 0.35, // how far darker / brighter scenes are pulled there (1 = all the way)
   meterMin: 0.6, meterMax: 3.0, // limits of the gain
   meterSeconds: 0.7, // time constant
+  roomKey: 0.5, // so much higher in a hall (src/world/sky/rooms.js): there a photographer exposes for the walls, and the windows are white
   white: [0.97, 1, 1.06], // camera white balance (linear): sunlit asphalt comes out neutral grey, as in photos
   vignette: 0.12, // corner darkening
   glareStrength: 0.05, // veiling glare toward the sun (only when the sun is on screen and unoccluded)
@@ -79,9 +80,9 @@ export function gradeLuma(y, look = POST_LOOK) {
   return c > 0 ? (c * c) / (c + look.toe) * (1 + look.toe) : 0;
 }
 
-/** Exposure gain for a metered mean log2 luminance (mirrors FINAL_FRAG). */
-export function meterGain(log2L, look = POST_LOOK) {
-  const ev = look.meterKey - log2L;
+/** Exposure gain for a metered mean log2 luminance (mirrors FINAL_FRAG); room: 0 in the open … 1 in a hall. */
+export function meterGain(log2L, look = POST_LOOK, room = 0) {
+  const ev = look.meterKey + look.roomKey * room - log2L;
   return Math.min(look.meterMax, Math.max(look.meterMin, 2 ** (ev * (ev > 0 ? look.meterDark : look.meterBright))));
 }
 

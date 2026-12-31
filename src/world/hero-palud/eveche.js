@@ -18,7 +18,7 @@ export const EV = {
 export const evFrame = () => makeFrame(EV.frame.o, EV.frame.t, EV.frame.n);
 export const evHide = () => { const F = evFrame(); return EV.hide.flatMap(([u, c]) => { const p = F(u, 0, c); return [p[0], p[2]]; }); };
 
-const K = { stone: rgb('#a59b84'), old: rgb('#8f8874'), light: rgb('#b0a68f'), brick: rgb('#7b4b3c'), tile: rgb('#8d5a45'), ridge: rgb('#99654f'), wood: rgb('#4b3a30'), bar: rgb('#5a4334'), white: rgb('#ddd9cd'), iron: rgb('#26282a') };
+const K = { stone: rgb('#a59b84'), old: rgb('#8f8874'), light: rgb('#b0a68f'), brick: rgb('#7b4b3c'), tile: rgb('#a88161'), ridge: rgb('#a88a70'), wood: rgb('#4b3a30'), bar: rgb('#5a4334'), white: rgb('#ddd9cd'), iron: rgb('#26282a') };
 const S = { stone: { pat: 1, col: K.stone, trim: K.light, bar: K.bar }, brick: { pat: 5, col: K.brick, trim: null, reveal: K.brick, bar: K.bar } };
 
 export function buildEveche(B, { lod = 'near' } = {}) {

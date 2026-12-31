@@ -2,7 +2,7 @@
 // out or in. So the picture is put together at the plane of the mouth, in the order in which three draws:
 //   the town, then VEIL, then the rooms of the ride.
 // From outside, the veil is a plate in each mouth that wipes what lies behind it, and the tunnel appears there. From inside it wipes the whole picture but the
-// opening. Where the hill fills the opening itself (`shut`: both ends of the bridge at Bessières) one sees the glare of the day in it until one is out.
+// opening.
 import { outOf } from './line.js';
 import { LineKit, CONCRETE } from './kit.js';
 
@@ -10,16 +10,15 @@ const PLATE = 60, EDGE = 0.45; // m
 const WALL = 1.95, TOP = 4.05;
 export const VEIL = 40, ROOMS = 50, NEAR = 60; // renderOrder
 
-/** L: line.js. → [{ s, into: +1 | -1 (the way into the tunnel along track 0), shut }] */
+/** L: line.js. → [{ s, into: +1 | -1 (the way into the tunnel along track 0) }] */
 export function mouthsOf(L) {
-  return L.open.flatMap(([a, b]) => [[a, -1], [b, 1]].map(([s, into]) => ({ s: s - into * outOf(s), into, shut: s > 2000 })));
+  return L.open.flatMap(([a, b]) => [[a, -1], [b, 1]].map(([s, into]) => ({ s: s - into * outOf(s), into })));
 }
 
 /** Where the way through the town's portal is wider than the tunnel: the wall round the tunnel's mouth, in the light outside */
 export function collars(L) {
   const k = new LineKit(L, () => 0.06), c = [0.62, 0.6, 0.56];
   for (const m of mouthsOf(L)) {
-    if (m.shut) continue;
     const T = L.tracks(m.s), lo = Math.min(...T) - WALL, hi = Math.max(...T) + WALL, s = m.s + m.into * 0.05;
     k.across(s, lo - 1.5, lo + 0.02, -0.3, TOP + 1, c, CONCRETE); k.across(s, hi - 0.02, hi + 1.5, -0.3, TOP + 1, c, CONCRETE); k.across(s, lo, hi, TOP - 0.02, TOP + 1, c, CONCRETE);
   }
@@ -62,10 +61,9 @@ export function createMouths(THREE, L, { reversed }) {
       veil.visible = !out;
       let best = null, d = reach;
       for (const m of list) { const q = (s - m.s) * m.into; m.plate.visible = out && q < 0 && q > -PLATE; if (!out && q >= 0 && q < d) { d = q; best = m; } }
-      const shut = aside || best?.shut;
-      u.uHow.value = best ? (shut ? 2 : 1) : 0;
+      u.uHow.value = best ? (aside ? 2 : 1) : 0;
       if (best) { u.uA.value.copy(best.a); u.uU.value.copy(best.u); u.uV.value.copy(best.v); u.uN.value.copy(best.n); }
-      return { town: out || (!!best && !shut), end: shut ? best : null };
+      return { town: out || (!!best && !aside), end: aside ? best : null };
     },
     dispose() { group.traverse((m) => m.geometry?.dispose()); plate.dispose(); veil.material.dispose(); },
   };

@@ -37,7 +37,7 @@ export function coColliders() {
 
 const K = {
   stone: rgb('#a8a18a'), pil: rgb('#979686'), light: rgb('#b9b196'), dark: rgb('#7d7866'), plaster: rgb('#b7afa1'), field: rgb('#a89789'), plate: rgb('#8f8069'), letter: rgb('#6d5f4c'),
-  tile: rgb('#7f5a44'), ridge: rgb('#8d6850'), zinc: rgb('#c6cacd'), wood: rgb('#4a3a2f'), door: rgb('#5f3a20'), leaf: rgb('#6f4728'), copper: rgb('#6fa287'), black: rgb('#15161a'), dial: rgb('#f0f1f0'), step: rgb('#a5a49e'), bronze: rgb('#5c5138'), lead: rgb('#565247'), glass: rgb('#2a3036'), bar: rgb('#6b6459'), lamp: rgb('#f3f1e6'), notice: rgb('#e4e2da'), paper: rgb('#aebfc2'), slat: rgb('#a8743f'),
+  tile: rgb('#6c5c51'), ridge: rgb('#7a6a5e'), zinc: rgb('#c6cacd'), wood: rgb('#4a3a2f'), door: rgb('#5f3a20'), leaf: rgb('#6f4728'), copper: rgb('#6fa287'), black: rgb('#15161a'), dial: rgb('#f0f1f0'), step: rgb('#a5a49e'), bronze: rgb('#5c5138'), lead: rgb('#565247'), glass: rgb('#2a3036'), bar: rgb('#6b6459'), lamp: rgb('#f3f1e6'), notice: rgb('#e4e2da'), paper: rgb('#aebfc2'), slat: rgb('#a8743f'),
 };
 const ASHLAR = 1, SMOOTH = 0, RENDER = -1;
 

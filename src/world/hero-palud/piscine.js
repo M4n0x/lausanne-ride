@@ -22,7 +22,7 @@ export const pmFrame = () => makeFrame(PM.frame.o, PM.frame.t, PM.frame.n);
 
 const K = {
   fin: rgb('#a9aeaa'), alu: rgb('#a7adae'), plinth: rgb('#94807a'), fascia: rgb('#65514f'), rib: rgb('#4c3c3c'), edge: rgb('#4a4a4b'), glass: rgb('#1a2126'), pane: rgb('#2c3a40'), concrete: rgb('#a19f97'), dark: rgb('#2b2b2c'),
-  sheet: rgb('#737a7f'), seam: rgb('#4e5458'), panel: rgb('#454d60'), line: rgb('#9aa3ad'), gap: rgb('#2d2e30'), aggregate: rgb('#8b8276'), paving: rgb('#6b6966'), white: rgb('#dfe0de'),
+  sheet: rgb('#7f8389'), seam: rgb('#4e5458'), panel: rgb('#6b7181'), line: rgb('#9aa3ad'), gap: rgb('#2d2e30'), aggregate: rgb('#8b8276'), paving: rgb('#6b6966'), white: rgb('#dfe0de'),
   tiles: rgb('#b7ac9c'), ceil: rgb('#7d6a55'), slat: rgb('#5f5042'), water: rgb('#2c86a4'), lane: rgb('#173a52'), rope: rgb('#b0312e'), wood: rgb('#7a4a30'), orange: rgb('#c4552f'), canvas: rgb('#e2e0d8'), navy: rgb('#2a2f55'), wicker: rgb('#a58d66'), green: rgb('#40602c'), blue: rgb('#1f4c9a'),
 };
 const up = [0, 1, 0];

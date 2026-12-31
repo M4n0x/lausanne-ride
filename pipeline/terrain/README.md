@@ -195,6 +195,7 @@ Grand-Pont arch at about (−223, −736). `CC_NO_CARVE=1` skips the stage for A
 
 Ground the laser of 2025 saw under a low deck, from the side, at the level of the survey is no fill (`under_decks.json`, made by `under_decks.py <points.npy> <classes.npy>`, w19): those
 vertices stay, and so does a piece of ground of which they are a quarter. Without it a footbridge along a slope got a trench 3 m deep, in every other rebuild.
+After the shape of a low deck changed (`DECK_EDGES`, `ONE_DECK` in `build_roads.py`) run it again: under the south end of the Chemin du Château-Sec the bank was dug out 8 m deep until the list knew the wider deck (w20).
 
 Result: 285 cells lowered, by 4.9 m on average, across 12 structures. Grand-Pont: 107 cells, mean drop 8.4 m. The table
 is in `reports/terrain-fix/condition.json` under `underDecks`. Shots are in `reports/terrain-fix/bridges/compare`.
@@ -333,6 +334,9 @@ Everything here serves one rule: a street keeps the level the survey gives it, a
   in between read a street's profile across the end of the deck, from the ground under it. Where the survey has no street
   there it only fills hollows, and it moves nothing beyond a wall. Under each end stands an abutment (`abutments()` in
   `pipeline/walls/build.py`), and the ground is cut along it.
+- **Decks whose end lies on the ground (`SOLID` in `joints.py`, w20).** The map ends some decks metres behind the joint, where their railing or girder ends. `SOLID` says how many metres at each end that are; the ground
+  runs on under that part (`SUNK` under the paving) and the abutment stands at the joint. Avenue Juste-Olivier (7.45 m in the south) and Chemin du Trabandan: there one saw into a hollow under the pavement; the footbridge beside the metro at the
+  Avenue Edouard-Dapples (2.45 m, a platform of masonry); the Chemin du Château-Sec (2.5 m in the north, 2.15 m in the south).
 - **Under surveyed decks (stage 7b).** What pokes through the slab is taken away between the deck's ends only. The strip reached
   past them, and dug a trench into the pavement of the Grand-Pont where the Passerelle Lucy-Dutoit starts.
 - **Headwalls** break the slope limit like walls do, and across one a way writes only downwards: the street over a tunnel's
@@ -381,6 +385,9 @@ yards the survey of 2021 has 0.6 to 4.5 m off (building pits, terraces laid out 
 Under the houses (`under_roofs.py`, last but the stairs) the ground stays below the roof the laser found: it came out through low wings as spikes. Many outlines
 reach 2 to 4 m past the wall of the house: where both surveys see the ground itself in there (and `seen_roofs.py` no roof) nothing goes down
 (`roof()`; until w20 the paving before such a wall lay 0.8 to 3 m too low, 239 places of which the laser shows 231 better now).
+A large paved place is measured with `even` (m): small things on it go, gaps are filled from all round, no unevenness shorter than that stays, and the heights are kept in steps of 1 cm (`unit`): the low sun of the
+game shows every step of 3 cm on level asphalt. `between` = [lowest, highest]: a pit or a street over the wall is no ground of it. So `museum-square` and `signal-slab` (w30: the square west of the station, a building
+site in the survey of 2021). The areas of `tops.json` come after these, where two overlap the later one wins: `plateforme` there was cut back to the western museum.
 Look at the photo of an area first: where a street was dug up on the day of the flight (Rue de Genève, Avenue d'Echallens, the pit beside the station) the survey of 2021 stays.
 
 ## Paths on the level of the laser (`path_levels.py`, w19)
@@ -392,6 +399,18 @@ ridden with the game's own height function (`tools/way-audit.mjs`), is at least 
 About 250 of the `hand` entries hold corners that flipped between two levels from one rebuild to the next (any small change to a wall was enough), although the laser is clear about them: at least three ground points within 0.5 m, all on one level.
 416 more (w19) are corners beside the ends of walls (`walls/gaps.py`) that lay 0.68 m off the laser on average, on the wrong level of the step; none within 0.8 m of a way, rails, a stair or the lake.
 The corners beside the parapet of the Quai de Belgique are laid with them, but are not in the file: `pipeline/shore/shore.py` `quay_ground()` works them out.
+
+### Single corners beside walls (`beside_walls.py`, `beside_walls.json`, w20)
+
+What path_levels does for the ways, this does for the ground beside every wall: a corner that some step of the bake left on the wrong level is a dent in the lawn behind the wall or a heap before it.
+`beside_walls.py <folder with pts.npy, cls.npy>` (half a minute, on finished ground) compares every corner within 3.3 m of a wall, as the game has it, with the ground points of 2025 on its own side of all walls, and takes those that are
+more than 0.6 m off. Of 3,600 such corners it keeps about 180. Each of these rules is there because the pictures were worse without it:
+- the corners round it lie on the laser. A whole patch that is off is a decision (a shaft closed, a building pit left out), one corner among right ones is a slip;
+- it lies nearer to them afterwards. A bed or a step smaller than the grid is right in the laser and a spike in the game;
+- it is clear which side of the wall it stands on (0.35 m from its face at least, on the level of that side);
+- not where the ground is laid by hand, at stairs, wells, tunnel mouths, decks or the edge of the map;
+- no way is ridden worse than before (`path_levels.proven`).
+`kept` in `meta.json` names the corners to the game: `settleVertex` in `src/world/walls/cut.js` leaves them where they are. Test: "single corners beside walls" in `test/walls.test.js`.
 
 ## Gardens, yards and pitches on garages (w19, `tops.py`)
 
@@ -476,6 +495,14 @@ The laser flew over the Rue de Genève while the tram was being built: trenches 
 16 m). Very last step of `condition_corridors.py`, also runnable alone: one bed under both tracks, level lengthwise as far as 50 m of street say (heaps and holes do not count), tilted by 2 % at
 most; from 2 m beyond its edge the ground runs into that of the lanes over 3 m. Where the tracks lie comes from the map (`metro.json`). Test: `test/tram-stops.test.js`.
 
+## The beds of the railway (`rail_beds.py`, w30)
+
+Last of all. The survey has every heap of ballast, planks laid across the tracks and the waggons that nobody took out of it: bumps of 5 to 50 cm. The rails follow the ground smoothed
+along each track, the bumps stayed in the grid, and on 2.8 km of the 26 the ground came up between the sleepers. Each track gets a line: the middle of its bed, dips narrower than 29 m
+closed (a road passes under it), bumps narrower than 21 m cut, smoothed over 6 m. No corner of the grid within 2.9 m of the axis lies higher than that line less 3 cm. Nothing is raised. Left alone:
+what stands 1.6 m higher (a deck, the hill over the mouth of a tunnel, the car park over the east end of the yard) and, beside the bed, corners behind a wall or under a road.
+Tracks: `public/data/rail/rail.json.gz`, x and z only, so nothing runs in a circle. Test: `test/rail.test.js`, "no ground comes up".
+
 ## The ground in front of houses (`fronts.py`, w19)
 
 A cell of the 2 m grid that a house front runs through has corners before the front and corners inside the house. Where the two lie on different levels the
@@ -496,7 +523,8 @@ step but one of `condition_corridors.py` (only the paths beside open stairs come
 - **Low roofs** (`under_roof()`): where the ground outside is higher than the roof (garages built into a slope), a hidden corner stays `UNDER` m below that roof (the roof of the game may lie lower than the real one; not where a cell beside it has to do without heights of its own) and the
   ground before the front ends on a line `BEHIND` m inside it. Without this the garden came out through the tiles.
 - **Exceptions by hand:** `KEPT` (the edge of the cathedral's terrace) and `SEEN_INTO` (the pool hall of Mon-Repos: the ground inside must stay under its floor).
-- No own heights where a wall runs through the cell (`cut.js` has it), at decks, passages and open stairs (`closed_to()`).
+- No own heights where a wall runs through the cell (`cut.js` has it), at decks, passages and open stairs (`closed_to()`). A deck more than `HIGH` over the ground both surveys see before the front closes nothing (w20: under
+  a footbridge 10 m up two cones of rock stood before the windows).
 
 `house_check.py` measures it (`--fronts none` leaves the cells out). What stays is mostly a front at a way whose measured level differs from the ground at the wall, a wall in the same cell, and ground
 that falls by a metre or two within a metre of the front. Test: `test/fronts.test.js`.

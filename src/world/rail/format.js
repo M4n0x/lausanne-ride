@@ -62,10 +62,10 @@ export function decodeRail(doc) {
     cwH: doc.cwH ?? 5.3,
     sysH: doc.sysH ?? 1.4,
     sysLo: doc.sysLo ?? 0.45,
-    tracks: (doc.tracks || []).map((t) => ({ id: t.id, ref: t.ref, kind: t.k, electrified: !!t.e, bridge: !!t.b, P: decodePoly(t.p) })),
+    tracks: (doc.tracks || []).map((t) => ({ id: t.id, ref: t.ref, kind: t.k, electrified: !!t.e, bridge: !!t.b, concrete: !!t.c, P: decodePoly(t.p) })), // concrete: pale sleepers, else wood,
     switches: doc.switches || [],
     buffers: doc.buffers || [],
-    platforms: (doc.platforms || []).map((p) => ({ name: p.name, edges: p.edges, L: decodePoly(p.L), R: decodePoly(p.R) })),
+    platforms: (doc.platforms || []).map((p) => ({ name: p.name, edges: p.edges, L: decodePoly(p.L), R: decodePoly(p.R), T: p.T ? p.T.map((v) => v / 100) : null, open: p.open ?? [] })), // T: surveyed height at every cut; open: over the stairs, [x, z, x, z, half width]
     masts: doc.masts || [],
     cants: doc.cants || [],
     anchors: doc.anchors || [],

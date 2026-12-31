@@ -16,17 +16,22 @@ import { STATUES } from '../src/world/props/statues.js';
 import { SPORT } from '../src/world/props/sport.js';
 import { GATES } from '../src/world/props/gates.js';
 import { TUNNEL } from '../src/world/props/tunnel.js';
+import { FOUNTAINS } from '../src/world/props/fountains.js';
+import { GARDEN } from '../src/world/props/casino-garden.js';
+import { SQUARE, SQUARE_THINGS } from '../src/world/props/museum-square.js';
 import { buildModel } from '../src/world/props/geometry.js';
+import { sectionOf } from '../src/world/roads/edges.js';
 import { BLOCKS, CLOCK, GAMES, bars, layout, nextGames, timeLeft } from '../src/world/props/countdown.js';
+import { loadWorld } from '../src/robot/load-world.js';
 
 const data = parseProps(await assets.loadJSON(PROPS_FILE));
-const roads = await assets.loadJSON('roads/roads.json');
+const roads = await assets.loadJSON('roads/roads.json'), { world, heightfield: hfw } = await loadWorld();
 const treesFile = await assets.loadBinary(TREES_FILE), stems = () => parseTrees(treesFile).map((t) => [t.x, t.z]);
 // the small things of the street have a test of their own (street-objects.test.js); the boards and book boxes the map has besides are held to the same 2 m here
 const inParks = data.park.filter((p) => !STREET_MODELS[p.kind]);
 // (statues.json takes the place of what parks.json has under the same id)
 const load = (f) => JSON.parse(fs.readFileSync(new URL(`../pipeline/props/${f}.json`, import.meta.url))), works = load('statues'), ownId = new Set(works.map((w) => w.id).filter(Boolean));
-const measured = ['parks', 'theatre', 'quay', 'places', 'gates', 'tunnel'].flatMap(load).concat(load('sport').things).filter((o) => !ownId.has(o.id)).concat(works)
+const measured = ['parks', 'theatre', 'quay', 'places', 'gates', 'tunnel'].flatMap(load).concat(load('sport').things, load('fountains').things, SQUARE_THINGS).filter((o) => !ownId.has(o.id) && !STREET_MODELS[o.k]).concat(works)
   .concat(JSON.parse(fs.readFileSync(new URL('../pipeline/props/objects.json', import.meta.url))).filter((q) => ['infoBoard', 'bookBooth'].includes(q[0])).map(([k, x, z]) => ({ k, x, z })));
 const outline = (it) => parkSolids(it).map(({ circle, ring }) => circle
   ? Array.from({ length: 12 }, (_, i) => [circle[0] + Math.cos(i * Math.PI / 6) * circle[2], circle[1] + Math.sin(i * Math.PI / 6) * circle[2]])
@@ -46,11 +51,17 @@ test('at least nine in ten of the measured things found room', () => {
   for (const p of data.park) assert.ok(PARK[p.kind], p.kind);
 });
 
+test('every thing says what stands in the way: a list of solids, empty where one rides over it (without one the build of the props stops, and so does the game)', () => {
+  assert.deepEqual(Object.keys(PARK).filter((k) => !Array.isArray(PARK[k].c)), []);
+});
+
 test('nothing stands more than 2 m from where it was measured', () => {
   for (const p of inParks) {
+    if (p.kind === 'drinkTap') continue;      // (most of the drinking taps come from the map: next lines, test/fountains.test.js)
     const d = Math.min(...measured.filter((m) => m.k === p.kind).map((m) => Math.hypot(m.x - p.x, m.z - p.z)));
     assert.ok(d < 2.05, `${p.kind} at ${p.x}, ${p.z}: ${d.toFixed(2)} m off`);
   }
+  for (const m of measured.filter((q) => q.k === 'drinkTap')) assert.ok(inParks.some((p) => p.kind === m.k && Math.hypot(m.x - p.x, m.z - p.z) < 2.05), `the tap measured at ${m.x}, ${m.z}`);
 });
 
 test('the painted terrace beside the stairs to the Place de l\'Europe: twelve round seats, five tubs with their funnel of plants, no tree of the old map (w19, report 21)', async () => {
@@ -62,20 +73,72 @@ test('the painted terrace beside the stairs to the Place de l\'Europe: twelve ro
   assert.deepEqual(trees, []);
 });
 
+// (w20: the gate of a 30 zone and a block of washed concrete narrow a street on purpose. They may stand on the roadway: 3 m of it stay free on one side. On a pavement, or right before its kerb:
+//  0.65 m of the pavement stay free on one side, measured between kerb and house, not from the line somebody drew for it; on other paths 0.65 m from the middle. The laser of 2025 has them there)
+// (and what belongs to a bay for charging: its posts stand on islands between the bays or right behind the kerb, street photos of 2024)
+// (w28: and the columns over buried containers, which stand on the pavement: aerial photo of 2023, laser of 2025)
+const NARROWS = /^(zoneGate|washBlock|gateBlock|bandPost|evPost|evCabinet|evBoard|wastePost|wasteBell)/;
+const POLE = 'signPole';      // (its post is 6 cm thick: it may stand on the edge of a path, as on the one at the Avenue de Beaumont, 0.83 m from its middle: laser 2025)
+/** m of roadway free beside a thing with these outlines, on the wider side of it; Infinity where it stands beyond a kerb or beyond the end of the way. */
+function freeBeside(w, outlines) {
+  const E = sectionOf(w), P = outlines.flat(); let best = null;
+  for (let i = 0, s = 0; i + 3 < w.pts.length; i += 2) {
+    const [ax, az, bx, bz] = w.pts.slice(i, i + 4), L = Math.hypot(bx - ax, bz - az) || 1, tx = (bx - ax) / L, tz = (bz - az) / L, mx = P[0][0] - ax, mz = P[0][1] - az;
+    const t = Math.max(0, Math.min(L, mx * tx + mz * tz)), d = Math.hypot(mx - tx * t, mz - tz * t);
+    if (!best || d < best.d) { const lat = P.map(([x, z]) => (z - az) * tx - (x - ax) * tz), l = -E.kerb(s + t, -1), r = E.kerb(s + t, 1), a = Math.min(...lat), b = Math.max(...lat);
+      best = { d, free: a > r || b < l || (i === 0 && mx * tx + mz * tz < -0.5) || (i + 5 > w.pts.length && mx * tx + mz * tz > L + 0.5) ? Infinity : Math.max(r - b, a - l) }; }
+    s += L;
+  }
+  return best.free;
+}
+/** Where it stands on the pavement of `w` or right before the kerb: m of pavement free beside it on the wider side, and its outermost point with the direction away from the street. null elsewhere. */
+function onPavement(w, outlines) {
+  const E = sectionOf(w), P = outlines.flat(); let best = null;
+  for (let i = 0, s = 0; i + 3 < w.pts.length; i += 2) {
+    const [ax, az, bx, bz] = w.pts.slice(i, i + 4), L = Math.hypot(bx - ax, bz - az) || 1, tx = (bx - ax) / L, tz = (bz - az) / L, t = Math.max(0, Math.min(L, (P[0][0] - ax) * tx + (P[0][1] - az) * tz)), d = Math.hypot(P[0][0] - ax - tx * t, P[0][1] - az - tz * t);
+    if (!best || d < best.d) { const lat = P.map(([x, z]) => (z - az) * tx - (x - ax) * tz), side = lat[0] > 0 ? 1 : -1, k = E.kerb(s + t, side), p = E.pavement(s + t, side), off = lat.map((v) => v * side), a = Math.min(...off), b = Math.max(...off);
+      best = { d, on: p < 0.3 || b < k - 0.1 || a > k + p ? null : { free: Math.min(p, Math.max(a - k, k + p - b)), at: P[off.indexOf(b)], n: [-tz * side, tx * side] } }; }
+    s += L;
+  }
+  return best.on;
+}
+/** m of level ground without an obstacle from there on, away from the street (the pavement may be wider than the survey has it, or a square lies behind it) */
+function levelBeyond({ at: [x, z], n: [nx, nz] }) {
+  const y = hfw.getHeight(x, z), h = world.raycast(x + 0.05 * nx, z + 0.05 * nz, nx, nz, 3, y + 1); let o = 0;
+  while (o < (h ? h.dist + 0.05 : 3) && Math.abs(hfw.getHeight(x + nx * o, z + nz * o) - y) < 0.25) o += 0.05;
+  return o;
+}
+test('a gate on a pavement leaves room to pass between kerb and house (onPavement)', () => {
+  const w = { width: 6, pts: [0, 0, 0, -20], e: [0, 300, 300, 0, 200, 200, 300, 300, 0, 200] }, at = (x) => onPavement(w, [[[x - 0.3, -10], [x + 0.3, -10]]]);      // (kerb at 3 m, 2 m of pavement on the right)
+  for (const [x, f] of [[3.3, 1.4], [4, 0.7], [4.7, 1.4]]) assert.ok(Math.abs(at(x).free - f) < 1e-9, `${x}: ${at(x).free}`);
+  assert.equal(at(2.65).free, 2, 'right before the kerb: the whole pavement'); assert.equal(at(2), null, 'on the roadway'); assert.equal(at(-3.3), null, 'no pavement on the left');
+  assert.deepEqual([at(4).at[0].toFixed(1), at(4).n[0]], ['4.3', 1]);
+});
+test('a gate leaves the width of a car beside it (freeBeside)', () => {
+  const w = { width: 6, pts: [0, 0, 0, -20] }, at = (x) => freeBeside(w, [[[x - 0.3, -10], [x + 0.3, -10]]]);      // (north: right is +x)
+  assert.ok(Math.abs(at(0) - 2.7) < 1e-9 && Math.abs(at(1) - 3.7) < 1e-9 && Math.abs(at(-1.5) - 4.2) < 1e-9 && at(4) === Infinity);
+  assert.equal(freeBeside(w, [[[0, -26], [0.5, -26]]]), Infinity, 'beyond the end of the street');
+});
+
 test('nothing solid within 1 m of the middle of a way, or in a tree trunk', () => {
   const bad = [];
-  const trunks = stems();
+  const trunks = stems(), byId = new Map(roads.ways.map((w) => [w.id, w]));
   // (CLOSED_WAYS: a yard behind a shut gate and the two metres of path that end at it; the gate stands on those by its nature: w19, report 80)
   const segs = roads.ways.filter((w) => !w.tunnel && !w.bridge && !w.area && !w.indoor && !CLOSED_WAYS.has(w.id)).flatMap((w) => Array.from({ length: w.pts.length / 2 - 1 }, (_, i) => [...w.pts.slice(2 * i, 2 * i + 4), Math.min(w.width / 2, 1), w.id]));
   for (const it of data.park.filter((p) => p.kind !== 'longBench')) { // (that one closes the end of a street, before its stairs: laser 2025)
     const R = 12, ways = segs.filter((s) => Math.min(s[0], s[2]) < it.x + R && Math.max(s[0], s[2]) > it.x - R && Math.min(s[1], s[3]) < it.z + R && Math.max(s[1], s[3]) > it.z - R);
     const close = trunks.filter((t) => Math.hypot(t[0] - it.x, t[1] - it.z) < R);
     const low = it.sy * PARK[it.kind].s[1] < BODY_CLEARANCE;      // (w20: a step of a square no higher than a kerb: one rolls over it (next test); it may border a way, as at the Place Liliane-Bergier, not lie on it)
+    const street = NARROWS.test(it.kind) ? new Set(ways.map((q) => q[5]).filter((id) => byId.get(id).e)) : new Set();
+    for (const id of street) { const f = freeBeside(byId.get(id), outline(it)); if (f < 3) bad.push(`${it.kind} ${it.x},${it.z} leaves ${f.toFixed(1)} m of way ${id}`); }
+    const walk = NARROWS.test(it.kind) ? roads.ways.filter((w) => w.e && w.pts.some((v, i) => i % 2 === 0 && Math.hypot(v - it.x, w.pts[i + 1] - it.z) < 60)).map((w) => [w.id, onPavement(w, outline(it))]).filter((q) => q[1]) : [];
+    for (const [id, q] of walk) { const f = Math.max(q.free, levelBeyond(q)); if (f < 0.65) bad.push(`${it.kind} ${it.x},${it.z} leaves ${f.toFixed(2)} m on the pavement of way ${id}`); }
     for (const pts of outline(it)) for (const [x, z] of pts) {
-      const room = it.kind === 'hydrantRail' ? 0.65 : low ? 0 : 0.25;      // (w20: the rail round the hydrant in the Rue Caroline stands in the middle of the pavement, some 0.7 m free on both sides: photo 2024)
+      const tight = it.kind === 'hydrantRail' || it.kind === POLE || NARROWS.test(it.kind), room = tight ? 0.65 : low ? 0 : 0.25;      // (w20: the rail round the hydrant in the Rue Caroline stands in the middle of the pavement, some 0.7 m free on both sides: photo 2024)
       for (const [ax, az, bx, bz, half, id] of ways) {
+        if (street.has(id) || (walk.length && byId.get(id).kind === 'footway')) continue;
         const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
-        if (Math.hypot(x - ax - dx * t, z - az - dz * t) < (it.kind === 'hydrantRail' ? room : half + room)) bad.push(`${it.kind} ${it.x},${it.z} on way ${id}`);
+        if (Math.hypot(x - ax - dx * t, z - az - dz * t) < (tight ? room : half + room)) bad.push(`${it.kind} ${it.x},${it.z} on way ${id}`);
       }
       if (close.some((t) => Math.hypot(t[0] - x, t[1] - z) < 0.2)) bad.push(`${it.kind} ${it.x},${it.z} in a tree`);
     }
@@ -110,7 +173,7 @@ test('models: true size, light enough, no face missing', () => {
       const ny = (p[i + 5] - p[i + 2]) * (p[i + 6] - p[i]) - (p[i + 3] - p[i]) * (p[i + 8] - p[i + 2]);
       assert.ok(ny > -1e-4 || Math.max(p[i + 1], p[i + 4], p[i + 7]) > 0.02 || Math.abs(p[i + 1] - p[i + 4]) + Math.abs(p[i + 1] - p[i + 7]) > 0.001, `${name}: a face nobody sees`);
     }
-    if (STATUES[name]) near += n; else if (!SPORT[name] && !GATES[name] && !TUNNEL[name]) others += n;      // (nets, hoops and goals have their own limit: sport.test.js; gates: park-gate.test.js; the Place du Tunnel: place-tunnel.test.js)
+    if (STATUES[name]) near += n; else if (!SPORT[name] && !GATES[name] && !TUNNEL[name] && !FOUNTAINS[name] && !GARDEN[name] && !SQUARE[name]) others += n;      // (nets, hoops and goals have their own limit: sport.test.js; gates: park-gate.test.js; the Place du Tunnel: place-tunnel.test.js; the fountains: fountains.test.js; the garden before the casino: casino-garden.test.js)
   }
   // (the works of art have a limit of their own, those of the task: 45,000 near; what is left of the 75,000 all models shared before is 58,500)
   assert.ok(near < 45000, `${near} triangles for the works of art`);

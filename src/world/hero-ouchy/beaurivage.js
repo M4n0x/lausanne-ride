@@ -51,7 +51,7 @@ export function dressLake(b) {
 
 const K = {
   wall: rgb('#d6d5ce'), stone: rgb('#c6c0aa'), pale: rgb('#d2cdbb'), wood: rgb('#4b2f22'), iron: rgb('#2b2f2e'), steel: rgb('#22282a'), blind: rgb('#cfcfca'), yellow: rgb('#d3a527'), letter: rgb('#6b5638'), shade: rgb('#3a3c3b'),
-  glass: rgb('#20262b', 0.55), slab: rgb('#a8a69d'), slate: rgb('#3f444b'), zinc: rgb('#6b7278'), white: rgb('#e6e6e2'), red: rgb('#c0231e'), green: rgb('#1f7a43'), step: rgb('#97968f'),
+  glass: rgb('#20262b', 0.55), slab: rgb('#a8a69d'), slate: rgb('#7f8893'), zinc: rgb('#8d959e'), white: rgb('#e6e6e2'), red: rgb('#c0231e'), green: rgb('#1f7a43'), step: rgb('#97968f'),
 };
 
 /** Iron rail for a front with the frame F(u, y, c), N outward, S along u: from u0 to u1 at c, with returns to the wall at c0 (null: none). */

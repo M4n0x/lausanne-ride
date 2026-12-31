@@ -84,7 +84,7 @@ def close(walls, off_way=None, taken=None):
     """Lengthens the finished walls (records with `p`) by the measured pieces. off_way(q) -> the point beside the way it lies on; taken(p, q): no wall may stand between the two."""
     thin(walls)
     n, metres, left, lost = 0, 0.0, 0, []
-    lines = [np.reshape(w['p'], (-1, 4)) for w in walls]
+    lines = [np.reshape(w['p'], (-1, 4)) for w in walls if not w.get('g')]      # (a line behind a house's own front is not seen: the edge of the pit of the Alpha-Palmiers, 58 m of corners, took the room of eight pieces, w20)
     room = CROOKED * sum(float(np.hypot(*np.diff(P[:, :2], axis=0).T).sum()) for P in lines) - sum(crooked(P) for P in lines)
     for q in json.loads(FILE.read_text())['pieces']:
         ax, az = q['a']

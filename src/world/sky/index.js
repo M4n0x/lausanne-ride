@@ -17,6 +17,7 @@ export { SHADOW_LAYER, SHADOW_PROXY_LAYER, SHADOW_NEAR_LAYER, NEAR_CASCADES } fr
 import { ATMO, SUN_SCALE, toLight, SUN_ANGULAR_RADIUS, groundLighting, buildAtmosphere, aerial as aerialModel, skyViewV, azimuthFromSun } from './atmosphere.js';
 import { installSkyChunks, aerialGlsl } from './chunks.js';
 import { createSkyVisibility } from './visibility.js';
+import { roomEdges, roomShare } from './rooms.js';
 import { createCascades } from './shadows.js';
 
 function urlParams0() { return typeof location !== 'undefined' ? new URLSearchParams(location.search) : new URLSearchParams(); }
@@ -358,7 +359,7 @@ export default {
     };
     ctx.atmosphere = atmosphere;
 
-    let visibility = urlParams.get('vis') === '0' ? null : createSkyVisibility(ctx);
+    let visibility = urlParams.get('vis') === '0' ? null : createSkyVisibility(ctx), halls = null;
     const inst = {
       sun, sunDir, atmosphere, cascades,
       fogColor: scene.fog.color,
@@ -367,6 +368,7 @@ export default {
         cam.updateMatrixWorld();
         cascades.update();
         if (visibility && ctx.state !== 'loading' && visibility()) visibility = null; // built over the first frames
+        if (ctx.post && ctx.state !== 'loading') { halls ??= roomEdges(ctx.layers); ctx.post.room = roomShare(halls, cam.position.x, cam.position.y, cam.position.z); }
       },
       /** main.js, when every layer is there and none has been updated yet. */
       prepare() { visibility?.prepare(); },

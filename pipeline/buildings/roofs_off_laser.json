@@ -43,7 +43,10 @@
   {"at": [102, -1318], "r": 20, "why": "a strip 70 m long and 3.5 m high in the forecourt: not on the photo of 2023 nor on the map of December 2026, what it is is not known"},
   {"at": [-650, -1497], "r": 10, "why": "over a street at the edge of the map, 18 m up: the house stands outside of it"},
   {"at": [-697, -686], "r": 6, "why": "parasols on the terrace of the casino"},
-  {"at": [-679, -679], "r": 6, "why": "parasols on the terrace of the casino"}
+  {"at": [-679, -679], "r": 6, "why": "parasols on the terrace of the casino"},
+  {"at": [-538.5, -387.5], "r": 10, "why": "a hall of the building years over the old turntable of the station: left out on purpose, the pit lay open in 2020 and does so in the game (src/world/hero-gare/turntable-plan.js)"},
+  {"at": [-516.5, -386], "r": 7, "why": "a hall of the building years over the old turntable of the station: left out on purpose, the pit lay open in 2020 and does so in the game (src/world/hero-gare/turntable-plan.js)"},
+  {"at": [-701.4, -474.1], "r": 3, "why": "a red container on the square of the museums, there for a season: gone on the photos of 2026"}
  ],
  "gone": [
   {"at": [991, -1172.5], "r": 5, "why": "Chemin des Allieres 5bis: built since the laser flew (register of buildings; laser_hand.json)"},

@@ -2278,9 +2278,12 @@ def new_houses(records, terrain, stats):
             continue
         fp, roof, walls, floor = plane_shell(r['parts'], r['at'], terrain)
         shut = not r.get('open')
+        if r.get('box') and not shut:              # (what stands on an open roof has sides; the walls from its edges to the ground do not exist)
+            roof = np.concatenate([roof, walls[walls[:, :, 1].min(axis=1) > floor[0, 0, 1] + 1]])
         uid = f"laser:{r.get('osm') or '%.0f,%.0f' % tuple(r['at'])}"
         out.append({'uuid': uid, 'kind': f"osm:{r['kind']}" if shut else 'Offenes Gebaeude', 'fp': fp, 'walls': walls if shut else None,
-                    'floor': floor if shut else None, 'roofs': [(uid, roof, fp)], 'name': r.get('name'), 'style': 'plain', 'laser': True, 'hung': r.get('hung', False)})
+                    'floor': floor if shut else None, 'roofs': [(uid, roof, fp)], 'name': r.get('name'), 'style': 'plain', 'laser': True, 'hung': r.get('hung', False),
+                    **{k: r[k] for k in ('edge', 'rgb') if k in r}})
         stats['laser_new' if shut else 'laser_new_open'] += 1
     return out
 
@@ -2459,7 +2462,8 @@ def redraw_part(all_b, i, r, terrain, boxes):
     """One house of a block as the laser of 2025 has it: within `ring` the block gets the roof `parts` (as in plane_shell), with walls down to the
     roof beside it or to the ground, and loses what it had there. What no part covers is open ground."""
     b, at = all_b[i], r['at']
-    Z = Polygon(np.array(r['ring']).reshape(-1, 2), [np.array(h).reshape(-1, 2) for h in r.get('holes', [])]).buffer(0).intersection(b['fp'])
+    Z = Polygon(np.array(r['ring']).reshape(-1, 2), [np.array(h).reshape(-1, 2) for h in r.get('holes', [])]).buffer(0)
+    Z = Z if r.get('yard') else Z.intersection(b['fp'])          # (`yard`: a court that is no part of the outline, with a roof of the model over it)
     rest = b['fp'].difference(Z.buffer(0.02, join_style='mitre'))
     rest = shapely.union_all([q for q in polys_of(rest) if q.buffer(-0.15).area > 0.5] or [Polygon()])
     x0, z0, x1, z1 = Z.buffer(1).bounds                      # (only the houses whose outline or roof comes near)
@@ -3058,8 +3062,9 @@ def roof_levels(T, x, z):
 
 def house_looks(T, pid, vertical, nsum, fp):
     """{plane: HOUSE_LOOKS entry} for one building's walls."""
-    out = {}
+    out, best = {}, {}
     cen = T.mean(axis=1)[:, [0, 2]]
+    size = np.linalg.norm(np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]), axis=1) + 1e-9
     for h in HOUSE_LOOKS + podiums.LOOKS + street_looks.near(fp):
         if 'at' in h:
             if fp.contains(shapely.Point(*h['at'])):
@@ -3070,11 +3075,20 @@ def house_looks(T, pid, vertical, nsum, fp):
         if not len(cen) or np.hypot(*(cen - (a + b) / 2).T).min() > 12:
             continue
         d = (b - a) / np.hypot(*(b - a))
+        on = shapely.distance(ln, shapely.points(cen)) < 0.8
         for p_ in np.unique(pid[vertical]):
             m = (pid == p_) & vertical
             n = nsum[p_] / max(np.linalg.norm(nsum[p_]), 1e-9)
-            if int(p_) not in out and abs(n @ d) < 0.2 and ln.distance(shapely.Point(*cen[m].mean(axis=0))) < 0.8:
-                out[int(p_)] = h
+            if abs(n @ d) >= 0.2:
+                continue
+            if not h.get('photo'):
+                if int(p_) not in out and ln.distance(shapely.Point(*cen[m].mean(axis=0))) < 0.8:
+                    out[int(p_)], best[int(p_)] = h, 9.0
+                continue
+            # (w28) a wall takes the photo that shows most of it, two fifths at least. By the middle of its triangles a crowd of slivers at one end of a narrow strip pulled it over to its neighbour
+            part = size[m & on].sum() / size[m].sum()
+            if part > max(0.4, best.get(int(p_), 0.0) + 0.02):
+                out[int(p_)], best[int(p_)] = h, part
     return out
 
 
@@ -3143,7 +3157,8 @@ def facade_details(T, Um, pid, vertical, kinds, info, tan, nsum, u0, fp, b, seed
         era_p = int(era[p_])
         bay = (info['flags'][p_] & 1023) / 100.0
         L = info['L'][p_]
-        if bay <= 0 or L < 6:
+        known = (looks or {}).get(p_)                   # a known house has the awnings of its photo, one over a third of the shop windows elsewhere has none
+        if bay <= 0 or (L < 6 and not (known and known.get('awnings'))):
             continue
         nb = int(round(L / bay))
         nrm = nsum[p_] / max(np.linalg.norm(nsum[p_]), 1e-9)
@@ -3165,40 +3180,45 @@ def facade_details(T, Um, pid, vertical, kinds, info, tan, nsum, u0, fp, b, seed
         base = info['base'][p_]
         hsh = h32(f'{seed}:{p_}:d')
         if (info['flags'][p_] & F_SHOP) and info['ground'][p_]:
-            for k in range(nb if p_ not in (looks or {}) else 0):      # a known house has the awnings of its photo: none
-                if (h32(f'{hsh}:{k}') & 3) == 0 or not info['shop_bays'][p_][k]:
-                    continue
-                uc = (k + 0.5) * bay
+            hung = street_looks.awnings(known, o, t, L) if known else [((k + 0.5) * bay, bay - 0.35, hsh % 6) for k in range(nb)
+                                                                    if h32(f'{hsh}:{k}') & 3 and info['shop_bays'][p_][k]]
+            for uc, wide, colour in hung:
                 y = base + plinth - 0.55
                 if terrain is not None:
                     # on a slope the awning follows the street, not the building base: its top stays AWNING_TOP over
                     # the highest ground under its span (1.4 m out, = the signs layer's rule); dropped when that
                     # pushes it past the first-floor windows (QA w9 slopes)
-                    sp = np.array([o + t * (uc + s_ * (bay / 2 - 0.2)) + nrm * d_ for s_ in (-1, 0, 1) for d_ in (0.3, 1.4)])
+                    sp = np.array([o + t * (uc + s_ * (wide / 2 - 0.02)) + nrm * d_ for s_ in np.linspace(-1, 1, max(3, 1 + 2 * round(wide / 3))) for d_ in (0.3, 1.4)])
                     gmax = float(terrain.height(sp[:, 0], sp[:, 1]).max())
                     # a street one or more storeys lower: over the shop windows of that storey, or none
                     # (awnings on the second floor, w15 oldtown-18, slopes-13)
                     ceil_ = street_storey(base, pitch, gmax)
                     if ceil_ is not None:
                         y = ceil_ - 0.1
+                        if known:                       # (w28: it hangs there on the photo, so with room for people below it, up to the sills of the first floor)
+                            y = max(y, min(gmax + 3.22, ceil_ + 1.15))
                         if y < gmax + 2.5:
                             stats['awnings_dropped_low_storey'] += 1
                             continue
                     y = max(y, gmax + AWNING_TOP if ceil_ is None else y)
-                    # past the first-floor windows, or two storeys over the pavement (shop windows on a high plinth, w15 slopes-13)
-                    if y > base + plinth + 0.8 or y > gmax + 5.0:
+                    # past the first-floor windows, or two storeys over the pavement (shop windows on a high plinth, w15 slopes-13).
+                    # (w28: one that hangs there on the photo may cover the sills of the first floor)
+                    top = base + plinth + (1.35 if known else 0.8)
+                    if known and ceil_ is None and y > top >= gmax + 2.6:
+                        y = top
+                    if y > top or y > gmax + 5.0:
                         stats['awnings_dropped_slope'] += 1
                         continue
-                if poly.contains(shapely.box(uc - bay / 2 + 0.2, y - 0.3, uc + bay / 2 - 0.2, y + 0.2)):
-                    q = entrances.on_front(Tp, Up, nrm, (uc, uc - 0.35 * bay, uc + 0.35 * bay), y - 0.15, o + t * uc) + nrm * 0.02
+                if poly.contains(shapely.box(uc - wide / 2 + 0.02, y - 0.3, uc + wide / 2 - 0.02, y + 0.2)):
+                    q = entrances.on_front(Tp, Up, nrm, (uc, uc - 0.4 * wide, uc + 0.4 * wide), y - 0.15, o + t * uc) + nrm * 0.02
                     if roofT is not None:
                         # no awning through or right under a canopy (QA w13 flon-05, slopes-20)
                         ry = np.concatenate([roof_levels(roofT, *(q + nrm * d_ + t * s_)) for d_ in (0.5, 1.2)
-                                             for s_ in (-bay / 3, bay / 3)])
-                        if ((ry > y - 1.3) & (ry < y + 1.2)).any():
+                                             for s_ in np.linspace(-0.4 * wide, 0.4 * wide, max(2, round(wide / 1.8)))])
+                        if ((ry > y - 1.3) & (ry < y + (0.25 if known else 1.2))).any():        # (w28: under the canopy of Avenue Gabriel-de-Rumine 3 there is one)
                             stats['awnings_dropped_canopy'] += 1
                             continue
-                    out.append((D_AWNING, hsh % 6, q[0], y, q[1], ang, bay - 0.35))
+                    out.append((D_AWNING, colour, q[0], y, q[1], ang, wide))
                     stats['awnings'] += 1
         # (street doors: entrances.py)
         if school is not None:      # (w19) one wide entrance, on the front towards its street: nearest the middle, two leaves
@@ -3220,6 +3240,8 @@ def facade_details(T, Um, pid, vertical, kinds, info, tan, nsum, u0, fp, b, seed
                                   sign=[round(float(q[0] + nrm[0] * 0.02), 2), round(float(q[1] + nrm[1] * 0.02), 2), round(math.degrees(ang), 1),
                                         round(float(over + 0.3), 2), round(0.85 * float(L), 1)])
             stats['fronts_without_balconies'] += 1
+            continue
+        if L < 6:
             continue
         if bare is not None and bare[p_]:                              # (no balconies of flats on a school or an office)
             stats['fronts_without_balconies'] += 1
@@ -4829,7 +4851,7 @@ def process(terrain, aerial, buildings, canopies, notable, all_b, osm_b, osm_pas
                 samp = aerial.sample(rp)
                 rc = tasteful_roof(samp, flat, seed)
             else:
-                rc = tasteful_roof(aerial.sample(rp), flat, seed)
+                rc = tasteful_roof(aerial.sample(rp), flat, seed) if 'rgb' not in b else hex_rgb(b['rgb'])
             steep = steep_slopes(T, n)
             cap &= ~steep
             stats_fac['steep_slopes_m2'] += float(area[steep & (np.abs(n[:, 1]) < 0.2)].sum())
@@ -4891,14 +4913,14 @@ def process(terrain, aerial, buildings, canopies, notable, all_b, osm_b, osm_pas
                         stats_fac['overhang_slab_roofs'] += 1
             # floating roof edges: skirt walls (walled buildings) / a fascia (roof-only canopies)
             if b.get('kind') not in SHED_KINDS and not cuts and (wall_top is not None or id(b) in canopy_ids):
-                Sk = roof_skirts(T, fp, terrain, wall_top)
+                Sk = roof_skirts(T, fp, terrain, wall_top, b.get('edge', 0.2))
                 if wall_top is not None and not open_kind and len(Sk):
                     Sk = tall_skirts(Sk, fp)[1]   # (those of a storey and more are facades already)
                 if len(Sk):
                     tri_list.append(Sk)
                     u_list.append(np.zeros((len(Sk), 3)))
                     e_list.append(np.zeros((len(Sk), 3, 4)))
-                    sc = wall_base[0] * (1.0 if wall_top is not None else 0.8)
+                    sc = hex_rgb(b['rgb']) if 'rgb' in b else wall_base[0] * (1.0 if wall_top is not None else 0.8)
                     col_list.append(np.column_stack([np.repeat(np.clip(sc, 0, 255)[None, :], len(Sk), axis=0),
                                                      np.full(len(Sk), wall_kind_plain << 6 | s6)]))
                     stats_fac['roof_skirt_tris' if wall_top is not None else 'canopy_fascia_tris'] += len(Sk)

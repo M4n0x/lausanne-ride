@@ -55,6 +55,7 @@ SLOT = 1.6            # m ... where the laser saw deeper down: a light trench al
 SMEAR = 0.8           # m beside a wall the survey is smeared
 KERB = 0.35           # m a corner is raised over a way beside it at most
 THROUGH = 2.5         # m a way runs on inside a house: a passage, no front
+HIGH = 2.5            # m a deck is over the ground before a front that is a front all the same
 PARTS = 0.35          # m between two levels round a corner that are two
 SHOWS = 0.25          # m a hidden corner is off for a cell to get a height of its own
 BEHIND = 0.15         # m behind the front: where the ground ends that would come out through a roof
@@ -129,16 +130,20 @@ class Fronts:
         return y, sure | whole | tail
 
 
-def closed_to(F, polys, ways, bridges, stairs):
-    """Where no line may run: another house, a deck, a passage, the opening of a stair right before the front."""
+def closed_to(F, polys, ways, bridges, stairs, y, sure):
+    """Where no line may run: another house, a deck, a passage, the opening of a stair right before the front. A deck HIGH over the ground that both
+    surveys see before the front (y, sure: see survey()) closes nothing: under a footbridge 10 m up two cones of rock stood before the windows."""
     _, x, z, nx, nz, _, _ = F.f.T
     at = shapely.points(x + nx, z + nz)
     no = np.zeros(len(x), bool)
     tree = STRtree(polys)
     no[tree.query(at, predicate='within')[0]] = True
-    decks = [LineString([q[:2] for q in b['pts']]).buffer((b.get('width') or 6) / 2 + 1) for b in bridges if len(b.get('pts') or []) > 1]
+    spans = [np.asarray([q[:3] for q in b['pts']], float) for b in bridges if len(b.get('pts') or []) > 1]
+    decks = [LineString(p[:, :2]).buffer((b.get('width') or 6) / 2 + 1) for p, b in zip(spans, (b for b in bridges if len(b.get('pts') or []) > 1))]
     flights = [LineString(np.reshape(f['p'], (-1, 2))).buffer(f['w'] / 2 + 0.6, cap_style='flat') for f in stairs['flights']]
-    no[STRtree(decks).query(at, predicate='within')[0]] = True
+    i, k = STRtree(decks).query(at, predicate='within')
+    over = np.array([level_over(spans[b], x[a] + nx[a], z[a] + nz[a]) for a, b in zip(i, k)])
+    no[i[~(sure[i] & (over > y[i] + HIGH))]] = True
     no[STRtree(flights).query(at, predicate='within')[0]] = True
     no[STRtree(forecourts.rings()).query(at, predicate='within')[0]] = True        # (the survey shows the terrace the model draws there, not the ground under it)
     no[STRtree([shapely.Polygon(h).buffer(3) for h in SEEN_INTO]).query(at, predicate='within')[0]] = True
@@ -153,6 +158,12 @@ def closed_to(F, polys, ways, bridges, stairs):
         for q in getattr(lines[i].intersection(polys[k].boundary), 'geoms', [lines[i].intersection(polys[k].boundary)]):
             no[own.query(q.centroid, predicate='dwithin', distance=wide[i] / 2 + 1.0)] = True
     return no
+
+
+def level_over(pts, x, z):
+    """The height of a deck (its axis x, z, y) at the point nearest to x, z"""
+    line = LineString(pts[:, :2])
+    return float(np.interp(line.project(shapely.Point(x, z)), np.r_[0.0, np.cumsum(np.hypot(*np.diff(pts[:, :2], axis=0).T))], pts[:, 2]))
 
 
 def wall_before(walls, x, z, nx, nz):
@@ -474,9 +485,9 @@ def lay(H, meta, held, ways, footprints, log=print, out=OUT):
     polys = [g for p in footprints for g in getattr(p[0], 'geoms', [p[0]]) if g.area > SMALL]
     F = Fronts(polys)
     walls = walls_of(meta)
-    y, _ = F.survey(walls)
+    y, sure = F.survey(walls)
     roads = [w for w in read('roads/roads.json')['ways'] if not w['tunnel'] and not w['bridge']]
-    no = closed_to(F, polys, roads, read('roads/bridges.json')['decks'], read('stairs/stairs.json'))
+    no = closed_to(F, polys, roads, read('roads/bridges.json')['decks'], read('stairs/stairs.json'), y, sure)
     held = held.copy()
     for x0, z0, x1, z1 in KEPT:
         held[int((z0 - meta['z0']) / meta['res']):int((z1 - meta['z0']) / meta['res']) + 1, int((x0 - meta['x0']) / meta['res']):int((x1 - meta['x0']) / meta['res']) + 1] = True

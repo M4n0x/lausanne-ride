@@ -13,6 +13,8 @@ import { findPlaces, placeList } from '../src/ui/report/places.js';
 import { CollisionWorld } from '../src/physics/collision.js';
 import { parseProps } from '../src/world/props/format.js';
 import { registerColliders } from '../src/world/venues/colliders.js';
+import { standing } from '../src/world/props/museum-square.js';
+import { loadWorld } from '../src/robot/load-world.js';
 
 const read = (p) => fs.readFileSync(new URL(`../${p}`, import.meta.url));
 const json = (p) => JSON.parse(read(p));
@@ -45,6 +47,47 @@ test('laying out: a table on a lane moves off it, one that cannot is left out', 
   assert.equal(laneHalf({ kind: 'footway', footway: 'crossing', width: 2 }), 1.6);
 });
 
+test('laying out: a table keeps clear of what stands on the square already', () => {
+  const blocked = obstacles({ ways: [], rings: [], trees: [], things: [[0, 0, 1.5]], ground: () => 0 }), rec = [{ id: 'a', name: 'A', at: [0.6, 0], terrace: { tables: [[0.6, 0, 0.6, 0, 1]], set: { kind: 'bistro', table: '#ffffff', chair: '#ffffff' } } }];
+  const [s] = layOut(rec, { blocked, ground: () => 0, wall: () => null, onDeck: () => false }).data.seats;
+  assert.ok(s && Math.hypot(s[0], s[1]) > 1.5 + SEAT_R.bistro - 0.02, `${s}`);
+});
+
+test('laying out: a parasol stands turned as its record says, one without a word along its row', () => {
+  const env = { blocked: obstacles({ ways: [], rings: [], trees: [], ground: () => 0 }), ground: () => 0, wall: () => null, onDeck: () => false }, set = { kind: 'bistro', table: '#ffffff', chair: '#ffffff' };
+  const turns = (parasols) => layOut([{ id: 'a', name: 'A', at: [0, 0], terrace: { parasols, set } }], env).data.parasols.map((p) => p[2]);
+  assert.deepEqual(turns([[0, 0, 3, 'sq', '#ffffff', 58], [6, 0, 3, 'sq', '#ffffff']]), [58, 0]);
+});
+
+test('laying out: a pot at the foot of a wall stays down there, or is left out: it does not go up to the street', () => {
+  const step = (x) => (x > 5 ? 9 : 0), walk = (x) => [{ id: 1, kind: 'footway', width: 2, pts: [x, -50, x, 50] }];
+  const env = (ways) => ({ blocked: obstacles({ ways, rings: [], trees: [], ground: step }), ground: step, wall: () => null, onDeck: () => false });
+  const rec = [{ id: 'a', name: 'A', at: [0, 0], terrace: { tables: [[-0.5, 0, -0.5, 0, 1]], palms: [[4.8, 0]], set: { kind: 'bistro', table: '#ffffff', chair: '#ffffff' } } }];
+  const free = layOut(rec, env([])).data.palms;
+  assert.equal(free.length, 1);
+  assert.ok(free[0][0] < 5, `${free[0]}`);
+  const full = layOut(rec, env(walk(3.3)));                     // the walkway takes the last metres before the wall
+  assert.deepEqual(full.data.palms, []);
+  assert.ok(full.log.some((l) => l.startsWith('a: no room at 4.8, 0')), full.log.join());
+});
+
+test('tables and pots stand on their terrace, none metres above or below what is next to it', need, async () => {
+  const { heightfield: hf } = await loadWorld(), v = parseVenues(built), odd = [];
+  const foot = (x, z) => Math.min(...[[0, 0], [0.4, 0], [-0.4, 0], [0, 0.4], [0, -0.4]].map(([a, b]) => hf.getHeight(x + a, z + b)));   // where the drawing stands it
+  let n = 0;
+  for (const q of v.venues) {
+    const all = ['seats', 'planters', 'palms', 'bars', 'sails'].flatMap((k) => { const [a, m] = q.from[k] ?? [0, 0]; return v[k].slice(a, a + m).map((p) => ({ k, x: p.x, z: p.z, y: p.y ?? foot(p.x, p.z) })); });
+    if (all.length < 4) continue;
+    for (const a of all) {
+      const by = all.filter((b) => b !== a).map((b) => [Math.hypot(b.x - a.x, b.z - a.z), b.y]).sort((b, c) => b[0] - c[0]).slice(0, 3).map((b) => b[1]).sort((b, c) => b - c)[1];
+      n++;
+      if (Math.abs(a.y - by) > 2) odd.push(`${q.id}: ${a.k} ${a.x}, ${a.z}: ${(a.y - by).toFixed(1)} m`);
+    }
+  }
+  assert.ok(n > 300, `${n} looked at`);
+  assert.deepEqual(odd, []);
+});
+
 test('no table, planter or post stands in a lane, on a crossing, on stairs, in a house or in a tree', need, () => {
   const v = parseVenues(built);
   const ways = json('public/data/roads/roads.json').ways;
@@ -56,6 +99,23 @@ test('no table, planter or post stands in a lane, on a crossing, on stairs, in a
   // a canopy hangs over 2 m high: only a trunk may not go through it
   for (const p of v.parasols) for (const t of trees) if (Math.hypot(p.x - t.x, p.z - t.z) < 0.6) bad.push(`parasol ${p.x}, ${p.z} in a tree`);
   assert.deepEqual(bad, []);
+});
+
+test('no table and no parasol stands in a slab, a lamp or the engine on the square of the museums', need, () => {
+  const v = parseVenues(built), S = standing(), bad = [];
+  assert.ok(S.length > 30);
+  for (const s of v.seats) for (const [x, z, r] of S) if (Math.hypot(s.x - x, s.z - z) < r + SEAT_R[s.kind] - 0.05) bad.push(`table ${s.x}, ${s.z} at ${x}, ${z}`);
+  for (const p of v.parasols) for (const [x, z, r] of S) if (Math.hypot(p.x - x, p.z - z) < r + 0.3) bad.push(`parasol ${p.x}, ${p.z} at ${x}, ${z}`);
+  assert.deepEqual(bad, []);
+});
+
+test('the square parasols on the square of the museums stand as the aerial photo of 2023 shows them: each turned its own way, the middle within 0.3 m', need, () => {
+  const v = parseVenues(built), white = [[-728.6, -494.9, 58], [-730.6, -491.8, 23], [-726.3, -489.5, 48], [-729.4, -488.4, 6], [-723.8, -487, 41], [-720.7, -485.3, 40], [-727, -484.5, 13], [-724.1, -483, 1], [-718.4, -481.7, 60],
+    [-672.2, -454.8, 21], [-664.6, -457.1, 73], [-661.5, -451.1, 23], [-652.6, -450.7, 88], [-647.1, -447.7, 20]], yellow = [[-667.9, -454.8, 18], [-664.1, -453.5, 19], [-657.5, -451.2, 20]];
+  for (const [x, z, h] of [...white, ...yellow]) {
+    const p = v.parasols.find((q) => Math.hypot(q.x - x, q.z - z) < 0.3); assert.ok(p && !p.round, `parasol at ${x}, ${z}`);
+    const d = Math.abs(((((p.h * 180) / Math.PI - h) % 90) + 135) % 90 - 45); assert.ok(d < 4, `${x}, ${z}: turned ${(p.h * 180) / Math.PI}, not ${h}`);
+  }
 });
 
 test('street furniture keeps off the terraces', need, () => {

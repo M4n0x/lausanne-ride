@@ -1,6 +1,6 @@
 // Decoder for public/data/props/props.json (pipeline/props/build.py). Node-safe.
-import { inTerminus } from '../europe/terminus-plan.js';
 import { parseParks } from './parks.js';
+import { SHELTER_KINDS } from './shelter-plan.js';
 export const PROPS_FILE = 'props/props.json';
 const D2R = Math.PI / 180;
 export const HUNG = 200;         // dm, added: a railing on the outer face of a wall whose top is a path's own surface: it stands on the higher ground beside it (pipeline/props/guards.mjs)
@@ -8,6 +8,8 @@ export const BALUSTRADE = 300;   // dm, added: turned balusters of stone between
 export const ONWALL = 1000;       // dm, added: an iron fence on a low wall of its own: 1000 + 100 * height of the wall + height of both (pipeline/props/borders.json)
 export const LIP = 0.11;         // m: the coping lies on top of a garden wall's own height
 export const CONCRETE = 100;     // dm, added to the height of a garden wall: of concrete like the wall it stands on, not of rubble
+export const NOISE = 200;         // dm, added to the height of a garden wall: a noise barrier of the railway, panels of concrete between posts of steel (w20y)
+export const SHELTER_ROW = 10;    // numbers to one bus shelter
 export const CHAINLINK = 100;    // dm, added to the height of a fence: wire mesh between steel posts (pipeline/props/build.py), else a railing
 
 function rows(a, n, fn) {
@@ -25,8 +27,9 @@ export function parseProps(data) {
   return {
     lamps: rows(data.lamps, 3, oriented),
     benches: rows(data.benches, 3, oriented),
-    // (w19: the shelter of the bus stop that the tram's terminus replaced stood on its rails)
-    shelters: rows(data.shelters, 3, oriented).filter((s) => !inTerminus(s.x, s.z)),
+    // the roof's middle, the way its front looks, length, depth, how high it is over the floor, its kind, the end at which the next roof follows (+ 4: with a ticket machine), the stop's name and lines (shelter-plan.js)
+    shelters: rows(data.shelters, SHELTER_ROW, (a, i) => ({ x: a[i] / 100, z: a[i + 1] / 100, heading: (a[i + 2] / 10) * D2R, l: a[i + 3] / 100, w: a[i + 4] / 100, h: a[i + 5] / 100,
+      kind: SHELTER_KINDS[a[i + 6]], joined: ['', 'r', 'l'][a[i + 7] & 3], desk: a[i + 7] > 3, name: data.names[a[i + 8]] ?? '', lines: data.names[a[i + 9]] ?? '' })),
     fountains: rows(data.fountains, 4, (a, i) => ({ x: a[i] * u, z: a[i + 1] * u, r: a[i + 2] * u, style: a[i + 3] })),
     lampStyle: data.lampStyle,
     names: data.names,
@@ -49,7 +52,7 @@ export function parseProps(data) {
     racks: rows(data.racks, 4, (a, i) => ({ ...oriented(a, i), variant: a[i + 3] })),
     signs: rows(data.signs, 4, (a, i) => ({ ...oriented(a, i), kind: a[i + 3] })),
     tables: rows(data.tables, 4, (a, i) => ({ ...oriented(a, i), umbrella: a[i + 3] })),
-    walls: [...data.walls.map((s) => ({ ...strip([s[0] % CONCRETE, ...s.slice(1)]), concrete: s[0] >= CONCRETE })),
+    walls: [...data.walls.map((s) => ({ ...strip([s[0] % CONCRETE, ...s.slice(1)]), concrete: s[0] >= CONCRETE && s[0] < NOISE, noise: s[0] >= NOISE })),
       ...data.fences.filter((s) => s[0] >= ONWALL).map((s) => ({ ...strip([0, ...s.slice(1)]), height: wallOf(s[0]) * u - LIP, concrete: false }))],
     fences: data.fences.map((s) => ({ ...strip([s[0] % CHAINLINK - (s[0] >= ONWALL ? wallOf(s[0]) : 0), ...s.slice(1)]), chainlink: s[0] >= CHAINLINK && s[0] < HUNG, hung: s[0] >= HUNG && s[0] < BALUSTRADE,
       balustrade: s[0] >= BALUSTRADE && s[0] < ONWALL, base: s[0] >= ONWALL ? wallOf(s[0]) * u : 0 })),
@@ -57,9 +60,6 @@ export function parseProps(data) {
     stats: data.stats,
   };
 }
-
-// Shelter footprint (metres): width along the back panel, depth front to back.
-export const SHELTER = { width: 3.4, depth: 1.4 };
 
 export const MAX_STEP = 2; // m of ground height change within one strip segment before it is a cliff edge
 

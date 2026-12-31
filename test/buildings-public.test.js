@@ -29,11 +29,12 @@ for (const c of header.chunks) {
     const [a, b, d] = v.map((i) => [0, 1, 2].map((k) => c.origin[k] + pos[4 * i + k] * c.scale));
     const e = b.map((x, k) => x - a[k]), f = d.map((x, k) => x - a[k]);
     const m2 = Math.hypot(e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]) / 2;
-    const h = houses.get(id) || houses.set(id, { m2: 0, stone: 0, x: 0, z: 0, old: 0, tall: 0, school: 0, rgb: [0, 0, 0] }).get(id);
+    const h = houses.get(id) || houses.set(id, { m2: 0, stone: 0, rule: 0, x: 0, z: 0, old: 0, tall: 0, school: 0, rgb: [0, 0, 0] }).get(id);
     h.rgb = h.rgb.map((s, k) => s + m2 * col[4 * v[0] + k]);
     h.m2 += m2; h.x += m2 * (a[0] + b[0] + d[0]) / 3; h.z += m2 * (a[2] + b[2] + d[2]) / 3;
     const bare = decodeFacadeFlags(ext[4 * v[0] + 1]).look && LOOK_SHUTTERS[(col[4 * v[0] + 3] & 63) >> 3] === 'none';        // a front after a photo that shows none (w25)
     if (ext[4 * v[0] + 1] & F_STONE || bare) h.stone += m2;
+    if (ext[4 * v[0] + 1] & F_STONE) h.rule += m2;
     if (decodeFacadeFlags(ext[4 * v[0] + 1]).tall) h.tall += m2;
     if (!(ext[4 * v[0] + 1] & F_BALC) && ext[4 * v[0] + 3] & 1) h.school += m2;
     if (['old', 'belle', 'interwar'].includes(ERAS[decodeFacadeExtZ(ext[4 * v[0] + 2]).era] ?? '')) h.old += m2;
@@ -71,8 +72,9 @@ test('the villa in the park of the Olympic Museum has its coral plaster, on ever
 });
 
 test('public houses: the flats beside them keep their plaster and shutters', () => {
-  const old = [...houses.values()].filter((h) => h.old > 0.5 * h.m2), stone = old.filter((h) => h.stone > 0.5 * h.m2);
-  assert.ok(old.length > 1000 && stone.length < 0.1 * old.length, `${stone.length} of ${old.length} pre-war houses are stone`);
+  // (w28: only what the rules of civic.py turn to stone; a house whose photo shows no shutters is a fact, not a guess. The limit was 10 % with both)
+  const old = [...houses.values()].filter((h) => h.old > 0.5 * h.m2), stone = old.filter((h) => h.rule > 0.5 * h.m2);
+  assert.ok(old.length > 1000 && stone.length < 0.08 * old.length, `${stone.length} of ${old.length} pre-war houses are stone`);
 });
 
 test('public houses: an office tower has no balconies (Tour Edipresse, 1964)', async () => {

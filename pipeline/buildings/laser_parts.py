@@ -10,6 +10,7 @@ a block as a whole: one house of ten that got two storeys more is 90 % right. He
           (within 1 m) and for 30 % more than the old one
   new     building points outside every house: laser.py's own rule, from 12 m2 on; and low canopies along a front (`hung`: no posts), if no terrace
           of a café is near. A closed one keeps clear of streets, ways, trees and parked cars
+          (by hand: an `open` one with `box` keeps the sides of what stands on its roof)
 `yes` and `no` of laser_parts_hand.json go first. What is in laser_parts.json already stays, with its number: only new records are added.
 """
 import argparse
@@ -103,7 +104,7 @@ def house_parts(i):
         e = np.ones((3, 3), bool)
         M = nd.binary_opening(nd.binary_closing(np.nan_to_num(sign * d) > 1.2, iterations=1), e) & ((sign > 0) | ~bare)
         N, _ = nd.label(M)
-        big = nd.binary_opening(np.nan_to_num(sign * d) > 2.5, e)
+        big = nd.binary_opening(np.nan_to_num(sign * d) > 2.0, e)          # (a set-back top storey is 2.2 to 2.5 m)
         for k, sl in enumerate(nd.find_objects(N), 1):
             c = N[sl] == k
             if (c & big[sl]).sum() * CELL * CELL < LEAST:
@@ -233,7 +234,7 @@ def small(n):
         if is_open and hung:
             r['hung'] = True
     if hand:
-        r.update({q: v for q, v in hand.items() if q in ('kind', 'open', 'hung')})
+        r.update({q: v for q, v in hand.items() if q in ('kind', 'open', 'hung', 'edge', 'rgb')})
         return dict(r, why=hand['why'])
     if r.get('open') and shapely.dwithin(g, S['cafes'], 12):
         return dict(r, no='an awning or parasols: a café is beside it')

@@ -86,12 +86,14 @@ float hN(vec3 p) {
 // atlas tile (trees-foliage, 4 × 3, row 0 at the top) per species and per-card random r
 const SPECIES = /* glsl */ `
 float hTile(float sp, float r) {
+  if (sp < 0.0) return 8.0;                                      // (w29) a single yew or conifer: needles
   if (sp < 0.28) return r < 0.5 ? 0.0 : 3.0;                     // yew (the atlas has no fine needles: small dark leaves)
   if (sp < 0.8) return r < 0.34 ? 0.0 : (r < 0.67 ? 1.0 : 3.0);  // cherry laurel / privet
   return r < 0.5 ? 4.0 : 5.0;                                    // beech
 }
 // linear albedo multiplier per species: atlas tiles 0/1/3 average (0.10, 0.15, 0.055) → hedge (0.04, 0.068, 0.025)
 vec3 hTint(float sp) {
+  if (sp < 0.0) return vec3(0.47, 0.53, 0.42);
   if (sp < 0.28) return vec3(0.27, 0.36, 0.42);
   if (sp < 0.8) return vec3(0.4, 0.46, 0.44);
   return vec3(0.5, 0.5, 0.42);
@@ -114,7 +116,7 @@ export function standOff(h, { size = CARD_SIZE[1], tilt = 0.9, out = 0.12 } = {}
 }
 
 const VERT = /* glsl */ `
-// (w19) aDim.y below 0: a plant of a bed, its kind in the tens: -10 clipped box, -20 rose, -30 shrub, -40 a yew cut to a dome, (w20) -50 yellow and red flowers, -60 yellow perennials, -70 pale grasses. Knee-high ones have small leaves and lumps
+// (w19) aDim.y below 0: a plant of a bed, its kind in the tens: -10 clipped box, -20 rose, -30 shrub, -40 a yew cut to a dome, (w20) -50 yellow and red flowers, -60 yellow perennials, -70 pale grasses, (w29) -80 a spire of a yew, -90 and -100 a hedge cut square, -110 begonias. Knee-high ones have small leaves and lumps
 float hWide = aDim.y < 0.0 ? -aDim.y - 10.0 * floor(-aDim.y * 0.1) : aDim.y;
 vHedgeKind = aDim.y < 0.0 ? floor(-aDim.y * 0.1) : 0.0;
 float hSmall = clamp(aDim.x / 0.7, 0.3, 1.0);
@@ -124,35 +126,49 @@ vec2 hDir = hB - hA; float hLen = max(length(hDir), 1e-3); hDir /= hLen;
 vec2 hSide = vec2(-hDir.y, hDir.x);
 vec2 hMid0 = (hA + hB) * 0.5;
 vHedgeSp = clamp((hN(vec3(hMid0.x, 7.0, hMid0.y) * 0.04) - 0.25) * 2.0, 0.0, 1.0);
-bool hDome = vHedgeKind > 3.5 && vHedgeKind < 4.5; if (hDome) vHedgeSp = 0.12;           // yew
+bool hDome = vHedgeKind > 3.5 && vHedgeKind < 4.5; if (hDome) vHedgeSp = -1.0;           // yew
+// (w29, props/casino-garden.js) a spire of an upright yew; a hedge of hornbeam cut square, on the ground or as a beam over an opening, which has an underside: the lowest three tenths of the profile
+bool hSpire = vHedgeKind > 7.5 && vHedgeKind < 8.5, hTrim = vHedgeKind > 8.5 && vHedgeKind < 10.5, hBeam = hTrim && vHedgeKind > 9.5;
+if (hSpire) vHedgeSp = -1.0; if (hTrim) vHedgeSp = 0.9;
+vec3 hq = position, hqn = normal;
+if (hTrim) {
+  float foot = hBeam ? 0.3 : 0.0; bool under = hBeam && position.y < foot, up = position.y > 0.9599;
+  hq = under ? vec3(position.x, 0.0, sign(position.z) * 0.5 * position.y / foot) : vec3(position.x, min((position.y - foot) / (0.96 - foot), 1.0), clamp(position.z / 0.6, -0.5, 0.5));
+  if (abs(normal.x) < 0.5) hqn = under ? vec3(0.0, -1.0, 0.0) : up && abs(position.z) < 0.299 ? vec3(0.0, 1.0, 0.0) : normalize(vec3(0.0, up ? 0.7 : 0.0, position.z < 0.0 ? -1.0 : 1.0));
+}
 float isCard = step(0.001, aCard.z);
 // height varies along the hedge (uneven trimming, different plants), continuous across segments
 vec2 hMid = hA + hDir * (position.x * hLen);
-float hVar = 1.0 + (hN(vec3(hMid.x, 0.0, hMid.y) * 0.35) - 0.5) * (hDome ? 0.04 : 0.3);
+float hVar = 1.0 + (hN(vec3(hMid.x, 0.0, hMid.y) * 0.35) - 0.5) * (hDome || hTrim || hSpire ? 0.04 : 0.3);
 float hH0 = aDim.x * hVar;
 // the body is the dark interior: a bit smaller than the hedge, the cards make up the outer leaves. (w19) By a hand and a half at most: a quarter less all
 // round left half a metre of air under the outer leaves of a tall hedge, and near the camera they were loose bits floating over it.
-float core = 1.0;
-vec2 hIn = mix(1.0 - min(vec2(0.24), ${LEAF_GAP.toFixed(2)} * (1.0 - ${n(LOW.gap)} * hLow) / vec2(0.5 * hWide, hH0)), vec2(1.0), isCard);   // across, up
+float core = 1.0, hTip = 1.0;
+vec2 hIn = mix(1.0 - min(vec2(0.24), ${LEAF_GAP.toFixed(2)} * (1.0 - ${n(LOW.gap)} * hLow) * (hTrim ? 0.4 : 1.0) / vec2(0.5 * hWide, hH0)), vec2(1.0), isCard);   // across, up
 // rounded ends (≈ 35 cm): free ends look clipped, joints between segments overlap and hide it
 float endD = min(position.x, 1.0 - position.x) * hLen;
-bool hRound = aDim.y < -30.0 && hWide > 1.05;                       // (w19) a free bush of the city: round, its ends as deep as it is half wide
-float hOver = hRound ? 0.6 * hWide : 0.5 * hSmall;
+bool hRound = aDim.y < -30.0 && aDim.y > -80.0 && hWide > 1.05;                       // (w19) a free bush of the city: round, its ends as deep as it is half wide
+float hOver = hTrim ? 0.0 : hSpire ? 0.75 * hWide : hRound ? 0.6 * hWide : 0.5 * hSmall;
 if (hDome) {     // round from above, upright at its foot, closing in to a round top
   float e = 1.0 - clamp(min(position.x, 1.0 - position.x) * (hLen + hOver) / (0.5 * hWide), 0.0, 1.0), y4 = position.y * position.y;
   core *= max(0.3, sqrt(1.0 - e * e)) * (1.0 - 0.34 * y4 * position.y); hH0 *= mix(0.8, 1.0, sqrt(1.0 - e * e));
+} else if (hSpire) {     // a slim column, over its last fifth it draws in to a tip as thick as an arm
+  float e = 1.0 - clamp(min(position.x, 1.0 - position.x) * 2.0, 0.0, 1.0), y4 = position.y * position.y; y4 *= y4; hTip = 1.0 - 0.7 * y4 * y4;
+  core *= max(0.3, sqrt(1.0 - e * e)) * hTip;
 } else if (hRound) { float e = 1.0 - clamp(min(position.x, 1.0 - position.x) * (hLen + hOver) / (0.5 * hWide), 0.0, 1.0); core *= max(0.3, sqrt(1.0 - e * e)); }
-else core *= mix(0.6, 1.0, smoothstep(0.0, 0.45 * hSmall, endD));
-float ySurf = position.y * mix((hDome ? 1.0 : core) * hIn.y, 1.0, 1.0 - position.y);       // feet keep their footprint
+else if (!hTrim) core *= mix(0.6, 1.0, smoothstep(0.0, 0.45 * hSmall, endD));
+float ySurf = hq.y * mix((hDome || hSpire ? 1.0 : core) * hIn.y, 1.0, 1.0 - hq.y);       // feet keep their footprint
 float hAlong = position.x * (hLen + hOver) - 0.5 * hOver; if (hDome) hAlong = 0.5 * hLen + (hAlong - 0.5 * hLen) * (1.0 - 0.34 * position.y * position.y * position.y);
-vec2 hP = hA + hDir * hAlong + hSide * position.z * hWide * core * hIn.x;
+if (hSpire) hAlong = 0.5 * hLen + (hAlong - 0.5 * hLen) * hTip * hIn.x;
+if (hTrim && hLen < 1.6 && isCard < 0.5) hAlong = 0.5 * hLen + (hAlong - 0.5 * hLen) * (1.0 - 0.28 / hLen);      // (a post of it: free on all four sides)
+vec2 hP = hA + hDir * hAlong + hSide * hq.z * hWide * core * hIn.x;
 float hY = mix(aDim.z, aDim.w, position.x) + ySurf * hH0 - 0.05;
 vec3 hW = vec3(hP.x, hY, hP.y);
-vec3 hn = normalize(vec3(hSide.x * normal.z + hDir.x * normal.x, normal.y, hSide.y * normal.z + hDir.y * normal.x));
+vec3 hn = normalize(vec3(hSide.x * hqn.z + hDir.x * hqn.x, hqn.y, hSide.y * hqn.z + hDir.y * hqn.x));
 // lumps: 1–2 m bulges and 40 cm knobs; the top is trimmed but never flat
 float lump = (hN(hW * 0.9) - 0.5) * 0.42 + (hN(hW * 2.5 + 3.0) - 0.5) * 0.22;
-lump *= hDome ? 0.3 : vHedgeKind > 0.5 && vHedgeKind < 1.5 ? 0.12 : hSmall;
-float feet = smoothstep(0.0, 0.25, position.y);
+lump *= hDome || hSpire ? 0.3 : hTrim || (vHedgeKind > 0.5 && vHedgeKind < 1.5) ? 0.12 : hSmall;
+float feet = smoothstep(0.0, 0.25, hq.y);
 hW += hn * lump * feet;
 vHedgeLump = lump;
 vec3 cardN = hn;
@@ -160,13 +176,14 @@ if (isCard > 0.5) {
   // card frame: around the surface normal, tilted by up to ~65°, random roll
   vec3 up0 = abs(hn.y) > 0.9 ? vec3(hDir.x, 0.0, hDir.y) : vec3(0.0, 1.0, 0.0);
   vec3 t1 = normalize(cross(up0, hn)), t2 = cross(hn, t1);
-  float c = cos(aCardX.x), s = sin(aCardX.x);
+  float hRoll = hSpire ? 0.12 * sin(aCardX.x) : aCardX.x, c = cos(hRoll), s = sin(hRoll);      // (the shoots of an upright yew point up)
   vec3 r1 = t1 * c + t2 * s, r2 = -t1 * s + t2 * c;
-  cardN = normalize(hn + r1 * aCardX.y * (1.0 - ${n(LOW.tilt)} * hLow));
+  cardN = normalize(hn + r1 * aCardX.y * (hTrim ? 0.55 : 1.0 - ${n(LOW.tilt)} * hLow));
   r2 = normalize(cross(cardN, r1));
   r1 = cross(r2, cardN);
-  hW += hn * aCardX.z * hSmall * (1.0 - ${n(LOW.out)} * hLow);
-  hW += (r1 * aCard.x + r2 * aCard.y) * aCard.z * 0.5 * (hDome ? 0.9 : vHedgeKind > 0.5 ? 0.55 : 1.0 - ${n(LOW.size)} * hLow);
+  hW += hn * aCardX.z * hSmall * (hTrim || hSpire ? 0.35 : 1.0 - ${n(LOW.out)} * hLow);
+  float hLeaf = hSpire ? min(0.36 * aCard.z, 0.85 * hWide) * (0.4 + 0.6 * hTip) : aCard.z * (hDome ? 0.9 : hTrim ? 0.5 : vHedgeKind > 0.5 ? 0.55 : 1.0 - ${n(LOW.size)} * hLow);
+  hW += (r1 * aCard.x * (hSpire ? 0.75 : 1.0) + r2 * aCard.y * (hSpire ? 1.3 : 1.0)) * 0.5 * hLeaf;
   // leaves flutter
   hW += cardN * sin(uTime * 2.3 + dot(hW, vec3(3.1, 1.7, 2.3))) * 0.01;
   vHedgeUv = vec2((aCard.x + 1.0) * 0.5, (aCard.y + 1.0) * 0.5);
@@ -174,7 +191,7 @@ if (isCard > 0.5) {
 }
 hW.xz += vec2(0.7, 0.4) * sin(uTime * 1.3 + hW.x * 0.4 + hW.z * 0.3) * 0.012 * position.y;
 vHedgeW = hW;
-vHedgeH = position.y;
+vHedgeH = hBeam ? 0.35 + 0.65 * hq.y : hq.y;
 vHedgeCard = isCard;
 vHedgeN = hn;
 // lit with the lumpy surface normal (rounded clusters), cards add their own tilt
@@ -185,34 +202,44 @@ const LEAF_UV = /* glsl */ `
 vec2 hLeafUv(float tile, vec2 uv) {
   return vec2((mod(tile, 4.0) + 0.01 + uv.x * 0.98) / 4.0, (2.0 - floor(tile / 4.0) + 0.01 + uv.y * 0.98) / 3.0);
 }
+// (w29) a yew cut to a dome has too few cards for shoots of their true length (a hand): each card carries four, every other one turned. gx, gy: how the place on the card changes from
+// pixel to pixel, becomes how the place in the picture does (the jump from one shoot to the next must not count)
+vec2 hTwigs(vec2 uv, float kind, inout vec2 gx, inout vec2 gy) {
+  bool four = kind > 3.5 && kind < 4.5; vec2 k = vec2(0.98 / 4.0, 0.98 / 3.0) * (four ? 2.0 : 1.0); gx *= k; gy *= k;
+  if (!four) return uv;
+  vec2 c = min(floor(uv * 2.0), 1.0), q = uv * 2.0 - c;
+  return mod(c.x + c.y, 2.0) > 0.5 ? vec2(1.0 - q.x, q.y) : q;
+}
 `;
 
 const FRAG_COLOR = /* glsl */ `
 float hl3 = hN(vHedgeW * 1.3 + 9.0);
 vec3 leafTint = hTint(vHedgeSp) * mix(vec3(0.86, 0.9, 0.95), vec3(1.08, 1.08, 0.95), hl3);   // per-plant shift
+bool hGold = vHedgeKind > 7.5 && vHedgeKind < 8.5;                       // (w29) an upright yew: dark, its young shoots yellow-green, most of them near the tips (photo, aerial photo)
+if (hGold) leafTint = mix(vec3(0.4, 0.36, 0.22), vec3(1.55, 1.3, 0.5), smoothstep(0.42, 1.05, vHedgeH + 0.35 * (hl3 - 0.5)));
+else if (vHedgeKind > 8.5 && vHedgeKind < 10.5) leafTint *= vec3(1.0, 0.82, 1.1);      // hornbeam
 float depthAO = mix(0.55, 1.0, smoothstep(0.0, 0.6, vHedgeH));           // darker, barer bottom
 if (vHedgeCard > 0.5) {
   vec4 leaf;
   if (uHasLeaf > 0.5) {
-    vec2 tuv = hLeafUv(hTile(vHedgeSp, vHedgeTile), vHedgeUv);
-    leaf = texture2D(uLeaf, tuv);
+    vec2 gx = dFdx(vHedgeUv), gy = dFdy(vHedgeUv), luv = hTwigs(vHedgeUv, vHedgeKind, gx, gy);
+    leaf = textureGrad(uLeaf, hLeafUv(hTile(vHedgeSp, vHedgeTile), luv), gx, gy);
     // keep thin leaves from dissolving with distance (mip alpha)
-    vec2 texel = tuv * vec2(textureSize(uLeaf, 0));
-    float mip = max(0.0, 0.5 * log2(max(dot(dFdx(texel), dFdx(texel)), dot(dFdy(texel), dFdy(texel)))));
-    leaf.a *= 1.0 + mip * 0.25;
+    vec2 tx = gx * vec2(textureSize(uLeaf, 0)), ty = gy * vec2(textureSize(uLeaf, 0));
+    leaf.a *= 1.0 + max(0.0, 0.5 * log2(max(dot(tx, tx), dot(ty, ty)))) * 0.25;
   } else {
     // fallback until the atlas arrives: lumpy blob of leaf noise
     vec2 q = vHedgeUv * 2.0 - 1.0;
     float n = hN(vec3(vHedgeUv * 9.0, vHedgeTile * 7.0));
     leaf = vec4(vec3(0.1, 0.15, 0.055) * (0.6 + 0.8 * n), step(length(q) + (n - 0.5) * 0.7, 0.85));
   }
-  bool hBed = vHedgeKind > 4.5;                                    // flowers of a bed: many, small, each of its own colour
+  bool hLow = vHedgeKind > 10.5, hBed = hLow || (vHedgeKind > 4.5 && vHedgeKind < 7.5);      // flowers of a bed: many, small, each of its own colour; (w29) begonias, 11: red, white and pink over dark leaves
   if ((vHedgeKind > 1.5 && vHedgeKind < 2.5) || hBed) {
-    leafTint = !hBed ? vec3(0.62, 0.66, 0.5) : vHedgeKind > 6.5 ? vec3(1.9, 1.25, 1.7) : vec3(0.95, 0.95, 0.6);                  // rose leaves: lighter than a hedge
+    leafTint = !hBed ? vec3(0.62, 0.66, 0.5) : hLow ? vec3(0.62, 0.55, 0.45) : vHedgeKind > 6.5 ? vec3(1.9, 1.25, 1.7) : vec3(0.95, 0.95, 0.6);                  // rose leaves: lighter than a hedge
     if (fract(vHedgeTile * 7.7) < (!hBed ? 0.3 : vHedgeKind > 5.5 && vHedgeKind < 6.5 ? 0.7 * smoothstep(0.45, 0.62, hN(vHedgeW * 0.9)) : 0.55) && vHedgeH > (hBed ? 0.5 : 0.35)) {         // blooms: round, full, one colour per bush
       vec2 q = fract(vHedgeUv * 2.0) * 2.0 - 1.0;
       float d = length(q), h = hH(vec3(floor(vHedgeW.xz * (hBed ? 4.0 : 0.5)), 3.0));
-      vec3 bloom = hBed ? (vHedgeKind > 6.5 ? vec3(0.6, 0.5, 0.3) * (0.75 + 0.5 * h) : vHedgeKind < 5.5 && h > 0.58 ? vec3(0.5, 0.03, 0.02) : vec3(0.75, 0.45, 0.02))
+      vec3 bloom = hLow ? (h < 0.5 ? vec3(0.52, 0.03, 0.03) : h < 0.76 ? vec3(0.7, 0.64, 0.58) : vec3(0.6, 0.2, 0.24)) : hBed ? (vHedgeKind > 6.5 ? vec3(0.6, 0.5, 0.3) * (0.75 + 0.5 * h) : vHedgeKind < 5.5 && h > 0.58 ? vec3(0.5, 0.03, 0.02) : vec3(0.75, 0.45, 0.02))
         : h < 0.5 ? vec3(0.74, 0.72, 0.64) : h < 0.72 ? vec3(0.66, 0.26, 0.31) : h < 0.88 ? vec3(0.42, 0.02, 0.03) : vec3(0.72, 0.48, 0.14);
       leaf = vec4(bloom, step(d, 0.62));
       leaf.rgb *= 0.65 + 0.35 * smoothstep(0.1, 0.55, d); leafTint = vec3(1.0);
@@ -224,7 +251,7 @@ if (vHedgeCard > 0.5) {
   // the core, seen through the gaps: leaves in shade, in two depths over more of them out of focus. (w19) Never black: a bush of three metres has too few cards
   // to cover it, and the deep shade between them read as a black lump with bright leaves stuck on
   float fine = hN(vHedgeW * 23.0), knob = hN(vHedgeW * 6.0);
-  vec3 hc = vec3(0.1, 0.15, 0.055) * leafTint * (${CORE.base.toFixed(2)} * (0.55 + 0.9 * fine) * (0.7 + 0.6 * knob));
+  vec3 hc = (vHedgeSp < 0.0 ? vec3(0.064, 0.106, 0.062) : vec3(0.1, 0.15, 0.055)) * leafTint * (${CORE.base.toFixed(2)} * (0.55 + 0.9 * fine) * (0.7 + 0.6 * knob));
   if (uHasLeaf > 0.5) {
     // side or top, with a ragged border between them; by the face itself, not by its smoothed normal (w20: on shoulders and wild bushes the leaves
     // were laid from above on steep sides and ran down them in streaks)
@@ -290,7 +317,7 @@ reflectedLight.indirectSpecular *= 0.5;
 }
 #endif`);
   };
-  mat.customProgramCacheKey = () => 'ca-monte-hedge-v15';
+  mat.customProgramCacheKey = () => 'ca-monte-hedge-v19';
   return mat;
 }
 
@@ -306,11 +333,12 @@ export function makeHedgeDepthMaterial(THREE, u) {
       .replace('#include <common>', `#include <common>\nuniform sampler2D uLeaf;\nuniform float uHasLeaf;\n${VARY}${NOISE}${SPECIES}${LEAF_UV}`)
       .replace('void main() {', `void main() {
   if (vHedgeCard > 0.5) {
-    float a = uHasLeaf > 0.5 ? texture2D(uLeaf, hLeafUv(hTile(vHedgeSp, vHedgeTile), vHedgeUv)).a
+    vec2 gx = dFdx(vHedgeUv), gy = dFdy(vHedgeUv), luv = hTwigs(vHedgeUv, vHedgeKind, gx, gy);
+    float a = uHasLeaf > 0.5 ? textureGrad(uLeaf, hLeafUv(hTile(vHedgeSp, vHedgeTile), luv), gx, gy).a
                              : step(length(vHedgeUv * 2.0 - 1.0), 0.8);
     if (a < 0.5) discard;
   }`);
   };
-  mat.customProgramCacheKey = () => 'ca-monte-hedge-depth-v7';
+  mat.customProgramCacheKey = () => 'ca-monte-hedge-depth-v11';
   return mat;
 }

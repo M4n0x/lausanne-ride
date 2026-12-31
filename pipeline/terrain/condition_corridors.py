@@ -24,6 +24,7 @@ from shapely.geometry import LineString, Point, Polygon
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import surface_polish as polish  # noqa: E402
 import ground25  # noqa: E402
+import joints  # noqa: E402
 import laser25  # noqa: E402
 import shafts  # noqa: E402
 import survey_fixes  # noqa: E402
@@ -1549,8 +1550,21 @@ def main():
     guard &= Hn > deck_y[idx_[0], idx_[1]] - CARVE_CLEAR
     near_lvl = riding2 & (np.abs(Hn - deck_y[idx_[0], idx_[1]]) < 1.5)
     guard |= ndimage.binary_dilation(near_lvl, structure=np.ones((3, 3), bool), iterations=CARVE_DRIFT)
+    # (w20) ends of decks that lie on the ground (joints.SOLID): solid up to the joint, behind it open from edge to edge
+    lying = joints.solid(bridges['structures'])
+    for deck_, _, _ in lying:
+        sl, inn = rasterize_window(grid, deck_)
+        deck_core[sl] |= inn
     guard &= ~deck_core
     keep = hard | claim.reshape(rows, cols) | guard
+    lies = np.zeros((rows, cols), bool)
+    for _, part_, level_ in lying:
+        sl, inn = rasterize_window(grid, part_)
+        inn = inn & ~hard[sl]
+        lies[sl] |= inn
+        Z_, X_ = np.meshgrid(grid.z0 + grid.res * np.arange(rows)[sl[0]], grid.x0 + grid.res * np.arange(cols)[sl[1]], indexing='ij')
+        keep[sl] |= inn
+        Hn[sl] = np.where(inn, level_(X_, Z_), Hn[sl])
     # (w14) decks lifted over a bump of the survey by build_roads.py: carving the bump away under them lowered the deck,
     # which brought the bump back at the next bake (footbridge at Place du Tunnel, 3.3 m)
     for d in bridges['decks']:
@@ -1624,6 +1638,7 @@ def main():
                     off = (X_ - p[0]) * (q[0] - p[0]) + (Z_ - p[1]) * (q[1] - p[1]) <= 0
                     onto &= ~(off & (np.hypot(X_ - p[0], Z_ - p[1]) < (p[4] - p[3]) / 2 + grid.res))
                 side[on[0]] |= onto & ~guard[on[0]] & (Hc[on[0]] > min(a[k, 2], a[k + 1, 2]) - 0.3)
+    side &= ~lies      # (but for the ends that lie on the ground: SUNK under a sloping deck is less than that)
     if side.any():
         low = ndimage.minimum_filter(np.where(lake_m, np.inf, Hc), size=2 * int(round(12.0 / grid.res)) + 1)
         print(f'beside surveyed decks: {int(side.sum())} cells of building roofs taken out of the ground')
@@ -2369,7 +2384,6 @@ def main():
     Hn = refit.refit(Hn, meta, ~set_ & (~riding2 | across), bld_s, lake + LAKE_PAD + 0.03, share, [pg for pg, _ in fps])
     snap('20b-refit', Hn)
     # --- 21. the last metres before each bridge (w17): the profiles above read them off the ground under the deck too
-    import joints
     joints.settle(Hn, H0, meta, bld_s | lake_m | (pin_field(pins) > 0.5))
     snap('21-joints', Hn)
     # --- 22. the last small steps on the ways (w18): see ease.py
@@ -2428,12 +2442,15 @@ def main():
     import path_levels
     import tops
     Hn = path_levels.lay(tops.fill_pits(Hn, meta), meta)
+    # --- and single corners beside walls that some step before left on the wrong level: a dent or a heap (w20)
+    import beside_walls
+    Hn = beside_walls.lay(Hn, meta)
     # --- and under the forecourts that a model draws (w19); after the paths: the laser sees the model's steps, not what lies under them
     import forecourts
     Hn = forecourts.lay(Hn, meta)
     # --- and in front of every house (w19): the free ground as surveyed, a hidden step of the ground right behind the front where it needs one
     import fronts
-    held_ = laid | frozen | quay_m | ramp_band | park_m | ndimage.binary_dilation(lake_m | deck_m, np.ones((3, 3))) | (pin_field(pins + lm_pts) > 0.01) | (np.abs(Hn - H_own) > 0.02) | path_levels.measured(meta, Hn.shape)     # (also those that stood right before)
+    held_ = laid | frozen | quay_m | ramp_band | park_m | ndimage.binary_dilation(lake_m | deck_m, np.ones((3, 3))) | (pin_field(pins + lm_pts) > 0.01) | (np.abs(Hn - H_own) > 0.02) | path_levels.measured(meta, Hn.shape) | beside_walls.measured(meta, Hn.shape)     # (also those that stood right before)
     if SNAP_DIR:
         np.savez_compressed(os.path.join(SNAP_DIR, 'fronts-in.npz'), H=Hn, held=held_, ways=riding2, area=area_m, made=made.mask, edge=bld_edge, bld=bld_m)
     Hn = fronts.lay(Hn, meta, held_, riding2 & ~(np.nan_to_num(share, nan=1.0) < 0.5), fps)      # (corners that carry less than half of a way may move)
@@ -2444,10 +2461,14 @@ def main():
     # --- and one even bed for the tram: the laser of 2025 saw its building site (w20)
     import tram_bed
     Hn = tram_bed.lay(Hn, meta)
+    # --- and no heap of ballast or crossing of planks higher than the bed of the railway it lies in (w30)
+    import rail_beds
+    Hn = rail_beds.lay(Hn, meta)
     q = np.clip(np.round((Hn - meta['offset']) / meta['scale']), 0, 65535).astype('<u2')
     q.tofile(os.path.join(OUT, 'height.bin'))
     Hq = meta['offset'] + q.astype(np.float64) * meta['scale']
     meta['min'] = float(Hq.min()); meta['max'] = float(Hq.max())
+    meta['kept'] = beside_walls.kept(meta)      # (the game settles the ground along the walls, but for these)
     meta['corridors'] = {'step': 'pipeline/terrain/condition_corridors.py', 'ways': len(ways),
                          'cellsChanged': int((np.abs(Hq - H0) >= 0.01).sum())}
     # keep fields other pipeline steps added to the live meta (e.g. `encoded`)

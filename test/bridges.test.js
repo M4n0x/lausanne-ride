@@ -33,6 +33,15 @@ function off(P, x, z, y, r) {
   return best;
 }
 const structuresOf = (id) => bridges.structures.filter((s) => s.ways?.includes(+id));
+/** How far y is from the deck of any bridge that reaches over (x, z), edge to edge: a mapped pavement beside the street lies on the street's own deck (w20) */
+function carried(x, z, y) {
+  let best = Infinity;
+  for (const s of bridges.structures) for (let i = 0, S = s.stations; i + 9 < S.length; i += 5) {
+    const [ax, az, ay, al, ar, bx, bz, by, bl, br] = S.slice(i, i + 10), dx = bx - ax, dz = bz - az, L = Math.hypot(dx, dz) || 1e-9, t = ((x - ax) * dx + (z - az) * dz) / L / L, u = ((z - az) * dx - (x - ax) * dz) / L;
+    if (t > -0.02 && t < 1.02 && u > al + (bl - al) * t && u < ar + (br - ar) * t) best = Math.min(best, Math.abs(ay + (by - ay) * t - y));
+  }
+  return best;
+}
 const stations = (s) => Array.from({ length: s.stations.length / 5 }, (_, i) => s.stations.slice(5 * i, 5 * i + 5));
 
 test('surveyed bridges: the way, the drawn deck and the riding surface follow the surveyed line', () => {
@@ -49,13 +58,13 @@ test('surveyed bridges: the way, the drawn deck and the riding surface follow th
       });
     }
     const S = structuresOf(id);
-    assert.ok(S.length, `no structure for way ${id}`);
+    assert.ok(S.length || (w && w.kind === 'footway'), `no structure for way ${id}`);
     // every surveyed point has a deck at its height: both the drawn one and the one the bike rides on
     for (let i = 0; i + 1 < P.length; i++) {
       const [ax, az, ay] = P[i], [bx, bz, by] = P[i + 1], n = Math.max(1, Math.round(Math.hypot(bx - ax, bz - az) / 3));
       for (let k = 0; k < n; k++) {
         const t = (k + 0.5) / n, x = ax + (bx - ax) * t, z = az + (bz - az) * t, y = ay + (by - ay) * t;
-        const drawn = Math.min(...S.map((s) => off(stations(s), x, z, y, 1)));
+        const drawn = S.length ? Math.min(...S.map((s) => off(stations(s), x, z, y, 1))) : carried(x, z, y);
         assert.ok(drawn < TOL_DRAWN, `way ${id} at (${x.toFixed(1)}, ${z.toFixed(1)}): drawn ${drawn.toFixed(2)} m off the surveyed ${y.toFixed(2)} m`);
         const g = world.groundAt(x, z, y + 0.3);
         assert.ok(Math.abs(g.y - y) < 0.45, `way ${id} at (${x.toFixed(1)}, ${z.toFixed(1)}): rides at ${g.y.toFixed(2)} m (${g.kind}), surveyed ${y.toFixed(2)} m`);
@@ -65,7 +74,7 @@ test('surveyed bridges: the way, the drawn deck and the riding surface follow th
 });
 
 test('surveyed bridges: what the survey found right stays as it is', () => {
-  assert.ok(Object.keys(survey.confirmed).length >= 20);
+  assert.ok(Object.keys(survey.confirmed).length + Object.keys(survey.decks).length >= 76);     // (a line measured anew moves from one list to the other)
   for (const [id, P] of Object.entries(survey.confirmed)) {
     const w = byId.get(+id);
     assert.ok(w || excluded.has(+id), `way ${id} is gone`);
@@ -146,4 +155,24 @@ test('a railing stands beside a drop: no path that lies on the ground has one fo
     if (level > 12 || (level > 8 && level > 0.6 * all)) found.push(`${s.id} ${s.name ?? ''} ${level.toFixed(0)} of ${all.toFixed(0)} m, ${S[0]}, ${S[1]}`);
   }
   assert.deepEqual(found, []);
+});
+
+test('a deck that rises or falls has no steps at its bends: the pieces that close them slope with it (w20: level discs stood up to 0.2 m out of it)', () => {
+  const bad = [];
+  for (const d of bridges.decks) {
+    if (!(d.pts?.[0]?.length >= 4)) continue;
+    const P = d.pts;
+    for (let i = 1; i + 1 < P.length; i++) for (const side of [-0.6, 0, 0.6]) {
+      const [a, b, c] = [P[i - 1], P[i], P[i + 1]], lu = Math.hypot(b[0] - a[0], b[1] - a[1]), lv = Math.hypot(c[0] - b[0], c[1] - b[1]);
+      if (lu < 0.5 || lv < 0.5) continue;
+      const slope = Math.max(Math.abs(b[2] - a[2]) / lu, Math.abs(c[2] - b[2]) / lv); let last = null;
+      for (let s = -Math.min(lu, 2.5); s <= Math.min(lv, 2.5); s += 0.05) {
+        const [p, q, l, t] = s < 0 ? [a, b, lu, (lu + s) / lu] : [b, c, lv, s / lv], o = side * b[3] / 2, x = p[0] + (q[0] - p[0]) * t - (q[1] - p[1]) / l * o, z = p[1] + (q[1] - p[1]) * t + (q[0] - p[0]) / l * o, y = p[2] + (q[2] - p[2]) * t;
+        const g = world.groundAt(x, z, y + 0.2); if (g.id !== d.id) { last = null; continue; }
+        if (last !== null && Math.abs(g.y - last) > 0.05 * slope * 1.5 + 0.035) { bad.push(`${d.id} at ${x.toFixed(1)}, ${z.toFixed(1)}: ${Math.abs(g.y - last).toFixed(2)} m`); break; }
+        last = g.y;
+      }
+    }
+  }
+  assert.deepEqual(bad, []);
 });

@@ -8,7 +8,7 @@ import { hex, mul, mix, rnd, inside, outwardNormals } from './kit.js';
 import { REGION, regionUV } from './layout.js';
 
 const T = {
-  paving: hex('#92604f'), stone: hex('#b9b3a7'), pale: hex('#cfcac0'), white: hex('#e4e2dc'), soil: hex('#5c5a38'), meadow: hex('#5f7338'), wood: hex('#8d7f6c'), gap: hex('#4a4137'),
+  paving: hex('#8d7368'), stone: hex('#b9b3a7'), pale: hex('#cfcac0'), white: hex('#e4e2dc'), soil: hex('#5c5a38'), meadow: hex('#5f7338'), wood: hex('#8d7f6c'), gap: hex('#4a4137'),
   iron: hex('#4a4d50'), steel: hex('#9a9ea1'), black: hex('#1b1c1d'), plate: hex('#4f5256'), canopy: hex('#cfd0ce'), glass: hex('#6f8486'), tent: hex('#f1f0ec'), bin: hex('#5d6063'),
 };
 const PILLAR = 5.3;                  // m from pillar to pillar of the railing

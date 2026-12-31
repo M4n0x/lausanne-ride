@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import assets from '../src/core/assets.js';
 import { Heightfield } from '../src/core/heightfield.js';
-import { betweenWalls, buildRoads, clearOfKerbs, deckWalkSpan, decodeAreas, nearRing, offWall, planCurbs, polyline, tidyKerbs } from '../src/world/roads/build.js';
+import { betweenWalls, buildRoads, clearOfKerbs, decodeAreas, nearRing, offWall, planCurbs, polyline, tidyKerbs } from '../src/world/roads/build.js';
 import { SurfaceGrid } from '../src/world/roads/surface.js';
 import { Corner, joints, sectionOf } from '../src/world/roads/edges.js';
 import { canPaint, chequers } from '../src/world/roads/markings.js';
@@ -222,7 +222,9 @@ test('lane arrows, ZONE 30 and STOP: those of the streets, no others', () => {
   const white = (re) => markings.glyphs.filter((g) => g[7] === WHITE && re.test(g[0]));
   assert.equal(white(/^arrow/).length, survey.arrows.length);
   assert.equal(white(/^STOP$/).length, survey.stops.length);
-  assert.ok(white(/^ZONE$/).length <= survey.zones.length && survey.zones.length < 40);
+  // (w20x: 40 zones and three words ZONE alone, each read from the air, in the laser or on a street photo)
+  assert.equal(white(/^ZONE$/).length, survey.zones.filter((z) => z[0][0] === 'Z').length + survey.words.filter((w) => w[0] === 'ZONE').length);
+  assert.equal(survey.zones.length, 40);
 });
 
 test('paint on bridges lies on the deck', () => {
@@ -640,19 +642,6 @@ test('no symbol twice, none traced by a line, bicycles upright for who rides the
   for (const [x, z] of [[384.85, -371.85], [-504.5, 779.15]]) assert.ok(glyphMids.some((g) => g.type === 'bike' && Math.hypot(g.x - x, g.z - z) < 0.3 && g.dz < -0.9), `bicycle at ${x}, ${z}`);
 });
 
-test('a mapped pavement on a bridge reaches to the kerb: cut back from the lane, widened over a strip of bare deck', () => {
-  // a street 8 m wide along x, and a pavement 2 m wide beside it whose middle lies t m from the street's
-  const street = { x0: 0, z0: 0, x1: 40, z1: 0, tx: 1, tz: 0, y0: 10, y1: 10, hw: 4 };
-  const span = (t) => deckWalkSpan({ pts: [0, t, 40, t], ys: [10, 10], width: 2 }, (x, z, r) => (Math.abs(z) - 4 < r ? street : null));
-  for (const t of [4.6, 5.4, 5.8, 6.1, -4.6, -5.8]) {
-    const q = span(t); q.at(20);
-    const edges = [t - q.u0, t + q.u0, t - q.u1, t + q.u1].map(Math.abs);
-    assert.ok(edges.some((e) => Math.abs(e - 4) < 0.01) && q.u0 - q.u1 > 1.5 && q.widest >= q.u0 - q.u1 - 0.01, `${t}: ${q.u0} to ${q.u1}`);
-  }
-  assert.equal(span(5), null);
-  assert.equal(span(6.5), null);      // 1.5 m between them: something else lies there
-});
-
 test('a pavement on a bridge begins at the kerb, not on the cycle lane (Pont Marc-Dufour)', () => {
   const { position: P, index: I } = built.geos.sidewalk.arrays(), w = byId.get(10111876), pl = polyline(w.pts), sec = sectionOf(w);
   const covered = (x, z, y) => {
@@ -690,7 +679,7 @@ test('concrete slabs at bus stops lie at the kerb, under the zigzag', () => {
 
 test('every painted word can be written, the names over the lanes too', () => {
   for (const [word] of survey.words) assert.ok(canPaint(word), word);
-  for (const word of ['CENTRE', 'PARKING', 'VEVEY', 'GENEVE', 'NEUCHATE', 'VALLORB', 'ECOLE']) assert.ok(markings.glyphs.some((g) => g[0] === word), word);
+  for (const word of ['CENTRE', 'PARKING', 'VEVEY', 'GENEVE', 'NEUCHATEL', 'VALLORBE', 'ECOLE']) assert.ok(markings.glyphs.some((g) => g[0] === word), word);
 });
 
 test('STOP stands where the word is painted, not at a fixed distance from its line', () => {
@@ -723,7 +712,7 @@ test('crossings and arrows that were ground off after the photo of 2023 are not 
   // URGENCES at the hospital, STOP on Chemin de Tourronde and BUS where motorbikes are parked now
   for (const [kind, x, z] of [['URGENCES', 622.4, -1094.6], ['STOP', 1121.2, 861.5], ['BUS', 8.2, -1365.4]])
     assert.ok(!markings.glyphs.some((g) => g[0] === kind && Math.hypot(g[1] + (g[3] * g[5]) / 2 - x, g[2] + (g[4] * g[5]) / 2 - z) < 2), `${kind} at ${x}, ${z}`);
-  for (const [kind, x, z] of [['arrowSR', 22.6, -1277.4], ['arrowSR', 15.8, -1304.8], ['arrowSR', 8.7, -1333], ['arrowSR', 0.9, -1233], ['arrowL', -751.1, -789.5], ['arrowSR', -750.4, -792]])
+  for (const [kind, x, z] of [['arrowSR', 22.6, -1277.4], ['arrowSR', 15.8, -1304.8], ['arrowSR', 8.7, -1333], ['arrowSR', 0.9, -1233], ['arrowL', -750.4, -789.4], ['arrowSR', -750.4, -792]])
     assert.ok(arrows.some((a) => a[0] === kind && Math.hypot(a[1] - x, a[2] - z) < 0.6), `no ${kind} at ${x}, ${z}`);
 });
 

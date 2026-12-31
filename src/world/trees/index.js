@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { loadPbrSet } from '../../core/pbr.js';
 import { slice } from '../../core/slice.js';
-import { parseTrees, SPECIES_COUNT, TREES_FILE } from './format.js';
+import { crownTint, parseTrees, SPECIES_COUNT, TREES_FILE } from './format.js';
 import { createModels, sideOf, viewOrders, SIDES, VARIANTS } from './geometry.js';
 import { castUpTo } from '../sky/casters.js';
 import { createPits, parsePits, PITS_FILE, PIT_DIST } from './pits.js';
@@ -16,7 +16,6 @@ import { bakeImpostors, makeImpostorMaterial, makeLeafDepth, makeLeafMaterial } 
 const CHUNK = 125;
 const NEAR = 60, MID = 220;
 const NEAR_CAP = 220, MID_CAP = 1500;
-const MEAN_RGB = [66, 82, 58]; // average crown colour in the orthophoto (pipeline/trees/build.mjs)
 
 /** Per-tree matrix, tint and impostor data, grouped into chunks. */
 function prepare(trees) {
@@ -32,11 +31,7 @@ function prepare(trees) {
     const e = (((t.seed * 29) % 61) / 61 - 0.5) * 0.24;
     m.compose(p.set(t.x, t.y - 0.2, t.z), q, s.set(w * (1 + e), t.height, w * (1 - e)));
     m.toArray(matrix, i * 16);
-    // tint toward the colour this crown has in the photo, so the city matches from above
-    const jitter = 0.95 + ((t.seed * 73) % 97) / 97 * 0.3;
-    // (w19) copper beeches and purple plums are red in the photo: they take its colour in full
-    const red = t.rgb[0] > t.rgb[1], full = red ? 1.1 : 0.6;
-    for (let k = 0; k < 3; k++) color[i * 3 + k] = jitter * Math.min(1.45, Math.max(red ? 0.35 : 0.65, 1 + (t.rgb[k] / MEAN_RGB[k] - 1) * full));
+    color.set(crownTint(t.rgb, t.seed), i * 3);
     data.set([w, t.height, t.type, (t.seed & 1) + t.low], i * 4);
     const key = `${Math.floor(t.x / CHUNK)},${Math.floor(t.z / CHUNK)}`;
     let ch = chunks.get(key);
@@ -210,6 +205,7 @@ export default {
       count: trees.length,
       list: trees, // sky/visibility.js: crowns shade the ground
       get textured() { return textured; },
+      impostor: uniforms, // horizon/belt.js: the trees round the map are drawn from the same pictures
       update(dt, c) {
         uniforms.uTime.value = c.time;
         if (!requested) { // textures only after `ready`

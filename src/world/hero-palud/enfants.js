@@ -18,7 +18,7 @@ export const HE = {
   lifts: [{ r: [582.2, 587, -1382.7, -1377.9], y0: 578, y1: 587.45 }, { r: [601.9, 605.8, -1378.1, -1374], y0: 583.1, y1: 587.4 }],
 };
 const K = {
-  white: rgb('#e4e4e0'), panel: rgb('#6d7072'), agg: rgb('#96938b'), roof: rgb('#a5a39c'), dark: rgb('#17191b'), glass: rgb('#3b4a4c'), pane: rgb('#8fa09f'), plain: rgb('#9c9992'), grey: rgb('#7d8082'), steel: rgb('#c5c8c9'), red: rgb('#b5202c'), clear: rgb('#71878a'),
+  white: rgb('#e4e4e0'), panel: rgb('#6d7072'), agg: rgb('#96938b'), roof: rgb('#9a9a9c'), dark: rgb('#17191b'), glass: rgb('#3b4a4c'), pane: rgb('#8fa09f'), plain: rgb('#9c9992'), grey: rgb('#90949b'), steel: rgb('#c5c8c9'), red: rgb('#b5202c'), clear: rgb('#71878a'),
   col: [rgb('#c9a440'), rgb('#6e9a70'), rgb('#8298bf')],
 };
 /** Plan with its corners `at` rounded by r in n pieces. */

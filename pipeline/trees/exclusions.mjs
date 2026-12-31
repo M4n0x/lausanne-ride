@@ -8,6 +8,7 @@ import { parseProps } from '../../src/world/props/format.js';
 import { parkSolids } from '../../src/world/props/parks.js';
 import { footprint as olympicFountain } from '../../src/world/shore/olympic-plan.js';
 import { POOLS } from '../../src/world/water/pools-plan.js';
+import { shelterLine } from '../../src/world/props/shelter-plan.js';
 
 const CELL = 16;
 
@@ -49,7 +50,8 @@ export async function loadExclusions({ stems = false } = {}) {     // stems: of 
     rings.push(ring);
   }
   const props = parseProps(await assets.loadJSON('props/props.json'));
-  for (const [kind, list, r] of [['shelter', props.shelters, 2.4], ['stop', props.stops, 1.5], ['signal', props.signals, 1.2]])
+  for (const s of props.shelters) add('shelter', ...shelterLine(s), s.w / 2 + 0.45);
+  for (const [kind, list, r] of [['stop', props.stops, 1.5], ['signal', props.signals, 1.2]])
     for (const p of list) add(kind, p.x, p.z, p.x, p.z, r);
   // play equipment, tables and sculptures (w19): the trees come after them, a slide stood in a trunk
   for (const it of props.park) for (const { circle, ring, outline, bed } of parkSolids(it)) {

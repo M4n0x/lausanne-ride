@@ -143,8 +143,10 @@ DECKS = {
     85200445: dict(seed=[(0, 374.1), (9.5, 374.05)], off=1.4, w=1.6, why='Sentier des Rives du Lac'),
     85200449: dict(seed=[(0, 376.7), (3, 376.95), (5, 376.7), (7.2, 376.6)], why='Chemin de la Vuachere'),
     5119055: dict(seed=[(0, 515.6), (7.9, 515.85)], why='Pont Charles-Bessieres, east end'),
-    1576963663: dict(seed=[(0, 515.85), (8, 516.1), (20, 516.3), (36, 516.5), (55, 516.25), (75.6, 515.75)],
-                     why='Pont Charles-Bessieres: the deck arches by 0.7 m (road and both sidewalks alike, no traffic in it)'),
+    1576963663: dict(seed=[(0, 515.85), (8, 516.1), (20, 516.3), (36, 516.5), (55, 516.25), (75.6, 515.75), (77.8, 515.66)],
+                     why='Pont Charles-Bessieres: the deck arches by 0.7 m (road and both sidewalks alike, no traffic in it); its north end is the joint beside the obelisks'),
+    24811789: dict(seed=[(0, 441.65), (6.1, 441.69), (14.2, 442.1), (24.3, 442.6), (34.5, 443.08)], why='Chemin de Chateau-Sec: it begins to climb 6 m behind its south end'),
+    281308703: dict(seed=[(0, 432.03), (5.6, 431.94), (10.7, 431.94), (21.2, 431.98), (25.1, 432.06)], why='Chemin de Trabandan'),
 }
 
 

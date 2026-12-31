@@ -1,5 +1,5 @@
 // m2 station entrances (w14, w19): doors in façades, concrete edicules, lift kiosks, station houses (Grancy, Jordils, CHUV), the Ours
-// hall, and the open stairs / ramps cut into the ground. Data: metro.json `entrances`, `stairwells` (pipeline/metro/
+// hall, and the open stairs / ramps cut into the ground. Data: metro.json `entrances`, `stairwells`, `platformStairs` (pipeline/metro/
 // build.py, one hand-checked record per entrance). Node-safe: the frames are shared with colliders.js and the tests.
 // Photos: README.md of pipeline/metro. Forward (heading) always points out of the door, towards the rider.
 
@@ -9,7 +9,7 @@ const WHITE = [0.8, 0.8, 0.78], DARK = [0.05, 0.055, 0.06], CONC = [0.47, 0.46, 
 const GLASS = [0.55, 0.72, 0.7], TEAL = [0.02, 0.035, 0.035], LIT = [0.62, 0.6, 0.53];
 const PAINT = [0.45, 0, 0.1, 0], STEELM = [0.45, 0.7, 0.15, 0], CONCM = [0.9, 0, 0.5, 0], METAL = [0.35, 0.9, 0.1, 0], GL = [0.05, 0, 0, 0];
 const ESC = [0.16, 0.165, 0.17], NOSE = [0.55, 0.54, 0.5], COPE = [0.58, 0.565, 0.53], NIGHT = [0.012, 0.012, 0.014], RUST = [0.2, 0.09, 0.07];
-const RAIL_W = 0.16; // escalator balustrade
+const RAIL_W = 0.16, TURN = 0.42; // escalator balustrade: how thick, how far its ends reach out from where the handrail turns
 export const DOOR_H = 2.5, GUARD = 1.1, PARAPET = 0.2, HEADROOM = 2.7;
 
 /** door frame: at(a, d) = a metres to the right seen along `heading`, d metres out of the door */
@@ -26,7 +26,7 @@ export function totemOf(e) {
   return { x, z, heading: F.h + Math.PI };
 }
 
-/** Frame of a cut: u along a → b, v to the right. floor(u), rim(u, side) = ground beside it, L, hw (outer), inner. */
+/** Frame of a cut: u along a → b, v to the right. floor(u), rim(u, side) = ground beside it, L, hw (outer), inner, wall (thickness of its parapets). */
 export function wellFrame(sw) {
   const [ax, az] = sw.a, [bx, bz] = sw.b;
   const L = Math.hypot(bx - ax, bz - az), tx = (bx - ax) / L, tz = (bz - az) / L, rx = -tz, rz = tx;
@@ -35,8 +35,8 @@ export function wellFrame(sw) {
     for (let i = 1; i < T.length; i++) if (u <= T[i][0]) { const p = T[i - 1], q = T[i]; return p[k] + ((q[k] - p[k]) * (u - p[0])) / (q[0] - p[0] || 1); }
     return T[T.length - 1][k];
   };
-  const rim = sw.rim ?? [[0, sw.y, sw.y], [L, sw.y, sw.y]];
-  return { L, tx, tz, rx, rz, hw: sw.w / 2, inner: sw.w / 2 - PARAPET, cover: sw.cover ?? L, head: sw.head ?? HEADROOM, heading: Math.atan2(tx, -tz),
+  const rim = sw.rim ?? [[0, sw.y, sw.y], [L, sw.y, sw.y]], wall = sw.wall ?? PARAPET;
+  return { L, tx, tz, rx, rz, hw: sw.w / 2, wall, inner: sw.w / 2 - wall, cover: sw.cover ?? L, head: sw.head ?? HEADROOM, heading: Math.atan2(tx, -tz),
     at: (u, v) => [ax + tx * u + rx * v, az + tz * u + rz * v],
     floor: (u) => lerp(sw.prof, u, 1), rim: (u, side) => lerp(rim, u, side < 0 ? 1 : 2) };
 }
@@ -399,7 +399,7 @@ export function meshWell(B, G, sw, H, tile) {
     const p = sw.prof[i], q = sw.prof[i + 1] ?? [L, p[1]];
     if (i === 0 && p[0] > 0) B.quad(P(-0.15, -inner, Math.min(p[1], F.rim(0, -1)) + 0.01), P(-0.15, inner, Math.min(p[1], F.rim(0, 1)) + 0.01), P(p[0], inner, p[1] + 0.01), P(p[0], -inner, p[1] + 0.01), STEP, CONCM);
     const run = q[0] - p[0], rise = q[1] - p[1];
-    if (Math.abs(rise) / run < 0.2) { tread(p[0], q[0], p[1], q[1]); continue; }
+    if (Math.abs(rise) / run < 0.2) { const n = up && run > 4 ? Math.ceil(run / 2) : 1; for (let k = 0; k < n; k++) tread(p[0] + (run * k) / n, p[0] + (run * (k + 1)) / n, p[1] + (rise * k) / n, p[1] + (rise * (k + 1)) / n); continue; }
     const n = sw.steps?.[flight++] ?? Math.max(2, Math.round(Math.abs(rise) / 0.165));
     for (let k = 0; k < n; k++) {
       const u0 = p[0] + (run * k) / n, u1 = p[0] + (run * (k + 1)) / n, y0 = p[1] + (rise * k) / n, y1 = p[1] + (rise * (k + 1)) / n;
@@ -413,6 +413,7 @@ export function meshWell(B, G, sw, H, tile) {
       }
     }
   }
+  if (sw.bar) B.quad(P(-0.1, -inner, sw.y + 0.006), P(-0.1, inner, sw.y + 0.006), P(-0.03, inner, sw.y + 0.006), P(-0.03, -inner, sw.y + 0.006), NOSE, CONCM); // a pale strip along the first step
   const last = sw.prof[sw.prof.length - 1];
   if (last[0] < L && sw.prof.length > 1) {
     const n = up ? 4 : 1;
@@ -427,11 +428,25 @@ export function meshWell(B, G, sw, H, tile) {
   if (endA === 'open' && sw.guard === false) B.quad(P(0, -hw, F.floor(0) - 2), P(0, hw, F.floor(0) - 2), P(0, hw, F.floor(0)), P(0, -hw, F.floor(0)), CONC, CONCM);
   // side walls, parapet and guard
   const S = wellStations(sw, F), lining = sw.canopy ? WHITE : CONC, lrm = sw.canopy ? PAINT : CONCM;
-  const kerb = sw.guard === 'wall' ? sw.gh ?? 1 : sw.guard === 'rail' ? 0.12 : 0.3;
-  const top = (u, sd) => Math.max(F.rim(u, sd), F.floor(u)) + kerb;
-  /** what stands on the wall top from a to b: glass and a steel rail, a white steel railing, or nothing (solid parapet) */
-  const guard = (a, b) => {
+  const kerbOf = (sd) => (sw.guard === 'wall' ? (Array.isArray(sw.gh) ? sw.gh[sd < 0 ? 0 : 1] : sw.gh ?? 1) : sw.guard === 'rail' ? 0.12 : sw.guard === 'pane' ? 0 : 0.3), kerb = Math.max(kerbOf(-1), kerbOf(1));
+  const top = (u, sd) => Math.max(F.rim(u, sd), F.floor(u)) + kerbOf(sd);
+  /** `pane`: sheets of glass between posts of steel on a low steel kerb, a round handrail over them; the kerb reaches down to where the floor of the house is cut. */
+  const panes = (a, b) => {
+    const l = Math.hypot(b[0] - a[0], b[2] - a[2]), n = Math.max(1, Math.round(l / 1.7)), q = 0.03, m = (d, h) => [a[0] + ((b[0] - a[0]) * d) / l, a[1] + ((b[1] - a[1]) * d) / l + h, a[2] + ((b[2] - a[2]) * d) / l];
+    B.box((a[0] + b[0]) / 2, Math.min(a[1], b[1]) - 0.06, (a[2] + b[2]) / 2, Math.atan2(b[0] - a[0], a[2] - b[2]), 0.05, l + 0.05, 0.18, STEEL, METAL); B.bar(m(-0.02, 1.05), m(l + 0.02, 1.05), 0.024, STEEL, METAL);
+    for (let k = 0; k <= n; k++) { const d = (l * k) / n; B.bar(m(d, 0.1), m(d, 1.05), 0.02, STEEL, METAL); if (k < n) { const e = d + l / n - q; G.quad(m(d + q, 0.14), m(e, 0.14), m(e, 1), m(d + q, 1), GLASS, GL); } }
+  };
+  /** what stands on the wall top from a to b: glass and a steel rail, a white steel railing, a steel rail on short posts (`bar`), or nothing (solid parapet).
+   *  ends: 1 = it begins at the open mouth, leaning out there; 2 = it needs a post at its end too */
+  const guard = (a, b, ends = 0) => {
     const at = (p, h) => [p[0], p[1] + h, p[2]];
+    if (sw.guard === 'pane') return;
+    if (sw.bar) {
+      const l = Math.hypot(b[0] - a[0], b[2] - a[2]), n = Math.max(1, Math.round(l / 1.2)), m = (d, h) => [a[0] + ((b[0] - a[0]) * d) / l, a[1] + ((b[1] - a[1]) * d) / l + h, a[2] + ((b[2] - a[2]) * d) / l], hi = sw.bar - 0.022, lo = sw.bar * 0.35, from = ends & 1 ? 0.3 : 0;
+      B.bar(m(ends & 1 ? 0.04 : 0, hi), m(l, hi), 0.022, STEEL, METAL); B.bar(m(from, lo), m(l, lo), 0.011, STEEL, METAL);
+      for (let k = 0; k < n + (ends & 2 ? 1 : 0); k++) { const d = (l * k) / n; B.bar(m(d + (k ? 0 : from), -0.01), m(d + (!k && ends & 1 ? 0.05 : 0), hi), 0.014, STEEL, METAL); }
+      return;
+    }
     if (sw.guard === false || sw.guard === 'wall') return;
     if (sw.guard === 'rail') {
       for (const h of [0.32, 0.6, 0.94]) B.bar(at(a, h), at(b, h), h > 0.9 ? 0.03 : 0.016, WHITE, PAINT);
@@ -453,8 +468,8 @@ export function meshWell(B, G, sw, H, tile) {
       const cap = sw.guard === 'wall' ? COPE : CONC;
       B.quad(P(u0, sd * inner, t0), P(u1, sd * inner, t1), P(u1, sd * hw, t1), P(u0, sd * hw, t0), cap, CONCM);
       B.quad(P(u0, sd * hw, Math.min(t0 - 0.6, F.rim(u0, sd) - 1.2)), P(u1, sd * hw, Math.min(t1 - 0.6, F.rim(u1, sd) - 1.2)), P(u1, sd * hw, t1), P(u0, sd * hw, t0), CONC, CONCM);
-      const m = sd * (hw - PARAPET / 2);
-      guard(P(u0, m, t0), P(u1, m, t1));
+      const m = sd * (hw - F.wall / 2), end = sw.bar && u1 > cover - 1e-6 && cover < L ? cover + F.wall / 2 : u1;       // (a rail goes on to the one across)
+      if (!sw.bar || kerbOf(sd)) guard(P(u0, m, t0), P(end, m, t1), i ? 0 : 1);
     }
     // the parapet's end face at an open mouth
     for (const [end, u] of [[endA, 0], [endB, L]]) if (up && end === 'open') B.quad(P(u, sd * inner, F.floor(u) - 0.3), P(u, sd * hw, F.floor(u) - 0.3), P(u, sd * hw, top(u, sd)), P(u, sd * inner, top(u, sd)), CONC, CONCM);
@@ -462,13 +477,28 @@ export function meshWell(B, G, sw, H, tile) {
     if (sw.rails?.some((v) => Math.abs(v - sd * inner) < 0.4)) continue;
     for (let i = 0; i + 1 < S.length; i++) if (Math.abs(F.floor(S[i + 1]) - F.floor(S[i])) > 0.05 && !inGap(sw, sd, S[i], S[i + 1])) B.bar(P(S[i], sd * (inner - 0.07), F.floor(S[i]) + 0.95), P(S[i + 1], sd * (inner - 0.07), F.floor(S[i + 1]) + 0.95), 0.022, STEEL, METAL);
   }
-  // escalator balustrades: steel skirts with a black handrail
-  for (const r of wellRails(sw)) for (const v of sw.rails) for (let i = 0; i + 1 < r.length; i++) {
-    const [a, b] = [r[i], r[i + 1]], fa = F.floor(a), fb = F.floor(b), c = dim(STEEL, (a + b) / 2), e = RAIL_W / 2;
-    for (const o of [-e, e]) B.quad(P(a, v + o, fa - 0.2), P(b, v + o, fb - 0.2), P(b, v + o, fb + 0.9), P(a, v + o, fa + 0.9), c, METAL);
-    B.quad(P(a, v - e, fa + 0.9), P(a, v + e, fa + 0.9), P(b, v + e, fb + 0.9), P(b, v - e, fb + 0.9), c, METAL);
-    B.bar(P(a, v, fa + 0.94), P(b, v, fb + 0.94), 0.045, DARK, PAINT);
-    if (i === 0) B.quad(P(a, v - e, fa), P(a, v + e, fa), P(a, v + e, fa + 0.9), P(a, v - e, fa + 0.9), c, METAL);
+  if (sw.guard === 'pane') { // along both sides in one piece each, across the closed end
+    const c = cover + F.wall / 2, m = hw - F.wall / 2, y = (u, sd) => Math.max(F.rim(u, sd), F.floor(u)); for (const sd of [-1, 1]) panes(P(0, sd * m, y(0, sd)), P(c, sd * m, y(c, sd))); if (cover < L - 0.05) panes(P(c, -m, y(c, -1)), P(c, m, y(c, 1)));
+  }
+  // escalator balustrades: steel skirts with a black handrail, which turns round at both ends and dives into the foot
+  for (const r of wellRails(sw)) for (const v of sw.rails) {
+    const e = RAIL_W / 2, n = r.length - 1, deep = [r[1] - r[0], r[n] - r[n - 1]].map((l) => Math.min(TURN, l * 0.8)), S = [r[0] + deep[0], ...r.slice(1, n), r[n] - deep[1]];
+    for (let i = 0; i < n; i++) {
+      const [a, b] = [S[i], S[i + 1]], fa = F.floor(a), fb = F.floor(b), c = dim(STEEL, (a + b) / 2);
+      for (const o of [-e, e]) B.quad(P(a, v + o, fa - 0.2), P(b, v + o, fb - 0.2), P(b, v + o, fb + 0.9), P(a, v + o, fa + 0.9), c, METAL);
+      B.quad(P(a, v - e, fa + 0.9), P(a, v + e, fa + 0.9), P(b, v + e, fb + 0.9), P(b, v - e, fb + 0.9), c, METAL);
+      B.bar(P(a, v, fa + 0.94), P(b, v, fb + 0.94), 0.045, DARK, PAINT);
+    }
+    for (const [u, k, l] of [[S[0], -1, deep[0]], [S[n], 1, deep[1]]]) {
+      const y = F.floor(u), c = dim(STEEL, u), m = 6, at = (q, out) => { const f = Math.PI * (0.5 - q / m); return [u + k * (l + out) * Math.cos(f), y + 0.55 + (0.35 + out) * Math.sin(f)]; }, foot = u + k * l * 0.8;
+      const rail = (q, i) => { const [p, h] = at(q, i < 2 ? 0.085 : -0.005); return P(p, v + (i % 3 ? 0.045 : -0.045), h); };                              // (corners of the handrail, square like the straight part)
+      for (let q = 0; q < m; q++) {
+        const [p0, y0] = at(q, 0), [p1, y1] = at(q + 1, 0); for (const o of [-e, e]) if (q < m / 2) B.quad(P(p1, v + o, y1), P(u, v + o, y1), P(u, v + o, y0), P(p0, v + o, y0), c, METAL); else B.quad(P(p0, v + o, y0), P(u, v + o, y0), P(u, v + o, y1), P(p1, v + o, y1), c, METAL);
+        B.quad(P(p0, v - e, y0), P(p0, v + e, y0), P(p1, v + e, y1), P(p1, v - e, y1), c, METAL); for (let i = 0; i < 4; i++) B.quad(rail(q, i), rail(q, (i + 1) % 4), rail(q + 1, (i + 1) % 4), rail(q + 1, i), DARK, PAINT);
+      }
+      for (const o of [-e, e]) B.quad(P(u, v + o, y - 0.2), P(foot, v + o, y - 0.2), P(foot, v + o, y + 0.2), P(u, v + o, y + 0.2), c, METAL);
+      B.quad(P(foot, v - e, y - 0.2), P(foot, v + e, y - 0.2), P(foot, v + e, y + 0.2), P(foot, v - e, y + 0.2), c, METAL); B.quad(P(u, v - e, y + 0.2), P(u, v + e, y + 0.2), P(foot, v + e, y + 0.2), P(foot, v - e, y + 0.2), c, METAL);
+    }
   }
   // the covered part: ceiling with a light strip, and the head wall over its mouth
   if (cover < L - 0.05) {
@@ -492,8 +522,9 @@ export function meshWell(B, G, sw, H, tile) {
     const yt = Math.max(top(cover, -1), top(cover, 1));
     if (yt > y0) {
       B.quad(P(cover, -inner, y0), P(cover, inner, y0), P(cover, inner, yt), P(cover, -inner, yt), dim(lining, cover), lrm);
-      B.box(...((q) => [q[0], yt - 0.6 - (kerb - 0.3), q[1]])(F.at(cover + 0.1, 0)), F.heading, sw.w, 0.2, 0.6 + kerb - 0.3, sw.guard === 'wall' ? COPE : CONC, CONCM);
-      guard(P(cover + 0.1, -hw, yt), P(cover + 0.1, hw, yt));
+      const c = cover + F.wall / 2, e = sw.bar ? hw - F.wall / 2 : hw;
+      B.box(...((q) => [q[0], yt - 0.6 - (kerb - 0.3), q[1]])(F.at(c, 0)), F.heading, sw.w, F.wall, 0.6 + kerb - 0.3, sw.guard === 'wall' ? COPE : CONC, CONCM);
+      guard(P(c, -e, yt), P(c, e, yt), 2);
       const w = Math.min(2 * inner - 0.3, 3.2), y = y0 + 0.08;
       if (tile?.wide && sw.band && yt - y > w / 8) B.quad(P(cover - 0.02, -w / 2, y), P(cover - 0.02, w / 2, y), P(cover - 0.02, w / 2, y + w / 8), P(cover - 0.02, -w / 2, y + w / 8), [1, 1, 1], [0.35, 0, 0, 0.8], tile.wide(sw.band));
     }
@@ -538,7 +569,7 @@ export function meshWell(B, G, sw, H, tile) {
     for (let i = 0; i <= m; i++) {
       const u = u0 + ((u1 - u0) * i) / m;
       for (let k = 0; k < n; k++) B.bar(P(u, C[k][0], C[k][1] + 0.01), P(u, C[k + 1][0], C[k + 1][1] + 0.01), 0.03, STEEL, METAL);
-      for (const sd of [-1, 1]) if (u >= 0.1) B.bar(P(u, sd * (hw - PARAPET / 2), F.rim(u, sd)), P(u, sd * (hw - PARAPET / 2), C[0][1]), 0.045, STEEL, METAL);
+      for (const sd of [-1, 1]) if (u >= 0.1) B.bar(P(u, sd * (hw - F.wall / 2), F.rim(u, sd)), P(u, sd * (hw - F.wall / 2), C[0][1]), 0.045, STEEL, METAL);
     }
     for (const c of [C[0], C[n]]) B.bar(P(u0, c[0], c[1]), P(u1, c[0], c[1]), 0.05, STEEL, METAL);
   }

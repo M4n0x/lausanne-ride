@@ -10,8 +10,8 @@ which the layer divides the vertex colours by, so a vertex colour is the real al
   irregular rounded stones 0.15-0.55 m, deep recessed mortar, pitted surfaces, moss in the joints.
 - marble: white marble cladding (Musée Olympique): square 0.9 m panels with fine open joints, soft grey veining,
   per-panel tone, polished-honed roughness.
-- brick: the MCBA's long-format pale grey brick (Barozzi Veiga, 2019): 0.48 × 0.063 m bricks in stretcher bond,
-  thin recessed bed joints, per-brick tone and rough fired faces (run: textures.py brick).
+- brick: the MCBA's pale grey brick (Barozzi Veiga, 2019): 0.24 × 0.068 m bricks in running bond, 12.5 courses to
+  the metre, pale flush joints (run: textures.py brick; the tile's two sides differ: PBR.brick in layout.js).
 All are neutral (near-grey) so vertex colours give the tone. Seamless tiles.
 """
 import json, os
@@ -150,35 +150,43 @@ def marble():
 
 
 def brick():
-    tile = 2.4  # 32 courses of 0.075 m, 5 bricks of 0.48 m per course
+    """Running bond after a frontal photograph of the front (2019), laid flat with its camera: 0.25 m from joint to joint, courses of 0.0801 m, joints 1.2 cm broad, flush, paler than the brick by three quarters
+    and here and there smeared over it."""
+    per, rows = 12, 36
+    tile = [3.0, 2.8836]
     n = N
-    rows, per = 32, 5
-    ch = n / rows
     yy, xx = np.mgrid[0:n, 0:n].astype(np.float32)
-    row = np.floor(yy / ch).astype(np.int32)
+    mx, my = tile[0] / n, tile[1] / n                    # metres per pixel
+    # the edges of the bricks waver by some millimetres
+    wx, wy = noise(n, [24, 8], [0.0011, 0.0008], 41), noise(n, [24, 8], [0.0012, 0.0008], 43)
+    X, Y = (xx + 0.5) * mx + wx, (n - yy - 0.5) * my + wy  # up from the lower edge, as the wall's own height
+    c, b = tile[1] / rows, tile[0] / per
+    row = np.floor(Y / c).astype(np.int32) % rows
     off = (row % 2) * 0.5
-    bl = n / per
-    col = np.floor(xx / bl + off).astype(np.int32) % per
-    lab = row * per + col
-    gy = yy - row * ch                       # px into the course
-    gx = (xx / bl + off) % 1.0 * bl          # px into the brick
-    bed = np.clip(1 - (gy - 0.5) / 4.0, 0, 1)            # bed joint at the bottom of each course (~0.012 m)
-    head = np.clip(1 - np.minimum(gx, bl - gx) / 2.2, 0, 1)
-    joint = np.maximum(bed, head)
+    u = X / b + off
+    lab = row * per + np.floor(u).astype(np.int32) % per
+    gy, gx = (Y / c) % 1.0 * c, (u % 1.0) * b
+    edge = np.minimum(np.minimum(gy, c - gy) - 0.0062, np.minimum(gx, b - gx) - 0.0055)  # metres into the brick
+    joint = np.clip(0.5 - edge / (1.6 * mx), 0, 1)
     r = np.random.default_rng(2019)
-    tone = r.uniform(0.86, 1.12, rows * per)[lab]
-    warm = r.uniform(-0.025, 0.03, rows * per)[lab]
-    grain = noise(n, [64, 12, 4], [0.03, 0.035, 0.03], 31)
-    base = 0.52 * tone * (1 + grain)
+    k = rows * per
+    tone = (1.02 + 0.06 * r.standard_normal(k) - 0.12 * (r.random(k) < 0.2)).clip(0.76, 1.18)[lab]
+    warm = r.uniform(-0.009, 0.013, k)[lab]
+    grain = noise(n, [48, 10, 4], [0.025, 0.035, 0.04], 31)
+    base = 0.44 * tone * (1 + grain)
     alb = np.stack([base * (1 + warm), base, base * (1 - warm * 1.2)], -1)
-    mort = np.array([0.56, 0.55, 0.52])
-    alb = alb * (1 - joint[..., None]) + mort * joint[..., None]
-    h = (1 - joint) * 0.6 + noise(n, [16, 4], [0.05, 0.04], 33) - joint * 0.4
-    nrm = normal_from_height(h, 5.0)
-    ao = np.clip(1 - joint * 0.35, 0, 1)
-    rough = np.clip(0.88 + noise(n, [16], [0.03], 35), 0, 1)
-    save('hero-lakeside-brick', alb, nrm, ao, rough, {'name': 'Long-format pale grey brick (MCBA, Plateforme 10)', 'tile': tile,
-         'notes': '0.48 x 0.063 m bricks, stretcher bond, thin recessed joints in a matching mortar; neutral tone'})
+    # mortar: smeared, so that the joint is stronger in one place than in another and a film of it lies on the bricks beside it
+    film = np.clip(0.62 + noise(n, [160, 64], [0.26, 0.16], 37), 0.22, 1.0)
+    near = np.clip(1 - np.maximum(edge, 0) / 0.012, 0, 1) * 0.22 * film
+    cover = np.maximum(joint * (0.35 + 0.65 * film), near)
+    mort = np.array([0.79, 0.775, 0.74]) * (1 + 0.5 * grain[..., None])
+    alb = alb * (1 - cover[..., None]) + mort * cover[..., None]
+    h = 0.5 * np.clip(edge / 0.006, 0, 1) + noise(n, [16, 4], [0.06, 0.05], 33)
+    nrm = normal_from_height(h, 2.6)
+    ao = np.clip(1 - joint * 0.12, 0, 1)
+    rough = np.clip(0.9 + noise(n, [16], [0.03], 35), 0, 1)
+    save('hero-lakeside-brick', alb, nrm, ao, rough, {'name': 'Pale grey brick (MCBA, Plateforme 10)', 'tile': tile,
+         'notes': '0.24 x 0.068 m bricks in running bond, 12.5 courses to the metre, pale flush joints; neutral tone'})
 
 
 if __name__ == '__main__':

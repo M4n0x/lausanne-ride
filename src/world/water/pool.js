@@ -3,7 +3,7 @@
 //
 // poolMaterial(ctx): one opaque surface at the water level. What a pixel shows is worked out from the ripples:
 //   floor       `depth` below the surface, seen along the ray that the water bends, shaken by the ripples; darkened and tinted by
-//               the way the light takes through the water; the sun on it broken into the moving net the ripples throw (caustics)
+//               the way the light takes through the water; the sun lights it as a level floor, broken into the moving net the ripples throw (caustics)
 //   reflection  three's own lighting with the ripples' normal: sky, sun glints; what is finer than a pixel comes back as roughness
 // jetMesh(ctx, jets): frothy water columns that turn to the viewer, each with a ring of foam where it falls back. One draw call.
 // The ripples are the lake's (ripples.js), published by the water layer as ctx.rippleTexture; without it the water lies still.
@@ -24,9 +24,12 @@ export function bend(sinHeight) {
   return c / Math.sqrt(1 - c * c);
 }
 
+/** How far the ripples gather the sun on a floor `depth` under them: all they can from 20 cm on, hardly in a film of water on a slab (w28). */
+export const netOf = (depth) => 0.42 * Math.min(1, depth / 0.2);
+
 const PARS = /* glsl */ `
 varying vec3 vPool;
-uniform float uPoolTime, uPoolRepeat;
+uniform float uPoolTime, uPoolRepeat, uPoolNet;
 #ifdef POOL_DEEP
 varying float vPoolDepth;
 #define uPoolDepth vPoolDepth
@@ -66,12 +69,18 @@ const COLOUR = /* glsl */ `
 `;
 
 const LIGHT = /* glsl */ `
+#if NUM_DIR_LIGHTS > 0
+  {   // three lit the floor on the normal of the ripple over it: with a low sun every ripple looked like a pebble
+    float nl = saturate(dot(normal, directionalLights[0].direction)), up = saturate(dot((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz, directionalLights[0].direction));
+    reflectedLight.directDiffuse *= clamp(up / max(nl, 0.02), 0.0, 12.0);   // the floor itself is level
+  }
+#endif
   // the net of light on the floor: bright where the ripples above bend the sun together
   float poolNear = 1.0 - smoothstep(0.012, 0.05, poolPx);
   if (poolNear > 0.0) {
     float e = 0.045, v0 = 0.0; vec2 q = poolF * 0.97;
     float div = (poolSlope(q + vec2(e, 0.0), v0).x - poolSlope(q - vec2(e, 0.0), v0).x + poolSlope(q + vec2(0.0, e), v0).y - poolSlope(q - vec2(0.0, e), v0).y) / (2.0 * e);
-    float net = 1.0 / max(0.32, 1.0 + div * 0.42);
+    float net = 1.0 / max(0.32, 1.0 + div * uPoolNet);
     reflectedLight.directDiffuse *= mix(1.0, clamp(net, 0.55, 2.4), 0.75 * poolNear);
   }
 `;
@@ -112,7 +121,7 @@ export function poolMaterial(ctx, { name = 'pool', depth = 0.3, tile = 1.2, clea
   m.name = name;
   if (deep) m.defines.POOL_DEEP = '';
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { uPoolTime: time, uPoolDepth: { value: depth }, uPoolRepeat: { value: 1 / tile }, uPoolClear: { value: new THREE.Vector3(...clear) }, uPoolBody: { value: new THREE.Vector3(...body) }, uPoolMean: { value: new THREE.Vector3(...mean) },
+    Object.assign(s.uniforms, { uPoolTime: time, uPoolDepth: { value: depth }, uPoolNet: { value: netOf(depth) }, uPoolRepeat: { value: 1 / tile }, uPoolClear: { value: new THREE.Vector3(...clear) }, uPoolBody: { value: new THREE.Vector3(...body) }, uPoolMean: { value: new THREE.Vector3(...mean) },
       uPoolRipples: { value: ctx.rippleTexture ?? (still.value ??= flat(THREE)) } });
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vPool;${deep ? '\nattribute float aDepth; varying float vPoolDepth;' : ''}`)
       .replace('#include <project_vertex>', `#include <project_vertex>
@@ -129,7 +138,7 @@ export function poolMaterial(ctx, { name = 'pool', depth = 0.3, tile = 1.2, clea
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor = vec3(0.021);')
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${LIGHT}`);
   };
-  m.customProgramCacheKey = () => `pool-v2${deep ? '-deep' : ''}${lanes ? '-lanes' : ''}`;
+  m.customProgramCacheKey = () => `pool-v4${deep ? '-deep' : ''}${lanes ? '-lanes' : ''}`;
   return m;
 }
 
@@ -143,18 +152,19 @@ function flat(THREE) {
 export function poolTick(t) { time.value = t % 3600; }
 
 // ------------------------------------------------------------------ jets
-/** jets: [{ x, y, z, h, w?, ring? }] (y = foot, h = height of the column, w = its width, ring = water level where the foot is higher) → arrays. */
+/** jets: [{ x, y, z, h, w?, ring?, low?, wave? }] (y = foot, h = height of the column, w = its width, ring = water level where the foot is higher; low: it falls to that height and rises
+ *  again, wave: when, rad) → arrays. */
 export function jetArrays(jets) {
-  const pos = [], corner = [], data = [], idx = [];
+  const pos = [], corner = [], data = [], wave = [], idx = [];
   jets.forEach((j, i) => {
     const w = j.w ?? 0.16 + 0.1 * j.h, seed = (i * 0.61803) % 1, r = 0.34 + 0.24 * j.h + w * 0.5;
     for (const [kind, size] of [[1, r], [0, w]]) {        // the ring first: the column stands in front of it
       const o = pos.length / 3;
-      for (const [u, v] of [[-1, 0], [1, 0], [1, 1], [-1, 1]]) { pos.push(j.x, kind ? j.ring ?? j.y : j.y, j.z); corner.push(u, kind ? v * 2 - 1 : v); data.push(j.h, size, seed, kind); }
+      for (const [u, v] of [[-1, 0], [1, 0], [1, 1], [-1, 1]]) { pos.push(j.x, kind ? j.ring ?? j.y : j.y, j.z); corner.push(u, kind ? v * 2 - 1 : v); data.push(j.h, size, seed, kind); wave.push(j.low ?? j.h, j.wave ?? 0); }
       idx.push(o, o + 1, o + 2, o, o + 2, o + 3);
     }
   });
-  return { pos, corner, data, idx };
+  return { pos, corner, data, wave, idx };
 }
 
 const JET_PARS = /* glsl */ `
@@ -165,12 +175,13 @@ float jN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(jH(i), jH(i + vec2(1, 0)), f.x), mix(jH(i + vec2(0, 1)), jH(i + vec2(1, 1)), f.x), f.y); }
 `;
 const JET_VERTEX = /* glsl */ `
-  vJet = aJet; vCorner = aCorner;
+  float jetH = mix(aWave.x, aJet.x, 0.5 + 0.5 * sin(uPoolTime * 1.3 - aWave.y));
+  vJet = vec4(jetH, aJet.yzw); vCorner = aCorner;
   {
     vec3 to = cameraPosition - position;
     vec2 side = normalize(vec2(-to.z, to.x) + 1e-5);
     if (aJet.w > 0.5) transformed += vec3(aCorner.x * aJet.y, 0.012, aCorner.y * aJet.y);
-    else transformed += vec3(side.x, 0.0, side.y) * aCorner.x * aJet.y * 1.5 + vec3(0.0, aCorner.y * aJet.x * 1.2, 0.0);
+    else transformed += vec3(side.x, 0.0, side.y) * aCorner.x * aJet.y * 1.5 + vec3(0.0, aCorner.y * jetH * 1.2, 0.0);
   }
 `;
 const JET_ALPHA = /* glsl */ `
@@ -210,6 +221,7 @@ export function jetMesh(ctx, jets) {
   g.setAttribute('normal', new THREE.Float32BufferAttribute(a.pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
   g.setAttribute('aCorner', new THREE.Float32BufferAttribute(a.corner, 2));
   g.setAttribute('aJet', new THREE.Float32BufferAttribute(a.data, 4));
+  g.setAttribute('aWave', new THREE.Float32BufferAttribute(a.wave, 2));
   g.setIndex(a.idx);
   g.computeBoundingSphere();
   g.boundingSphere.radius += 4;
@@ -217,14 +229,14 @@ export function jetMesh(ctx, jets) {
   m.name = 'pool:jets';
   m.onBeforeCompile = (s) => {
     s.uniforms.uPoolTime = time;
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aJet; attribute vec2 aCorner; varying vec4 vJet; varying vec2 vCorner;')
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aJet; attribute vec2 aCorner, aWave; uniform float uPoolTime; varying vec4 vJet; varying vec2 vCorner;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n${JET_VERTEX}`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${JET_PARS}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n${JET_ALPHA}`)
       // drops face every way: light from the sky and from the side of the sun alike
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz + vec3(0.0, 0.0, 0.35));');
   };
-  m.customProgramCacheKey = () => 'pool-jets-v2';
+  m.customProgramCacheKey = () => 'pool-jets-v3';
   const mesh = new THREE.Mesh(g, m);
   mesh.name = 'pool:jets';
   mesh.matrixAutoUpdate = false;

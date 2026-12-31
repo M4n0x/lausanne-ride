@@ -235,6 +235,11 @@ test('street: fountains by distance and size, the lake front not twice', () => {
   assert.ok(Math.abs(loop[0] - loop.at(-1)) < 4 * Math.sqrt(step / loop.length) && loop.every((v) => Math.abs(v) <= 1), 'no seam, nothing cut off');
 });
 
+test('street: a drinking tap makes no splash, a fountain with a model of its own sounds as large as it is', () => {
+  const scene = (style, x) => streetScene({ ...carsLayer([]), shore: { fountains: [] }, props: { data: { fountains: [{ x, z: 0, style }], tables: [], signals: [], peds: [] } } }).listen(60).fountains;
+  assert.deepEqual([scene(6, 1), scene(4, 4), scene(4, 40), scene(5, 40), scene(0, 4)], [0, 1, 0, 1, 1]);
+});
+
 test('street: birds only by trees and one at a time, cups only by tables', () => {
   const trees = Array.from({ length: 60 }, (_, i) => ({ x: 12 + (i % 10) * 2, z: Math.floor(i / 10) * 3, height: 12 }));
   const base = { ...carsLayer([]), shore: { fountains: [] }, venues: { seats: [] } }, furniture = (tables) => ({ props: { data: { fountains: [], tables, signals: [], peds: [] } } });

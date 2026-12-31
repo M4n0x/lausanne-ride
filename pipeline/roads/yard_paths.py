@@ -29,11 +29,17 @@ STEP, BAND, LEAST = 0.5, 0.15, 3.0              # m; a band is so much paler or 
 STUB, GAP = 3.0, 4.0                            # m: what is left of a path at its end, or between two such stretches, and no longer than this goes with them
 # where the photo of 2023 cannot say: the square of the station was a building site then; in 2020 its west corner was one pavement
 GIVEN = {995959770: [[420.0, 442.5]],
+         # (w28) Esplanade de Montbenon: gravel, ramp, square and paths are surfaces of their own (pipeline/cover/montbenon.json, report 157)
+         333458761: [[0.0, 64.0]], 45780037: [[0.0, 205.0]], 44387879: [[83.5, 136.4]], 607110811: [[0.0, 4.3]], 45779956: [[114.5, 123.1]], 417098230: [[24.5, 27.5]],
          2140000002: [[0.0, 19.6]], 2140000003: [[0.0, 21.5]],      # (w19) over the pale square of the Rue des Fontenailles (OWN_LINKS in build_roads.py)
-         329819569: [[5.9, 25.9]], 329819570: [[5.7, 25.7]], 329819571: [[5.8, 25.9]], 329819572: [[5.6, 25.6]], 769095947: [[0.0, 13.6]], 769095951: [[0.0, 13.5]], 769095952: [[0.0, 13.6]], 769095953: [[0.0, 13.6]]}      # round the four basins at the Rue du Bugnon
+         329819569: [[5.9, 25.9]], 329819570: [[5.7, 25.7]], 329819571: [[5.8, 25.9]], 329819572: [[5.6, 25.6]], 769095947: [[0.0, 13.6]], 769095951: [[0.0, 13.5]], 769095952: [[0.0, 13.6]], 769095953: [[0.0, 13.6]],      # round the four basins at the Rue du Bugnon
+         1006309926: [[0.0, 14.7]], 1006309927: [[0.0, 22.9]], 1224488624: [[0.0, 2.1]],      # (w29) through the halls of the station, which have a stone floor of their own
+         345760469: [[0.0, 11.2]], 345760474: [[0.0, 51.1]], 1006309928: [[0.0, 3.9]], 1006309929: [[0.0, 9.9]], 1224441915: [[0.0, 4.6]], 345762368: [[0.0, 14.5]],      # (w30) through its western wing: asphalt from wall to wall
+         995955407: [[0.0, 284.4]], 1060440268: [[0.0, 79.0]], 1077688688: [[0.0, 52.3]]}      # (w30) over the museums' square, which is a surface of its own (pipeline/cover/museum-square.json)
 
 # drives across such a surface: the terrace before the Tribunal federal is one from wall to wall, setts in the middle, asphalt with the car parks on both sides (w20, report 148)
-DRIVES = {44314699: [[40.0, 206.2]]}
+DRIVES = {44314699: [[40.0, 206.2]],
+          46532141: [[10.0, 103.9]]}      # (w30) the drive over the museums' square: two pale bands lie along it, no kerb
 
 
 def hard(tree, kinds, x, z):

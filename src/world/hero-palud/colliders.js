@@ -18,6 +18,11 @@
 //   - Temple de la Croix-d'Ouchy: piers of the porch, the two side porches, the round end of its hall (croix.js).
 //   - Place de la Riponne 4: floor and steps of the walk behind the arches as decks, piers, low walls and shop fronts (arcade.js).
 //   - Église Saint-Laurent: the stair across the west front (up to 0.9 m above the square) → a deck (ramp).
+//   - Escaliers des Grandes-Roches: the landings as decks, parapets, railings, masonry and the wall of the terrace (roches-plan.js); the flights are those of src/world/stairs.
+//   - North side of the museums' square: walls, railings, red porch, letter boxes, lift tower (arcades-plan.js); its stairs are an opening in the ground (`arcadesPool()`, src/world/shore/layout.js).
+//   - Houses with `colliders` in known.js bring their own, each in its module: Hôtel Alpha-Palmiers, back of the Opéra, music school, Grand-Pont 1 and others.
+import { rochesColliders } from './roches-plan.js';
+import { arcadesColliders, vaultsColliders, railsideColliders } from './arcades-plan.js';
 import { makeFrame } from './geom.js';
 import { stLaurentSteps, SL_PLAN } from './landmarks.js';
 import { ndColliders } from './notredame.js';
@@ -90,7 +95,7 @@ export async function registerColliders(world, { assets }) {
     for (const ring of [rect(W.u0, W.u1, W.back, W.c), rect(C[0], C[1], W.back, SL_PLAN.fc)]) world.addPolygon(ring, { yMin: S.ground[0] - 1, yMax: SL_PLAN.eave, kind: 'building', id: 'stlaurent:front' });
     counts.stlaurentSteps = st.n;
   }
-  for (const [id, C] of [['notredame', data.notredame && ndColliders()], ['rasude', data.rasude && rsColliders()], ['ouchy3', data.ouchy3 && o3Colliders()], ['treyblanc', data.treyblanc && tbColliders()], ['montchoisi', data.montchoisi && moColliders()], ['montriond', data.montriond && dmColliders()], ['synagogue', data.synagogue && syColliders()], ['justice', data.justice && pjColliders()], ['tribunal', data.tribunal && tfColliders()], ['piscine', data.piscine && pmColliders()], ['valentin', data.valentin && chColliders()], ['croixouchy', data.croixouchy && coColliders()], ['casino', data.casino && cmColliders()], ['capitole', data.capitole && cpColliders()], ['eveche', data.eveche && evColliders()], ['parlement', data.parlement && pvColliders()], ['chuv', data.chuv && chuvColliders()], ['bugnon44', data.bugnon44 && buColliders()], ['enfants', data.enfants && heColliders()], ['nestle', data.nestle && nsColliders()], ...Object.entries(KNOWN).map(([k, h]) => [k, data[k] && h.colliders?.()])]) {
+  for (const [id, C] of [['notredame', data.notredame && ndColliders()], ['rasude', data.rasude && rsColliders()], ['ouchy3', data.ouchy3 && o3Colliders()], ['treyblanc', data.treyblanc && tbColliders()], ['montchoisi', data.montchoisi && moColliders()], ['montriond', data.montriond && dmColliders()], ['synagogue', data.synagogue && syColliders()], ['justice', data.justice && pjColliders()], ['tribunal', data.tribunal && tfColliders()], ['piscine', data.piscine && pmColliders()], ['valentin', data.valentin && chColliders()], ['croixouchy', data.croixouchy && coColliders()], ['casino', data.casino && cmColliders()], ['capitole', data.capitole && cpColliders()], ['eveche', data.eveche && evColliders()], ['parlement', data.parlement && pvColliders()], ['chuv', data.chuv && chuvColliders()], ['bugnon44', data.bugnon44 && buColliders()], ['enfants', data.enfants && heColliders()], ['nestle', data.nestle && nsColliders()], ...Object.entries(KNOWN).map(([k, h]) => [k, data[k] && h.colliders?.()]), ['roches', rochesColliders()], ['arcades', arcadesColliders()], ['vaults', vaultsColliders()], ['railside', railsideColliders()]]) {
     if (!C) continue;
     for (const s of C.strips ?? []) world.addTunnel(s.pts, s.width, { id: `${id}:floor`, walls: false });
     for (const d of C.decks) world.addDeck(d.pts, d.width, { kind: 'deck', id: `${id}:deck` });

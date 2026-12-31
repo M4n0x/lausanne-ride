@@ -18,7 +18,7 @@ export async function registerColliders(world, { assets, heightfield }) {
     counts[key]++;
   };
   for (const s of v.seats) post(s.x, s.z, SEAT_R[s.kind], 1.0, 'tables', s.y);
-  for (const p of [...v.planters, ...v.palms]) post(p.x, p.z, 0.42, 1.2, 'posts');
+  for (const p of [...v.planters, ...v.palms]) post(p.x, p.z, 0.42, 1.2, 'posts', p.y);
   for (const t of v.things) {
     const [a, b, h] = THING_SIZE[t.kind], P = [[-a, -b], [a, -b], [a, b], [-a, b]].map(([u, f]) => place(t, u, f)), own = inRoom(t.x, t.z);
     P.forEach((p, i) => world.addWall(...p, ...P[(i + 1) % 4], { yMin: t.y - 0.5, yMax: t.y + h, kind: 'prop', id: 'venue', own }));

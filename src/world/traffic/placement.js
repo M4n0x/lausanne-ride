@@ -19,6 +19,7 @@
 //     builds them from the collider modules) — only what overlaps the car's height band counts.
 import { TYPES, segRectDistance, dockKeepOut, carInKeepOut, footprintRing } from './format.js';
 import { buildLanes, connector, tooSharp } from './sim.js';
+import { shelterAt, shelterLine } from '../props/shelter-plan.js';
 
 export const GAP_CARS = 0.5;
 export const MIRROR = 0.1;          // mirrors stick out of the body width (TYPES W excludes them)
@@ -109,7 +110,7 @@ const segGridAdd = (grid, s) => grid.add(s, Math.min(s[0], s[2]) - s[4], Math.mi
  *   opts: { net (parseNetwork), roads (roads.json), docks (docks.json), poles ([{x, z}]), graph (robot buildGraph) }
  */
 export const PROP_R = {
-  lamps: 0.25, benches: 1.0, shelters: 2.2, postboxes: 0.35, recycling: 1.2, ticketm: 0.5, meters: 0.3, hydrants: 0.25,
+  lamps: 0.25, benches: 1.0, postboxes: 0.35, recycling: 1.2, ticketm: 0.5, meters: 0.3, hydrants: 0.25,
   flags: 0.2, bins: 0.35, bollards: 0.15, signals: 0.2, planters: 0.5, racks: 1.3, signs: 0.15, tables: 0.9, roadsigns: 0.15,
   peds: 0.2, stops: 0.25,
 };
@@ -199,6 +200,7 @@ export function buildRules({ net, roads, docks = null, poles = [], graph = null,
   if (props) {
     for (const [k, r] of Object.entries(PROP_R)) for (const p of props[k] || []) put(p.x, p.z, p.x, p.z, r + 0.3, 'prop');
     for (const p of props.stops || []) put(p.x, p.z, p.x, p.z, BUS_STOP_ZONE, 'busstop');
+    for (const s of props.shelters || []) { put(...shelterLine(s), s.w / 2 + 0.3, 'prop'); if (s.name) put(...shelterAt(s, s.l / 2 - 1, -s.w / 2), ...shelterAt(s, s.l / 2 - 1, -s.w / 2), BUS_STOP_ZONE, 'busstop'); }      // (its name stands on it: no totem)
     for (const f of props.fountains || []) put(f.x, f.z, f.x, f.z, (f.r || 1) + 0.5, 'prop');
     for (const w of [...(props.walls || []), ...(props.fences || [])]) putLine(w.pts.flat(), 0.3, 'prop');
   }

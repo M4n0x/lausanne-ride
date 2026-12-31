@@ -26,7 +26,7 @@ export const INCLUDE = ['layer:sky', 'layer:horizon', 'layer:clouds', 'layer:boa
 // Skipped: what is sub-pixel or under the ripples in the mirror image (far tree impostors, far towns, the
 // 5 km ring terrain behind the city stand-in, distant boat LODs), what lies on the water (pontoons, wakes),
 // and the rider.
-const SKIP = ['trees:far', 'horizon:buildings', 'horizon:ring', 'boats-lod1', 'boats-lod2', 'boats-pontoons', 'boats-wakes'];
+const SKIP = ['trees:far', 'horizon:buildings', 'horizon:ring', 'horizon:trees', 'boats-lod1', 'boats-lod2', 'boats-pontoons', 'boats-wakes'];
 const LOW_CAMERA = 40;    // m above the lake: street level
 const STEAMER_NEAR = 450; // m
 const OUCHY = [-480, 780], OUCHY_NEAR = 700; // m

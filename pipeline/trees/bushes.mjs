@@ -12,6 +12,7 @@ import { inRing, parseCover, classAt, KIND } from '../../src/world/terrain/cover
 import { parseTrees } from '../../src/world/trees/format.js';
 import { BUSHES, bushOutline, encodeBushes, parseHedges, parsePlants, shrubKey, shrubsOf } from '../../src/world/grass/format.js';
 import { domeRecords } from '../../src/world/hero-lakeside/olympic-green.js';
+import { gardenBushes, gardenFlowers, gardenHedges } from '../../src/world/props/casino-garden.js';
 import { loadExclusions } from './exclusions.mjs';
 import { streets } from './streets.mjs';
 import { bareGround, BARE } from './bare.mjs';
@@ -39,11 +40,11 @@ const toSeg = (x, z, a, b, c, d) => { const ex = c - a, ez = d - b, u = Math.max
 
 const street = streets(json('roads/roads.json').ways, json('roads/render.json').corners), walls = squares(), green = squares(), small = squares();
 for (const w of JSON.parse(gz('walls/walls.json.gz')).walls) for (let i = 0; i + 7 < w.p.length; i += 4) { const g = [w.p[i], w.p[i + 1], w.p[i + 4], w.p[i + 5]]; walls.add(...g, 3, g); }
-for (const h of [...parseHedges(gz('grass/hedges.bin.gz')), ...parsePlants(gz('grass/gardens.bin.gz')), ...domeRecords()]) green.add(h.x0, h.z0, h.x1, h.z1, 2, h);
+for (const h of [...parseHedges(gz('grass/hedges.bin.gz')), ...parsePlants(gz('grass/gardens.bin.gz')), ...domeRecords(), ...gardenHedges(), ...gardenBushes(), ...gardenFlowers()]) green.add(h.x0, h.z0, h.x1, h.z1, 2, h);
 const tb = gz('trees/trees.bin.gz');
 for (const t of parseTrees(tb.buffer.slice(tb.byteOffset, tb.byteOffset + tb.length))) if (t.height < 5) small.add(t.x, t.z, t.x, t.z, 3, t);
 const docks = json('docks/docks.json').docks;
-const byHand = [...json('pipeline/cover/gardens.json', root).gardens.map((g) => g.area.flat()), ...['theatre', 'cite'].flatMap((f) => json(`pipeline/cover/${f}.json`, root).pieces.map((p) => p.p.flat()))];
+const byHand = [...json('pipeline/cover/gardens.json', root).gardens.map((g) => g.area.flat()), ...['theatre', 'cite', 'roches', 'museum-square'].flatMap((f) => json(`pipeline/cover/${f}.json`, root).pieces.map((p) => p.p.flat()))];
 
 // what the roads layer draws there: streets, pavements, paths and squares (pipeline/grass/paved.mjs)
 const paved = fs.readFileSync(new URL('data-raw/grass/paved.bin', root)), on = (x, z) => paved[Math.floor((z + 1500) * 2) * 5000 + Math.floor((x + 1250) * 2)];

@@ -25,7 +25,7 @@ const C = {
   reveal: rgb('#837d70'), interior: rgb('#1d1b19'), interiorWarm: rgb('#2b2622'), door: rgb('#3c2a1d'),
   white: rgb('#e4e1d8'), frame: rgb('#d9d6cc'), glass: rgb('#101418'), glassCurtain: rgb('#3a3430'),
   soffit: rgb('#4d3f33'), soffitPaint: rgb('#403329'), gutter: rgb('#3e4344'), frieze: rgb('#a0988a'), friezePaint: rgb('#8f8576'),
-  tileMain: rgb('#94705c'), tileTower: rgb('#8f5442'), copper: rgb('#8bb5a4'), copperDark: rgb('#4c5f57'),
+  tileMain: rgb('#8a7061'), tileTower: rgb('#856253'), copper: rgb('#8bb5a4'), copperDark: rgb('#4c5f57'),
   shingle: rgb('#3e3732'), shingleDark: rgb('#2c2724'), gold: rgb('#c9a24a'), iron: rgb('#2f3a36'),
   dragon: rgb('#8fb9ae'), red: rgb('#b0282c'), plaster: rgb('#b7aea0'), fresco: rgb('#a59d95'), dial: rgb('#e8e2d2'),
   dialRing: rgb('#22201e'), chimney: rgb('#a39c90'), chimneyCap: rgb('#5b5650'),

@@ -51,6 +51,7 @@ city() {
     say "buildings $n"; shells; models; run signs$n $PY -I pipeline/signs/build.py   # (the signs read what the hand-made models hide)
   done
   run shopfronts node pipeline/buildings/shopfronts.mjs
+  run holds node pipeline/buildings/holds.mjs           # what is drawn of a house outside its rings stops a rider too (after the models: what they replace needs none)
   say "metro, squares, rail"
   run metro $PY pipeline/metro/build.py &
   run shore $PY -I pipeline/shore/build.py &   # piers, stones, coping, basins, measured by hand (before boats and props)
@@ -68,6 +69,7 @@ city() {
   run paved0 node pipeline/grass/paved.mjs && run grass0 $PY pipeline/grass/build_mask.py   # props keep clear of the hedges, and the hedges of the fences (below)
   run props $PY pipeline/props/build.py
   run trees node pipeline/trees/build.mjs
+  run belt node pipeline/horizon/belt.mjs      # the land round the map: no tree at the edge stands there twice
   run paved node pipeline/grass/paved.mjs && run grass $PY pipeline/grass/build_mask.py   # no blade of grass on a street
   run bushes node pipeline/trees/bushes.mjs    # after trees and hedges: they keep clear of both
   run guards node pipeline/props/guards.mjs    # railings along every edge over a drop that has none yet (after all that stands on the ground, before the people)

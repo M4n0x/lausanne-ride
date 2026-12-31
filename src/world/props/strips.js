@@ -37,7 +37,7 @@ function builder() {
 const joins = (a, b) => !!a && !!b && Math.hypot(a.bx - b.ax, a.bz - b.az) < 0.01;
 
 const STONES = ['#fbfbf9', '#f7f1e6', '#eef3ea', '#e9e8e4']; // one for each wall (w20: it changed twice along the same one)
-const RUBBLE = [0.9, 0, 3], POURED = [0.92, 0, 2], COPING = [0.8, 0, 2], STEEL = [0.45, 0.8, 0], PAINTED = [0.75, 0.1, 0]; // (steel under paint: no flash of the sun in it)
+const RUBBLE = [0.9, 0, 3], POURED = [0.92, 0, 2], COPING = [0.8, 0, 2], STEEL = [0.45, 0.8, 0], GALVANIZED = [0.62, 0.7, 0], PAINTED = [0.75, 0.1, 0]; // (steel under paint: no flash of the sun in it)
 
 const FILL = 9; // m: dips narrower than about twice this (ramps to the water) are bridged by a level coping
 
@@ -74,12 +74,46 @@ export function mitre(a, b) {
   return k < 0.5 ? null : [(a[0] + b[0]) / k, (a[1] + b[1]) / k];
 }
 
+const MAST = 5, PANEL = 1;   // m: from post to post of a noise barrier, the height of one of its panels
+
+/** A noise barrier of the railway (w20y): panels of concrete, one on top of the other, between posts of galvanized steel; no coping, the joints show as dark lines. */
+function noiseBarrier(b, w, segments, caps) {
+  const total = segments.reduce((s, q) => s + Math.hypot(q.bx - q.ax, q.bz - q.az), 0), bays = Math.max(1, Math.ceil(total / MAST - 0.05)), bay = total / bays, h = w.height, T = 0.08;
+  let s0 = 0;
+  segments.forEach(({ ax, az, ya, bx, bz, yb }, i) => {
+    const len = Math.hypot(bx - ax, bz - az) || 1, ux = (bx - ax) / len, uz = (bz - az) / len, nx = -uz, nz = ux, [ca, cb] = caps[i];
+    b.at(ax, az);
+    const at = (s, t, y) => [ax + ux * s + nx * t, y, az + uz * s + nz * t], foot = (s) => ya + ((yb - ya) * s) / len, head = (s) => ca + ((cb - ca) * s) / len + h;
+    b.quad(at(0, T, ya - 0.5), at(len, T, yb - 0.5), at(len, T, cb + h), at(0, T, ca + h), [nx, 0, nz], '#b4b4ab', POURED);
+    b.quad(at(len, -T, yb - 0.5), at(0, -T, ya - 0.5), at(0, -T, ca + h), at(len, -T, cb + h), [-nx, 0, -nz], '#b4b4ab', POURED);
+    b.quad(at(0, T, ca + h), at(len, T, cb + h), at(len, -T, cb + h), at(0, -T, ca + h), [0, 1, 0], '#a3a39b', POURED);
+    for (let k = 1; k * PANEL < h - 0.2; k++) for (const o of [1, -1]) {          // the joints between the panels, a hair in front of them
+      const [p, q] = o > 0 ? [0, len] : [len, 0], t = o * (T + 0.004), y = (s, d) => head(s) - k * PANEL + d;
+      b.quad(at(p, t, y(p, -0.015)), at(q, t, y(q, -0.015)), at(q, t, y(q, 0.015)), at(p, t, y(p, 0.015)), [nx * o, 0, nz * o], '#55554f', POURED);
+    }
+    for (let k = Math.ceil(s0 / bay - 1e-6); k * bay < s0 + len - (i < segments.length - 1 ? 1e-6 : -1e-6); k++) {
+      const c = Math.max(0.08, Math.min(len - 0.08, k * bay - s0)), P = 0.08, D = 0.13, lo = foot(c) - 0.5, hi = head(c) + 0.03;
+      b.quad(at(c - P, D, lo), at(c + P, D, lo), at(c + P, D, hi), at(c - P, D, hi), [nx, 0, nz], '#9aa0a2', GALVANIZED);
+      b.quad(at(c + P, -D, lo), at(c - P, -D, lo), at(c - P, -D, hi), at(c + P, -D, hi), [-nx, 0, -nz], '#9aa0a2', GALVANIZED);
+      b.quad(at(c + P, D, lo), at(c + P, -D, lo), at(c + P, -D, hi), at(c + P, D, hi), [ux, 0, uz], '#9aa0a2', GALVANIZED);
+      b.quad(at(c - P, -D, lo), at(c - P, D, lo), at(c - P, D, hi), at(c - P, -D, hi), [-ux, 0, -uz], '#9aa0a2', GALVANIZED);
+      b.quad(at(c - P, D, hi), at(c + P, D, hi), at(c + P, -D, hi), at(c - P, -D, hi), [0, 1, 0], '#9aa0a2', GALVANIZED);
+    }
+    s0 += len;
+  });
+}
+
+/** A line without the points that lie closer than `d` to the one before: in the pieces of 0.1 m of a mapped round corner the inner face of a wall 0.34 m thick would run backwards. */
+const spaced = (pts, d) => pts.filter(((last) => (p, i) => { const keep = !i || i === pts.length - 1 || Math.hypot(p[0] - last[0], p[1] - last[1]) >= d; if (keep) last = p; return keep; })(null));
+
 export function buildWalls(walls, ground) {
   const b = builder();
   walls.forEach((w, wi) => {
     const t = w.height > 2.5 ? 0.3 : 0.17; // half thickness
-    const { segments } = groundStrip(w.pts, ground);
-    const caps = levelCoping(segments), hex = w.concrete ? '#a5a5a0' : STONES[wi % STONES.length], stone = w.concrete ? POURED : RUBBLE;
+    const { segments } = groundStrip(spaced(w.pts, 0.25), ground);
+    const caps = levelCoping(segments);
+    if (w.noise) return noiseBarrier(b, w, segments, caps);
+    const hex = w.concrete ? '#a5a5a0' : STONES[wi % STONES.length], stone = w.concrete ? POURED : RUBBLE;
     const side = segments.map(({ ax, az, bx, bz }) => { const len = Math.hypot(bx - ax, bz - az) || 1; return [-(bz - az) / len, (bx - ax) / len]; });
     const end = segments.length - 1, bend = segments.map((q, i) => (joins(segments[i - 1], q) ? mitre(side[i - 1], side[i]) : null)); // at the start of piece i
     if (end > 1 && joins(segments[end], segments[0])) bend[0] = bend[end + 1] = mitre(side[end], side[0]);                               // (a wall all round)
@@ -99,7 +133,7 @@ export function buildWalls(walls, ground) {
       for (const [open, P, y, top, s] of [[!bend[i], Pa, ya, ca, -1], [!bend[i + 1], Pb, yb, cb, 1]]) {
         if (!open) continue;
         const n = [-nz * -s, 0, nx * -s];
-        b.quad(P(-s, y - 0.5), P(s, y - 0.5), P(s, top + h + lip), P(-s, top + h + lip), n, hex, stone);
+        b.quad(P(s, y - 0.5), P(-s, y - 0.5), P(-s, top + h + lip), P(s, top + h + lip), n, hex, stone);
       }
     });
   });

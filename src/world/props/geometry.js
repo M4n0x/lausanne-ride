@@ -3,8 +3,9 @@
 // emissive) and uv in metres / tile, so one material draws everything.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { SHELTER } from './format.js';
 import { PARK_MODELS, PARK_MATERIALS } from './park-models.js';
+import { SHELTER_MODELS, SHELTER_MATERIALS } from './shelter-models.js';
+import { FOUNTAIN_POOLS, FOUNTAIN_WATER } from './fountain-models.js';
 
 export const LAYER = { none: 0, wood: 1, limestone: 2, rubble: 3 };
 export const TILE = [1, 0.9, 1.6, 2.4];
@@ -23,6 +24,7 @@ const M = {
   soil: ['#3b2a1c', 0.95, 0], leaf: ['#4f6b2c', 0.8, 0], leaf2: ['#647d35', 0.8, 0], flower: ['#b8324a', 0.7, 0],
   terra: ['#8d877b', 0.8, 0, 2], alu: ['#b4b7b8', 0.35, 0.9], rattan: ['#8a6a44', 0.7, 0],
   ...PARK_MATERIALS,
+  ...SHELTER_MATERIALS,
   bikeA: ['#35566e', 0.35, 0.5], bikeB: ['#7a2b22', 0.35, 0.5], bikeC: ['#1d1f21', 0.35, 0.5],
 };
 
@@ -108,7 +110,7 @@ function kit(hi) {
       const s = new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(-x, y)));
       add(new THREE.ShapeGeometry(s).rotateY(Math.PI).translate(0, 0, z), mat);
     },
-    done: () => mergeGeometries(parts),
+    done: () => mergeGeometries(showing(parts).filter(Boolean)),
   };
 }
 
@@ -267,26 +269,9 @@ function trough(k) { // Swiss stone trough with a stele at the back (1.5 x 0.8 m
   k.ball('stone', 0.11, 0, 1.47, 0.53);
   spout(k, 1.08, 0.4, -1);
 }
-/** outer radius 1, scaled by the fountain radius in x/z */
-function basin(k, sides) {
-  const flat = sides <= 8;
-  k.lathe('stoneD', [[1.12, -0.7], [1.12, 0.14], [1.0, 0.16]], sides, flat);
-  k.lathe('stone', [[0.99, 0.12], [0.97, 0.2], [0.97, 0.58], [1.02, 0.62], [1.04, 0.68], [1.02, 0.72], [0.9, 0.72], [0.87, 0.68], [0.86, 0.3]], sides, flat);
-}
-/** The water in them, drawn with the shared pool material (water/pool.js); the jets of the big ones: jetOf(). */
-export const POOLS = { trough: ['poolTrough', 0.7], fountain: ['pool8', 0.6], bigBasin: ['pool48', 0.6], lowPool: ['poolLow', 0.3] };
-const poolTrough = (k) => k.box('floor', 1.24, 0.004, 0.56, 0, 0.7, 0);
-const pool8 = (k) => k.disc('floor', 0.87, 0.6, 8), pool48 = (k) => k.disc('floor', 0.87, 0.6, 40), poolLow = (k) => k.disc('floor', 0.94, 0.3, 40);
-export const jetOf = (x, y, z, r) => ({ x, y: y + 0.88, z, h: Math.min(3, Math.max(0.9, 0.4 * r)), ring: y + 0.605 });
-function fountain(k) {
-  basin(k, 8);
-  k.lathe('stone', [[0.24, 0.3], [0.24, 0.75], [0.17, 0.85], [0.15, 1.7], [0.23, 1.78], [0.25, 1.9], [0.12, 1.96], [0.16, 2.06], [0.1, 2.2], [0.001, 2.24]], 20);
-  for (const d of [-1, 1]) spout(k, 1.35, 0.14 * d, d);
-}
-function bigBasin(k) {
-  basin(k, 48);
-  k.lathe('stone', [[0.1, 0.3], [0.08, 0.8], [0.13, 0.86], [0.02, 0.9]], 20);
-}
+/** The water in them, drawn with the shared pool material (water/pool.js): [model of the water]. */
+export const POOLS = { trough: ['poolTrough'], lowPool: ['poolLow'], ...FOUNTAIN_POOLS };
+const poolTrough = (k) => k.box('floor', 1.24, 0.004, 0.56, 0, 0.7, 0), poolLow = (k) => k.disc('floor', 0.94, 0.3, 40);
 /** Low round pool without a column: works of art stand in it (Unplugged; rim 0.44 m, laser 2025). */
 function lowPool(k) {
   k.lathe('stone', [[1.0, -0.7], [1.0, 0.42], [0.99, 0.44], [0.94, 0.44], [0.93, 0.42], [0.93, 0.1]], 48);
@@ -368,24 +353,6 @@ function graniteBlock(k) { // the square stone posts along Ouchy
 const signOnly = (k) => { k.cyl('galv', 0.03, 0.03, 2.5, 0, 1.25, 0, 10); };
 
 // ------------------------------------------------------------------ street
-function shelter(k) {
-  const { width: w, depth: d } = SHELTER;
-  // posts run 0.4 m below the floor: on a gentle slope (pipeline: <= 0.35 m relief) the downhill ones still reach the ground
-  for (const x of [-w / 2, w / 2]) for (const z of [-d / 2 + 0.05, d / 2]) k.box('post', 0.07, 2.82, 0.07, x, 1.01, z, { r: 0.015 });
-  k.box('galv', w + 0.34, 0.1, d + 0.36, 0, 2.47, -0.02, { r: 0.04 });
-  k.box('black', w + 0.2, 0.03, d + 0.22, 0, 2.53, -0.02);
-  for (const y of [0.22, 2.1]) k.box('post', w, 0.05, 0.05, 0, y, d / 2);
-  for (let i = 0; i < 3; i++) k.box('wood', w * 0.6, 0.035, 0.09, -w * 0.12, 0.47, d / 2 - 0.36 + i * 0.105, { r: 0.012 });
-  for (const x of [-w * 0.36, w * 0.12]) k.box('post', 0.05, 0.46, 0.26, x, 0.23, d / 2 - 0.25);
-  k.box('galv', 0.66, 0.96, 0.05, w / 2 - 0.45, 1.35, d / 2 - 0.04, { r: 0.012 });
-  k.box('white', 0.58, 0.88, 0.012, w / 2 - 0.45, 1.35, d / 2 - 0.072);
-  k.box('white', 1.72, 0.3, 0.05, 0, 2.27, -d / 2 - 0.1); // stop name panel (lettering: text.js)
-}
-export function shelterGlassGeometry() {
-  const { width: w, depth: d } = SHELTER;
-  const pane = (pw, ry, x, z) => new THREE.BoxGeometry(pw, 1.82, 0.012).rotateY(ry).translate(x, 1.16, z);
-  return mergeGeometries([pane(w - 0.1, 0, 0, d / 2), pane(d - 0.15, Math.PI / 2, -w / 2, 0.02), pane(d - 0.15, Math.PI / 2, w / 2, 0.02)]);
-}
 function signal(k) {
   k.cyl('galv', 0.06, 0.07, 3.0, 0, 1.5, 0, 14);
   k.cyl('white', 0.078, 0.078, 0.5, 0, 0.25, 0, 14, true);
@@ -412,12 +379,14 @@ function signGiveWay(k) { // inverted triangle, red border
 }
 
 const MODELS = {
-  lampTall, lampStreet, lampHeritage, lampBowl, lanternWall, bench, bin, bollard, refugePost, planter, trough, fountain, bigBasin, lowPool, poolTrough, pool8, pool48, poolLow,
-  shelter, signal, signCrossing, signGiveWay, stopPole, pedHead, postbox, recycling, ticketMachine, meter, hydrant, mast, signOnly, graniteBlock,
+  lampTall, lampStreet, lampHeritage, lampBowl, lanternWall, bench, bin, bollard, refugePost, planter, trough, lowPool, poolTrough, poolLow,
+  signal, signCrossing, signGiveWay, stopPole, pedHead, postbox, recycling, ticketMachine, meter, hydrant, mast, signOnly, graniteBlock,
   flagWhite: (k) => flagpole(k, 'white'), flagRed: (k) => flagpole(k, 'wine'),
   table0: (k) => terrace(k, 0), table1: (k) => terrace(k, 1), table2: (k) => terrace(k, 2), table3: (k) => terrace(k, 3),
   rack0: (k) => rack(k, 0), rack1: (k) => rack(k, 1), rack2: (k) => rack(k, 2),
   ...PARK_MODELS,
+  ...SHELTER_MODELS,
+  ...FOUNTAIN_WATER,
 };
 export const MODEL_NAMES = Object.keys(MODELS);
 
@@ -426,6 +395,52 @@ export function buildModel(name, hi) {
   const k = kit(hi);
   MODELS[name](k);
   return seen(k.done());
+}
+
+/** A part as a solid: its box and the planes round it [nx, ny, nz, d …], or null where one can look into it (open, hollow or bent) or it is too fine to be worth it. */
+function solid(p) {
+  if (p.length < 72 || p.length > 6300) return null;
+  const c = [0, 0, 0], vol = [0, 0, 0], q = [], lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < p.length; i++) { const k = i % 3; c[k] += (3 * p[i]) / p.length; if (p[i] < lo[k]) lo[k] = p[i]; if (p[i] > hi[k]) hi[k] = p[i]; }
+  for (let i = 0; i < p.length; i += 9) {
+    const ax = p[i + 3] - p[i], ay = p[i + 4] - p[i + 1], az = p[i + 5] - p[i + 2], bx = p[i + 6] - p[i], by = p[i + 7] - p[i + 1], bz = p[i + 8] - p[i + 2];
+    const x = ay * bz - az * by, y = az * bx - ax * bz, z = ax * by - ay * bx, l = Math.hypot(x, y, z);
+    if (l < 1e-10) continue;
+    vol[0] += x * (p[i] + p[i + 3] + p[i + 6] - 3 * c[0]); vol[1] += y * (p[i + 1] + p[i + 4] + p[i + 7] - 3 * c[1]); vol[2] += z * (p[i + 2] + p[i + 5] + p[i + 8] - 3 * c[2]);
+    const d = (x * p[i] + y * p[i + 1] + z * p[i + 2]) / l;
+    if ((x * c[0] + y * c[1] + z * c[2]) / l > d - 1e-6) return null;        // turned inwards
+    q.push(x / l, y / l, z / l, d);
+  }
+  if (Math.max(...vol) - Math.min(...vol) > 0.01 * Math.max(...vol)) return null;    // not closed (what is closed has the same volume measured along each axis)
+  for (let i = 0; i < p.length; i += 3) for (let k = 0; k < q.length; k += 4) if (q[k] * p[i] + q[k + 1] * p[i + 1] + q[k + 2] * p[i + 2] > q[k + 3] + 1e-4) return null;    // bent
+  return { q, lo, hi };
+}
+
+/** The parts of a model without the triangles that lie wholly (2 mm and more) inside another solid part of it: a post in its block, limbs where they meet (w20). A part of which nothing is left: null. */
+export function showing(parts) {
+  const P = parts.map((g) => g.attributes.position.array), S = P.map(solid);
+  const inside = (s, p, i) => {
+    for (let v = 0; v < 9; v++) if (p[i + v] < s.lo[v % 3] || p[i + v] > s.hi[v % 3]) return false;
+    for (let v = 0; v < 9; v += 3) for (let k = 0; k < s.q.length; k += 4) if (s.q[k] * p[i + v] + s.q[k + 1] * p[i + v + 1] + s.q[k + 2] * p[i + v + 2] > s.q[k + 3] - 0.002) return false;
+    return true;
+  };
+  return parts.map((g, n) => {
+    const keep = [];
+    for (let i = 0; i < P[n].length; i += 9) if (!S.some((s, m) => s && m !== n && inside(s, P[n], i))) keep.push(i / 3);
+    return keep.length ? only(g, keep) : null;
+  });
+}
+
+/** The triangles of g whose first corners `keep` counts. */
+function only(g, keep) {
+  if (keep.length * 3 === g.attributes.position.count) return g;
+  const o = new THREE.BufferGeometry();
+  for (const [name, a] of Object.entries(g.attributes)) {
+    const n = a.itemSize * 3, out = new a.array.constructor(keep.length * n);
+    keep.forEach((v, j) => out.set(a.array.subarray(v * a.itemSize, v * a.itemSize + n), j * n));
+    o.setAttribute(name, new THREE.BufferAttribute(out, a.itemSize, a.normalized));
+  }
+  return o;
 }
 
 /** The model without the triangles nobody can see: undersides that lie on or in the ground, and slivers of less than 0.3 cm² (the tips of turned parts). */
@@ -437,12 +452,5 @@ export function seen(g) {
     if (l < 6e-5 || (ny < -0.9 * l && Math.max(p[i + 1], p[i + 4], p[i + 7]) <= 0.021)) continue;
     keep.push(i / 3);
   }
-  if (keep.length * 9 === p.length) return g;
-  const o = new THREE.BufferGeometry();
-  for (const [name, a] of Object.entries(g.attributes)) {
-    const n = a.itemSize * 3, out = new a.array.constructor(keep.length * n);
-    keep.forEach((v, j) => out.set(a.array.subarray(v * a.itemSize, v * a.itemSize + n), j * n));
-    o.setAttribute(name, new THREE.BufferAttribute(out, a.itemSize, a.normalized));
-  }
-  return o;
+  return only(g, keep);
 }

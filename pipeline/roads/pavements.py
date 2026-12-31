@@ -2,6 +2,7 @@
 """What the pavements are made of, and how pale they are -> pipeline/roads/pavements.json; build_roads.py packs it into render.json.
 
   .venv/bin/python -W ignore pipeline/roads/pavements.py [--photo data-raw/swissimage10]        measure again (about half a minute)
+  .venv/bin/python -W ignore pipeline/roads/pavements.py --islands [--photo …]                   the islands alone, after new ones came into the survey
 
 Surface: the map (`footway=sidewalk` beside the street, else `sidewalk:<side>:surface`), then SEEN below (places looked at on the photo), else
 asphalt: of the pavements the map knows, 99 % are. The photo alone cannot tell setts from asphalt (both have the same brightness in the sun), but it
@@ -10,7 +11,9 @@ Tone: the photo in the sun, without cars and green, against the median of all ca
 
 In the file: `ways`: { way: [left, right] }, each side the stretches from the start of the way on, "<surface><tone><up to m>…", the last without its end:
 surface G gravel, P slabs, S setts, none = asphalt; tone a = not measured, b … u = 0.66 … 2.48 times the carriageways, 7 % a step (above p only gravel). `foot`: { way:
-the same for a path of its own, and for a drive of gravel }; `guess`: ways without a surface in the map: what the photo shows; `corners`, `islands`: one after the other as in the survey."""
+the same for a path of its own, and for a drive of gravel }; `guess`: ways without a surface in the map: what the photo shows; `islands`: { "x,z" of the
+survey: the same }. The rounded corners are not in it: each is paved like the pavement beside it (`corner_codes`, w20x: both were lists in the survey's order, and a corner
+or an island put in later gave all after it the code of their neighbour)."""
 import argparse
 import json
 import math
@@ -140,7 +143,7 @@ def measure(folder):
     pts = np.concatenate(pts)
     tree = cKDTree(pts[:, :2])
 
-    out, metres, ends = {'street': round(T.street, 4), 'ways': {}, 'foot': {}, 'guess': {}}, {}, []
+    out, metres = {'street': round(T.street, 4), 'ways': {}, 'foot': {}, 'guess': {}}, {}
     for w in streets:
         e = np.array(w['e'], float).reshape(-1, 5)
         tags, sides = osm.get(w['id'], {}), []
@@ -238,9 +241,6 @@ def measure(folder):
                     c = bends[np.abs(bends - b).argmin()]
                     if abs(c - b) < 5 and a + 3 < c < b2 - 3:
                         runs[k - 1], runs[k] = (a, float(c), m, t), (float(c), b2, m2, t2)
-            for a, b, m, t2 in runs:
-                for k in (int(a), max(int(a), int(b) - 1)):
-                    ends.append((X[3][k], Z[3][k], f'{m}{chr(97 + t2)}'))
             sides.append(text(runs))
         if any(sides):
             out['ways'][str(w['id'])] = sides
@@ -270,25 +270,52 @@ def measure(folder):
         if y and LEAST < math.log(y / T.street) < (PALEST if OF.get(m) == GRAVEL else MOST):
             out['foot'][str(w['id'])] = OF.get(m, ASPHALT) + chr(97 + T.level(y))
 
-    # corners take what the pavement beside them has; islands: a mapped one within 2 m, and the photo
-    tree2 = cKDTree(np.array([e[:2] for e in ends]))
-    out['corners'] = []
-    for c in survey['corners']:
-        _, x, z, ax, az, bx, bz, r = c[:8]
-        l = math.hypot(ax + bx, az + bz) or 1
-        d, i = tree2.query([x + (ax + bx) / l * 1.5, z + (az + bz) / l * 1.5])
-        out['corners'].append(ends[i][2] if d < r + 14 else 'a')
-    isles = [(np.array(w['pts'], float).reshape(-1, 2).mean(0), said(w)) for w in ways if w.get('footway') == 'traffic_island' and said(w)]
-    tree3 = cKDTree(np.array([p for p, _ in isles]))
-    out['islands'] = []
-    for q in survey['islands']:
+    out['islands'] = isle_codes(T, ways, said, survey['islands'])
+    out['foot'].update({str(k): v for k, v in PATHS.items()})
+    return out, metres
+
+
+def place(q):
+    """the name of an island of the survey in the table"""
+    return f'{q[1]:g},{q[2]:g}'
+
+
+def isle_codes(T, ways, said, survey):
+    """{ "x,z": code }: the surface of a mapped island within 2 m, the tone of the photo"""
+    isles, out = [(np.array(w['pts'], float).reshape(-1, 2).mean(0), said(w)) for w in ways if w.get('footway') == 'traffic_island' and said(w)], {}
+    tree = cKDTree(np.array([p for p, _ in isles]))
+    for q in survey:
         _, x, z, ux, uz, wide, long = q[:7]
         b, a = np.meshgrid(np.linspace(-.5, .5, max(3, int(long / .2))) * (long - .8) + (0 if len(q) > 7 else long / 2), np.linspace(-.5, .5, 5) * max(.2, wide - .7))
         y, _, sun, _ = T.at(x - uz * a + ux * b, z + ux * a + uz * b)
-        d, i = tree3.query([x + ux * long / 2, z + uz * long / 2])
-        out['islands'].append((OF.get(isles[i][1], ASPHALT) if d < 2.5 + long / 2 else ASPHALT) + (chr(97 + T.level(float(np.median(y[sun])))) if sun.sum() > 12 and LEAST < math.log(np.median(y[sun]) / T.street) < MOST else 'a'))
-    out['foot'].update({str(k): v for k, v in PATHS.items()})
-    return out, metres
+        m = 0 if len(q) > 7 else long / 2
+        d, i = tree.query([x + ux * m, z + uz * m])
+        out[place(q)] = (OF.get(isles[i][1], ASPHALT) if d < 2.5 + long / 2 else ASPHALT) + (chr(97 + T.level(float(np.median(y[sun])))) if sun.sum() > 12 and LEAST < math.log(np.median(y[sun]) / T.street) < MOST else 'a')
+    return out
+
+
+def corner_codes(recs, made, corners):
+    """A rounded corner is paved like the pavement next to it. recs: ways of roads.json; made: `ways` of the table; corners: those of the survey -> [code]"""
+    at, codes = [], []
+    for w in recs:
+        if w['bridge'] or w['tunnel'] or not w.get('e'):
+            continue
+        e, (s, x, z, u) = np.array(w['e'], float).reshape(-1, 5), along(w['pts'], 1.0)
+        for n, side in enumerate((-1, 1)):
+            kerb, wide = (np.interp(s * 10, e[:, 0], e[:, c + n]) / 100 for c in (1, 3))
+            t, a = side * (kerb + wide / 2), 0
+            for f, tone, to in re.findall(r'([PSG]?)([a-u])([\d.]*)', made.get(str(w['id']), ('', ''))[n] or 'a'):
+                b = float(to) if to else math.inf
+                on = (wide > .3) & (s >= a) & (s < b)
+                at.append(np.c_[x - u[:, 1] * t, z + u[:, 0] * t][on])
+                codes += [f + tone] * int(on.sum())
+                a = b
+    tree, out = cKDTree(np.concatenate(at)), []
+    for _, x, z, ax, az, bx, bz, r in (c[:8] for c in corners):
+        l = math.hypot(ax + bx, az + bz) or 1
+        d, i = tree.query([x + (ax + bx) / l * 1.5, z + (az + bz) / l * 1.5])
+        out.append(codes[i] if d < r + 14 else 'a')
+    return out
 
 
 def surfaces():
@@ -301,18 +328,30 @@ def packed(recs):
     d, by = json.load(open(TABLE)), {str(w['id']): w for w in recs}
     usual = lambda c: c == 'a' or len(c) == 1 and abs(ord(c) - 97 - MID - 1) <= 2    # noqa: E731
     bridged = {w['id'] for w in recs if w['bridge']}
-    isles = [q[0] for q in json.load(open(os.path.join(HERE, 'street_survey.json')))['islands']]
+    survey = json.load(open(os.path.join(HERE, 'street_survey.json')))
     foot = {k: c for k, c in d['foot'].items() if k in by and c != GRAVEL + 'a' and not usual(c)}
     return {'ways': {k: v for k, v in d['ways'].items() if k in by and any(s not in ('', 'a') for s in v)}, 'foot': foot,
-            'corners': d['corners'], 'islands': ' '.join([c for c, w in zip(d['islands'].split(), isles) if w not in bridged]
+            'corners': ' '.join(corner_codes(recs, d['ways'], survey['corners'])), 'islands': ' '.join([d['islands'].get(place(q), 'a') for q in survey['islands'] if q[0] not in bridged]
                                                          + [q['paved'] for q in json.load(open(os.path.join(HERE, 'roundabouts.json')))['islands'] if 'paved' in q])}
+
+
+def islands_alone(T):
+    """the islands measured against the carriageways' tone the table has"""
+    ways = json.load(open(os.path.join(ROOT, 'public', 'data', 'roads', 'roads.json')))['ways']
+    osm = {e['id']: e.get('tags', {}) for e in older.elements(json.load(open(os.path.join(ROOT, 'data-raw', 'osm', 'osm.json')))['elements']) if e['type'] == 'way'}
+    T.street = json.load(open(TABLE))['street']
+    return isle_codes(T, ways, lambda w: osm.get(w['id'], {}).get('footway:surface') or osm.get(w['id'], {}).get('surface'), json.load(open(os.path.join(HERE, 'street_survey.json')))['islands'])
 
 
 if __name__ == '__main__':
     ap = argparse.ArgumentParser()
     ap.add_argument('--photo', default=os.path.join(ROOT, 'data-raw', 'swissimage10'))
-    got, m2 = measure(ap.parse_args().photo)
-    got['corners'], got['islands'] = ' '.join(got['corners']), ' '.join(got['islands'])
+    ap.add_argument('--islands', action='store_true')
+    a = ap.parse_args()
+    if a.islands:
+        got, m2 = {**json.load(open(TABLE)), 'islands': islands_alone(Tones(a.photo))}, {}
+    else:
+        got, m2 = measure(a.photo)
     with open(TABLE, 'w') as fh:
         json.dump(got, fh, separators=(',', ':'))
         fh.write('\n')

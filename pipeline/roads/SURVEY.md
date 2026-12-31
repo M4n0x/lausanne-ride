@@ -37,8 +37,9 @@ The canton's official survey (the plan with every kerb) is not used: it can only
 | `lines` | cycle (`cycle`: on the side of the traffic, `cycle2`: along the parked cars or the kerb), bus, centre and lane lines: `[kind, solid, side of its lane, along the way or against, way, xz, [from, to m seen], [from, to, rhythm], …]`; rhythm 0 the usual dashes, 1 solid, 2 dashes of 1 m, 3 nothing painted |
 | `zebras` | crossings: `[crossing way or 0, street way, ax, az, bx, bz, width, slant, [cm from a to the middle of each stripe]]` |
 | `bars`, `teeth`, `yteeth`, `stops` | stop bars (with the yellow box for bicycles in front), rows of give-way triangles, STOP |
-| `arrows`, `signs`, `zones` | lane arrows; bicycle, BUS, TAXI and arrows in yellow; ZONE 30, with a seventh value 1 the small one (30 is 1.05 m high) |
-| `words` | other painted words, `[text, x, z, dx, dz, m high, m wide, 0 white / 1 yellow, way]`, x, z the middle: 30 by itself, OUCHY, GARE, CENTRE, PARKING, VEVEY, GENEVE … as far as they can be seen; `^` is the P under a roof at the way into a car park |
+| `arrows`, `signs`, `zones` | lane arrows; bicycle (`bike` with a small arrow after it, whose seventh value says where it points: `L`, `R`, `SL`, `SR`, `LR`, none straight on; `bike0` without one), BUS and TAXI (whose seventh and eighth value say how high and wide they are, where not of the usual size) and arrows in yellow; ZONE 30 by the middle between number and word, with a seventh value 1 the small one |
+| `words` | other painted words, `[text, x, z, dx, dz, m high, m wide, 0 white / 1 yellow, way]`, x, z the middle: 30 by itself, OUCHY, GARE, CENTRE, PARKING, VEVEY, GENEVE … as far as they can be seen; `^` is the P under a roof at the way into a car park; `children` the warning triangle after the word ECOLE |
+| `stripes` | bars across a lane, `[way, colour (3 red), width, ax, az, bx, bz]`: before the school in the Chemin des Croix-Rouges |
 | `chequers` | edge of a raised crossing: two rows of squares, `[way, x, z, ux, uz, columns, m a square, first]`, u along the band; on the side of (uz, -ux) the squares k with k + first even are white |
 | `slabs` | pale concrete under the buses at stops, `[way, left x, z, right x, z, …]` |
 | `triangles` | `[way, m long, m wide, x, z, dx, dz, …]`, each by its middle and where it points: white ones up a ramp (0.8 to 1.4 m long), give-way rows not beside a surveyed line (0.55 m) |
@@ -48,6 +49,7 @@ The canton's official survey (the plan with every kerb) is not used: it can only
 | `yellow`, `white`, `boxes`, `noparking`, `strips` | everything else as single strokes: crossed boxes, no-parking lines with crosses, pedestrian strips, pale bands |
 | `bays` | parking bays along a street, stroke by stroke: `[way, 0 white / 1 yellow / 2 blue, width, xz]`; width 0.13 where a bay lies on the pavement |
 | `stalls` | the same bays (cars only, no motorbikes) as places to park, one record per row: `[way, colour, length, width, x, z, heading in degrees, x, z, heading, …]` |
+| `charging` | green bays where electric cars are charged: `[way, ax, az, bx, bz, cx, cz, dx, dz]`, a and b the corners on the lane's side from the left as one looks from the lane, c and d those at the kerb |
 | `red` | red cycle lanes |
 | `islands` | refuges `[way, x, z, ux, uz, width, length]` from the crossing outwards; with an eighth value an island of its own |
 | `corners`, `bare`, `unsigned`, `bareCorners` | rounded kerbs at street corners; streets without paint; places where nothing is to be guessed |
@@ -146,6 +148,14 @@ tones by the photo. Their outer circles, the splitter islands of paint and the r
    drawn ways, patches of 4 m2 and more: 1,448 m2 on 205 places (before: 1,858 m2 on 253), most of the rest the edge of a cell or boughs with the way in the light below. Streets where two cars just pass keep their width (`hedge_edges.json`).
    Test: `test/hedges-stand.test.js`.
 
+21. **Paint and kerbs of 2025 (w20x).** The brightness of the laser's ground points shows paint also under trees, and two years later than the photo. The stencils (below) were looked for in it along all streets: the 30s and 20s stand as `words` with
+   their own size now (56 entries before, 193 now), 58 lane arrows, eight yellow ones and five BUS are new, and every sign it could see moved to where the laser has it. **Kerbs** were traced the same way, by the step in the points across the
+   street: on 127 streets 1.9 km of kerb line moved, by 0.66 m in the middle of the list, 0.9 km of kerb is new and 0.15 km gone. Not done: some 2.3 km (176 stretches) where the laser has a kerb and the survey none. `scraps.json` (below)
+   was made anew with these kerbs. Tests: `test/kerbs-2025.test.js` (18 places measured apart from the tracing), "no lane arrow and no painted word lies across a kerb" in `test/kerbs.test.js`.
+22. **Bridges (w20x).** The rows of all road bridges were measured again: the pavements of a bridge are raised like those of a street, with a kerb. Pavements mapped as bridges of their own on the same deck are one deck with the street (`ONE_DECK` in
+   `build_roads.py`: Avenue Juste-Olivier crossed the railway as three bridges side by side), walls and girders that stand on a deck are in `DECK_BEAMS`, railings where the style would give it stone in `DECK_RAIL`. The pavement of the
+   Passerelle du Grand-Pont begins behind the one of the street. Tests: `test/bridge-walks.test.js`, `test/bessieres.test.js`.
+
 `RESHAPE` in `build_roads.py` corrects a mapped line: `(node, None, x, z)` moves a node, `(node, x, z)` puts a point in after it, `(node, x, z, id)` puts in the
 point `id` of another way, so that the two meet there. A node shared by several ways must be moved in each of them.
 
@@ -158,6 +168,8 @@ nothing is made stone because of its tone. The tone (linear brightness in the su
 keep the usual one, 7 % paler than the street. Single footways without a surface in the map (`guess`) are gravel or asphalt by brightness, warmth and the grass beside them:
 of the known ones this gets 89 % of the asphalt and 82 % of the gravel right. `build_roads.py` writes those into `roads.json` (`surface`) and the rest into
 `render.json` (`pavements`), read by `src/world/roads/pavement.js`. After a change of the kerbs or of `roads.json` ids run it again, then `build_roads.py`.
+Islands stand in the table by their place, `"x,z"`; after new ones `pavements.py --islands` measures these alone (one without a code has the usual tone). Rounded corners are not in it: `build_roads.py` gives each
+what the pavement beside it has (w20x: both were lists in the order of the survey; a corner or an island put in later gave all after it the code of a neighbour, 17 corners another surface and 249 another tone).
 
 Paths of their own that the map paves wrongly: `SURFACES` in `build_roads.py` says what lies there, `PATHS` in `pavements.py` how pale it is (both by eye, off the photo).
 
@@ -267,8 +279,13 @@ sidewalk the sidewalk gives way (`beside`). Not entered: places of the map that 
 **Kerbs through bays.** The kerb line ran through 1,370 measured bays. In 443 of them (60 rows of three and more) the laser has no step at that line (under 3 cm) but one of 4 cm and more at the back of the bays: `ways` has the kerb
 there now, the pavement behind it as much narrower. Where the step at the back is over 25 cm it is a wall: the kerb stays 0.35 m before the back. Left as they were: rows with a real step at the line (cars half on the pavement), rows covered by cars, one or two bays.
 
+**Kerbs behind cars that stand nose in (w20x, `test/empty-bays.test.js`).** Where cars stand square or slanting to the street on its own level the kerb runs behind them. 35 rows (139 bays) with a drawn kerb had it before their
+wheels. The laser of 2025 has the step behind the cars for 57 of these bays and before them for 14; the rows were then looked at on the photo of 2023. Moved behind the cars: Chemin de Préville, Rue du Liseron, Avenue Louis-Ruchonnet,
+Chemin de Couvaloup. No step at all: Avenue Fantaisie, Avenue Sainte-Luce, and the stones of the Avenue de Solange lie flush. Right as they were: Mont-Paisible, Avenue de la Gare, Pierraz-Portay, Toises, Levant. Unclear, left: Avenue
+Édouard-Dapples (550416888), Rue Dr-César-Roux, Sévelin.
+
 **Kerbs, teeth and bare patches (w19).** `street.behind_teeth` opens the kerb where a row of give-way teeth lies across the mouth of a side street (433 m of pavement became asphalt) and sets it behind the end of a row (88 m); a stretch
-under 1.2 m is no mouth. `street.thin` then drops the stations that say nothing. `scraps.json`: 217 bare patches of 1.4 to 10 m2 in the middle of the paving, grey on the photo, with no tree, no lawn and no step over 0.35 m; `build_roads.py`
+under 1.2 m is no mouth. `street.thin` then drops the stations that say nothing. `scraps.json`: 221 bare patches of 1.4 to 10 m2 in the middle of the paving, grey on the photo, with no tree, no lawn and no step over 0.35 m; `build_roads.py`
 adds them to the asphalt. Smaller ones are left (triangle budget). `street_paint.once` drops a stroke measured twice. Blue bays with one unbroken line along the kerb, and blue strokes painted through, are in `bays` as on the photo.
 The kerb of the Avenue Marc-Dufour at its roundabout (ways 921499177, 160277238) was read off the photo, +-0.5 m; around 110 m along the second it is a guess, trees hide it.
 In the game `tidyKerbs` (`src/world/roads/build.js`) keeps one kerb where two were measured, a rounded corner before a straight line, and joins ends up to 3 m apart; `offKerb` (`markings.js`) ends a bay stroke at the kerb.
@@ -308,3 +325,37 @@ surface from wall to wall in the photo: nothing is drawn there. Order, all by ha
 
 About 510 stay empty: narrow streets where the kerb, a lane and the bay do not fit together by a few centimetres, corners, walking lines on pavements under 1.2 m, yards that are steeper in the
 2 m grid of the ground than in reality, railings on walls. Tests: `test/empty-bays.test.js`, `test/streets.test.js`.
+
+## Charging bays (w20x, `charging`, `test/charging-bays.test.js`)
+
+The city paints the bays where electric cars are charged green, with a yellow car and its plug. Which streets have some: the federal list of charging stations (Swiss Federal Office of Energy, data.geo.admin.ch, read in December
+2026), without garages, car parks and private yards: twelve places, 37 bays. How sure they are:
+
+- **Seen** (10 bays): Rue de l'Industrie 9 on street photos of October 2024 laid flat, with the two islands between the bays, their dark posts with white bands, the charging post with its cabinet on one and the second charger, a broad dark box, on the other; Avenue d'Ouchy 60, Avenue
+  Louis-Ruchonnet 57 and Rue Saint-Martin 6 on the aerial photo of 2023.
+- **From the list alone** (27 bays): Avenue des Acacias 16, Avenue du Mont-d'Or 9, Avenue Édouard-Dapples 19, Rue Pré-du-Marché 41, Avenue de la Dôle 9, Avenue de France 34, Chemin Auguste-Pidou 8, Chemin de Couvaloup 6. The list
+  has the address and the number of plugs: the place along the kerb, and on which side of the street, is a guess, the length is that of the bays there (5 to 5.5 m). `by` in `../props/places.json` says so at each post.
+
+Not entered: Avenue Auguste-Tissot 5 (no sign of it in the street) and Rue de Genève 64 (a private yard). The painted car (1.69 × 0.73 m with its plug) and the green, (88, 150, 90) in the game, come from the photo in the Rue de l'Industrie.
+A bay replaces the one painted there before: `bays`, `stalls` and `charging` go together.
+
+## Painted signs: their shapes (`src/world/roads/stencils.js`)
+
+Letters, numbers, arrows, bicycles and the triangle before a school are the town's own stencils, drawn as filled shapes. Shapes come from street photos of 2024 laid flat on the ground; these come
+out about a tenth too small, so **sizes come from the aerial photo of 2023**: of every sign the photo at all its places, turned the same way and laid over each other, gives a mean picture in
+which 10 cm pixels show 3 cm. The shapes agree with it to 0.87 … 0.96 (correlation), words with their neighbour lines to 0.7 at least. Outer edges, m high × wide:
+
+| sign | size |
+|---|---|
+| 30 or 20 by itself | 1.27 × 0.70, some with a wider gap 1.27 × 0.86, one of wide digits 1.27 × 1.15 |
+| ZONE 30 | number 2.0 × 1.15, word 1.22 × 1.50, their middles 2.10 m apart (2.6 m in three streets, entered as two `words`) |
+| BUS (yellow) | 1.08 × 1.42 (45 of 68 measured), 1.24 × 1.62, 1.22 × 1.20, 1.20 × 0.97, 1.22 × 1.87 |
+| TAXI (yellow) | 1.21 × 1.87, 0.84 × 1.62, 1.19 × 1.25, 1.16 × 2.67; the I takes only the room of its stroke |
+| ECOLE, triangle | 1.57 × 2.00; 6.1 × 2.6, its base 1.75 m beyond the middle of the word. The children are left out: the road shows |
+| place names | 1.22 high, 0.35 m a letter |
+| lane arrows | 6.4 long; a turn leans out of its lane; beside a straight arrow it is a small one low on the shaft |
+| bicycle, small arrow | 1.0 × 1.05, it rides to the left; the arrow 1.6 m before it, 1.0 × 0.34 |
+
+Then every shape was looked for along all streets, both ways (normalised correlation; a hit needs 0.7 or more and was looked at): 149 signs were not in the survey, among them sixteen triangles, 52
+numbers, ten ZONE 30, 37 lane arrows and six BUS; thirteen had the wrong kind (an arrow straight on that turns, a 20 that is a 30, NEUCHATE for NEUCHATEL), and 75 small arrows fork or turn. Those
+of the survey stand where the fit puts them if it is good (0.75), else as before: under a tree, on a street painted since 2023 (street photos).

@@ -26,7 +26,8 @@
 // (distance-proportional depth bias, per-vertex level) so roads never z-fight with the terrain LODs
 // or with each other. Shadows: receive only.
 import { buildMips, turn } from '../../core/upload.js';
-import { GRID_PAVING } from './build.js';
+import { GRID_PAVING, TARGET } from './build.js';
+import { SLATS, SLOTS } from './bessieres-top.js';
 import { coverPicture, PAINT_GLSL, WARM_ASPHALT } from '../terrain/cover.js';
 import { back } from '../terrain/ground-shader.js';
 import { streetMeshes, streetFiles, KIND } from './street-mesh.js';
@@ -37,6 +38,7 @@ import { cutArrays } from '../subways/cut.js';
 import { loadRooms } from '../subways/openings.js';
 import { COLOMBES } from '../heroes/colombes.js';
 import { SHADOW_NEAR_LAYER } from '../sky/math.js';
+import { ROCKFACE } from '../walls/rockface.js';
 
 const BIAS = 0.0011;          // view-space pull at level 0 (fraction of distance)
 // The ground tiles lie on the heightfield (build.js OFF = 0: tyres, feet and wheels stand on it). They win
@@ -49,11 +51,6 @@ const BIAS_PER_LEVEL = 0.6;   // extra pull per level, relative to BIAS (0.32 lo
 // texture layers (sets) and their calibration
 const SETS = ['road-asphalt', 'road-pavers', 'road-gravel', 'road-setts', 'road-granite', 'road-wood', 'road-dressed', 'road-concrete'];
 const TILE_M = [2.08, 1.8, 2.25, 1.4, 4.6, 2.0, 3.0, 2.71];          // metres per texture repeat (setts ~10–12 cm as at Palud; granite ~0.9 m blocks)
-// target mean albedo (linear) per layer: real-world values, natural and slightly desaturated
-// (gravel: the middle of 243 paths in the aerial photo, 1.7 times as pale as the carriageways and hardly warmer)
-const TARGET = [[0.20, 0.20, 0.20], [0.28, 0.27, 0.253], [0.355, 0.337, 0.308], [0.255, 0.245, 0.228],
-  [0.30, 0.295, 0.285], [0.15, 0.125, 0.10],
-  [0.25, 0.24, 0.222], [0.40, 0.40, 0.385]];  // dressed pale grey-beige ashlar (QA w11 flon-14), weathered light concrete
 const ROUGH_DEF = [0.9, 0.85, 0.95, 0.8, 0.75, 0.8, 0.85, 0.8];
 const N_STR = [1.0, 0.8, 1.0, 1.0, 0.7, 0.9, 0.9, 0.7];             // normal-map strength
 const ALB_SIZE = 1024, NRM_SIZE = 512;
@@ -116,6 +113,7 @@ varying float vRoadMat;
 varying vec3 vRoadW, vRoadN;
 varying vec4 vRoadInfo;
 ${NOISE}
+${ROCKFACE}
 // albedo+roughness and normal+AO of one layer; stochastic: blend two offset copies (no visible repeat)
 void rdTex(vec2 uv, float layer, bool stoch, vec2 dx, vec2 dy, out vec4 A, out vec4 M) {
   if (!stoch) {
@@ -354,7 +352,16 @@ if (roadKind == 15) {
   // rain-water streaks: long vertical bands, darker under the slab edge
   float streak = smoothstep(0.55, 0.85, rdN(vec2(roadP.x * 2.2, roadP.y * 0.12) + 11.0)) * vert;
   roadAlb *= 1.0 - (roadKind == 10 ? 0.35 : 0.22) * streak;
-  if (roadKind == 9 && vRoadInfo.w > 0.5) {
+  if (roadKind == 9 && vRoadInfo.w > 2.5) {
+    // big squared stones with rough faces in pale mortar (bessieres-pier.js): lat, hw = m along and up the face, vertex colour = their mean colour
+    vec2 q = vRoadInfo.yz, ex = dFdx(roadP), ey = dFdy(roadP);
+    vec4 r = rockFace(q, max(length(dFdx(q)), length(dFdy(q))), vec4(0.305, 0.64, 0.06, 0.028));
+    float det = ex.x * ey.y - ex.y * ey.x, hx = dFdx(r.z), hy = dFdy(r.z);
+    vec2 rise = abs(det) > 1e-12 ? vec2(hx * ey.y - hy * ex.y, hy * ex.x - hx * ey.x) / det : vec2(0.0);
+    roadAlb = rockColour(vColor.rgb, r, vec2(0.2, 0.5), vColor.rgb * vec3(0.76, 0.73, 0.65)) * mix(0.95, 1.05, w1) * (1.0 - 0.15 * streak);
+    roadNt = -rise * min(1.0, 0.85 / max(length(rise), 1e-4));
+    roadRough = 0.93;
+  } else if (roadKind == 9 && vRoadInfo.w > 0.5) {
     // coursed rubble (grandpont.js): lat, hw = m along and across the courses; seed = share of pale stones among the dark ones.
     // off = 2 (arched.js): larger squared stones in pale mortar
     float large = step(1.5, vRoadInfo.w);
@@ -380,6 +387,11 @@ if (roadKind == 15) {
     float lime = smoothstep(0.7, 0.8, rdN(roadP * vec2(2.4, 3.6) + 41.0)) * smoothstep(0.35, 0.6, rdN(roadP * 0.25 + 9.0));
     roadAlb = mix(roadAlb, vec3(0.40, 0.39, 0.36) * min(vColor.rgb, vec3(1.3)), lime * 0.6);
     roadRough = mix(roadRough, 0.92, lime);
+  } else if (vRoadInfo.w > 0.5) {
+    // concrete under a coat of paint (bessieres-pier.js): its own colour, hardly a cloud in it
+    roadAlb = vColor.rgb * uRoadTarget[7] * mix(0.95, 1.04, w2) * (1.0 - 0.06 * streak);
+    roadNt *= 0.25;
+    roadRough = 0.8;
   } else {
     roadNt *= 0.8;
     if (vRoadInfo.y > 0.5) {   // a wall beside stairs (src/world/stairs/mesh.js): lat = 1 + m under its top, hw = m over the ground at its foot
@@ -463,18 +475,36 @@ if ((roadKind == 0 || roadKind == 15) && uCovWin.w > 0.5 && vRoadW.x > ${WARM_AS
 if (roadKind < 8 || roadKind > 12) roadRough = max(roadRough, roadKind == 7 ? 0.7 : 0.8);
 #ifdef ROAD_IRON
 {
-  // 1892 cast-iron balustrade, procedural: base bar, top rail, two mid rails, balusters every 12 cm,
-  // a ring between each pair above the upper mid rail. Coverage-filtered, ordered dither (no blending).
-  float s = vRoadInfo.y, h = vRoadInfo.z;
+  // railings one looks through, procedural: info.w = which. Coverage-filtered, ordered dither (no blending).
+  float s = vRoadInfo.y, h = vRoadInfo.z, m = 1.0;
   float px = max(max(length(vec2(dFdx(s), dFdy(s))), length(vec2(dFdx(h), dFdy(h)))), 1e-4);
   #define RCOV(d, hw, per) mix(clamp(((hw) - (d)) / px + 0.5, 0.0, 1.0), min(1.0, 2.0 * (hw) / (per)), smoothstep((per) * 0.15, (per) * 0.6, px))
-  float m = step(h, 0.07) + step(1.02, h);
-  m += RCOV(abs(h - 0.14), 0.02, 1.0) + RCOV(abs(h - 0.64), 0.02, 1.0);
-  float bx = abs(fract(s / 0.12) - 0.5) * 0.12;
-  m += RCOV(bx, 0.009, 0.12) * step(0.07, h) * step(h, 1.02);
-  vec2 q = vec2((fract(s / 0.24) - 0.5) * 0.24, h - 0.83);
-  m += RCOV(abs(length(q) - 0.06), 0.008, 0.24) * step(0.66, h) * step(h, 1.0);
-  m = clamp(m, 0.0, 1.0);
+  if (vRoadInfo.w > ${SLOTS - 0.5}) {
+    // front of a hollow post (bessieres-top.js): a ladder of 22 slots, 6 cm wide; s from its middle
+    px = max(length(vec2(dFdx(h), dFdy(h))), 1e-4);
+    float slot = RCOV(abs(fract((h - 0.52) / 0.0264) - 0.5) * 0.0264, 0.0066, 0.0264) * step(abs(s), 0.03) * step(0.52, h) * step(h, 1.1);
+    roadAlb *= 1.0 - 0.88 * slot;
+  } else if (vRoadInfo.w > ${SLATS - 0.5}) {
+    // a grille of upright bars, 2 x 2 cm, 40 to a field of 3 m: a look that goes through it at an angle moves along it on its way (t), so the
+    // gaps are open from in front and close at 70 degrees; what one sees of a bar then is its side
+    px = max(length(vec2(dFdx(s), dFdy(s))), 1e-4);
+    vec3 look = normalize(cameraPosition - vRoadW);
+    float al = dot(vRoadW, roadT), along = dot(look, roadT), way = dFdx(al) * dFdx(s) + dFdy(al) * dFdy(s) < 0.0 ? -1.0 : 1.0;
+    float t = 0.02 * along * way / max(dot(look, roadNg), 0.02), lo = min(t, 0.0) - 0.01, hi = max(t, 0.0) + 0.01, mid = 0.5 * (lo + hi);
+    float x = (fract((s - mid) / 0.075) - 0.5) * 0.075;                  // from the middle of what the nearest bar hides
+    m = max(RCOV(abs(x), 0.5 * (hi - lo), 0.075), step(h, 0.187));       // (they stand on a bar that lies along the foot)
+    float front = mix(clamp((0.01 - abs(x + mid)) / px + 0.5, 0.0, 1.0), 0.02 / (hi - lo), smoothstep(0.011, 0.045, px));
+    roadNt.x = mix(0.95 * sign(along), roadNt.x, max(front, step(h, 0.187)));
+  } else {
+    // 1892 cast-iron balustrade: base bar, top rail, two mid rails, balusters every 12 cm, a ring between each pair above the upper mid rail
+    m = step(h, 0.07) + step(1.02, h);
+    m += RCOV(abs(h - 0.14), 0.02, 1.0) + RCOV(abs(h - 0.64), 0.02, 1.0);
+    float bx = abs(fract(s / 0.12) - 0.5) * 0.12;
+    m += RCOV(bx, 0.009, 0.12) * step(0.07, h) * step(h, 1.02);
+    vec2 q = vec2((fract(s / 0.24) - 0.5) * 0.24, h - 0.83);
+    m += RCOV(abs(length(q) - 0.06), 0.008, 0.24) * step(0.66, h) * step(h, 1.0);
+    m = clamp(m, 0.0, 1.0);
+  }
   ivec2 fc = ivec2(gl_FragCoord.xy) & 3;
   const float BAYER[16] = float[](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
   if (m < (BAYER[fc.x + fc.y * 4] + 0.5) / 16.0) discard;
@@ -486,7 +516,7 @@ vec3 roadNW = normalize(roadT * roadNt.x + roadB * roadNt.y + roadNg * sqrt(max(
       .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(roadNW, 0.0)).xyz);')
       .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= roadAO; reflectedLight.indirectSpecular *= roadAO;');
   };
-  mat.customProgramCacheKey = () => (iron ? 'roads-pbr-v14-iron' : 'roads-pbr-v14');
+  mat.customProgramCacheKey = () => (iron ? 'roads-pbr-v19-iron' : 'roads-pbr-v19');
   return mat;
 }
 

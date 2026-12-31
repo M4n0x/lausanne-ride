@@ -37,7 +37,7 @@ export function dressSquare(b) {
 
 const K = {
   wall: rgb('#c0a277'), light: rgb('#cfc2a3'), stone: rgb('#cdc8ba'), frame: rgb('#e6dfcf'), iron: rgb('#3b2f2c'), gutter: rgb('#4a322a'), stripe: rgb('#8f6440'), cloth: rgb('#d8d0bd'), red: rgb('#8e1f20'), redCloth: rgb('#b3312e'), dark: rgb('#2b2624'),
-  green: rgb('#46562c'), pink: rgb('#b8447c'), glass: rgb('#20262b', 0.55), zinc: rgb('#72787c'),
+  green: rgb('#46562c'), pink: rgb('#b8447c'), glass: rgb('#20262b', 0.55), zinc: rgb('#858c94'),
 };
 
 /** Generator: the front. lib: { STONE, ROOF } of build.js. */

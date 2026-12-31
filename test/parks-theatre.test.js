@@ -34,8 +34,8 @@ function zigzag(pts) {
 test('walls run straight: hardly a metre bends back and forth (report 44; it was one in twenty)', () => {
   assert.ok(zigzag([[0, 0], [1, 0.3], [2, 0], [3, 0.3]].map(([x, z]) => ({ x, z }))) >= 1, 'the measure sees a zigzag');
   let bad = 0, all = 0;
-  for (const w of walls) { bad += zigzag(w.pts); w.pts.forEach((p, i) => { if (i) all += Math.hypot(p.x - w.pts[i - 1].x, p.z - w.pts[i - 1].z); }); }
-  assert.ok(bad / all < 0.015, `${bad.toFixed(0)} m of ${all.toFixed(0)}`);
+  for (const w of walls.filter((q) => q.no !== -1)) { bad += zigzag(w.pts); w.pts.forEach((p, i) => { if (i) all += Math.hypot(p.x - w.pts[i - 1].x, p.z - w.pts[i - 1].z); }); }
+  assert.ok(bad / all < 0.015, `${bad.toFixed(0)} m of ${all.toFixed(0)}`);      // (a line behind a house's own front is not seen: it follows the corners of the house)
 });
 
 // foot and top on the laser points of 2025, one point every 10 to 20 m

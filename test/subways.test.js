@@ -26,10 +26,10 @@ before(async () => {
   for (const c of COLLIDERS) await (await c.load()).registerColliders(world, { assets: assets.assets ?? assets.default ?? assets, heightfield: hf, config: CONFIG });
 });
 const box = (w, half = 5, k = 'osm') => ({ kind: k, pts: w.map(([x, z, yb, yt]) => ({ x, z, yb, yt, nx: 0, nz: 1, back: 0 })), half });
-/** Stations every `d` m along a line, `more` m past its open ends: [{ x, z, s }] */
-const along = (l, d, more = 0) => {
-  const out = [], a = l.ends[0] ? -more : 0, b = l.L + (l.ends[1] ? more : 0);
-  for (let s = a; s <= b + 1e-9; s += d) { const c = Math.min(l.L, Math.max(0, s)), p = l.at(c, 0, {}); out.push({ x: p.x + p.tx * (s - c), z: p.z + p.tz * (s - c), tx: p.tx, tz: p.tz, s, y: l.height(c) }); }
+/** Stations every `d` m along a line, `more` m past its open ends: [{ x, z, s }]; in a hall past the lifts that stand in its middle, from wall to wall; `o` m right of the middle */
+const along = (l, d, more = 0, o = l.lane) => {
+  const out = [], off = l.lane ? 0.8 : 0, a = l.ends[0] ? -more : off, b = l.L + (l.ends[1] ? more : -off);
+  for (let s = a; s <= b + 1e-9; s += d) { const c = Math.min(l.L, Math.max(0, s)), p = l.at(c, o, {}); out.push({ x: p.x + p.tx * (s - c), z: p.z + p.tz * (s - c), tx: p.tx, tz: p.tz, s, y: l.height(c) }); }
   return out;
 };
 const stepped = (l, s) => l.n.some((n, k) => n && s > l.y[2 * k] - 0.4 && s < l.y[2 * k + 2] + 0.4);
@@ -140,15 +140,17 @@ test('no railing over a mouth hangs down through the ceiling (w19, Place Chauder
   assert.deepEqual([...new Set(found)], []);
 });
 
+// w30: under the platforms of the Gare the ground is cut away anyway, 5 m down
+const PLATFORMS = json('metro/metro.json').platformHoles.map((h) => [...h.a, ...h.b, h.w / 2, h.top]);
 test('no skirt of the ground hangs down into a subway', () => { // the ground's squares end at 250 k + 1 m, their skirts reach up to 12 m down
   let n = 0;
-  for (const s of subways) for (const l of s.lines) for (const p of along(l, 0.05)) {
+  for (const s of subways) for (const l of s.lines) for (const o of l.w > 6 ? [0, 0.1 - l.half, l.half - 0.1] : [0]) for (const p of along(l, 0.05, 0, o)) {
     if (![p.x, p.z].some((v) => Math.abs(v - 1 - 250 * Math.round((v - 1) / 250)) < 0.03)) continue;
     if (hf.getHeight(p.x, p.z) > p.y + s.h + 12) continue;
     n++;
-    assert.ok(s.holes.some(([x0, z0, x1, z1, hw, top]) => {
+    assert.ok([...s.holes, ...PLATFORMS].some(([x0, z0, x1, z1, hw, top]) => {
       const L = Math.hypot(x1 - x0, z1 - z0), ux = (x1 - x0) / L, uz = (z1 - z0) / L, a = (p.x - x0) * ux + (p.z - z0) * uz;
-      return a >= 0 && a <= L && Math.abs((p.x - x0) * uz - (p.z - z0) * ux) < hw - l.w / 2 + 0.1 && hw >= l.w / 2 && top > p.y + s.h;
+      return a >= 0 && a <= L && Math.abs((p.x - x0) * uz - (p.z - z0) * ux) < hw - (o ? 0 : l.w / 2) + 0.1 && hw >= l.w / 2 && top > p.y + s.h;
     }), `${l.id} at ${p.x.toFixed(1)}, ${p.z.toFixed(1)}`);
   }
   assert.ok(n >= 4);

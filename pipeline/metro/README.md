@@ -46,7 +46,7 @@ in the browser, by the colliders; the robot loads it at boot).
      ground right]], `cover` (from here on under a roof), `under` (ground dips below that roof: cut there too),
      `ends`, `doors`, `canopy`. In a house (Place de l'Europe, w19) the level `y` and the height `cut` up to which the ground goes are given,
      the house is opened by `WALLS_BY_HAND` in `pipeline/buildings/build.py`, `enter` is where one comes in from the side. Drawn by `src/world/metro/entrances.js`, cut out of the ground in
-     `src/world/terrain/ground-shader.js` (64 holes on the map, 20 per ground material; only the triangles beside a hole are drawn with the material that cuts).
+     `src/world/terrain/ground-shader.js` (128 holes on the map, 24 per ground material; only the triangles beside a hole are drawn with the material that cuts).
    - Underpass stairs (w15), `UNDERPASSES` in `wells.py`: the same cuts without metro sign, lit band or doors; a dark
      passage at the foot. Everything that must keep off them reads `wells.py`: roads (squares cut, `ways` not drawn,
      `RESHAPE` for two mapped centre lines that ran through a pit), props, trees, grass, people, walls (`--wells`),
@@ -60,6 +60,11 @@ in the browser, by the colliders; the robot loads it at boot).
      Vigie est: axis, length and vault from the laser of 2025 (w19).
      Guesses: Vigie ouest (no survey shows its pit: depth 3.6 m, opening 4.6 m), the dark passages behind every foot
      (not built), heights of the solid parapets (0.8-1 m), the skylight's glass, Kiosque: which side the passage leaves.
+   - Stairs and ramps to the platforms of the Gare (w30), `PLATFORM_STAIRS` in `wells.py` → `platformStairs[]` with `platform`, `gh` (height of the parapets left and right), `bar` (steel rail
+     over them), `wall` (their thickness); the ground under each platform goes in one piece, `platformHoles[]` (a square of the ground has few holes to give). They stand in the slabs of the platforms:
+     `pipeline/rail/build.py` cuts those open (`open`), the ballast beside them ends at their walls (`src/world/rail/track.js`), roads, props and people keep off (`OPEN`).
+     Places, lengths and 28 steps: OSM; walls 0.3 m thick and 0.88 m high, rails, where each cut closes: photos of 2004 to 2021. Order after a change: metro, rail, hero-gare, subways, people.
+     The three stairs that go down inside the station's halls (`HALL_STAIRS`, field `hall`) stand in the same list; the floor over them belongs to the model of the station (`FREE` in `hall-plan.js`).
    - `holes[]`: track mouths whose terrain cell climbs inside the opening (Délices, Grancy). `top` stays below the
      ground behind the headwall, or the cut opens a hole in it (tested); where the ground there is lower (Grancy, under
      the station) `back` is the ceiling behind the headwall. `loadGroundHoles` sets all cuts at boot.

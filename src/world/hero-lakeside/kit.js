@@ -35,6 +35,8 @@ const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const norm = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
 
+const POINT = 0.0015;        // m: a ring of a round body as small as this is a point
+
 export class Kit {
   constructor(names) {
     this.parts = {};
@@ -219,7 +221,7 @@ export class Kit {
       const row = [];
       for (let j = 0; j < rows; j++) {
         let r = profile[j][0];
-        if (rFn) r = rFn(r, ang, i, j);
+        if (rFn) r = rFn(r, ang, i, j); else if (r < POINT) r = 0;     // (one triangle per side is enough there: the other one has no area and is left out)
         row.push({ p: [cx + ca * r, profile[j][1], cz + sa * r], ca, sa, r, u: ang * Math.max(0.3, profile[j][0]), v: pl[j] });
       }
       vs.push(row);

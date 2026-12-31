@@ -61,7 +61,8 @@ test('Place du Tunnel: gravel, wood chips and soil on the ground, no asphalt dra
 });
 
 test('Place du Tunnel: one rides over the gravel and the chips, and between the islets', () => {
-  const lines = [[[62, -1240], [66, -1221.4]], [[61.5, -1238.5], [62.5, -1221.5]], [[81, -1225], [92.5, -1236.5]], [[38, -1236.8], [92, -1243.4]], [[72, -1240], [71.8, -1212]], [[50, -1282], [44, -1300]], [[57, -1279.5], [47.8, -1299.5]]];
+  // (the third line runs under the canopies, between their posts: these stop a rider since w28)
+  const lines = [[[62, -1240], [66, -1221.4]], [[61.5, -1238.5], [62.5, -1221.5]], [[80.5, -1223.6], [93, -1236.1]], [[38, -1236.8], [92, -1243.4]], [[72, -1240], [71.8, -1212]], [[50, -1282], [44, -1300]], [[57, -1279.5], [47.8, -1299.5]]];
   const stuck = [];
   for (const line of lines) for (const [[x, z], [x1, z1]] of [line, [...line].reverse()]) {
     const L = Math.hypot(x1 - x, z1 - z), s = createBikeState({ x, z, y: hf.getHeight(x, z), heading: Math.atan2(x1 - x, -(z1 - z)) }, world); let u = 0;

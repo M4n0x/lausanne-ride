@@ -166,7 +166,9 @@ const DOOR_TINT = [[0.27, 0.19, 0.13], [0.20, 0.25, 0.21], [0.16, 0.16, 0.18], [
   [0.22, 0.27, 0.33], [0.33, 0.24, 0.17], [0.24, 0.25, 0.25]];   // none as pale as plaster: it read as a frame around the bare wall
 
 const BALC_TINT = [[1, 1, 1], [0.95, 0.93, 0.9], [0.85, 0.86, 0.86], [1.0, 0.97, 0.92]];
-const AWN = [[0.42, 0.10, 0.10], [0.13, 0.27, 0.18], [0.12, 0.16, 0.30], [0.60, 0.52, 0.38], [0.25, 0.25, 0.26], [0.55, 0.20, 0.08]];
+// canvas of the awnings by name (pipeline/buildings/looks.py): the rule takes one of the first six, a front on a street photo has its own (striped: red and white from afar)
+export const AWNINGS = ['red', 'green', 'blue', 'beige', 'grey', 'rust', 'white', 'striped'];
+const AWN = [[0.42, 0.10, 0.10], [0.13, 0.27, 0.18], [0.12, 0.16, 0.30], [0.60, 0.52, 0.38], [0.25, 0.25, 0.26], [0.55, 0.20, 0.08], [0.70, 0.68, 0.63], [0.66, 0.32, 0.27]];
 
 export async function createDetails(ctx, assetsLoad, shadows) {
   const { THREE } = ctx;

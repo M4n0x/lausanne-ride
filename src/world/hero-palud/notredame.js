@@ -37,7 +37,7 @@ export const RAILS = [
 const RENDER = -1;    // smooth plaster (index.js, stone shader)
 const K = {
   stone: rgb('#a39d89'), stoneLight: rgb('#b1ab98'), stoneDark: rgb('#827d6c'), plinth: rgb('#83857f'), step: rgb('#a9a597'),
-  white: rgb('#e6e4dc'), cream: rgb('#cdc7ac'), roof: rgb('#8f9196'), copper: rgb('#8fb09c'), copperDark: rgb('#7b9a88'), cap: rgb('#858784'),
+  white: rgb('#e6e4dc'), cream: rgb('#cdc7ac'), roof: rgb('#8f9196'), copper: rgb('#8a9e92'), copperDark: rgb('#788c80'), cap: rgb('#858784'),
   dark: rgb('#191a1b'), iron: rgb('#26282a'), glass: rgb('#1b2226'), lead: rgb('#3d4346'), awning: rgb('#e2c24a'), frame: rgb('#3b3a37'), canvas: rgb('#dcdcd6'), wood: rgb('#7d5c3d'),
 };
 const disc = (uc, yc, r, n) => Array.from({ length: n }, (_, k) => [uc + r * Math.cos((2 * Math.PI * k) / n), yc + r * Math.sin((2 * Math.PI * k) / n)]);

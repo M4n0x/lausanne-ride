@@ -108,30 +108,48 @@ const VIEWS = [0, 30, 60, 88]; // baked elevations (degrees)
 const FRAME = 1.45;            // ortho frame side, unit-tree space
 const GRID = 7;                // 7 × 7 tiles for 11 species × 4 views (first variant of each)
 
-/** Far trees: one camera-facing quad per tree, relit from a baked albedo + normal atlas. */
-export function makeImpostorMaterial(uniforms) {
-  const mat = new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0, alphaTest: 0.4, alphaToCoverage: true });
+// A tree of the still mesh round the map (horizon/belt.js): its middle and its size from one of its four corners. aTree = radius (0.1 m), height (0.25 m), kind, corner + 4 x mirrored
+export const STILL_TREE = (reach) => `
+        float cornerId = mod(aTree.w, 4.0);
+        vec2 corner = vec2(cornerId > 0.5 && cornerId < 2.5 ? 0.5 : -0.5, cornerId > 1.5 ? 0.5 : -0.5);
+        vec4 tree = vec4(aTree.x * 0.2, aTree.y * 0.25, aTree.z, step(3.5, aTree.w));
+        vec3 foot = position - vec3(corner.x * 2.0 * tree.x * ${reach.toFixed(2)}, (corner.y + 0.5) * tree.y, (cornerId == 1.0 || cornerId == 3.0 ? 1.0 : -1.0) * tree.x * ${reach.toFixed(2)});`;
+const STILL = ({ tint, reach }) => ({
+  head: 'attribute vec4 aTint;',
+  colour: `vColor = vec4(aTint.rgb * ${tint.toFixed(1)}, 1.0);`,
+  tree: `${STILL_TREE(reach)}
+        corner *= 0.78;   // the picture has a wide empty margin: 40 % fewer pixels to shade, none of the crown
+`,
+});
+const INSTANCED = { head: '', colour: '#include <color_vertex>', tree: 'vec2 corner = position.xy; vec4 tree = aTree; vec3 foot = instanceMatrix[3].xyz;' };
+
+/** Far trees: one camera-facing quad per tree, relit from a baked albedo + normal atlas. `still`: { tint, reach }, four corners per tree in a plain mesh. */
+export function makeImpostorMaterial(uniforms, { still = null } = {}) {
+  const from = still ? STILL(still) : INSTANCED;
+  const mat = new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0, alphaTest: 0.4, alphaToCoverage: true, vertexColors: !!still });
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, { uAlbedo: uniforms.uAlbedo, uNormals: uniforms.uNormals, uBaked: uniforms.uBaked, uLowest: uniforms.uLowest });
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec4 aTree;\nuniform float uLowest[' + SPECIES_COUNT + '];\nvarying vec2 vTile;\nvarying vec2 vQuad;\nvarying vec2 vRaise;\nvarying float vFlip;')
+      .replace('#include <common>', '#include <common>\nattribute vec4 aTree;\n' + from.head + '\nuniform float uLowest[' + SPECIES_COUNT + '];\nvarying vec2 vTile;\nvarying vec2 vQuad;\nvarying vec2 vRaise;\nvarying float vFlip;')
+      .replace('#include <color_vertex>', from.colour)
       .replace('#include <project_vertex>', `
-        vec3 centre = instanceMatrix[3].xyz + vec3(0.0, aTree.y * 0.5, 0.0);
+        ${from.tree}
+        vec3 centre = foot + vec3(0.0, tree.y * 0.5, 0.0);
         vec3 toCam = normalize(cameraPosition - centre);
         float elev = asin(clamp(toCam.y, 0.0, 1.0));
         float view = clamp(floor(elev / radians(30.0) + 0.5), 0.0, 3.0);
         vec3 right = normalize(vec3(toCam.z, 0.0, -toCam.x) + vec3(1e-5, 0.0, 0.0));
         vec3 up = cross(toCam, right);
-        float halfW = 0.5 * aTree.x * ${FRAME};
-        float halfH = 0.5 * length(vec2(aTree.y * cos(elev), aTree.x * sin(elev))) * ${FRAME};
-        vec3 wp = centre + right * position.x * halfW * 2.0 + up * position.y * halfH * 2.0;
-        // aTree.w = mirrored (1) + height of the lowest leaf: the crown is raised like its model (format.js raised), side views only
-        float kind = aTree.z, low = uLowest[int(kind)], base = fract(aTree.w);
+        float halfW = 0.5 * tree.x * ${FRAME};
+        float halfH = 0.5 * length(vec2(tree.y * cos(elev), tree.x * sin(elev))) * ${FRAME};
+        vec3 wp = centre + right * corner.x * halfW * 2.0 + up * corner.y * halfH * 2.0;
+        // tree.w = mirrored (1) + height of the lowest leaf: the crown is raised like its model (format.js raised), side views only
+        float kind = tree.z, low = uLowest[int(kind)], base = fract(tree.w);
         vRaise = view < 1.5 && base > 0.002 ? vec2(low, base) : vec2(low);
         float tile = kind * 4.0 + view;
         vTile = vec2(mod(tile, ${GRID}.0), floor(tile / ${GRID}.0));
-        vFlip = floor(aTree.w);
-        vQuad = position.xy + 0.5;
+        vFlip = floor(tree.w);
+        vQuad = corner + 0.5;
         vec4 mvPosition = viewMatrix * vec4(wp, 1.0);
         gl_Position = projectionMatrix * mvPosition;`);
     shader.fragmentShader = shader.fragmentShader
@@ -142,7 +160,7 @@ export function makeImpostorMaterial(uniforms) {
         varying vec2 vQuad;
         varying vec2 vRaise;
         varying float vFlip;
-        const float vLeaf = 1.0;`)
+        ${still ? 'float' : 'const float'} vLeaf = 1.0;`)
       .replace('#include <map_fragment>', `
         vec2 q = vec2(vFlip > 0.5 ? 1.0 - vQuad.x : vQuad.x, vQuad.y);
         float up = (q.y - 0.5) * ${FRAME} + 0.5;
@@ -153,7 +171,7 @@ export function makeImpostorMaterial(uniforms) {
         if (uBaked > 0.5) {
           vec4 tx = texture2D(uAlbedo, auv);
           diffuseColor *= vec4(tx.rgb * vec3(0.62, 0.66, 0.62), tx.a);
-          baked = texture2D(uNormals, auv).xyz * 2.0 - 1.0;
+          baked = texture2D(uNormals, auv).xyz * 2.0 - 1.0;${still ? '\n          vLeaf = smoothstep(0.96, 1.08, tx.g / max(tx.r, 0.01));   // seen from closer by than the others: light shines through what is green, not through wood' : ''}
         } else {
           // until the foliage textures arrive: a plain rounded crown
           vec2 d = (vQuad - 0.5) * ${FRAME} * vec2(2.0, 2.6);
@@ -167,7 +185,7 @@ export function makeImpostorMaterial(uniforms) {
       // the models shade themselves and each other, a flat picture cannot: matched to them at the 220 m switch
       .replace('#include <lights_fragment_end>', `reflectedLight.directDiffuse *= 0.65;\n${TRANSMISSION}`);
   };
-  mat.customProgramCacheKey = () => 'ca-monte-impostor-3';
+  mat.customProgramCacheKey = () => (still ? 'ca-monte-impostor-still-5' : 'ca-monte-impostor-4');
   return mat;
 }
 

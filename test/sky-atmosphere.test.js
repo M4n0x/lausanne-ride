@@ -129,6 +129,30 @@ test('fog/lights chunks install over three.js r188 chunks', () => {
   assert.match(SC.lights_fragment_begin, /skyAcc \+ skyRem/);
 });
 
+test('thin sheets seen from either side (THIN): the step against shadows on themselves goes towards the sun, never behind the sheet', () => {
+  const SC = { ...THREE.ShaderChunk }, info = installSkyChunks({ ShaderChunk: SC }, { A: ATMO, sunDir: g.sunDir, sunE: g.sunGround, msE: g.msGround });
+  assert.ok(info.thin, 'chunk of the shadows replaced'); const s = SC.shadowmap_vertex, m = s.match(/#ifdef THIN\s+shadowWorldPosition = worldPosition \+ vec4\( shadowWorldNormal \* (.+?) \* directionalLightShadows\[ i \]\.shadowNormalBias, 0 \);\s+#else\s+shadowWorldPosition = worldPosition \+ vec4\( shadowWorldNormal \* directionalLightShadows\[ i \]\.shadowNormalBias, 0 \);\s+#endif/);
+  assert.ok(m, 'the other materials keep the chunk of three.js');
+  // the sign, worked out as the shader does: with the matrix of a light over the sheet and over its other side
+  const sign = new Function('dot', 'cross', 'vec3', 'shadowWorldNormal', 'directionalShadowMatrix', 'i', `return ${m[1]};`), dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z, vec3 = (x, y, z) => ({ x, y, z }), cross = (a, b) => vec3(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x);
+  for (const reversed of [false, true]) for (const at of [[3, 1, 0.5], [-3, 1, 0.5], [0.2, 1, -5], [-0.4, 2, 1]]) for (const n of [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0.6, -0.8, 0], [-0.6, -0.8, 0], [0, -1, 0], [-0.6, 0, 0.8]]) {          // (the game turns the depth round: near = 1)
+    const l = new THREE.DirectionalLight(); l.position.set(...at).multiplyScalar(100); l.updateMatrixWorld(); l.target.updateMatrixWorld(); l.shadow.camera._reversedDepth = reversed; l.shadow.camera.updateProjectionMatrix(); l.shadow.updateMatrices(l);
+    const e = l.shadow.matrix.elements, M = [[0, 1, 2], [4, 5, 6], [8, 9, 10]].map((c) => ({ x: e[c[0]], y: e[c[1]], z: e[c[2]] })), k = sign(dot, cross, vec3, vec3(...n), [M], 0), towards = k * (n[0] * at[0] + n[1] * at[1] + n[2] * at[2]);
+    assert.ok(n[1] < -0.5 ? k === 1 : Math.abs(k) === 1 && towards >= 0, `light at ${at}, face ${n}: ${k}`);        // (the sun never comes from below: the underside of a roof keeps its step away from it)
+  }
+});
+
+test('a face turned away from the sun: its bumps catch no sunlight either, also where the shadow map lets some through (a corner of brick glittered at every joint)', () => {
+  const SC = { ...THREE.ShaderChunk }; installSkyChunks({ ShaderChunk: SC }, { A: ATMO, sunDir: g.sunDir, sunE: g.sunGround, msE: g.msGround });
+  assert.match(THREE.ShaderChunk.normal_fragment_begin, /vec3 nonPerturbedNormal = normal;/, 'the name three.js has for the normal without bumps');
+  assert.match(SC.normal_fragment_begin, /vec3 nonPerturbedNormal = normal;\s*#ifdef USE_NORMALMAP_TANGENTSPACE\s+#define SKY_FACE nonPerturbedNormal\s+#endif/, 'known to the lights only of materials with a normal map: leaves and grass turn their normals themselves');
+  const m = SC.lights_fragment_begin.match(/#ifdef SKY_FACE\s+directLight\.color \*= (.+?);\s+#endif\s+RE_Direct\( directLight, geometryPosition, geometryNormal/); assert.ok(m, 'the light of the sun is weakened before it falls on the bumps');
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], smoothstep = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, light = new Function('dot', 'smoothstep', 'SKY_FACE', 'directLight', `return ${m[1]};`);
+  const share = (deg) => { const a = (deg * Math.PI) / 180; return light(dot, smoothstep, [Math.sin(a), 0, Math.cos(a)], { direction: [1, 0, 0] }); };                             // deg: how far the face is turned towards the light
+  for (const deg of [0, 1, 13, 45, 90]) assert.equal(share(deg), 1, `turned towards it by ${deg} degrees`);
+  assert.ok(share(-12) < 0.05 && share(-20) === 0 && share(-90) === 0, `turned away: ${share(-12)}`); assert.ok(share(-2) > 0.8, 'without an edge where a round thing turns away');
+});
+
 test('cascades: nested, fixed while riding, grow with altitude', () => {
   assert.deepEqual(cascadeHalves('ride', 9000, 4000), RIDE_CASCADES);
   for (const [dist, agl] of [[10, 2], [600, 300], [3000, 900]]) {

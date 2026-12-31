@@ -27,7 +27,7 @@ export const edBand = (k) => ED.first + k * ED.pitch;
 const TW = [0, ED.W, -ED.D, 0];
 const K = {
   white: rgb('#dfe3e4'), shade: rgb('#c3c8ca'), joint: rgb('#8e9497'), soffit: rgb('#cfd3d3'), glass: [[0.038, 0.09, 0.19], [0.046, 0.105, 0.215], [0.03, 0.074, 0.162], [0.042, 0.094, 0.186]], clear: rgb('#31424c'), black: rgb('#282727'), blackD: rgb('#131516'), dark: [0.018, 0.024, 0.03],
-  frame: rgb('#b9bdbe'), roof: rgb('#8b8982'), metal: rgb('#b4babd'), conc: rgb('#a9a498'), concD: rgb('#77746c'), floor: rgb('#8d8a84'), core: rgb('#c9c4b8'), wood: rgb('#6d4a33'), lamp: rgb('#f5ecd2'), red: rgb('#c4161c'), orange: rgb('#e3592a'), blue: rgb('#1d3f77'), pure: rgb('#f0f1f1'), steel: rgb('#7f8588'),
+  frame: rgb('#b9bdbe'), roof: rgb('#7f7e7c'), metal: rgb('#b4babd'), conc: rgb('#a9a498'), concD: rgb('#77746c'), floor: rgb('#8d8a84'), core: rgb('#c9c4b8'), wood: rgb('#6d4a33'), lamp: rgb('#f5ecd2'), red: rgb('#c4161c'), orange: rgb('#e3592a'), blue: rgb('#1d3f77'), pure: rgb('#f0f1f1'), steel: rgb('#7f8588'),
 };
 const plain = (B) => { B.use('stone'); B.pat = -1; };
 

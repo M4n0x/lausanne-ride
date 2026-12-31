@@ -11,7 +11,7 @@ import { CollisionWorld } from '../src/physics/collision.js';
 import { registerColliders as buildingColliders } from '../src/world/buildings/colliders.js';
 import { registerColliders as roadColliders } from '../src/world/roads/colliders.js';
 import { registerColliders as dockColliders } from '../src/world/docks/colliders.js';
-import { dockLayout, emptySlots, RANGE } from '../src/world/docks/layout.js';
+import { BIKE_LENGTH, dockLayout, emptySlots, RANGE } from '../src/world/docks/layout.js';
 import { pieces, edgeGap } from './spans.js';
 
 const data = await assets.loadJSON('docks/docks.json');
@@ -23,9 +23,9 @@ await roadColliders(world, env);
 const dockStats = await dockColliders(world, env);
 
 // every collider layer of the game (buildings, roads, trees, docks, props, heroes, traffic…)
-async function fullWorld(w) {
+async function fullWorld(w, but = null) {
   const { COLLIDERS } = await import('../src/world/layers.js');
-  for (const c of COLLIDERS) await (await c.load()).registerColliders(w, env);
+  for (const c of COLLIDERS) if (c.name !== but) await (await c.load()).registerColliders(w, env);
   return w;
 }
 
@@ -170,12 +170,41 @@ test('docks: rows stay off every rideable way corridor (footways included)', asy
     if (['elevator', 'corridor', 'platform'].includes(w.kind)) continue;
     for (const p of pieces(w)) segs.push({ ...p, id: w.id });
   }
-  for (const d of data.docks) {
+  for (const d of data.docks.filter((q) => !q.painted)) {      // (those on painted bays of a street: next test)
     const near = segs.filter((s) => Math.hypot(s.x0 - d.x, s.z0 - d.z) < 200 || Math.hypot(s.x1 - d.x, s.z1 - d.z) < 200);
     for (const [x, z] of dockLayout(d).footprint(0, 0.5)) {
       for (const p of near) assert.ok(edgeGap(p, x, z) >= 0, `${d.id} row on way ${p.id} (${edgeGap(p, x, z).toFixed(2)} m)`);
     }
   }
+});
+
+test('Mirabeau stands where it does: ten bikes in the slanted bays before Avenue de la Gare 4, each between two white lines, nothing else in there (report 150)', async () => {
+  const d = data.docks.find((q) => q.id === 'mirabeau'), L = dockLayout(d), w = await fullWorld(new CollisionWorld(hf), 'docks');
+  assert.deepEqual(data.docks.filter((q) => q.painted), [d]); assert.equal(d.capacity, 10);
+  assert.ok(Math.hypot(d.x - 182.31, d.z + 305.21) < 0.3, `at ${d.x}, ${d.z}`);
+  const { lines } = JSON.parse(new TextDecoder().decode(await assets.loadBinary('roads/markings.json.gz'))), white = lines.filter((l) => l[0] === 0 && !l[2] && l.length === 9).map((l) => l.slice(5)).filter(([x, z]) => Math.hypot(x - d.x, z - d.z) < 8);
+  for (const p of L.posts()) for (const t of [0.25, 1, BIKE_LENGTH]) {
+    const [x, z] = L.along(p.u, t), side = [Infinity, Infinity], at = `post ${p.i}, ${t} m out`;
+    for (const [ax, az, bx, bz] of white) {      // how far beside it, left and right: the lines that run with the bike
+      const l = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / l, uz = (bz - az) / l, f = (x - ax) * ux + (z - az) * uz, c = (x - ax) * uz - (z - az) * ux, [qx, qz] = L.along(p.u, t + 1);
+      if (Math.abs((qx - x) * ux + (qz - z) * uz) > 0.98 && f > -0.35 && f < l + 0.35) side[c > 0 ? 0 : 1] = Math.min(side[c > 0 ? 0 : 1], Math.abs(c));
+    }
+    assert.ok(side.every((v) => v > 0.3 && v < 0.55), `${at}: ${side.map((v) => v.toFixed(2))} m to the lines of its bay`);
+    const hit = w.collide(x, z, 0.3, hf.getHeight(x, z)); assert.ok(!hit.hit, `${at}: ${hit.kind} ${hit.id} stands in it`);
+  }
+  const T = L.terminal(); assert.ok(!w.collide(T.x, T.z, 0.35, hf.getHeight(T.x, T.z)).hit, 'the terminal');
+});
+
+test('Mirabeau: the two street trees stand in line with its bays, one walks behind them and past its column (laser of 2025, photos of 2017 and 2023, report 150)', async () => {
+  const { parseTrees, TREES_FILE } = await import('../src/world/trees/format.js'), trees = parseTrees(await assets.loadBinary(TREES_FILE));
+  const way = (await assets.loadJSON('roads/roads.json')).ways.find((w) => w.id === 1355621909), T = dockLayout(data.docks.find((q) => q.id === 'mirabeau')).terminal();
+  const off = (x, z) => { let b = Infinity; for (let i = 0; i + 3 < way.pts.length; i += 2) { const [ax, az, bx, bz] = way.pts.slice(i, i + 4), dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); b = Math.min(b, Math.hypot(x - ax - dx * t, z - az - dz * t)); } return b; };
+  for (const [x, z] of [[180.25, -306.33], [189.18, -305.21]]) {
+    const t = trees.reduce((a, q) => (Math.hypot(q.x - x, q.z - z) < Math.hypot(a.x - x, a.z - z) ? q : a));
+    assert.ok(Math.hypot(t.x - x, t.z - z) < 0.6, `the tree at ${x}, ${z}: the nearest stands at ${t.x}, ${t.z}`);
+    assert.ok(off(t.x, t.z) > 0.8, `the path passes ${off(t.x, t.z).toFixed(2)} m from the tree at ${t.x}, ${t.z}`);
+  }
+  assert.ok(off(T.x, T.z) > 0.65, `the path passes ${off(T.x, T.z).toFixed(2)} m from the column`);
 });
 
 test('docks: every spawn is flat/downhill with a clean chase-camera line', async () => {

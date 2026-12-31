@@ -17,7 +17,7 @@ const C = {
   stone: '#969182', green: '#8d8a7e', brown: '#908672', old: '#837d70', repair: '#a8a498', cap: '#605e55', capD: '#4c4b45',
   carved: '#b2ada1', carvedD: '#99958a', string: '#a29d93', plinth: '#a19c8f', lead: '#7f8486', dark: '#2c2a26', door: '#4a3423',
   glass: '#242c31', glassB: '#232a33', louvre: '#3f3a31', gold: '#a98a45', bronze: '#4c6156',
-  tileNave: '#865a45', tileOld: '#6a4c42', tileDark: '#4f3d36', tileRed: '#8d5b45', tileBelfry: '#75463b', spire: '#54484d', rib: '#8f9190',
+  tileNave: '#a27c5f', tileOld: '#8c7364', tileDark: '#77665c', tileRed: '#9c7458', tileBelfry: '#96735c', spire: '#54484d', rib: '#8f9190',
   pRed: '#7d3d30', pBlue: '#43546b', pGreen: '#566049', pOchre: '#94774a', pCream: '#b5ab94', pSkin: '#a98a72',
 };
 const hash = (i) => { const s = Math.sin(i * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };

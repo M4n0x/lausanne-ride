@@ -43,6 +43,9 @@ def stamp(canvas, leaf, x, y, size, angle, k):
     im = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8), 'RGBA').rotate(angle, expand=True, resample=Image.BICUBIC)
     canvas.alpha_composite(im, (int(x - im.width / 2), int(y - im.height / 2)))
 
+NEEDLES = {'tuft': (46, .5, 1), 'rosette': (15, .2, 7)}      # needles a point, how long (of the cluster), points a twig
+NEEDLE = (96, 122, 92)
+
 def compose(im, leaves, kind, count, size):
     S = T * SS
     c = S / 2
@@ -51,9 +54,13 @@ def compose(im, leaves, kind, count, size):
     for i in range(7):   # twigs
         a = i / 7 * 2 * math.pi + rng.uniform(-.3, .3)
         d.line([(c, c), (c + math.cos(a) * S * .34, c + math.sin(a) * S * .34)], fill=(70, 58, 40, 255), width=SS)
+    room = .48 - size * .5      # how far from the middle a cluster may begin (of the tile)
+    if kind in NEEDLES:         # so that no needle is cut off by the edge of the tile
+        n, spread, dots = NEEDLES[kind]
+        room = (.49 - size * 1.05 * ((dots > 1) * .5 + spread * 1.1)) / 1.12
     for i in range(count):
         a = rng.uniform(0, 2 * math.pi)
-        rr = math.sqrt(rng.uniform(0, 1)) * S * (.48 - size * .5) * (1 + .12 * math.sin(a * 5))
+        rr = math.sqrt(rng.uniform(0, 1)) * S * room * (1 + .12 * math.sin(a * 5))
         x, y = c + math.cos(a) * rr, c + math.sin(a) * rr
         k = .55 + .6 * (i / count) * rng.uniform(.8, 1.2)   # earlier leaves lie in the shade of later ones
         ang = -math.degrees(a) - 90 + rng.uniform(-60, 60)
@@ -65,16 +72,20 @@ def compose(im, leaves, kind, count, size):
                 stamp(im, pick(), x - math.sin(b) * L * .45, y - math.cos(b) * L * .45, L, math.degrees(b), k)
         elif kind == 'fir':
             stamp(im, pick(), x, y, s, math.degrees(math.atan2(-math.cos(a), -math.sin(a))) + rng.uniform(-25, 25), k)
-        elif kind == 'tuft':    # pine: needles radiating from a point
-            for j in range(9):
-                stamp(im, pick(), x + math.cos(j * .7) * s * .2, y + math.sin(j * .7) * s * .2, s * .6, j * 40 + ang, k)
+        elif kind in NEEDLES:   # pine: long needles from one point; cedar: a twig with a rosette of short ones every few centimetres
+            for j in range(dots):
+                q = s * (j / (dots - 1) - .5) if dots > 1 else 0
+                px, py = x + math.sin(math.radians(ang)) * q, y + math.cos(math.radians(ang)) * q
+                for b in rng.uniform(0, 2 * math.pi, n):
+                    L, f = s * spread * rng.uniform(.65, 1.1), k * rng.uniform(.8, 1.2)
+                    d.line([(px, py), (px + math.cos(b) * L, py + math.sin(b) * L)], fill=(*(min(255, int(v * f)) for v in NEEDLE), 255), width=SS + 1)
         else:
             stamp(im, pick(), x, y, s, ang, k)
 
 # species order: target mean leaf colour (sRGB) = olive / blue-green, linear albedo about 0.08-0.11
 LEAVES = [('010', 'leaf', (92, 108, 66), 200, .11), ('004', 'leaf', (84, 106, 64), 300, .085), ('014', 'palmate', (70, 92, 54), 70, .115),
           ('010', 'leaf', (82, 102, 60), 230, .095), ('001', 'leaf', (102, 118, 74), 290, .068), ('004', 'leaf', (90, 110, 68), 290, .072),
-          ('019', 'fir', (52, 74, 56), 75, .33), ('019', 'tuft', (70, 90, 68), 50, .21), ('019', 'fir', (82, 104, 96), 90, .27)]
+          ('019', 'fir', (52, 74, 56), 170, .2), ('019', 'tuft', (70, 90, 68), 145, .15), ('019', 'rosette', (70, 90, 69), 145, .17)]
 
 def leaf_tile(spec):
     n, kind, target, count, size = spec
@@ -84,7 +95,8 @@ def leaf_tile(spec):
     solid = a[..., 3] > 128
     a[..., :3] = np.clip(a[..., :3] * (np.array(target) / a[..., :3][solid].mean(0)), 0, 255)
     # the per-channel gain that greens the leaves turns brown twigs and stalks violet: keep wood olive-brown
-    wood = a[..., 1] < np.maximum(a[..., 0], a[..., 2]) * 1.04
+    # (w23: not the bluish ones of the conifers: that rule had painted the tips of the cedars' twigs brown, and the tree looked like camouflage)
+    wood = a[..., 1] < (a[..., 0] if n == '019' else np.maximum(a[..., 0], a[..., 2])) * 1.04
     lum = a[..., :3] @ np.array([0.3, 0.55, 0.15])
     a[..., :3] = np.where(wood[..., None], lum[..., None] * np.array([1.08, 1.0, 0.68]), a[..., :3])
     return finish(a)

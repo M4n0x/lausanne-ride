@@ -54,8 +54,12 @@ SPAN_MAX = 28.0      # max distance between suspension points
 DEV_MAX = 0.25       # max deviation of the straight wire from the lane centre line between two supports
 TRIM = 8.0           # pairs stop this far before a junction node; crossovers bridge the gap
 WALL_RANGE = 20.0    # a facade this close (from the centre line) takes the span wire
+HOOK_SIDE = 4.5      # m beside its line in which a span wire finds a hook on the station
 MOUTH_FREE = 5.0     # no pole this close to the headwall of a tunnel: the opening is free
 POLE_REUSE = 4.5     # an existing pole this close is reused
+MAST = 6.2           # m, a mast on the ground over a retaining wall
+OVER_WALL = [(-528.0, -365.0, 40.0)]   # [x, z, radius]: where a photo shows such masts (Avenue William-Fraisse, street photo of 2016); elsewhere nobody has seen one
+PITS = [(-535.69, -385.35, 12.0)]      # [x, z, radius]: the turntable at the museums' square with the fence round it (src/world/hero-gare/turntable-plan.js); no mast in it
 WALK_CLEAR = 0.9     # a pole on a pavement stands this far beside its walking line, if there is room
 CAR_KINDS = {'primary', 'secondary', 'tertiary', 'residential', 'unclassified', 'living_street', 'service',
              'primary_link', 'secondary_link', 'tertiary_link', 'busway', 'trunk', 'trunk_link'}
@@ -379,6 +383,9 @@ def main():
         report['walls_drawn'] = len(rings_r)
     else:
         rings_r, ymax_r, rtree = [], [], STRtree([])
+    # the railway station is a model of its own, not in that file: hooks for the wires on its west building (src/world/hero-gare/annex-plan.js, w30)
+    with open(os.path.join(ROOT, 'public', 'data', 'hero-gare', 'gare.json')) as f:
+        hooks = json.load(f)['hooks']
     car_lines, foot_lines, walk_lines = [], [], []
     for w in roads['ways']:
         if w.get('tunnel') or w.get('indoor') or w.get('area'):
@@ -398,6 +405,10 @@ def main():
     car_lines += [f[0].buffer(.3) for f in cross.fillets()]      # the asphalt at rounded corners (w19: 46 poles stood on it)
     car_lines += [g.buffer(.3) for g in cross.ends(roads['ways'])]      # and where streets end (w20)
     keepout = car_lines + foot_lines
+    for s in json.load(open(os.path.join(ROOT, 'pipeline', 'props', 'shelters.json')))['shelters']:      # (w20z) no pole in a bus shelter
+        a = math.radians(s['h'])
+        c, k = math.cos(a) * s['l'] / 2, math.sin(a) * s['l'] / 2
+        keepout.append(LineString([(s['at'][0] - c, s['at'][1] - k), (s['at'][0] + c, s['at'][1] + k)]).buffer(s['w'] / 2 + .3, cap_style='square'))
     for d in docks:
         keepout.append(Point(d['x'], d['z']).buffer(4))
         s = d.get('spawn')
@@ -441,6 +452,11 @@ def main():
         """span anchor on side sgn (+1 right of the travel direction (nx, nz) = right normal); half: m to the kerb on that side.
         clear (relaxed == 2): only a place this far from the walking lines."""
         dx, dz = nx * sgn, nz * sgn
+        near = [(abs((hx - px) * dz - (hz - pz) * dx), hx, hz, hn, hm) for hx, hz, hn, hm in hooks if half < (hx - px) * dx + (hz - pz) * dz < WALL_RANGE]
+        if near and min(near)[0] < HOOK_SIDE:
+            report['anchor_wall'] += 1
+            _, hx, hz, hn, hm = min(near)
+            return ('wall', hx, hz, ry + ANCHOR_H, hn, hm)
         # facade: first building edge the ray hits
         ray = LineString([(px + dx * (half + 0.4), pz + dz * (half + 0.4)), (px + dx * WALL_RANGE, pz + dz * WALL_RANGE)])
         best = None
@@ -490,6 +506,31 @@ def main():
                 return ('pole', x, z, ry + ANCHOR_H)
         if not relaxed:
             report['anchor_none'] += 1
+        return None
+
+    with gzip.open(os.path.join(ROOT, 'public', 'data', 'walls', 'walls.json.gz')) as f:
+        faces = [LineString([tuple(w['p'][i:i + 2]) for i in range(0, len(w['p']), 4)]) for w in json.load(f)['walls'] if w['k'] != 'portal' and len(w['p']) >= 8]
+    ftree = STRtree(faces)
+
+    def mast(px, pz, nx, nz, sgn, ry, half):
+        """(w30) Where a retaining wall stands along the street and nothing before it takes the wire: a mast behind the wall, on the level ground over it."""
+        dx, dz = nx * sgn, nz * sgn
+        if not any(math.hypot(px - a, pz - b) < r for a, b, r in OVER_WALL):
+            return None
+        for t in np.arange(half + 0.75, half + 9.0, 0.25):
+            x, z = px + dx * t, pz + dz * t
+            pt, way = Point(x, z), LineString([(px, pz), (x, z)])
+            if not len(ftree.query(way, 'intersects')) or len(ftree.query(pt, 'dwithin', 0.6)):
+                continue
+            g, on = (float(hf.h(x + dx * e, z + dz * e)) for e in (2.0, 3.5))         # (the 2 m ground at the wall itself lies between its two levels)
+            if not 1.6 < g - ry < ANCHOR_H - 1.0 or abs(g - on) > 0.3 or any(math.hypot(x - a, z - b) < r for a, b, r in PITS):
+                continue
+            if any(m.intersects(pt) for m in mouth) or len(ktree.query(pt.buffer(0.2), 'intersects')) or len(btree.query(pt.buffer(0.3), 'intersects')) or len(rtree.query(pt.buffer(0.3), 'intersects')):
+                continue
+            poles.append([x, z, g, max(ry + ANCHOR_H + POLE_EXTRA, g + MAST)])
+            pole_pts.append((x, z))
+            report['anchor_mast'] += 1
+            return ('pole', x, z, ry + ANCHOR_H)
         return None
 
     # the real kerbs, and the lanes the buses drive in (build_traffic.py -> lanes.py; w18)
@@ -685,7 +726,7 @@ def main():
                     # a span from a wall must end on something across the street (visual QA ouchy-w12-28,
                     # slopes-w12-25: wall spans ended in mid-air over the far pair): a pole further back first
                     side = 1 if S is A else -1
-                    T = anchor(x, z, nx, nz, side, wids[i], ry, wr if side > 0 else wl, True, relaxed=True)   # not on a footway
+                    T = anchor(x, z, nx, nz, side, wids[i], ry, wr if side > 0 else wl, True, relaxed=True) or mast(x, z, nx, nz, side, ry, wr if side > 0 else wl)   # not on a footway
                     if T:
                         report['wall_far_pole'] += 1
                         A, B = (S, T) if S is A else (T, S)

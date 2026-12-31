@@ -1,4 +1,4 @@
-"""Fronts as street photos show them (w25, `looks.json`): colour of the wall and of the ground floor, storeys, bays, shutters, balconies, stone.
+"""Fronts as street photos show them (w25, `looks.json`): colour of the wall and of the ground floor, storeys, bays, shutters, balconies, awnings, stone.
 
 One record per front, `line` from left to right as seen from the street, in local x / z. A record whose line is shorter than the wall it lies on is one house of
 a row that swissBUILDINGS3D has as a single wall: the wall is cut there. How the records were made, and what is measured and what looked up: `about` in the file and
@@ -11,6 +11,7 @@ import shapely
 
 FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'looks.json')
 SHUTTERS = ('none', 'white', 'grey', 'green', 'brown', 'red', 'blue', 'beige')        # facade.js LOOK_SHUTTERS
+AWNINGS = ('red', 'green', 'blue', 'beige', 'grey', 'rust', 'white', 'striped')       # details.js AWNINGS
 PLINTH = (3.5, 3.2, 4.3, 3.6, 3.1, 3.8, 3.5, 3.5)                                     # m by era, facade.js bDims
 F_LOOK = 1 << 11                                                                      # with F_FACADE, on walls with windows
 MODULE = 1.9                                                                          # m, the narrowest bay
@@ -62,9 +63,20 @@ def bays(L, n):
     return L / (n + 0.01)
 
 
+def awnings(r, o, t, length):
+    """The awnings on the photo of a front, [(middle, width, colour)] along a wall whose points are o + t * u, u up to `length`: they end where it ends."""
+    a, b = np.array(r['line'], float)
+    d, out = (b - a) / np.hypot(*(b - a)), []
+    for f, e, colour in r.get('awnings') or ():
+        u = np.clip(sorted(float((a + d * s - o) @ t) for s in (f, e)), 0.06, length - 0.06)
+        if u[1] - u[0] > 0.8:
+            out.append((float(u.mean()), float(u[1] - u[0]), AWNINGS.index(colour)))
+    return out
+
+
 def same_house(T, pid, vertical, fp, looks, homes):
     """{plane: record} for the walls without a record of a house that has one: they take its colours, storeys and shutters, not what was counted
-    on the front (bays, balconies). `homes`: the places of the register of
+    on the front (bays, balconies, awnings). `homes`: the places of the register of
     buildings in this block. In a block of several houses the nearest one decides whose wall it is; a row without them is left alone."""
     recs = [(r, np.array(r['line'])) for r in near(fp) if any(h is r for h in looks.values())]
     if not recs or len(homes) < 2 and any(r.get('cut') for r, _ in recs):
@@ -76,5 +88,5 @@ def same_house(T, pid, vertical, fp, looks, homes):
     for p in np.unique(pid[vertical]):
         if int(p) not in looks and (h := of.get(house(cen[(pid == p) & vertical].mean(axis=0)))) is not None:
             y = T[(pid == p) & vertical][:, :, 1]
-            out[int(p)] = dict(h, bays=None, balcony=None, blind=None, side=True, photo=bool(y.max() - y.min() > 6))       # (low walls: the colour alone)
+            out[int(p)] = dict(h, bays=None, balcony=None, awnings=None, blind=None, side=True, photo=bool(y.max() - y.min() > 6))       # (low walls: the colour alone)
     return out

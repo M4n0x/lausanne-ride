@@ -23,6 +23,15 @@ float raised(float y, float rise, float base) {
 export const TREES_FILE = 'trees/trees.bin.gz';
 const STRIDE = 12;
 
+export const MEAN_RGB = [66, 82, 58]; // average crown colour in the orthophoto (pipeline/trees/build.mjs)
+/** Tint toward the colour this crown has in the photo, so the city matches from above. seed 0..255 */
+export function crownTint(rgb, seed) {
+  const jitter = 0.95 + ((seed * 73) % 97) / 97 * 0.3;
+  // (w19) copper beeches and purple plums are red in the photo: they take its colour in full
+  const red = rgb[0] > rgb[1], full = red ? 1.1 : 0.6;
+  return rgb.map((v, k) => jitter * Math.min(1.45, Math.max(red ? 0.35 : 0.65, 1 + (v / MEAN_RGB[k] - 1) * full)));
+}
+
 export function encodeTrees(trees) {
   const sunk = trees.map((t, i) => [i, Math.round((t.sunk || 0) * 100)]).filter((q) => q[1] !== 0);
   const out = new Uint8Array(8 + trees.length * STRIDE + sunk.length * 4);

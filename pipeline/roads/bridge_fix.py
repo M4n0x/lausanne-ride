@@ -467,6 +467,12 @@ def crossing_pins(P, s, y, ground, tree, lines, hf, max_clear=4.0):
     return out
 
 
+def corner(hf, x, z):
+    """Level of the corner of the ground's grid nearest to (x, z). Where the top of a wall beside the deck's end pulls the 2 m cell up, the cell is drawn
+    cut along that wall, with this level up to it: a ramp to the cell's mean lay half a metre over the path (369.6, -1117.2) (w20)."""
+    return float(hf.data[int(round((z - hf.z0) / hf.res)), int(round((x - hf.x0) / hf.res))])
+
+
 def fix_ends(ways, approaches, hf, report, max_d=26.0):
     """Deck ends must meet the street within 0.3 m. Where a bridge way's end node (not shared with another
     bridge) sits higher/lower than the street it joins (DTM cliffs at abutments, ways snapped onto a
@@ -502,7 +508,8 @@ def fix_ends(ways, approaches, hf, report, max_d=26.0):
             x, z = float(w['x'][k]), float(w['z'][k])
             if n in appr and abs(appr[n]['pts'][-1][2] - ye) <= 0.3:
                 continue
-            if abs(float(hf.h(x, z)) - ye) <= 0.3:
+            here = float(hf.h(x, z))
+            if abs(here - ye) <= 0.3 or here > ye and abs(corner(hf, x, z) - ye) <= 0.3:
                 out.pop(n, None)  # meets the ground at the node: a stale chain-stage approach is not needed
                 continue
             best = None
@@ -679,6 +686,9 @@ def split_notched(structures, decks):
         decks[:] = [e for e in decks if e['id'] not in own]
 
 
+OWN = {44647283, 909930463, 44385864}      # drawn from their own plan (src/world/europe/bridge-plan.js): Passerelle Lucy-Dutoit, its stair, its lift hall
+
+
 def flare_joints(structures, decks, report, dy_max=0.6, max_ext=5.0, max_fill=4.5):
     """Footbridges leaving another deck sideways at an angle (outline/934480365 off the Grand-Pont): the
     two slabs only touch along part of the joint and leave holes — a triangle on the acute side between
@@ -687,11 +697,14 @@ def flare_joints(structures, decks, report, dy_max=0.6, max_ext=5.0, max_fill=4.
     (2) widened on each side over the narrow wedge until its edge reaches the host deck; the railings
     (postprocess) then open where it lies on the host and close where it leaves it, so they meet at the
     corners. Stations, piers and the collision deck of the end structure are updated. Run before
-    postprocess."""
+    postprocess.
+    Not those with a plan of their own (OWN): what this rule adds is never drawn there, only the railing of the street's bridge opened for it, 2.5 m too far (w20)."""
     S = [Struct(s) for s in structures]
     by_id = {d['id']: d for d in decks}
     rep = []
     for st in S:
+        if OWN & set(st.d['ways']):
+            continue
         for end in (0, -1):
             pe = Point(st.x[end], st.z[end])
             for o in S:

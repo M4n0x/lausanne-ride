@@ -10,7 +10,9 @@ import { castFirst, nearSunLine, orderCells } from '../sky/casters.js';
 import { SHORE_FILE, away, drawn, splashes, stones } from './layout.js';
 import { MATS, OLYMPIC, buildAll, blockGeometry } from './geometry.js';
 import { RUN, TILE, grooveTexture, olympicFlags } from './olympic.js';
+import { FILM } from './montbenon.js';
 import { poolMaterial, jetMesh, poolTick } from '../water/pool.js';
+import { leafy } from '../walls/leaves.js';
 import { createFlagMaterial, createFlagSet } from '../flags/cloth.js';
 
 const PBR = { // set, tile (m), mean albedo (linear): the vertex colour is the real albedo
@@ -18,6 +20,7 @@ const PBR = { // set, tile (m), mean albedo (linear): the vertex colour is the r
   wood: { set: 'road-wood', tile: 2.0, mean: [0.122, 0.092, 0.063], gain: 0.42 },
   concrete: { set: 'road-concrete', tile: 2.7, mean: [0.266, 0.238, 0.162] },
   water: { set: 'road-setts', tile: 2.0, mean: [0.302, 0.276, 0.231] },
+  film: { set: 'road-concrete', tile: 2.7, mean: [0.266, 0.238, 0.162] },   // a few centimetres of water on the concrete of Montbenon
 };
 const REACH = 900;          // m: groups farther than this are not drawn
 const BLOCK_REACH = 700, BLOCK_CAST = 110;   // half a metre of stone throws no shadow one can see from farther
@@ -26,7 +29,7 @@ const CELL = 16, MOVE = 4, TURN = 6 * Math.PI / 180;    // m, m, rad: from here 
 function materials(ctx) {
   const { THREE } = ctx, out = {};
   for (const name of MATS) {
-    const m = name === 'water' ? poolMaterial(ctx, { depth: 0.2 }) : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: { paint: 0.45, pave: 0.85 }[name] ?? 0.88, metalness: 0 });
+    const m = name === 'water' ? poolMaterial(ctx, { depth: 0.2 }) : name === 'film' ? poolMaterial(ctx, { name: 'film', depth: FILM * 0.7, tile: PBR.film.tile, mean: PBR.film.mean }) : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: { paint: 0.45, pave: 0.85 }[name] ?? 0.88, metalness: 0 });
     m.name = `shore:${name}`;
     if (name === 'pave' || name === 'water') { m.polygonOffset = true; m.polygonOffsetFactor = -6; m.polygonOffsetUnits = -6; }
     if (name === 'flute' || name === 'curtain') {       // grooves of the Olympic Museum's fountain; the water runs down the second one
@@ -34,9 +37,10 @@ function materials(ctx) {
       m.map = tex(t.map, true); m.normalMap = tex(t.normal, false);
       m.roughness = name === 'curtain' ? 0.35 : 0.88;
     }
+    if (name === 'leaves') leafy(m);
     const p = PBR[name];
     if (p) pbrMaps(ctx, m, p.set, {
-      repeat: [1 / p.tile, 1 / p.tile], slots: name === 'water' ? ['map'] : ['map', 'normalMap'],
+      repeat: [1 / p.tile, 1 / p.tile], slots: name === 'water' || name === 'film' ? ['map'] : ['map', 'normalMap'],
       apply: () => { const g = p.gain ?? 1; m.color.setRGB(g / p.mean[0], g / p.mean[1], g / p.mean[2]); },
     });
     out[name] = m;
@@ -102,7 +106,7 @@ export default {
           mesh.matrixAutoUpdate = false;
           mesh.layers.set(SHADOW_NEAR_LAYER);
           root.add(mesh);
-          items.push({ mesh, at, from, reach: reach ?? (name.startsWith('fountain') ? 350 : REACH), cast: mat !== 'water' && mat !== 'pave' });
+          items.push({ mesh, at, from, reach: reach ?? (name.startsWith('fountain') ? 350 : REACH), cast: mat !== 'water' && mat !== 'pave' && mat !== 'film' });
         }
         if (kit.jets?.length) {
           const mesh = jetMesh(ctx, kit.jets);

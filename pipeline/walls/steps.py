@@ -21,8 +21,6 @@ LEAST = 1.4
 def why(w, p, n):
     """The rules that keep a street's wall off this point."""
     out = []
-    if any(b._keeps[i].contains(p) for i in b._keep_tree.query(p)) if b._keep_tree is not None else False:
-        out.append('keep-out')
     for i in b._all_tree.query(p.buffer(12.0)):
         v = b._path_ways[i]
         g = b.way_gap(i, p)
@@ -31,7 +29,7 @@ def why(w, p, n):
         out.append(('across ' if abs(np.dot(b.np.subtract(*[b._all_lines[i].interpolate(b._all_lines[i].project(p) + d).coords[0] for d in (0.5, -0.5)]), n)) > 0.5 else 'on ') + ('street' if v.get('sec') else v['kind']))
     if b.before_mouth(p):
         out.append('tunnel mouth')
-    if b.deck_tree is not None and any(b.decks[i].contains(p) for i in b.deck_tree.query(p)):
+    if any(b._bridges[i].contains(p) for i in b._bridge_tree.query(p)):
         out.append('deck')
     if b.at_quay(p.x, p.y):
         out.append('quay')

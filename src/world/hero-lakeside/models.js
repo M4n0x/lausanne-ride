@@ -15,7 +15,7 @@ export function buildSite(site, lod, ground) {
   else if (site.key === 'haldimand') buildHaldimand(kit, site, lod);
   else if (site.key === 'thai') buildThai(kit, site, lod);
   else if (site.key === 'anglaise') buildAnglaise(kit, site, lod);
-  else if (site.key === 'mcba') buildMcba(kit, site, lod, ground);
+  else if (site.key === 'mcba') buildMcba(kit, site, lod);
   else if (site.key === 'mudac') buildMudac(kit, site, lod);
   kit.uvScale = 1; kit.uvConst = null;
   return kit;
@@ -35,7 +35,7 @@ export function colliderShapes(data, ground) {
   const out = [];
   for (const site of data.sites) {
     if (site.key === 'museum') for (const c of museumColliders(site, ground)) out.push({ ...c, id: `hero-lakeside:museum:${c.id}` });
-    if (site.key === 'mcba') for (const c of mcbaColliders(site, ground)) out.push({ ...c, id: `hero-lakeside:mcba:${c.id}` });
+    if (site.key === 'mcba') for (const c of mcbaColliders(site)) out.push({ ...c, id: `hero-lakeside:mcba:${c.id}` });
     if (site.key === 'mudac') for (const c of mudacColliders(site)) out.push({ ...c, id: `hero-lakeside:mudac:${c.id}` });
     if (site.key === 'thai') for (const c of thaiColliders(site)) out.push({ ...c, id: `hero-lakeside:thai:${c.id}` });
     if (site.key === 'anglaise') {

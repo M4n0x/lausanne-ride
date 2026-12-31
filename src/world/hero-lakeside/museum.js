@@ -17,7 +17,7 @@ import { inscription } from '../hero-palud/geom.js';
 
 const C = {
   marble: hex('#dedcd6'), marble2: hex('#d0cec7'), glass: hex('#8b9194'), glassLow: hex('#3d423b'), mullion: hex('#3a3d40'),
-  louvre: hex('#9da1a1'), louvreTop: hex('#c2c5c4'), pillar: hex('#7f8481'), roof: hex('#5d5a3f'), terrace: hex('#a9a79f'), hedge: hex('#2c3719'), hedge2: hex('#3b4320'),
+  louvre: hex('#9da1a1'), louvreTop: hex('#c2c5c4'), pillar: hex('#7f8481'), roof: hex('#746459'), terrace: hex('#7b807f'), hedge: hex('#2c3719'), hedge2: hex('#3b4320'),
   bronze: hex('#6e5434'), stele: hex('#c9c7c1'), plinth: hex('#b9b6ae'),
   rings: [hex('#0081c8'), hex('#000000'), hex('#ee334e'), hex('#fcb131'), hex('#00a651')],
 };

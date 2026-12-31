@@ -12,7 +12,7 @@ import { ASPHALT, SURFACE, paleness, pavements, stretches, surfaceOf, tagOf, ton
 const [roads, whole, hf] = await Promise.all([assets.loadJSON('roads/roads.json'), assets.loadJSON('roads/render.json'), Heightfield.load()]);
 // the measured table itself, so that the test holds before the data are built anew
 const table = JSON.parse(await readFile(new URL('../pipeline/roads/pavements.json', import.meta.url), 'utf8'));
-const render = { ...whole, pavements: { ...table, islands: whole.pavements?.islands ?? '' } };
+const render = { ...whole, pavements: { ...table, corners: whole.pavements?.corners ?? '', islands: whole.pavements?.islands ?? '' } };
 const built = await buildRoads({ roads, render, bridges: null, areaData: null, hf, markings: null });
 const made = pavements(render.pavements), byName = (n) => roads.ways.filter((w) => w.name === n && w.e && !w.bridge);
 
@@ -50,6 +50,38 @@ test('five streets have pavements of asphalt', () => {
   }
 });
 
+test('the pavements on the seven bridges and in the underpass William-Fraisse are asphalt too (w28: nobody had said what they are made of, so they were drawn in slabs)', () => {
+  const { position: P, index: I, tags: T } = built.geos.sidewalk.arrays(), looked = {}, wrong = {};
+  const on = (x, z, y) => {
+    let best = null;
+    for (let i = 0; i < I.length; i += 3) {
+      const [a, b, c] = [3 * I[i], 3 * I[i + 1], 3 * I[i + 2]], d = (P[b] - P[a]) * (P[c + 2] - P[a + 2]) - (P[c] - P[a]) * (P[b + 2] - P[a + 2]);
+      if (Math.abs(d) < 1e-9 || Math.abs(P[a] - x) > 40 || Math.abs(P[a + 2] - z) > 40) continue;
+      const u = ((x - P[a]) * (P[c + 2] - P[a + 2]) - (P[c] - P[a]) * (z - P[a + 2])) / d, v = ((P[b] - P[a]) * (z - P[a + 2]) - (x - P[a]) * (P[b + 2] - P[a + 2])) / d;
+      if (u < 0 || v < 0 || u + v > 1) continue;
+      const h = P[a + 1] + u * (P[b + 1] - P[a + 1]) + v * (P[c + 1] - P[a + 1]);
+      if (Math.abs(h - y) < 1 && (!best || h > best.h)) best = { h, tag: T[I[i]] };
+    }
+    return best;
+  };
+  const check = (name, x, z, y) => { const q = on(x, z, y); if (!q) return; looked[name] = (looked[name] ?? 0) + 1; if (!(q.tag < 0) || surfaceOf(q.tag) !== SURFACE.asphalt) wrong[name] = (wrong[name] ?? 0) + 1; };
+  for (const w of roads.ways) {
+    if (!w.bridge || !w.ys || !w.e) continue;
+    const sec = sectionOf(w), k = w.pts.length / 2 - 1;
+    for (let i = 0, s = 0; i < k; i++) {
+      const [x0, z0, x1, z1] = w.pts.slice(2 * i, 2 * i + 4), L = Math.hypot(x1 - x0, z1 - z0);
+      for (let t = 2; t < L; t += 8) for (const side of [1, -1]) {
+        const width = sec.pavement(s + t, side), u = side * (sec.kerb(s + t, side) + width / 2);
+        if (width > 0.5) check(w.name, x0 + ((x1 - x0) * t - (z1 - z0) * u) / L, z0 + ((z1 - z0) * t + (x1 - x0) * u) / L, w.ys[i] + ((w.ys[i + 1] - w.ys[i]) * t) / L);
+      }
+      s += L;
+    }
+  }
+  for (const id of [1034154437, 1034154456]) { const w = roads.ways.find((q) => q.id === id), n = w.pts.length - 2; for (const f of [0.35, 0.5, 0.65]) check('Avenue William-Fraisse', w.pts[0] + (w.pts[n] - w.pts[0]) * f, w.pts[1] + (w.pts[n + 1] - w.pts[1]) * f, w.ys[0] + (w.ys.at(-1) - w.ys[0]) * f); }
+  for (const [n, least] of [['Pont Chauderon', 40], ['Rue du Grand-Pont', 20], ['Pont Charles-Bessières', 16], ['Pont Marc-Dufour', 8], ['Avenue Juste-Olivier', 6], ['Chemin du Château-Sec', 4], ['Chemin du Trabandan', 2], ['Avenue William-Fraisse', 4]]) assert.ok(looked[n] >= least, `${n}: ${looked[n]} places looked at`);
+  assert.deepEqual(wrong, {});
+});
+
 test('stone and gravel stay where they are', () => {
   const has = (n, surface) => byName(n).some((w) => [1, -1].some((side) => made.side(w, side).some(([, t]) => surfaceOf(t) === surface)));
   for (const n of ['Place Saint-François', 'Place de la Cathédrale', "Rue de l'Académie", 'Rue Marterey', 'Rue Centrale', 'Chemin de Mornex', 'Rue du Petit-Chêne']) assert.ok(has(n, SURFACE.setts), `no setts: ${n}`);
@@ -68,6 +100,34 @@ test('another surface begins with a straight joint: no triangle of a pavement re
     assert.ok(t === st[0][1] ? Math.max(...s) < 20.1 : Math.min(...s) > 19.9, `a triangle from ${Math.min(...s)} to ${Math.max(...s)} m`);
   }
   assert.equal(seen.size, 2);
+});
+
+test('a rounded corner is paved like the pavement beside it (w20x: setts between two pavements of asphalt, asphalt in the Rue de l\'Académie)', () => {
+  const beside = [];      // every metre of pavement: its middle and its tag
+  for (const w of roads.ways) if (w.e && !w.bridge && !w.tunnel) for (const side of [1, -1]) {
+    const sec = sectionOf(w), st = made.side(w, side), P = w.pts;
+    for (let i = 2, from = 0; i < P.length; i += 2) {
+      const dx = P[i] - P[i - 2], dz = P[i + 1] - P[i - 1], l = Math.hypot(dx, dz);
+      for (let a = 0.5; a < l; a++) {
+        const s = from + a, wide = sec.pavement(s, side), t = side * (sec.kerb(s, side) + wide / 2);
+        if (wide > 0.3) beside.push([P[i - 2] + (dx * a - dz * t) / l, P[i - 1] + (dz * a + dx * t) / l, st.find(([to]) => s < to)[1]]);
+      }
+      from += l;
+    }
+  }
+  assert.equal(made.corners.length, whole.corners.length);
+  let seen = 0;
+  const off = whole.corners.filter(([, x, z, ux, uz, vx, vz, r], n) => {
+    const l = Math.hypot(ux + vx, uz + vz) || 1, near = beside.filter(([a, b]) => Math.hypot(a - x - (ux + vx) / l * 1.5, b - z - (uz + vz) / l * 1.5) < r + 8);
+    seen += near.length > 0;
+    return near.length && !near.some(([, , t]) => t === made.corners[n]);
+  });
+  assert.ok(seen > 450, `${seen} corners with a pavement beside them`);
+  assert.deepEqual(off.slice(0, 5).map((c) => c.slice(1, 3)), [], `${off.length} corners are paved like none of the pavements beside them`);
+});
+
+test('every island has a surface of its own: one code each, in the same order (w20x: a refuge put in without one gave every island after it that of the one before)', () => {
+  assert.equal(whole.pavements.islands.split(' ').length, whole.islands.length);
 });
 
 test('islands and paths are drawn in what they are made of; streets keep their asphalt', async () => {

@@ -4,8 +4,11 @@
 along its new wall, a yard dug out in front of a hall. surface.bare() answers with these heights, so walls, streets and free ground follow
 them without a rule of their own; survey_fixes.apply() lays them on the raw 2 m grid. Cells without a point (under a tree, a wall, a car) have
 the height of the nearest one. What stands on the ground but was taken for it (canopies, decks, lorries) is left out when an area is measured.
+A large paved place is measured with `even` (m): small things on it go, cells without a point follow those all round them, no unevenness shorter
+than that stays, and the heights are kept in steps of 1 cm: at evening the low sun shows every step of 3 cm on level asphalt.
 
-  .venv/bin/python pipeline/terrain/laser25.py <points.npy: x, z, y of the ground points> <areas.json>     # areas: [{name, poly, not: [poly …]}]
+  .venv/bin/python pipeline/terrain/laser25.py <points.npy: x, z, y of the ground points> <areas.json>
+                                                # areas: [{name, poly, not: [poly …], keep: poly, level: [[poly, height] …], between: [low, high], even: m}]
 adds or replaces those areas in the file. Reading it needs no raw data."""
 import base64
 import json
@@ -17,7 +20,7 @@ import shapely
 from scipy import ndimage
 
 FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'laser25.json')
-STEP, ZERO, UNIT = 0.5, 400.0, 0.03      # m: size of a cell; heights are stored in steps of UNIT over ZERO
+STEP, ZERO, UNIT = 0.5, 400.0, 0.03      # m: size of a cell; heights are stored in steps of UNIT (or the area's own `unit`) over ZERO
 _areas = None
 
 
@@ -28,7 +31,7 @@ def areas(path=FILE):
         out = []
         for a in json.load(open(path))['areas'] if os.path.exists(path) else []:
             y = np.frombuffer(zlib.decompress(base64.b64decode(a['y'])), '<i2').reshape(a['rows'], a['cols'])
-            out.append((a['name'], shapely.Polygon(a['poly']), a['x0'], a['z0'], np.cumsum(y.astype(int), 1) * UNIT + ZERO))
+            out.append((a['name'], shapely.Polygon(a['poly']), a['x0'], a['z0'], np.cumsum(y.astype(int), 1) * a.get('unit', UNIT) + ZERO))
         if path != FILE:
             return out
         _areas = out + areas(os.path.join(os.path.dirname(FILE), 'tops.json'))      # (gardens and car parks on garages and halls: tops.py)
@@ -79,6 +82,18 @@ def keep(H, meta):
     return int(M.sum())
 
 
+def paved(h, s):
+    """The heights h (NaN: no point) of a paved place: small things out, what is missing from all round it, evened over s m."""
+    have, near = ~np.isnan(h), ndimage.distance_transform_edt(np.isnan(h), return_distances=False, return_indices=True)
+    h = np.where(have, ndimage.median_filter(h[tuple(near)], 5, mode='nearest'), np.nan)
+    out = h.copy()
+    for k in (1, 2, 4, 8, 16, 32, 64):                                   # cells: from the closest ones, where those are too few from further round
+        w = ndimage.gaussian_filter(have.astype(float), k)
+        f = np.isnan(out) & (w > 0.05)
+        out[f] = (ndimage.gaussian_filter(np.where(have, h, 0.0), k) / np.maximum(w, 1e-9))[f]
+    return ndimage.gaussian_filter(np.where(np.isnan(out), np.nanmedian(h), out), s / STEP, mode='nearest')
+
+
 def measure(P, area):
     """The record of an area from the ground points P (x, z, y)."""
     poly = shapely.Polygon(area['poly'])
@@ -88,6 +103,9 @@ def measure(P, area):
     q = P[(P[:, 0] >= x0) & (P[:, 0] < x0 + cols * STEP) & (P[:, 1] >= z0) & (P[:, 1] < z0 + rows * STEP)]
     for hole in area.get('not', []):
         q = q[~shapely.contains_xy(shapely.Polygon(hole), q[:, 0], q[:, 1])]
+    lo, hi = area.get('between', (-np.inf, np.inf))                      # (what lies lower or higher is no ground of it: a pit, the street over its wall)
+    q = q[(q[:, 2] > lo) & (q[:, 2] < hi)]
+    unit = area.get('unit', 0.01 if area.get('even') else UNIT)
     c = ((q[:, 1] - z0) / STEP).astype(int) * cols + ((q[:, 0] - x0) / STEP).astype(int)
     o = np.lexsort((q[:, 2], c))
     u, k, n = np.unique(c[o], return_index=True, return_counts=True)
@@ -97,15 +115,18 @@ def measure(P, area):
     for f in area.get('level', []):                                      # hidden from above: a floor under a house, [poly, height]
         X, Z = np.meshgrid(x0 + STEP * (np.arange(cols) + .5), z0 + STEP * (np.arange(rows) + .5))
         h[shapely.contains_xy(shapely.Polygon(f[0]), X, Z)] = f[1]
-    j, i = ndimage.distance_transform_edt(np.isnan(h), return_distances=False, return_indices=True)
-    h = ndimage.median_filter(h[j, i], 3, mode='nearest')                 # (single stones and leaves out, steps stay)
+    if area.get('even'):
+        h = paved(h, area['even'])
+    else:
+        j, i = ndimage.distance_transform_edt(np.isnan(h), return_distances=False, return_indices=True)
+        h = ndimage.median_filter(h[j, i], 3, mode='nearest')             # (single stones and leaves out, steps stay)
     X, Z = np.meshgrid(x0 + STEP * (np.arange(cols) + .5), z0 + STEP * (np.arange(rows) + .5))
     out = ~shapely.dwithin(poly, shapely.points(X, Z), STEP)              # (never read: they repeat the value before them and cost nothing)
     for r in np.nonzero(out.any(1))[0]:
         keep = np.maximum.accumulate(np.where(out[r], 0, np.arange(cols)))
         h[r] = np.where(out[r], h[r, keep], h[r])
-    d = np.diff(np.round((h - ZERO) / UNIT).astype(int), axis=1, prepend=0)
-    return dict(name=area['name'], poly=area['poly'], **{k: area[k] for k in ('keep', 'front') if k in area}, x0=float(x0), z0=float(z0), rows=rows, cols=cols,
+    d = np.diff(np.round((h - ZERO) / unit).astype(int), axis=1, prepend=0)
+    return dict(name=area['name'], poly=area['poly'], **{k: area[k] for k in ('keep', 'front') if k in area}, **({} if unit == UNIT else dict(unit=unit)), x0=float(x0), z0=float(z0), rows=rows, cols=cols,
                 y=base64.b64encode(zlib.compress(d.astype('<i2').tobytes(), 9)).decode())
 
 

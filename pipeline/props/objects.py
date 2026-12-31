@@ -252,7 +252,7 @@ def place(b):
     for k, x, z, i in objects:
         if k in WALL or k in ('boomGate', 'gateLeaf', 'cycleFrame', 'bollard'):
             continue
-        if any(math.dist((x, z), q[:2]) < 5 for q in drawn.get(k, [])):
+        if any(math.dist((x, z), q[:2]) < 5 for q in drawn.get(k, [])) or k == 'ticketm' and b['at_desk'](x, z, 3.5):       # (a bus shelter brings its own machine)
             continue
         if k in ('meter', 'ticketm', 'postbox'):                  # (kinds the game has already: the first try looked 2.5 m around)
             p = b['find'](x, z, {'meter': 0.25, 'ticketm': 0.45, 'postbox': 0.3}[k], 6)

@@ -19,7 +19,7 @@ const C = {
   WK: [0.82, 0.82, 0.82], madPink: hex('#ecd3db'), soffit: hex('#efece6'), black: hex('#1c1c1e'),
   frameWhite: hex('#ecebe6'), glass: hex('#3b4248'), glassDark: hex('#2a2f34'), shopGlass: hex('#30363b'),
   cream: hex('#d9d0b8'), trim: hex('#b3ab98'), plinth: hex('#8d887d'), woodDoor: hex('#5a3a26'), woodFrame: hex('#6b4a33'),
-  roofDark: hex('#4b4643'), roofTerra: hex('#a7735d'), panel: hex('#20283a'), panelFrame: hex('#9a9ea3'),
+  roofDark: hex('#79797c'), roofTerra: hex('#a7866b'), panel: hex('#20283a'), panelFrame: hex('#9a9ea3'),
   steel: hex('#2b2c2e'), alu: hex('#b8bbbd'), concrete: hex('#a19d95'), milk: hex('#9ca79f'), milkTop: hex('#bec7be'),
   laceWall: hex('#5e5f60'), lace: hex('#dcdcd8'), membrane: hex('#ecebe6'), celadon: hex('#b4c0a3'), celadonDark: hex('#7f8a78'),
   greenRoof: hex('#7d7a58'), gravel: hex('#9c968a'), zinc: hex('#8e9296'),
@@ -731,7 +731,7 @@ function buildGreenGlass(near, far, b, y0) {
 // stepped attic floors behind railings; the tower's cornice, five-bay belvedere and penthouse; the "BEL+AIR" portico.
 const BA = {
   stone: hex('#cbc0a2'), band: hex('#b9ac8c'), shop: hex('#a38a64'), shopGlass: hex('#55606a'), frame: hex('#ecebe6'), blind: hex('#cfccc3'),
-  rail: hex('#2c2d2f'), terrace: hex('#a49b8a'), roof: hex('#8f897c'), dark: hex('#24272a'),
+  rail: hex('#2c2d2f'), terrace: hex('#707070'), roof: hex('#797a77'), dark: hex('#24272a'),
 };
 
 /** (s, t) of the Bel-Air frame → plan [x, z] and back. */

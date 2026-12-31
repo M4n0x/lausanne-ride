@@ -20,6 +20,19 @@ pieces; a piece within max(half width + 0.6, 1.7) m of any non-tunnel way, or 1.
 So is a piece that runs along the foot of a retaining wall, or behind one that has a parapet of its own (`is_retaining`, w15):
 OSM maps those walls a metre off, and they stood there twice. Re-run when docks.json or walls.json.gz changes too.
 
+**How high (`wall_heights.py`, `wall_heights.json`, w20y).** The map gives a height for 7 of 266 walls; the others stood 1.4 m high. Now every metre of them is measured on all laser points of 2025: the
+ground of the higher side and the top, that is the highest level with many points in it. A third of the length has nothing standing over that ground: the edge of a terrace, a kerb round a lawn, a hedge,
+a wall that was pulled down. There is no wall any more (`as_measured` in `build.py`); before, 1.7 km of them stood 1.4 m high on flush terraces, and 1,378 of 1,557 m that are there were more than 0.3 m off.
+The height is taken over the ground as the game has it, so that the top is right; none inside a house (parapets of a roof terrace); over 2.4 m only 3 m long and more and clear of the
+houses; where nobody could see it, as the piece beside it, else 1 m (half of the measured ones are 0.75 to 1.4 m). Glass is no wall of stone. Railings along the open edges come by rule (`guards.mjs`).
+A line mapped on the low side of its step is moved up to the edge, within 1.2 m; beside a flight of stairs or the deck of a footbridge it is their parapet and those layers draw it. Pieces under 1.5 m join the
+one beside them, and what then stands alone and shorter than that (4 m where nobody saw it) is left out: mostly the end of a longer wall that another layer has (`stats.walls_stumps`).
+The two raw steps need the original tiles: `--lines` (the mapped lines), `--points` (laspy), then the heights; the result is in the repository.
+
+`wall=noise_barrier` (`NOISE`, + 20 m in the file, `noise` in `format.js`): the noise barriers along the railway from the station towards Pully, 1.1 km, 2.5 to 3.3 m high (laser). Known from the
+tender of 2013 and a court decision of 2017: concrete panels between steel posts, built in 2014/15, the one between the sidings of Paleyres and the line to Vevey 505 m long and 3 m high.
+Guessed: a post every 5 m, panels 1 m high, their grey.
+
 `clear.json`: [x, z] spots where the robot cyclist still got stuck on a prop; 2.5 m around each is kept empty. Also the way in of the Royal Savoy (no lamp, no stop in it).
 
     .venv/bin/python pipeline/props/textures.py   # CC0 ambientCG sets -> public/data/materials/props-*
@@ -34,7 +47,15 @@ their corners to `no_wall.json`; `build.py` then takes the next corner. Repeat u
 Also reads roads/busstops.json, traffic/trolleybus_routes.json, traffic/wires.json (poles: run after build_wires.py) and
 the last build of grass/hedges.bin.gz: no post stands in a hedge. A bus stop's totem stands level with its street (0.6 m),
 and moves up to 25 m along it where the ground beside the stop is a bridge, a bank or a terrace. No wall of walls/walls.json.gz runs
-between it and its street (`walled_off`; a bus shelter goes down to the pavement or is left out, `SHELTERS_SEEN` are set by the photo), and nothing stands in one (`in_wall`; mapped lamps keep their place).
+between it and its street (`walled_off`), and nothing stands in one (`in_wall`; mapped lamps keep their place).
+
+## Bus shelters (`shelters.json`, w27)
+
+One row a shelter, 92 of them, each measured: the middle of its roof, the way its front looks, length, depth and level of the roof from the laser of April 2025, checked against the aerial photo.
+Never by rule: a stop without a row has its totem only. The kinds (`city`, `pully`, `small`, `canopy`) are modelled after open street photos of 2018 to 2025; the head of the file says what each is.
+`src/world/props/shelter-plan.js` holds their sizes once, for the models (`shelter-models.js`), the glass and the name strips, the colliders, the people, the docks and the traffic; props.json has a row of 10
+numbers a shelter in cm (`SHELTER_ROW`). What the map has in the same place (bench, bin, ticket machine) gives way or moves out at the side; a stop with a shelter that bears its name has no totem beside it.
+Known: place, size, kind. Guessed: the side of the ticket machine where the map has none (right, as on six photos), what hangs in the poster frames. Test: `test/shelters.test.js`.
 
 ## Parks and squares (w19)
 
@@ -85,13 +106,40 @@ heights the laser of 2025 where it shows the work (`by`). Plain figures, no port
 
 After a change: `build.py`, the bushes, `guards.mjs`, then the people, in the order of `rebuild.sh city`.
 
+## Fountains (`fountains.json`, w28, report 157)
+
+`things`: the 51 fountains and basins one knows one by one, each with a model of its own: kind, place, direction, `r` (what others keep off) and `style` (4, or 5 = its jets are heard from afar). Places, outlines
+and heights: laser of April 2025 (most basins were empty then, a few under their winter cover) and the aerial photo of 2023; how they look: free photos of 2004 to 2024, looked at only. Plans, sizes, colliders and
+the pools that lie in an opening of the ground: `src/world/props/fountains.js`; models `fountain-models.js`. They come first in `build.py` and stay where they are; ways of the map that ran through one are bent
+round it (`RESHAPE` in `pipeline/roads/build_roads.py`). What the map has besides as drinking water is one of the town's taps, a slim post (`drinkTap`, set by the map beside the path; `taps`: more of them);
+`troughs`: a basin nobody has seen a picture of keeps the old trough of stone; `gone`: laser and aerial photo show that there is none. A fountain that is new on the map is named in the output of `build.py`.
+`fountain_rings.mjs` keeps the blades of grass out of the basins. The basins with an outline along the lake belong to the shore layer (`pipeline/shore`), the Fontaine de la Justice to the statues.
+Tests: `test/fountains.test.js` (points of the laser on every model, water between its walls, no ground in it, one bumps into it and can walk round it).
+
+## The garden before the Casino de Montbenon (w29)
+
+`casinoGarden`, `deckChair` and `fiveGlobe` in `places.json`. What grows there is no tree and no wild bush: the plan `src/world/props/casino-garden.js` gives the upright yews, the hedge with its windows, the slim
+conifers and the flowers to the grass layer, and to the props layer the bodies that stand for them from afar and what stops a rider. `planted.json` takes the laser's trees away there, `pipeline/cover/montbenon.json`
+has lawns, beds, kerbs and the place of broken slabs. The "benches" the map has along the hedge are deck chairs. Test: `test/casino-garden.test.js`.
+
+## The square of the museums west of the station (w30)
+
+`src/world/props/museum-square.js` holds what stands there as data: fourteen round slabs to sit on, as if cut out of the floor and laid down askew, slim lamps, the green engine; `build.py` reads it through node and
+sets them where they are (`stay`). Places, tilt and heights: laser of 2025; sizes and planks: aerial photo of 2023; look: photos of 2019 to 2026. Six slabs are planted: their plants are records of the grass layer
+(`slabPlants`), the laser had seen their tops. The rest is in the usual lists: benches, bins (`bin` joins those of the map) and a hydrant in `places.json`, racks in `RACKS_SEEN`, fences and hedges in `edges.json`.
+The serpent of mosaics (`SERPENT`) is a seat, a tail and a neck along points: the upper side from the laser of 2025, breadths and tiles from a photo of September 2024 whose camera was fitted. It is a bench on the map
+too: a seat with `artwork_type` is not drawn a second time. The seven young trees on the gravel stand in planted beds (`BEDS`: earth in `museum-square.json`, trees in `planted.json`, plants `bedPlants`, edging
+`treeBed`), the thirty posts for bicycles along the railway are in `ROWS_SEEN`. Tests: `test/museum-square-things.test.js`, `test/venues.test.js`.
+
 ## Edges by hand (`edges.json`, w19)
 
 Railings, chain-link fences and hedges along the edge of a pavement or a yard, traced on the laser points (0.5 to 1.3 m over the ground); what each is made of: free street photos.
-`kind` is `railing`, `chainlink`, `balustrade` (stone: Esplanade de Montbenon), `none` (draws nothing, only takes away what the map or the laser puts within 0.7 m: the way in of the Royal Savoy, whose railing is part of its model) or `hedge`, `h` its height, `w` a hedge's width, `p` its points. `build.py` adds railings and chain-link to `fences` (chain-link: height + 10 m, i.e. 100 in
+`kind` is `railing`, `chainlink`, `balustrade` (stone: Esplanade de Montbenon), `none` (draws nothing, only takes away what the map or the laser puts within 0.7 m: the way in of the Royal Savoy, whose railing is part of its model), `wall` (`h` to the top of its coping),
+`wallfence` (a wall `w` m high with a railing on it, both `h`; stands where it was measured, cars parked beside it do not push it back; w20x) or `hedge`, `h` its height, `w` a hedge's width, `p` its points. `build.py` adds railings and chain-link to `fences` (chain-link: height + 10 m, i.e. 100 in
 the file, `CHAINLINK` in `src/world/props/format.js`; a balustrade: + 30 m, `BALUSTRADE`; its piers divide each line into even bays of about 4.5 m) and takes away any other
 railing within 0.7 m of them; they are not cut at trunks, but stop at a way (`stats.edges_m_on_a_way`). The hedges go to `grass/build_mask.py`, which
 drops what other hedges it finds within 1 m of them.
+The crash barrier with a hand rail along the Chemin de Mont-Paisible (w20) is a `railing` here: the edge over the ramp of the hospital was open for 3.5 m, 2.9 m deep.
 
 ## Railings by rule (`guards.mjs`, w19)
 
@@ -102,6 +150,8 @@ A height of 200 + h (`HUNG`) is a railing on the outer face of a wall whose top 
 Checked against the unfiltered laser of 2025: something stands on 60 % of the edges it closes, on 67 % of those that had a guard already, on 26 % of a line 1.5 m further in: about 84 % right.
 Nothing tells a hedge from a railing here: where the laser shows plants (about a fifth of the length) the game has a railing too.
 No railing beside another one: a piece all of which has a railing within 0.5 m on its own level is left out; one that goes on past the end of a railing closes a gap and stays.
+Its ends go on to what stands ahead of them within 0.9 m, a railing, a parapet or a house, and one shorter than 1 m stays only if both ends got there (w20: 116 of 1,013 stood as a
+frame by itself, 0.3 to 1 m wide, beside the end of a wall; so did 34 of 1 to 1.5 m, with nothing at either end).
 Before that, a mapped railing whose line runs just outside the wall it crowns goes from the foot of that wall to its top (`crowns`).
 
 `guards.json`: `none` = places where it must not put one, `open` = edges over 3 m it cannot close, with the reason. `test/guards.test.js` allows no others.
@@ -140,6 +190,15 @@ beside it; the pay machine of a car park (OSM `fee=yes`) stands on the edge towa
 
 ## Posts and small places (w21)
 
-- `posts.json`: lamps, signals and signs whose true place laser or photo shows: `{"k", "from": as the map or the rule has it, "to", "by"}`. `build.py` then looks at every other slim post: at
+- `posts.json`: lamps, signals and signs whose true place laser or photo shows: `{"k", "from": as the map or the rule has it, "to", "by"}`; a lamp without `from` is on no map and
+  stands before the rule puts one near it. `build.py` then looks at every other slim post: at
   least 1.2 m of pavement on its wider side (`PASS`), else it moves back to the wall or out to the kerb; a lamp we made up that finds no such place is left out. Test: `test/restes.test.js`.
 - `places.json` with `"stay": 1`: stands in the roadway in reality too (the hut on the parking strip of the Quai de Belgique, the lift gate of the Tribunal fédéral). Models: `spot-models.js`.
+- `bench` in `places.json` (w28): a bench of the usual kind seen on a photo. It stays where it stands, also on the asphalt of a path; the mapped ones move to the path's edge.
+- `"t"` in `places.json` (w20x): what is written on it or hangs on it. For `signPole` and `zoneGateL/R`: `front;back`, the boards of each side from the top down joined by `+`, `-25` = 25 cm left free;
+  the boards and how they are drawn: `src/world/props/panels.js`. `meter` and `hydrant` there join the parking meters and hydrants of the map.
+- Triangles of a model that lie inside another solid part of it are not drawn (`showing` in `src/world/props/geometry.js`, w20x: a post in its block, limbs where they meet). Test: `test/props-hidden.test.js`.
+- Gates of the 30 zones (`zoneGateL/R`; the letter: the side on which one rides past): 36. Sixteen stood out in the laser of 2025 as a block 1 m high with a narrow frame up to 3.1–3.6 m across the
+  street, beside a painted ZONE or a zone sign; 20 more were found on street photos of 2024 along the edges of the zones and then in the laser. What hangs in them comes from the photo where one shows
+  that side, else by rule: at the mouth of a one-way street the zone and the one-way board, elsewhere the zone and on the back its end. Two have a front of their own: Rue de l'Industrie (`zoneGateBareL`,
+  no green square, bumps) and Avenue de Montagibert (a second block beside it, `gateBlock`). The game's own signs for the same within 30 m give way (`ZONE_GATES` in `build.py`).

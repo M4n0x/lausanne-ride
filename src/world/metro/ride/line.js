@@ -10,8 +10,8 @@ const STEP = 2, ROUND = 11;
 export const LAST = 3520;             // m on track 0: the tunnel behind the CHUV as far as one can look into it
 const VIS = F_OPEN | F_CORE;
 
-/** How far (m) the tunnel reaches out of a mouth at s here: rock and ivy at the ends of the bridge at Bessières hang out over the track */
-export const outOf = (s) => (s < 2000 ? 0.25 : s < 2270 ? 4.5 : 3.2);
+/** How far (m) the tunnel reaches out of a mouth at s here (the track says only every few metres where it is in the open): at the bridge at Bessières as far as the openings of its piers */
+export const outOf = (s) => (s < 2000 ? 0.25 : s < 2270 ? -0.85 : 2.15);
 
 /** `inside`: its flags say "visible" where the line is NOT in the open: placeCars() (trains.js) then cuts a train at the mouths the other way round */
 export function smooth(tr) {

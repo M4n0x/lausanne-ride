@@ -65,6 +65,7 @@ export function createPost(renderer, opts = {}) {
     preset: POST_PRESETS[opts.preset] ? opts.preset : 'high',
     settings: null,
     look: { ...POST_LOOK },
+    room: 0, // 0 in the open … 1 in a hall: exposed for its walls (look.roomKey); the sky layer sets it
     depthTexture: null,
     colorTexture: null,
     stats: { passes: 0, gpu: { scene: null, post: null }, size: [0, 0] },
@@ -440,7 +441,7 @@ export function createPost(renderer, opts = {}) {
     u.uAO.value.set(L.aoStrength, L.aoLitProtect, aoOn ? 1 : 0, 0);
     u.uBloom.value.set(L.bloomStrength, bloomOn ? 1 : 0);
     u.tMeter.value = meterRT.texture; u.tLast.value = (readings > 1 ? meterLast : meterRT).texture;   // the first reading has none before it
-    u.uMeter.value.set(L.meterKey, L.meterDark, L.meterBright, first ? 1 : Math.min(1, (now - meterT) / METER_MS));
+    u.uMeter.value.set(L.meterKey + L.roomKey * post.room, L.meterDark, L.meterBright, first ? 1 : Math.min(1, (now - meterT) / METER_MS));
     u.uGain.value.set(L.meterMin, L.meterMax);
     u.uWhite.value.fromArray(L.white);
     u.uCrisp.value.set(L.sharpen * (scale ? SHARPER : 1), L.toe);

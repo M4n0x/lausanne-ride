@@ -14,7 +14,7 @@ import { archHole, archOpening, buttress } from './gothic.js';
 
 const C = {
   wall: hex('#a8a292'), wall2: hex('#9d9787'), dress: hex('#bcb7a9'), plinth: hex('#8b877c'),
-  slate: hex('#565a5c'), zinc: hex('#9ba1a4'), glass: hex('#4c5358'), door: hex('#6a3a1d'), step: hex('#8b8a85'),
+  slate: hex('#5b5f68'), zinc: hex('#9ba1a4'), glass: hex('#4c5358'), door: hex('#6a3a1d'), step: hex('#8b8a85'),
   came: hex('#0b0b0b'),
 };
 /** Measured plan (local metres) and heights (m a.s.l.). */

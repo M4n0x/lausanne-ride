@@ -60,6 +60,27 @@ const SQUARES = [
   { id: 'nord', name: 'Place du Nord', x: 252, z: -1297, src: 'square:Place du Nord' },
   { id: 'milan', name: 'Milan', x: -846, z: -184, src: 'park:Parc de Milan' },   // its entrance at the Avenue de Milan: the lawn on one side, the way up the Montriond on the other
 ];
+/**
+ * Stations whose exact place is known (map, aerial photo of 2023, laser of 2025). They stand there, also where place() would never put one.
+ * Mirabeau: ten slanted white bays on the Avenue de la Gare, between two trees; the search had moved it 31 m into the yard behind the house (report 150).
+ * kerb: the ends of the row at the kerb, the street to the right of the way from the first to the second; out: along a white line, from the kerb outwards.
+ */
+const SITES = { mirabeau: { kerb: [177.38, -305.84, 187.06, -304.93], out: [0.97, 1.93], capacity: 10 } };
+function siteDock({ kerb: [x0, z0, x1, z1], out: [ox, oz], capacity }) {
+  const l = Math.hypot(x1 - x0, z1 - z0), ux = (x1 - x0) / l, uz = (z1 - z0) / l, o = Math.hypot(ox, oz), IN = 0.2;     // posts 0.2 m from the kerb
+  const step = l / capacity, half = ((capacity - 1) * step) / 2;
+  return { x: (x0 + x1) / 2 + (ox / o) * IN, z: (z0 + z1) / 2 + (oz / o) * IN, heading: Math.atan2(ux, -uz), capacity, step,
+    slant: Math.atan2(ox * ux + oz * uz, -ox * uz + oz * ux), totem: [-half - 0.2, -1.1], painted: true };                 // the terminal on the pavement behind
+}
+/** Open ground under the row, no house. (What is parked or grows there comes after the stations and keeps clear of them: not looked at here.) */
+function checkSite(dock) {
+  const ys = dockLayout(dock).footprint(0, 0.25).map(([x, z]) => {
+    const g = world.groundAt(x, z, Infinity, tmp);
+    if (g.kind !== 'terrain' || world.insideSolid(x, z)?.kind === 'building') throw new Error(`[docks] ${x.toFixed(1)}, ${z.toFixed(1)}: ${g.kind} or a house where a station is known to stand`);
+    return g.y;
+  });
+  return { range: Math.max(...ys) - Math.min(...ys) };
+}
 // Start dock: by the lake at Ouchy — first frame = quay, lake and Alps; then the ride goes up ("Ça monte").
 const SPAWN_ID = 'navigation';
 const SPAWNS_ONLY = process.argv.includes('--spawns-only');
@@ -154,7 +175,9 @@ const propPts = new Map();
 try {
   const { parseProps, PROPS_FILE } = await import('../../src/world/props/format.js');
   const pd = parseProps(await assets.loadJSON(PROPS_FILE));
-  const pts = [...pd.lamps, ...pd.benches, ...pd.fountains, ...pd.shelters].map((p) => [p.x, p.z]);
+  const { shelterAt } = await import('../../src/world/props/shelter-plan.js');
+  const pts = [...pd.lamps, ...pd.benches, ...pd.fountains].map((p) => [p.x, p.z]);
+  for (const s of pd.shelters) for (let u = -s.l / 2; u < s.l / 2 + 2; u += 1) for (const v of [-0.5, 0.5]) pts.push(shelterAt(s, Math.min(u, s.l / 2 + (s.desk ? 1 : 0)), v * s.w));
   for (const w of [...pd.walls, ...pd.fences]) pts.push(...w.pts);
   for (const [x, z] of pts) {
     const k = `${Math.floor(x / 4)},${Math.floor(z / 4)}`;
@@ -453,10 +476,15 @@ for (const s of ONLY ? SQUARES.filter((q) => q.id === ONLY) : seeds) {
   // keep capacities stable across rebuilds (layout, empty slots and colliders depend on them)
   const capacity = PREV_CAPACITY[s.id] ?? (s.history?.history?.capacity ? Math.min(12, Math.max(8, Math.round(s.history.history.capacity / 2)))
     : 8 + (Math.abs(hash) % 5)); // 8..12
+  const site = SITES[s.id] && siteDock(SITES[s.id]);
   // --spawns-only: keep each dock where it is (if its footprint is still valid), re-pick only the spawn
   let p = null;
   const prev = PREV_DOCK[s.id];
-  if (SPAWNS_ONLY && prev && !(Math.hypot(prev.x - s.x, prev.z - s.z) > s.within)) {      // within: a square that was laid out anew, the dock has to leave its old place
+  if (site) {
+    const spawn = findSpawn(site, false);
+    if (!spawn) throw new Error(`[docks] ${s.id}: nowhere to start beside its known place`);
+    p = { dock: site, spawn, r: Math.hypot(site.x - s.x, site.z - s.z), range: checkSite(site).range, street: streetHeading(site.x, site.z).street };
+  } else if (SPAWNS_ONLY && prev && !(Math.hypot(prev.x - s.x, prev.z - s.z) > s.within)) {      // within: a square that was laid out anew, the dock has to leave its old place
     const dock = { x: prev.x, z: prev.z, heading: prev.heading, capacity };
     const fp = checkFootprint(dock);
     const spawn = fp && findSpawn(dock, s.id === SPAWN_ID);
@@ -467,11 +495,12 @@ for (const s of ONLY ? SQUARES.filter((q) => q.id === ONLY) : seeds) {
   if (!p) { rejected.push({ id: s.id, reason: 'no valid spot within 45 m', seed: [s.x, s.z] }); continue; }
   if (docks.some((d) => near(d, p.dock, MIN_SPACING * 0.6))) { rejected.push({ id: s.id, reason: 'too close to another dock' }); continue; }
   const y = hf.getHeight(p.dock.x, p.dock.z);
-  const r1 = (v) => Math.round(v * 10) / 10, r3 = (v) => Math.round(v * 1000) / 1000;
+  const r1 = (v) => Math.round(v * 10) / 10, r2 = (v) => Math.round(v * 100) / 100, r3 = (v) => Math.round(v * 1000) / 1000, at = site ? r2 : r1;
   docks.push({
     id: s.id, name: s.name,
-    x: r1(p.dock.x), z: r1(p.dock.z), y: Math.round(y * 100) / 100, heading: r3(p.dock.heading),
-    capacity,
+    x: at(p.dock.x), z: at(p.dock.z), y: r2(y), heading: r3(p.dock.heading),
+    capacity: site?.capacity ?? capacity,
+    ...(site ? { step: r3(site.step), slant: r3(site.slant), totem: site.totem.map(r2), painted: true } : {}),
     source: s.src,
     ...(s.alsoSources ? { alsoSources: s.alsoSources } : {}),
     street: p.street || null,

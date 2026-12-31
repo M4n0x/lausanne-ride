@@ -1,9 +1,11 @@
-// Fronts after street photos (w25): pipeline/buildings/looks.json -> the built houses carry the colours, storeys and shutters of the records,
+// Fronts after street photos (w25, w28): pipeline/buildings/looks.json -> the built houses carry the colours, storeys and shutters of the records,
 // and the palettes of the other houses hold the mixture that the photos show. Run: npm test
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import assets from '../src/core/assets.js';
 import { loadBuildings } from '../pipeline/signs/floorlines.mjs';
+import { AWNINGS, parseDetails } from '../src/world/buildings/details.js';
 import { decodeFacadeFlags, decodeFacadeExtZ, facadeDims, LOOK_SHUTTERS } from '../src/world/buildings/facade.js';
 import { Heightfield } from '../src/core/heightfield.js';
 import { heroes } from '../tools/leftovers.mjs';
@@ -42,7 +44,7 @@ const like = (c, h, tol = 2) => rgb(h).every((v, k) => Math.abs(v - c[k]) <= tol
 const sum = (w) => w.reduce((a, q) => a + q.a, 0);
 
 test('looks: every record finds its front, and the front has its colour', () => {
-  assert.ok(recs.length >= 200, `${recs.length} records`);
+  assert.ok(recs.length >= 480, `${recs.length} records`);
   const bad = [];
   for (const r of recs) {
     const all = sum(r.walls), own = r.walls.filter((q) => like(q.c, r.wall) || (r.ground && like(q.c, r.ground)));
@@ -130,15 +132,34 @@ test('looks: houses without a photo have the mixture of colours of their age', (
     }
   }
 });
-test('looks: ten fronts by name', () => {
+test('looks: a blind piece of wall has no windows, and the one column of windows in a fire wall stands alone', () => {
+  const blind = recs.filter((r) => r.blind), wall = (r) => r.walls.filter((q) => q.kind === 1);           // kind 1: a wall with windows
+  assert.ok(blind.length >= 20, `${blind.length} blind pieces`);
+  assert.deepEqual(blind.filter((r) => wall(r).length).map((r) => r.name), []);
+  // (w28) a gable of 12 m with one window per floor in its middle; all bays had one
+  const strips = recs.filter((r) => r.bays === 1 && r.cut && r.l < 3.8);
+  assert.ok(strips.length >= 4, `${strips.length} columns of windows`);
+  for (const r of strips) assert.ok(wall(r).length > 0 && blind.some((b) => Math.min(Math.hypot(b.x0 - r.x0 - r.tx * r.l, b.z0 - r.z0 - r.tz * r.l), Math.hypot(b.x0 + b.tx * b.l - r.x0, b.z0 + b.tz * b.l - r.z0)) < 0.1), r.name);
+});
+test('looks: west, south and lake side have their fronts too (w28)', () => {
+  // [x from, to, z from, to, fronts]: quarters that no photo of the first round showed
+  for (const [name, x0, x1, z0, z1, n] of [['under the station', -760, -350, -450, 200, 14], ['Avenue de Cour', -1250, -150, 250, 760, 10], ['the lake front to the east', 250, 1250, 560, 1200, 20], ['Place du Tunnel to the hospital', -200, 700, -1500, -950, 25]]) {
+    const k = recs.filter((r) => { const x = r.x0 + (r.tx * r.l) / 2, z = r.z0 + (r.tz * r.l) / 2; return x > x0 && x < x1 && z > z0 && z < z1; }).length;
+    assert.ok(k >= n, `${name}: ${k} fronts`);
+  }
+});
+test('looks: fronts by name', () => {
   const is = {
     redbrown: ([r, g, b]) => r < 160 && r - g > 25 && Math.abs(g - b) < 22, ochre: ([r, g, b]) => r > 165 && r - b > 45 && r - g > 18, yellow: ([r, g, b]) => r > 195 && r - b > 26 && r - g < 22,
     salmon: ([r, g, b]) => r > 165 && r - g > 24 && g - b < 22, pink: ([r, g, b]) => r > 180 && r - g > 15 && r - g < 32 && g - b < 16, white: (c) => Math.min(...c) > 195 && Math.max(...c) - Math.min(...c) < 16,
+    orangered: ([r, g, b]) => r > 145 && r - g > 45 && g - b < 40, orange: ([r, g, b]) => r > 170 && r - b > 80 && r - g > 40, redbrick: ([r, g, b]) => r > 140 && r < 195 && r - g > 24 && r - b > 40, blue: ([r, g, b]) => b > 195 && b - r > 40,
+    darkgreen: ([r, g, b]) => g > r && g > b && r < 110, brown: ([r, g, b]) => r < 150 && r - b > 20,
     grey: (c) => Math.max(...c) < 190 && Math.max(...c) - Math.min(...c) < 16, darkgrey: (c) => Math.max(...c) < 160 && Math.max(...c) - Math.min(...c) < 16,
   };
   for (const [address, colour] of [
     ['Rue du Bugnon 2', 'redbrown'],                       // the Hôtel de l'Ours at the Place de l'Ours
     ['Avenue Montagibert 10', 'yellow'], ['Rue Dr-César-Roux 2', 'yellow'], ['Avenue Gabriel-de-Rumine 2', 'pink'], ["Rue de l'Ancienne-Douane 1", 'salmon'], ['Rue du Bugnon 1', 'ochre'],
+    ['Place du Tunnel 8', 'orangered'], ['Boulevard de Grancy 46', 'orangered'], ['Avenue de Béthusy 36', 'orange'], ['Rue William-Haldimand 2', 'redbrick'],        // (w28)
     ['Chemin de Montmeillan 12', 'ochre'], ['Avenue du Léman 18', 'grey'], ['Avenue de Beaumont 23', 'darkgrey'], ['Avenue de Florimont 8', 'white'],
   ]) {
     const all = recs.filter((r) => r.address === address && r.family === colour);
@@ -150,4 +171,20 @@ test('looks: ten fronts by name', () => {
       assert.ok(is[colour](c), `${address} is ${c}, not ${colour}`);
     }
   }
+});
+test('looks: a front on a photo has the awnings that the photo shows, in their colour, and no others (w28)', async () => {
+  const d = parseDetails(await assets.loadBinary('buildings/details.bin.gz')), bad = [];
+  const seen = recs.filter((r) => r.awnings);
+  assert.ok(seen.length >= 14, `${seen.length} fronts with awnings`);
+  for (const r of recs) {
+    const hung = [];                                       // [from, to, colour] in metres from the left end of the record
+    for (let i = 0; i < d.n; i++) {
+      const u = (d.x[i] - r.x0) * r.tx + (d.z[i] - r.z0) * r.tz, o = (d.z[i] - r.z0) * r.tx - (d.x[i] - r.x0) * r.tz;
+      if (d.kind[i] === 1 && u > 0.3 && u < r.l - 0.3 && Math.abs(o) < 0.8 && -Math.sin(d.h[i]) * r.tz - Math.cos(d.h[i]) * r.tx > 0.9) hung.push([u - d.w[i] / 2, u + d.w[i] / 2, AWNINGS[d.variant[i]]]);
+    }
+    const on = ([a, b, c], [f, t, k]) => (c === k ? Math.max(0, Math.min(b, t) - Math.max(a, f)) : 0);
+    for (const h of hung) if (!(r.awnings ?? []).some((s) => on(h, s) > 0.9 * (h[1] - h[0]))) bad.push(`${r.name}: a ${h[2]} awning at ${h[0].toFixed(1)} to ${h[1].toFixed(1)} m that no photo shows`);
+    for (const s of r.awnings ?? []) if (hung.reduce((m, h) => m + on(h, s), 0) < 0.8 * (Math.min(s[1], r.l) - s[0])) bad.push(`${r.name}: no ${s[2]} awning from ${s[0]} to ${s[1]} m`);
+  }
+  assert.deepEqual(bad, []);
 });

@@ -3,6 +3,7 @@
 // Plain arrays, Node-safe. Owner: rail agent.
 import { drain } from '../../core/slice.js';
 import { hash01 } from './format.js';
+import { openFloor, platformTops } from './platforms.js';
 
 export class MeshBuilder {
   constructor() { this.pos = []; this.nor = []; this.col = []; this.mat = []; this.idx = []; }
@@ -15,6 +16,12 @@ export class MeshBuilder {
     this.vert(a, n, col, mats ? mats[0] : mat); this.vert(b, n, col, mats ? mats[1] : mat);
     this.vert(c, n, col, mats ? mats[2] : mat); this.vert(d, n, col, mats ? mats[3] : mat);
     this.idx.push(v, v + 1, v + 2, v, v + 2, v + 3);
+  }
+  /** convex polygon (counter-clockwise seen from the front), mat(p) for every corner p [x, y, z, …] */
+  fan(P, mat, col = [1, 1, 1]) {
+    const n = [0, 0, 0], v = this.verts; for (let i = 1; i + 1 < P.length; i++) { const c = cross(sub(P[i], P[0]), sub(P[i + 1], P[0])); for (let k = 0; k < 3; k++) n[k] += c[k]; }
+    const u = scale(n, 1 / (len(n) || 1)); for (const p of P) this.vert(p, u, col, mat(p));
+    for (let i = 1; i + 1 < P.length; i++) this.idx.push(v, v + i, v + i + 1);
   }
   /** Beam from p0 to p1 (centre line) with a w × h rectangular section; `up` orients the section. */
   beam(p0, p1, w, h, col, mat, up = [0, 1, 0]) {
@@ -83,9 +90,13 @@ function triNormal(a, b, c) { const n = cross(sub(b, a), sub(c, a)); const L = l
 const C = {
   concrete: [0.22, 0.215, 0.2], concreteDark: [0.13, 0.125, 0.118], galv: [0.2, 0.205, 0.205], galvDark: [0.12, 0.125, 0.125],
   black: [0.025, 0.025, 0.025], white: [0.75, 0.75, 0.72], red: [0.55, 0.03, 0.03], rust: [0.16, 0.08, 0.045],
-  insul: [0.09, 0.045, 0.025], yellow: [0.6, 0.45, 0.04], grey: [0.25, 0.25, 0.24], fence: [0.2, 0.21, 0.2],
+  insul: [0.09, 0.045, 0.025], yellow: [0.6, 0.45, 0.04], grey: [0.25, 0.25, 0.24], fence: [0.2, 0.21, 0.2], coping: [0.42, 0.4, 0.36], course: [0.14, 0.073, 0.044], gap: [0.02, 0.017, 0.014], footing: [0.2, 0.17, 0.125],
 };
 const M = { concrete: [0.88, 0, 2], plain: [0.8, 0, 0], galv: [0.5, 0.65, 0], paint: [0.45, 0.1, 0], metal: [0.4, 0.8, 0], fence: [0.55, 0.6, 3] };
+
+// The side of a platform at a track, from its edge down (w30; photos of 2010 to 2019): [m under the top, m out from the edge], and what lies between one corner and the next: a coping of pale concrete, under it the old edge,
+// a course of brown stone that stands out; its foot goes down into the bed (null)
+const SIDE = [[0, 0, C.coping, 0.85, 4], [0.28, 0, C.course, 0.95, 5], [0.32, 0.15, C.course, 0.95, 5], [0.52, 0.15, C.gap, 0.95, 2], [0.545, 0.12, C.footing, 0.95, 2], [null, 0.12]];
 
 /**
  * Build all structures. data = decodeRail(); heightAt(x, z) → terrain y.
@@ -96,7 +107,7 @@ export const buildStructures = (data, heightAt) => drain(structureSteps(data, he
 /** The same in pieces (core/slice.js). */
 export function* structureSteps(data, heightAt) {
   const B = new MeshBuilder();
-  const RT = data.railTop, PH = data.platformH, CW = data.cwH, SYS = data.sysH;
+  const RT = data.railTop, CW = data.cwH, SYS = data.sysH;
 
   // ---------------- platforms
   for (const pl of data.platforms) {
@@ -104,38 +115,36 @@ export function* structureSteps(data, heightAt) {
     const L = pl.L, R = pl.R, n = L.length / 3;
     const both = pl.edges === 'both';
     const tops = [];
-    // one level across the platform: rail top + 0.55, lifted where the terrain mesh would poke through
-    // (inset samples), then a moving max + mean along the platform so the edges stay straight
-    const raw = [];
-    for (let i = 0; i < n; i++) {
-      const lx = L[3 * i], lz = L[3 * i + 1], rx = R[3 * i], rz = R[3 * i + 1];
-      let y = Math.max(L[3 * i + 2], R[3 * i + 2]) + RT + PH;
-      for (const f of [0.12, 0.5, 0.88]) y = Math.max(y, heightAt(lx + (rx - lx) * f, lz + (rz - lz) * f) + 0.03);
-      raw.push(y);
-    }
-    const mx3 = raw.map((_, i) => Math.max(...raw.slice(Math.max(0, i - 2), i + 3)));
-    const lvl = mx3.map((_, i) => { const w = mx3.slice(Math.max(0, i - 2), i + 3); return w.reduce((a, b) => a + b, 0) / w.length; });
+    const level = platformTops(pl, data, heightAt);
     for (let i = 0; i < n; i++) {
       const lx = L[3 * i], lz = L[3 * i + 1], rx = R[3 * i], rz = R[3 * i + 1];
       const W = Math.hypot(rx - lx, rz - lz);
       const mx = (lx + rx) / 2, mz = (lz + rz) / 2;
-      const y = Math.max(lvl[i], Math.max(L[3 * i + 2], R[3 * i + 2]) + RT + PH);
-      tops.push({ l: [lx, y, lz], m: [mx, y, mz], r: [rx, y, rz], W, yb: Math.min(L[3 * i + 2], R[3 * i + 2]) - 0.1 });
+      const y = level[i];
+      tops.push({ y, l: [lx, y, lz], m: [mx, y, mz], r: [rx, y, rz], W, yb: Math.min(L[3 * i + 2], R[3 * i + 2]) - 0.1 });
     }
     // winding: (l → next l) × (l → r) must point up for (l, l', m', m) to face the sky
     const d0 = [tops[1].l[0] - tops[0].l[0], tops[1].l[2] - tops[0].l[2]], d1 = [tops[0].r[0] - tops[0].l[0], tops[0].r[2] - tops[0].l[2]];
     const up = d0[1] * d1[0] - d0[0] * d1[1] > 0;
     const Q = (a, b, c, d, col, mat, mats) => (up ? B.quad(a, b, c, d, col, mat, mats) : B.quad(d, c, b, a, col, mat, mats && [mats[3], mats[2], mats[1], mats[0]]));
+    const holes = pl.open.map(openFloor), run = ['l', 'r'].map((k) => { let s = 0; return tops.map((t, i) => (s += i ? Math.hypot(t[k][0] - tops[i - 1][k][0], t[k][2] - tops[i - 1][k][2]) : 0)); });       // m along each edge
+    const corner = (t, k, q) => { const e = t[k], f = k === 'l' ? t.r : t.l, [d, o] = SIDE[q], w = o / t.W; return [e[0] + (e[0] - f[0]) * w, d === null ? t.yb : Math.max(t.yb, t.y - d), e[2] + (e[2] - f[2]) * w]; };
     for (let i = 0; i < n - 1; i++) {
       const a = tops[i], b = tops[i + 1];
       const eL = 0, eM = both ? a.W / 2 : a.W, eMb = both ? b.W / 2 : b.W, eR = both ? 0 : a.W, eRb = both ? 0 : b.W;
-      const m = (e) => [0.85, 0, 1, e];
+      const m = (e, s) => [s, 0, 1, e], [s0, s1] = [run[0][i], run[0][i + 1]];      // (asphalt: m along the platform in the place of the roughness)
       // top (two lanes so the edge distance is piecewise linear)
-      Q(a.l, b.l, b.m, a.m, [1, 1, 1], null, [m(eL), m(0), m(eMb), m(eM)]);
-      Q(a.m, b.m, b.r, a.r, [1, 1, 1], null, [m(eM), m(eMb), m(eRb), m(eR)]);
-      // edge faces (concrete)
-      Q([a.l[0], a.yb, a.l[2]], [b.l[0], b.yb, b.l[2]], b.l, a.l, C.concreteDark, M.concrete);
-      Q(a.r, b.r, [b.r[0], b.yb, b.r[2]], [a.r[0], a.yb, a.r[2]], C.concreteDark, M.concrete);
+      for (const [P, E] of [[[a.l, b.l, b.m, a.m], [eL, 0, eMb, eM]], [[a.m, b.m, b.r, a.r], [eM, eMb, eRb, eR]]]) {
+        const near = holes.filter((h) => h.near(P));
+        const S = [s0, s1, s1, s0]; if (!near.length) { Q(...P, [1, 1, 1], null, E.map((e, k) => m(e, S[k]))); continue; }
+        for (const F of near.reduce((L, h) => L.flatMap(h.round), [P.map((p, k) => [...p, E[k], S[k]])])) B.fan(up ? F : F.reverse(), (p) => m(p[3], p[4]));
+      }
+      // the sides; where no track runs along it a plain wall
+      for (const [k, j] of both ? [['l', 0], ['r', 1]] : [['l', 0]]) for (let q = 0; q + 1 < SIDE.length; q++) {
+        const [, , col, rough, kind] = SIDE[q], P = [corner(a, k, q), corner(b, k, q), corner(b, k, q + 1), corner(a, k, q + 1)], S = [run[j][i], run[j][i + 1], run[j][i + 1], run[j][i]].map((s) => [rough, 0, kind, s]);
+        if (j) Q(...P, col, null, S); else Q(P[3], P[2], P[1], P[0], col, null, [S[3], S[2], S[1], S[0]]);
+      }
+      if (!both) Q(a.r, b.r, [b.r[0], b.yb, b.r[2]], [a.r[0], a.yb, a.r[2]], C.concreteDark, M.concrete);
     }
     // ends: a ramp down to the track bed over RAMP m (service ramp), side faces closed
     const RAMP = 6;
@@ -148,6 +157,10 @@ export function* structureSteps(data, heightAt) {
       const ord = last === up ? (a, b, c, d, col, mat, mats) => B.quad(a, b, c, d, col, mat, mats) : (a, b, c, d, col, mat, mats) => B.quad(d, c, b, a, col, mat, mats && [mats[3], mats[2], mats[1], mats[0]]);
       ord(t.l, lo(t.l), lo(t.m), t.m, [1, 1, 1], null, [m(0), m(0), m(eM), m(eM)]);
       ord(t.m, lo(t.m), lo(t.r), t.r, [1, 1, 1], null, [m(eM), m(eM), m(eR), m(eR)]);
+      for (const k of both ? ['l', 'r'] : ['l']) {      // where the course of stone that stands out begins and ends
+        const e = t[k], c = (q) => corner(t, k, q), mid = [e[0], t.y - SIDE[3][0], e[2]];
+        for (const [F, col] of [[[c(1), c(2), c(3), mid], C.course], [[mid, c(4), c(5), [e[0], t.yb, e[2]]], C.footing]]) { const g = cross(sub(F[1], F[0]), sub(F[2], F[0])); B.fan(g[0] * ex + g[2] * ez > 0 ? F : F.reverse(), () => [0.95, 0, 2, 0], col); }
+      }
       // ramp side faces
       ord([t.l[0], t.yb, t.l[2]], [lo(t.l)[0], t.yb, lo(t.l)[2]], lo(t.l), t.l, C.concreteDark, M.concrete);
       ord(t.r, lo(t.r), [lo(t.r)[0], t.yb, lo(t.r)[2]], [t.r[0], t.yb, t.r[2]], C.concreteDark, M.concrete);

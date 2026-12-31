@@ -128,8 +128,7 @@ export class Builder {
     }
     for (let k = 0; k < n; k++) {
       const i = base + 2 * k;
-      if (inward) { P.idx[P.ni++] = i; P.idx[P.ni++] = i + 1; P.idx[P.ni++] = i + 3; P.idx[P.ni++] = i; P.idx[P.ni++] = i + 3; P.idx[P.ni++] = i + 2; }
-      else { P.idx[P.ni++] = i; P.idx[P.ni++] = i + 2; P.idx[P.ni++] = i + 3; P.idx[P.ni++] = i; P.idx[P.ni++] = i + 3; P.idx[P.ni++] = i + 1; }
+      for (const q of inward ? [0, 2, 3, 0, 3, 1] : [0, 1, 3, 0, 3, 2]) P.idx[P.ni++] = i + q; // (each face seen from the side its normals look to)
     }
     if (top) {
       const pts = [];

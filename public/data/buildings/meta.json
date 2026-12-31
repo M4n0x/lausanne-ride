@@ -2,27 +2,27 @@
  "version": 1,
  "source": "swisstopo swissBUILDINGS3D 3.0 (2020, LOD2) + SWISSIMAGE 2 m roof colours; names (c) OpenStreetMap contributors",
  "buildings": 2754,
- "canopies": 203,
- "colliderRings": 4401,
- "triangles": 632755,
+ "canopies": 221,
+ "colliderRings": 4452,
+ "triangles": 640986,
  "stats": {
   "soffit_feet_kept": 54,
-  "wall_tris": 306277,
-  "roof_tris": 297777,
-  "flipped_tris": 444454,
-  "buildings_with_collider": 3248,
-  "open_ground_area": 56062.9,
-  "buildings_with_open_ground": 435,
-  "high_foot_vertices": 2158,
-  "passage_wall_tris_changed": 884,
-  "gap_cuts_rendered": 104,
-  "passages_rendered": 202,
-  "gap_cut_area": 2090.6,
-  "buildings_with_gap_cuts": 96,
+  "wall_tris": 310860,
+  "roof_tris": 300833,
+  "flipped_tris": 449038,
+  "buildings_with_collider": 3286,
+  "open_ground_area": 55733,
+  "buildings_with_open_ground": 436,
+  "high_foot_vertices": 1967,
+  "passage_wall_tris_changed": 883,
+  "gap_cuts_rendered": 103,
+  "passages_rendered": 201,
+  "gap_cut_area": 2085.6,
+  "buildings_with_gap_cuts": 95,
   "elevated_floor_area": 4315.9,
   "buildings_with_elevated_floor": 19,
   "grounded_buildings": 46,
-  "canopy_posts": 859,
+  "canopy_posts": 897,
   "tiny_dropped": 1,
   "lifted_passage_area": 370.3,
   "lifted_passages": 5,
@@ -3483,7 +3483,7 @@
    338.37,
    -521.57,
    12.5,
-   500.19,
+   501.69,
    37.1
   ],
   [
@@ -3688,7 +3688,7 @@
  "podiums": [
   {
    "id": "gare-20",
-   "b": 3523,
+   "b": 3583,
    "roof": 462,
    "line": [
     [
@@ -3777,7 +3777,7 @@
   },
   {
    "id": "gare-20-porch",
-   "b": 3524,
+   "b": 3584,
    "roof": 459.5,
    "line": [
     [
@@ -3813,7 +3813,7 @@
   },
   {
    "id": "gare-22",
-   "b": 3525,
+   "b": 3585,
    "roof": 459.5,
    "line": [
     [
@@ -3873,7 +3873,7 @@
   },
   {
    "id": "gare-24",
-   "b": 3526,
+   "b": 3586,
    "roof": 459.2,
    "line": [
     [
@@ -3919,7 +3919,7 @@
   },
   {
    "id": "gare-26",
-   "b": 3527,
+   "b": 3587,
    "roof": 459,
    "line": [
     [
@@ -3974,7 +3974,7 @@
   },
   {
    "id": "borde-3-sud",
-   "b": 3528,
+   "b": 3588,
    "roof": 525.4,
    "line": [
     [
@@ -4011,7 +4011,7 @@
   },
   {
    "id": "borde-3",
-   "b": 3529,
+   "b": 3589,
    "roof": 525.4,
    "line": [
     [
@@ -4229,7 +4229,7 @@
   },
   {
    "id": "petit-chene-9bis",
-   "b": 3530,
+   "b": 3590,
    "roof": 475.2,
    "line": [
     [
@@ -4288,7 +4288,7 @@
   },
   {
    "id": "ouchy-7-sud",
-   "b": 3531,
+   "b": 3591,
    "roof": 447.9,
    "line": [
     [
@@ -4347,7 +4347,7 @@
   },
   {
    "id": "ouchy-7",
-   "b": 3532,
+   "b": 3592,
    "roof": 447.9,
    "line": [
     [
@@ -4416,7 +4416,7 @@
   },
   {
    "id": "tissot-17",
-   "b": 3533,
+   "b": 3593,
    "roof": 467.9,
    "line": [
     [
@@ -5010,7 +5010,7 @@
    "ids": [
     607
    ],
-   "top": 531.4
+   "top": 532.2
   },
   {
    "name": "Espace Arlaud",
@@ -5177,16 +5177,16 @@
  ],
  "mesh": {
   "file": "buildings/buildings.bin.gz",
-  "bytes": 5462926,
-  "rawBytes": 6498832,
+  "bytes": 5543915,
+  "rawBytes": 6604988,
   "chunks": 100,
-  "triangles": 634003,
-  "vertices": 875689
+  "triangles": 642526,
+  "vertices": 888907
  },
  "footprints": {
   "file": "buildings/footprints.bin.gz",
-  "bytes": 397338
+  "bytes": 398830
  },
- "totalBytes": 5860264,
- "colliderPatches": 94
+ "totalBytes": 5942745,
+ "colliderPatches": 100
 }

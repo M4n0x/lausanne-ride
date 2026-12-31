@@ -46,7 +46,7 @@ from polyline import Line, flat  # noqa: E402
 sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'walls'))
 import ouchy  # noqa: E402
 
-WHITE, YELLOW, BLUE, CONCRETE = 0, 1, 2, 5
+WHITE, YELLOW, BLUE, CONCRETE, GREEN, RUST, PALE, OCHRE, GRATE, STEEL = 0, 1, 2, 5, 6, 7, 8, 9, 10, 11
 CARRIAGEWAY = {'primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'living_street', 'service',
                'busway', 'primary_link', 'secondary_link', 'tertiary_link', 'trunk', 'trunk_link', 'road'}
 MAJOR = {'primary': 5, 'secondary': 4, 'tertiary': 3, 'primary_link': 4, 'secondary_link': 3, 'tertiary_link': 3,
@@ -513,12 +513,19 @@ def main():
     st['guessesDropped'] = len(gone)
     glyphs = [g for g in glyphs if id(g) not in gone]
 
+    # not paint, but lines in the ground all the same: the old rails of the engine yard, bands and strips in the museums' square
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'museum_square.json'), encoding='utf8') as f:
+        for q in json.load(f)['lines']:
+            line({'rust': RUST, 'concrete': CONCRETE, 'pale': PALE, 'ochre': OCHRE, 'grate': GRATE, 'steel': STEEL}[q['c']], q['w'], 0, 0, 0, q['p'])
+            st['linesOfTheMuseumSquare'] += 1
+
     lines = [l for l in lines if l[4] not in ouchy.WAYS]     # under the arch: src/world/underpass
     lines, twice = once(lines)
     st['paintedOnceNow'] = round(twice)
     st['zebras'] = len(crossings)
-    out = {'version': 1, 'colours': ['white', 'yellow', 'blue', 'red', 'beige', 'concrete'], 'lines': lines, 'glyphs': glyphs, 'zebras': crossings,
-           'strips': street.survey()['strips'] + [[wid, CONCRETE, *p] for wid, *p in street.survey()['slabs']], 'centre': sorted(set(centre)), 'stats': dict(st)}
+    out = {'version': 1, 'colours': ['white', 'yellow', 'blue', 'red', 'beige', 'concrete', 'green', 'rust', 'pale', 'ochre', 'grate', 'steel'], 'lines': lines, 'glyphs': glyphs, 'zebras': crossings,
+           'strips': street.survey()['strips'] + [[wid, CONCRETE, *p] for wid, *p in street.survey()['slabs']]
+           + [[wid, GREEN, *a, *d, *b, *c] for wid, *p in street.survey()['charging'] for a, b, c, d in [zip(p[::2], p[1::2])]], 'centre': sorted(set(centre)), 'stats': dict(st)}
     path = os.path.join(OUT, 'markings.json.gz')
     with open(path, 'wb') as f:
         f.write(gzip.compress(json.dumps(out, separators=(',', ':')).encode(), 9, mtime=0))

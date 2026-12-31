@@ -1,6 +1,7 @@
 // What the bike stands on along the shore: piers, landing stages, the bathing deck, the flush coping of the promenades and the
 // steps of the long basin (a slope, as on every stair). The quay's parapet, rims of raised fountains, the pedal boats and the light masts block. Node-safe.
 import { OF, olympicColliders } from './olympic-plan.js';
+import { MB, mirrorColliders } from './montbenon-plan.js';
 import { SHORE_FILE, deckFrame, copingPoints, parapets, cheeks, basinCurve, rimGround, pairs, deckSteps, pedaloRing, moles, SLAB_UP } from './layout.js';
 
 const STRIP = 0.5;               // m
@@ -69,6 +70,7 @@ export async function registerColliders(world, { assets, heightfield }) {
   }
   for (const f of data.fountains) {
     if (f.osm === OF.osm) { olympicColliders(world); continue; }
+    if (f.osm === MB.osm) { mirrorColliders(world); continue; }
     if (f.rim < 0.25) continue;
     const g = rimGround(f, ground);
     world.addPolygon(pairs(f.ring).flat(), { yMin: g.lo - 0.5, yMax: g.hi + f.rim, kind: 'prop', id: 'fountain' });

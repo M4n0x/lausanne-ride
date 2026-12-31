@@ -33,6 +33,7 @@ node pipeline/trees/drawn.mjs drawn.json; .venv/bin/python pipeline/trees/measur
 - (w20) `bushes.json.gz` = `[x, z, angle, length, width, height, clipped, open]`. In the dark (house or tree shadow on the photo) the laser's word holds: it called 0.55 % of the 4,468 parking bays
   growth. Clipped also: up to 3.5 m wide with a top like a table. A second pass takes strips under 1.4 m wide (`strips` in `audit.py`): 0.7 to 4.2 m high, a metre from every crown, 3 m and
   longer. `open` = no crown over it: `../cover/install.mjs` lays soil under those on "asphalt", and `build.mjs` plants no small tree in a clipped one. `cells.json` counts the strips too.
+- (w30) On ground laid out by hand (`byHand`: theatre, garden below the cathedral, Grandes-Roches, square of the museums) the bushes of the laser are left out: it took the planted slabs and what stood on the square for bushes.
 - `WHY=out.json node pipeline/trees/bushes.mjs` writes what was left out, with the reason; `drawn.mjs` gives the shrubs of the beds as the game sets them.
 - Bushes: dense points from 0.4 to 3 m, filled with bodies (long and narrow = clipped). `bushes.mjs` moves them (up to 1.5 m) or makes them narrower until they stand clear of ways, rounded
   corners, pavements (`streets.mjs`), houses, walls (at most 0.15 m over their line), tracks, asphalt, paving and gardens drawn by hand; more than half on hard ground with no way out: left out.
@@ -55,6 +56,8 @@ stop poles and traffic lights (`exclusions.mjs`). Re-run `build.mjs` when metro,
 
 Mapped trees too small for the canopy model, and the replanted Esplanade du Flon, use the YOUNG form (small, open crown).
 `planted.json` lists young trees that no source has yet, found on a photo and placed by hand (`why`, `x`, `z`): `build.mjs` plants them in the same form.
+Its rows with `gone` (m) take out what is no tree, a crown of the survey as well as a tree of the map. A tree set by hand is there even in the asphalt of a square (`test/trees.test.js`). 56 of them are ivy on high walls (w20): the canopy model has a crown there and no trunk. Found as trees within 3 m of a wall of over 4 m whose top they do not
+reach, with 90 % of the laser's foliage within 2 m of that wall; all 60 that came out were looked at on the aerial photo of 2023, four are trees and stay.
 Chance (the kind of a broadleaved tree nobody mapped, the shape of every tree) hangs on the place of the tree: one put in or taken out by hand leaves all the others as they are.
 All Overture building polygons are masked out of the canopy model (green and copper roofs read as trees).
 

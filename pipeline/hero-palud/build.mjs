@@ -5,7 +5,7 @@
 import { VAULT_S, vaultAt } from '../../src/world/hero-palud/hdv-passage.js';
 import fs from 'node:fs';
 import zlib from 'node:zlib';
-import { lod2Triangles } from '../heroes/lod2.mjs';
+import { lod2Triangles, topAt } from '../heroes/lod2.mjs';
 import { wallFacets, triNormal } from '../heroes/facets.mjs';
 import { Heightfield } from '../../src/core/heightfield.js';
 import { syFrame } from '../../src/world/hero-palud/synagogue.js';
@@ -22,6 +22,7 @@ import { TA } from '../../src/world/hero-palud/ale.js';
 import { DM } from '../../src/world/hero-palud/montriond.js';
 import { INST } from '../../src/world/hero-palud/instituts.js';
 import { hlFrame } from '../../src/world/hero-palud/horloge.js';
+import { LINE as lowsAt } from '../../src/world/hero-palud/arcades-plan.js';
 import { KNOWN } from '../../src/world/hero-palud/known.js';
 import { SL_PLAN } from '../../src/world/hero-palud/landmarks.js';
 import { CH } from '../../src/world/hero-palud/churches.js';
@@ -267,6 +268,7 @@ const block = ([x, z]) => {
 data.ale = { hide: [block(TA.o)].filter((i) => i != null) };
 { const p = cpFrame()(12, 0, -8); data.capitole = { block: block([p[0], p[2]]) }; }      // (the Capitole, the bank and the end of Coop City are one block with the rest of the department store)
 { const p = PH.A.F(17, 0, -8); data.paix = { block: block([p[0], p[2]]) }; }      // (the Hôtel de la Paix is one block with its neighbours)
+{ const p = lowsAt(70, 0, -8); data.vaults = { block: block([p[0], p[2]]) }; }      // (the two low houses on the old wall of the museums' square are parts of the block behind them)
 { const p = hlFrame()(4, 0, -4); data.horloge = { block: block([p[0], p[2]]) }; }      // (Place de la Palud 23, the house with the clock)
 { const p = evFrame()(4, 0, -4); data.eveche = { block: block([p[0], p[2]]) }; }      // (the tower and the wing: a part of the merged block of the museum)
 { const F = pvFrame(), at = (u, c) => { const p = F(u, 0, c); return block([p[0], p[2]]); }; data.parlement = { block: at(3, -5), gate: at(-22, -25) }; }      // (the old house on the esplanade; the glazed entrance in the Rue Cité-Devant)
@@ -305,9 +307,16 @@ const LOOSE = await looseRoofs();
 { const id = block([720, -1190]), LARGE = await looseRoofs(35), loose = (x, z) => LARGE.filter(([, a, b, c, d]) => x > a && x < b && z > c && z < d).map((l) => l[0]), over = loose(671, -1250); data.chuv = { hide: [id, ...over] }; data.bugnon44 = { hide: [block([545, -1150])] }; data.maternite = { block: block([700, -1340]) }; const HALLS = await looseRoofs(100); data.instituts = Object.fromEntries(Object.entries(INST).map(([k, h]) => [k, block(h.at)])); data.shells = { pathologie: HALLS.filter(([, a, b, c, d]) => INST.pathologie.at[0] > a && INST.pathologie.at[0] < b && INST.pathologie.at[1] > c && INST.pathologie.at[1] < d).map((l) => l[0]) }; data.nestle = { block: block([760, -1418]) }; data.enfants = { hide: [...new Set([block([594, -1325]), block([704, -1317]), ...loose(592, -1360)])] }; console.log('chuv', data.chuv, data.bugnon44, data.enfants, data.maternite, data.nestle, data.instituts); }
 data.ouchy3 = { block: block([9, -232]) }; data.rasude = { deck: 1 }; data.treyblanc = { stair: 1 }; { const [x, z] = DM.at; data.montriond = { hide: [block([x - 1, z - 1]) ?? LOOSE.find(([, a, b, c, d]) => x > a && x < b && z > c && z < d)?.[0]].filter((i) => i != null) }; console.log('montriond', data.montriond); } // Avenue d'Ouchy 6: stands under the terrain, takes nothing away
 const LONG = await looseRoofs(50);
+/** The block whose surveyed roof lies over a point: its outline may be cut out of the colliders there (collider_patches.json: the court of the Hôtel Alpha-Palmiers, w20). */
+async function roofOver([x, z]) {
+  const T = await lod2Triangles(x - 40, z - 40, x + 40, z + 40), over = [...new Set(T.map((q) => q.id))].map((id) => [id, topAt(T, x, z, (q) => q.id === id)]).filter(([, y]) => y !== null);
+  return over.sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+}
 for (const [k, h] of Object.entries(KNOWN)) { // new fronts on the surveyed volume (w19); the roofs on posts that the survey has where the house gets its real porch go whole
   // (`buried`: a house under a park, without an outline: the largest one round the point)
-  data[k] = { blocks: [...new Set(h.at().map(h.buried ? (await looseRoofs(250)).sort((a, b) => (b[2] - b[1]) * (b[4] - b[3]) - (a[2] - a[1]) * (a[4] - a[3])).reduce((f, [id, a, b, c, d]) => (p) => f(p) ?? (p[0] > a && p[0] < b && p[1] > c && p[1] < d ? id : null), () => null) : block))] }; if (data[k].blocks.includes(null)) console.warn(k, 'stands on no surveyed house');
+  const under = h.buried && (await looseRoofs(250)).sort((a, b) => (b[2] - b[1]) * (b[4] - b[3]) - (a[2] - a[1]) * (a[4] - a[3])), ids = [];
+  for (const p of h.at()) ids.push(under ? under.find(([, a, b, c, d]) => p[0] > a && p[0] < b && p[1] > c && p[1] < d)?.[0] ?? null : block(p) ?? await roofOver(p));
+  data[k] = { blocks: [...new Set(ids)] }; if (data[k].blocks.includes(null)) console.warn(k, 'stands on no surveyed house');
   const over = (h.porches?.() ?? []).map(([x, z]) => [...LOOSE, ...LONG].find(([, a, b, c, d]) => x > a && x < b && z > c && z < d)?.[0]).filter((id) => id != null); if (over.length) data[k].hide = over; // (LONG: canopies along a whole front)
 }
 fs.mkdirSync(new URL('.', OUT), { recursive: true });

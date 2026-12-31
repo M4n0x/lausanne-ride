@@ -39,7 +39,7 @@ function toWall(x, z) {
 
 // low side on the right; [line, least step from foot to top in m]
 const LINES = {
-  'park over the Avenue de Morges, behind the bus shelter too': [[[-939.2, -1110.7], [-923.85, -1104.55], [-894.25, -1092.3], [-875.75, -1084.95], [-864.6, -1081.75]], 0.2],
+  'park over the Avenue de Morges, behind the bus shelter too': [[[-939.2, -1110.7], [-923.85, -1104.55], [-894.25, -1092.3], [-877.0, -1085.82], [-869.4, -1083.34], [-864.6, -1081.75]], 0.2],      // (behind the bus shelter 0.4 m further back than it was measured first: laser of 2025, w27)
   'Avenue d’Echallens over the lawn': [[[-915.95, -1138.75], [-894.2, -1122.0], [-871.95, -1104.9], [-858.15, -1094.45]], 0.45],
   'Rue des Terreaux over the ramp': [[[-553.95, -987.2], [-543.25, -981.7], [-532.95, -976.7]], 0.55],
 };

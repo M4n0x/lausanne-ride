@@ -1,19 +1,21 @@
 // Opéra de Lausanne (1871, altered 1932 and 2012; w19), Avenue du Théâtre 12: the old theatre's front to the avenue with its end walls, the foyer of glass doors between striped
-// piers under an iron canopy, and the stage tower in strips of metal. Owner: hero-palud. The surveyed volume and roofs stay (block 1234), so do the café in the west wing and
-// the later wings behind. Planes, storeys, cornice, attic, pediment, tower: 2025 laser survey. Windows, pediments over them, piers, canopy, metal: free photos.
+// piers under an iron canopy; the back of 2012 is in opera-dos.js. Owner: hero-palud. The surveyed volume and roofs stay (block 1234), so does the café in the west wing.
+// Planes, storeys, cornice, attic, pediment: 2025 laser survey. Windows, pediments over them, piers, canopy: free photos.
 // The lettering on the building is on no free photo: only the red banner beside the entrance carries the name, as on the photo.
 // Frame: u along the front to the south-west from the corner of the Rue Charles-Monnard, y up, c outward to the avenue (north).
 import { box, bandAlong, hash, inscription, makeFrame, mix, rgb } from './geom.js';
 import { edge, front, rectRing, runLength, spin, strips } from './fronts.js';
+import { buildDos, dosHide, dosSolids } from './opera-dos.js';
 
 const L = Math.hypot(31.9, 9.9), T = [-31.9 / L, -9.9 / L];
 export const OP = {
   frame: { o: [251.678, -428.797], t: T, n: [-T[1], T[0]] }, base: 482.4, belt: 489.9, cornice: 496.25, c: -1.1, u: [-0.3, 40.4], mid: [10.4, 29.6], gable: { u: 19.9, half: 2.75, y: 499.15, top: 500.6 }, attic: 498.0,
-  foyer: { c: 0.9, top: 490.15 }, tower: { u: [7.85, 33.05], c: [-48.15, -33.4], y0: 480, y: 506.35 },
+  foyer: { c: 0.9, top: 490.15 },
 };
 export const opFrame = () => makeFrame(OP.frame.o, OP.frame.t, OP.frame.n);
-export const opHide = () => { const F = opFrame(), c = OP.c, [a, b] = OP.u, [m0, m1] = OP.mid, t = OP.tower;
-  return [{ ring: rectRing(F, [a - 0.2, b + 0.1, c - 0.35, c + 0.35]), keepShops: true }, rectRing(F, [m0 - 0.2, m1 + 0.2, c + 0.35, OP.foyer.c + 0.5]), ...strips(F, [[[a, -16.8], [a, c]], [[b, c], [b, -10.7]], [[t.u[1], t.c[1]], [t.u[1], t.c[0]]], [[t.u[1], t.c[0]], [t.u[0], t.c[0]]], [[t.u[0], t.c[1]], [t.u[1], t.c[1]]]], 0.35, 0.35), ...strips(F, [[[t.u[0], t.c[0]], [t.u[0], t.c[1]]]], 0.35, 0.1), rectRing(F, [17.4, 22.8, -2.7, -1.1])]; };
+export const opHide = () => { const F = opFrame(), c = OP.c, [a, b] = OP.u, [m0, m1] = OP.mid;
+  return [{ ring: rectRing(F, [a - 0.2, b + 0.1, c - 0.35, c + 0.35]), keepShops: true }, rectRing(F, [m0 - 0.2, m1 + 0.2, c + 0.35, OP.foyer.c + 0.5]), ...strips(F, [[[a, -16.8], [a, c]], [[b, c], [b, -10.7]]], 0.35, 0.35), rectRing(F, [17.4, 22.8, -2.7, -1.1]), ...dosHide(F)]; };
+export const opColliders = () => ({ decks: [], solids: dosSolids(opFrame()) });
 
 const K = { stone: rgb('#b3b096'), trim: rgb('#c6c3aa'), low: rgb('#aaa690'), bar: rgb('#e4e2d6'), dark: rgb('#26292a'), white: rgb('#d9d8d0'), iron: rgb('#1f2425'), glass: rgb('#7f918f'), red: rgb('#a3202c'), metal: rgb('#b9bfc4'), deep: rgb('#6c747b') };
 const S = { pat: 1, col: K.stone, trim: K.trim, bar: K.bar, reveal: K.trim }, G = { ...S, pat: 2, col: K.low, bar: K.dark };
@@ -56,12 +58,6 @@ export function buildOpera(B, { lod = 'near' } = {}) {
   if (near) for (let i = 0; i <= n; i++) { const u = m0 + i * w, R = c1 - E.c + 0.9; let p = null; for (let j = 0; j <= 5; j++) { const t = (Math.PI / 2) * (j / 5), q = [y + 1.05 * Math.sin(t), c1 - 0.05 - R * (1 - Math.cos(t))]; if (p) for (const s of [-1, 1]) B.oquad(F(u + s * 0.03, p[0], p[1]), F(u + s * 0.03, q[0], q[1]), F(u + s * 0.03, q[0] - 0.09, q[1] - 0.05), F(u + s * 0.03, p[0] - 0.09, p[1] - 0.05), K.iron, F.dir(s, 0, 0)); if (p) B.oquad(F(u - 0.03, p[0], p[1]), F(u + 0.03, p[0], p[1]), F(u + 0.03, q[0], q[1]), F(u - 0.03, q[0], q[1]), K.iron, F.dir(0, 0.7, 0.7)); p = q; } }
   // red banner at the end of the east wing
   B.F = F; box(B, F, 9.15, 10.35, 485.2, 495.7, c + 0.2, c + 0.24, K.red, 'fblr'); if (near) [['OPERA', 0.24], ['DE', 0.24], ['LAU', 0.4], ['SAN', 0.4], ['NE', 0.4]].forEach(([t, h], i) => inscription(B, F, t, 9.75, 494.8 - i * 0.62, h, c + 0.26, K.white));
-  // stage tower: five rows of upright metal strips in changing greys
-  const t = OP.tower, rows = near ? 5 : 2, step = near ? 0.62 : 2.4, yt = 492.5;
-  for (const r of [[[t.u[0], t.c[1]], [t.u[1], t.c[1]]], [[t.u[1], t.c[1]], [t.u[1], t.c[0]]], [[t.u[1], t.c[0]], [t.u[0], t.c[0]]], [[t.u[0], t.c[0]], [t.u[0], t.c[1]]]]) {
-    const q = edge(F, r), l = runLength(r), k = Math.round(l / step); B.F = q; B.use('stone'); B.pat = 0; box(B, q, 0, l, t.y0, yt, -0.05, 0, K.low, 'f'); B.use('paint'); box(B, q, 0, l, yt, t.y, -0.05, 0, K.deep, 'f');
-    for (let j = 0; j < rows; j++) for (let i = 0; i < k; i++) { const h = hash(i * 3 + j * 71, Math.round(l * 7) + Math.round(r[0][0])); if (near && h < 0.14) continue; box(B, q, (l * i) / k + 0.02, (l * (i + 1)) / k - 0.02, yt + ((t.y - yt) * j) / rows, yt + ((t.y - yt) * (j + 1)) / rows - 0.05, 0, 0.06, mix(K.metal, h > 0.55 ? K.white : K.deep, Math.abs(h - 0.55) * 1.3), 'f'); }
-    box(B, q, -0.06, l + 0.06, t.y - 0.05, t.y + 0.05, -1.0, 0.1, K.metal, 'flrtd');
-  }
+  buildDos(ctx, F); // stage tower, side stage and workshops, the old stage house, the yard
   B.F = null; return B;
 }

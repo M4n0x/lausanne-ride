@@ -513,7 +513,7 @@ def missing(R):
     tree, out = shapely.STRtree(fps), []
     J = lambda f: json.load(open(os.path.join(B.ROOT, 'public', 'data', f)))  # noqa: E731
     sh = J('props/props.json')['shelters']
-    drawn = [(x / 10, z / 10, 5.0) for x, z in zip(sh[::3], sh[1::3])] + [(e['x'], e['z'], 8.0) for e in J('metro/metro.json')['entrances']]
+    drawn = [(x / 100, z / 100, max(5.0, l / 200 + 1)) for x, z, l in zip(sh[::10], sh[1::10], sh[3::10])] + [(e['x'], e['z'], 8.0) for e in J('metro/metro.json')['entrances']]
     drawn = shapely.union_all([shapely.Point(x, z).buffer(d) for x, z, d in drawn] + [A[i]['fp'].buffer(2.0) for i in S['heroes'] if i < len(A)])
     core = box(B.XMIN, B.ZMIN, B.XMAX, B.ZMAX)
     left = lambda g: g.difference(union(fps, tree, g.buffer(1)).buffer(0.05, join_style='mitre'))  # noqa: E731

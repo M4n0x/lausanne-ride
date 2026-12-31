@@ -26,11 +26,11 @@ function ride(x, z, y, dir, t, input = { throttle: 0.5 }) {
 }
 
 test('report 79: one rides from the terrace in under the bridge and out again', () => {
-  const [x, z] = at(10.4, -1.2), [ix, iz] = at(10.4, 7), dir = [ix - x, iz - z];
+  const [x, z] = at(8.45, -1.2), [ix, iz] = at(8.45, 7), dir = [ix - x, iz - z];
   const way = ride(x, z, world.groundAt(x, z, 507.5).y, dir, 5), deep = Math.max(...way.map((p) => frame(p.x, p.z)[1]));
   assert.ok(deep > 3, `${deep.toFixed(1)} m in`);
   for (const p of way) if (inVault(p.x, p.z, 0.3)) assert.ok(Math.abs(p.y - floor(frame(p.x, p.z)[1])) < 0.25, `y ${p.y}`);
-  const [ox, oz] = at(10.4, 5), out = ride(ox, oz, floor(5), [x - ox, z - oz], 5);
+  const [ox, oz] = at(8.45, 5), out = ride(ox, oz, floor(5), [x - ox, z - oz], 5);
   assert.ok(Math.min(...out.map((p) => frame(p.x, p.z)[1])) < -0.5, 'out again');
 });
 

@@ -17,6 +17,9 @@ export function rgb(hex, mul = 1) {
   }
   return v;
 }
+/** Clay tiles: the pattern 'terracotta' has this colour on the mean of its tiles, and the vertex colour tints it (materials.js): clay('#...') is the tint for a roof of that colour. */
+export const CLAY = rgb('#c09a83');
+export const clay = (hex) => rgb(hex).map((v, i) => v / CLAY[i]);
 export const mix3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 export const scale3 = (a, s) => [a[0] * s, a[1] * s, a[2] * s];
 

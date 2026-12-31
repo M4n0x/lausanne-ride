@@ -9,9 +9,10 @@ Inputs (all already in the repo / shared cache):
   public/data/props/props.json      benches, café tables (chairs)
   public/data/roads/busstops.json   bus stops
   public/data/terrain/height.bin    lake / slope tests
+  public/data/hero-gare/gare.json   the halls of the station (`people`): ways under its roof that one walks, places where somebody stands or sits
 
 Network:
-  * walk lines: footway / pedestrian / steps / path / living_street / platform-free, not indoor / tunnel,
+  * walk lines: footway / pedestrian / steps / path / living_street / platform-free, not indoor (but in the halls of the station) / tunnel,
     densified to <= 10 m; OSM node ids shared -> junctions.
   * implicit pavements: carriageways (residential .. primary) get offset lines (the middle of the surveyed pavement; else width/2 + 1.1 m) on the sides
     OSM says (sidewalk=both/left/right; untagged -> both) unless a mapped sidewalk runs there already;
@@ -46,7 +47,7 @@ from shapely.ops import unary_union
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'pipeline/metro'))
-from wells import STAIRWELLS, UNDERPASSES, footprint  # noqa: E402
+from wells import OPEN, UNDERPASSES, footprint  # noqa: E402
 sys.path.insert(0, str(ROOT / 'pipeline/roads'))
 import older  # noqa: E402
 import street as cross  # noqa: E402  (the real kerbs and pavements)
@@ -118,6 +119,7 @@ ZONES = [
     (-50, -1085, 85, 0.6),   # Riponne
     (-369, -314, 75, 0.65),  # Gare
     (-398, -345, 70, 1.0),   # Gare forecourt (Place de la Gare, in front of the hall; reality photos gare-1..3)
+    (-290, -303, 30, 0.75),  # Gare, hall of the eastern pavilion: the shortest way to platform 1 and down to all others
     (-50, -608, 110, 0.8),   # St-François
     (-88, -586, 50, 0.95),   # St-François: colonnade pavement + bus stops (photo st-francois-1)
     (-40, -622, 45, 0.9),    # St-François church square
@@ -291,7 +293,7 @@ def node(key, x, z, y=0.0):
 
 
 # (w15) nobody walks across the open stairs of an underpass: the ground is cut away there
-WELLS = [Polygon(footprint(w, 0.3, covered=False)) for w in STAIRWELLS]
+WELLS = [Polygon(footprint(w, 0.3, covered=False)) for w in OPEN]
 WELL_WAYS = {i for w in UNDERPASSES for i in w.get('ways', [])}
 # (w19) nor across a small roundabout (roads/roundabouts.json): the map lets two pedestrian streets end in its middle
 ROUNDS = [Point(q['at']).buffer(q['out'] - 0.3) for q in cross.domes()]
@@ -372,12 +374,16 @@ def add_polyline(pts, ys, keys, kind, hw, name, max_seg=10.0):
 
 
 counts = {'lines': 0, 'implicit': 0, 'grid': 0, 'links': 0}
+GARE = json.loads((ROOT / 'public/data/hero-gare/gare.json').read_text())
+HALLS = GARE['people']                                      # (w29) one rides and walks into the great hall of the station and that of its eastern pavilion
+ROOMS, HALL_WALLS = [Polygon(r) for r in HALLS['rooms']], [LineString([(q[0], q[1]), (q[2], q[3])]) for q in GARE['colliders']['walls']]
+halltree = STRtree(HALL_WALLS)
 sidewalk_lines = []
 for w in roads['ways']:
     k = w['kind']
-    if w.get('tunnel') or w.get('indoor') or w.get('area'):
+    if w.get('tunnel') or (w.get('indoor') and w['id'] not in HALLS['ways']) or w.get('area'):
         continue
-    if k not in WALK or w['id'] in WELL_WAYS:
+    if k not in WALK or w['id'] in WELL_WAYS or w['id'] in HALLS['not']:
         continue
     pts = list(zip(w['pts'][::2], w['pts'][1::2]))
     ys = w.get('ys') or [0.0] * len(pts)
@@ -388,6 +394,9 @@ for w in roads['ways']:
     if fw == 'sidewalk':
         sidewalk_lines.append(LineString(pts))
     counts['lines'] += 1
+for line in HALLS['lines']:                                 # (their ends meet mapped nodes or one another within a decimetre)
+    keys = [next((k_ for k_, i in node_key.items() if math.hypot(nodes[i][0] - x, nodes[i][1] - z) < 0.15), ('hall', round(x, 1), round(z, 1))) for x, z in line]
+    add_polyline(line, [0.0] * len(line), keys, 0, 0.9, 'Gare')
 swtree = STRtree(sidewalk_lines) if sidewalk_lines else None
 
 
@@ -590,6 +599,8 @@ def link(i, r):
         if best is None or d < best[0]:
             if crosses_carriage((x, z), (nodes[j][0], nodes[j][1])) or crosses_pool((x, z), (nodes[j][0], nodes[j][1])):
                 continue
+            if len(halltree.query(LineString([(x, z), nodes[j][:2]]), predicate='dwithin', distance=0.3)):  # (w29) nor through the station's walls
+                continue
             best = (d, j)
     if best:
         j = best[1]
@@ -737,6 +748,8 @@ for i in range(0, len(B), 3):
         # local (sx, 0, +0.0) -> world: x' = x cos h - z sin h, z' = x sin h + z cos h
         # y = terrain at the bench centre: the props layer levels the seat there (instance y = that - 0.03)
         add_anchor(bx + sx * math.cos(h), bz + sx * math.sin(h), h, 0, 0.12 + 0.55 * b, y=height(bx, bz))
+for x, z, h, typ, often in HALLS['spots']:                  # in the halls of the station, by hand (test/gare-halls.test.js)
+    add_anchor(x, z, h, typ, often, y=height(x, z) if typ == 0 else 0.0, sure=True)
 T = props['tables']
 for i in range(0, len(T), 4):
     tx, tz, h, umb = T[i] * u, T[i + 1] * u, math.radians(T[i + 2]), T[i + 3]
@@ -868,7 +881,9 @@ for k, (a, b, p, kd, hw) in enumerate(edge_list):
     if hw <= 0:
         continue
     seg = LineString([(nodes2[a][0], nodes2[a][1]), (nodes2[b][0], nodes2[b][1])])
-    d = min((buildings[i].distance(seg) for i in btree.query(seg.buffer(hw + 0.4))), default=99)
+    d = min((HALL_WALLS[i].distance(seg) + 0.05 for i in halltree.query(seg.buffer(hw + 0.4))), default=99)
+    if not any(r.intersects(seg) for r in ROOMS):           # (in a hall one walks between its walls, whatever the outline of the house says)
+        d = min((d, *(buildings[i].distance(seg) for i in btree.query(seg.buffer(hw + 0.4)))))
     ws = [WALLS[i] for i in wtree.query(seg, predicate='dwithin', distance=hw + 0.9)]
     if ws and not any(w.intersects(seg) for w in ws) and not (nodes2[a][2] and nodes2[b][2]):
         d = min(d, min(w.distance(seg) for w in ws) - 0.5)

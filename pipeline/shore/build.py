@@ -157,7 +157,8 @@ def basin(ring):
 
 
 def main():
-    ids = {f['osm'] for f in TRACED['fountains']} | {TRACED['basin']['osm']}
+    # (w28: a fountain with a `ring` of its own stands where the map still has the basin before it: src/world/shore/montbenon-plan.js)
+    ids = {f['osm'] for f in TRACED['fountains'] if 'ring' not in f} | {TRACED['basin']['osm']}
     ring = outlines(ids)
     missing = ids - set(ring)
     if missing:
@@ -167,7 +168,7 @@ def main():
     out = {'version': 1, 'source': TRACED['source'], 'lake': LAKE,
            'decks': TRACED['decks'], 'shores': banks, 'quays': quays, 'moles': moles, 'cheeks': cheeks(), 'ways': ways(banks), 'swim': TRACED['swim'], 'pedalos': TRACED['pedalos'],
            'basin': basin(ring[TRACED['basin']['osm']]), 'labyrinth': TRACED['labyrinth'], 'masts': TRACED['masts'],
-           'fountains': [{**f, 'ring': [r2(v) for p in ring[f['osm']][:-1] for v in p]} for f in TRACED['fountains']]}
+           'fountains': [f if 'ring' in f else {**f, 'ring': [r2(v) for p in ring[f['osm']][:-1] for v in p]} for f in TRACED['fountains']]}
     os.makedirs(os.path.join(ROOT, 'public/data/shore'), exist_ok=True)
     path = os.path.join(ROOT, 'public/data/shore/shore.json')
     json.dump(out, open(path, 'w'), separators=(',', ':'), ensure_ascii=False)

@@ -1,9 +1,11 @@
 // Stairs as built (w19): treads and risers, the stone or wall on either side of them, handrails, the round stair well at Port-Franc.
 // Node-safe. Owner: stairs. Fills the vertex lists of the roads layer (buildRoads): no draw calls of its own. Data and opening: pits.js.
 import { EDGE, JOINT } from './pits.js';
+import { asBuilt, upright } from './coping.js';
 export const DOOR = 2.2;   // m: height of the way out into a subway at the foot of a flight
 
 const LIP = 0.03;          // m: an edge stone lies this far over the higher of the treads and the ground beside it
+const HUMP = 0.3;          // m: so far a single station may stand out from its neighbours and is still ground, no tooth
 const UPRIGHT = 1.0;       // m: from this step of the ground beside a flight on its cheek ends upright
 const WALL = 0.5;          // m: from here the side is a wall, not an edge
 const GUARD_FROM = 1.0;    // m: a drop from here on has a railing
@@ -64,24 +66,52 @@ export function sides(f, side, hf) {
     const m = [out[Math.max(0, k - 1)], out[k], out[Math.min(out.length - 1, k + 1)]].map((p) => p.g - p.y).sort((u, v) => u - v)[1], o = out[k];
     // at an end: the edge of a wall of its own runs between the two samples and the next station lies below it: a tooth of a single station, too
     const e = out[k ? k - 1 : 1], tooth = (k === 0 || k === out.length - 1) && o.g - o.lo > 1 && e.g - e.y < o.lo - o.y + 0.5;
-    o.over = Math.max(0, Math.min(tooth ? o.lo - o.y : m, 9));
+    const v = o.g - o.y;   // (a small hump counts: the straight line of the wall goes over it, coping.js)
+    o.over = Math.max(0, Math.min(tooth ? o.lo - o.y : v > m && v < m + HUMP ? v : m, 9));
     const riser = f.n.some((v) => v) ? 0.5 * Math.min(0.2, Math.abs(f.y[f.y.length - 1] - f.y[1]) / Math.max(1, f.n.reduce((u, v) => u + v, 0))) : 0;
     o.top = o.y + Math.max(o.over, riser) + LIP;
     if (f[side > 0 ? 'pr' : 'pl']) o.top += 0.95;
     if (f.isFree(side)) o.top = Math.max(o.top, f.beside(side, o.s, true) + LIP);
   }
+  // a gap of a step's width in the low wall round a landing is nobody's way in
+  for (let a = 1; a < out.length - 1; a++) if (openAt(f, side, out[a].s, out) && !openAt(f, side, out[a - 1].s, out)) {
+    let b = a; while (b + 1 < out.length && openAt(f, side, out[b + 1].s, out)) b++;
+    if (b + 1 < out.length && out[b + 1].s - out[a - 1].s < GAP && wayIn(f, side, out[a].s) === LEVEL_IN) for (let k = a; k <= b; k++) out[k].g = out[k].y + (LEVEL_IN + 0.02) * (Math.sign(out[a - 1].g - out[a - 1].y) || 1);
+    a = b;
+  }
+  const L = asBuilt(out, (o) => openAt(f, side, o.s, out)), lim = L.map((o) => wayIn(f, side, o.s)), way = L.map((o, k) => Math.abs(o.g - o.y) <= lim[k]);
+  fence(L, (k) => way[k] || gapAt(f, side, L[k].s)).forEach((on, k) => { L[k].fence = on; });
   // only the stations that change something
-  const keep = [out[0]];
-  for (let a = 0; a < out.length - 1;) {
+  const keep = [L[0]];
+  for (let a = 0; a < L.length - 1;) {
     let b = a + 1;
-    // (`lo` and `g` only say how deep the outer face goes, 45 cm into the ground; and where the railing begins: a drop that grows evenly had none up to its next corner)
-    while (b + 1 < out.length && out[b + 1].s - out[a].s < 12 && needsGuard(out[b + 1]) === needsGuard(out[a]) && out.slice(a + 1, b + 1).every((o) => {
-      const p = out[a], q = out[b + 1], t = (o.s - p.s) / (q.s - p.s), off = (k) => Math.abs(p[k] + (q[k] - p[k]) * t - o[k]);
-      return off('top') < 0.03 && off('y') < 0.03 && off('lo') < 0.25 && off('g') < 0.25 && off('x') < 0.015 && off('z') < 0.015;
+    // (`lo` and `g` only say how deep the outer face goes, 45 cm into the ground; where the railing begins; and whether the side is open there)
+    while (b + 1 < L.length && L[b + 1].s - L[a].s < 12 && L[b + 1].fence === L[a].fence && L.slice(a + 1, b + 1).every((o, k) => {
+      const p = L[a], q = L[b + 1], t = (o.s - p.s) / (q.s - p.s), on = (v) => p[v] + (q[v] - p[v]) * t, off = (v) => Math.abs(on(v) - o[v]);
+      return off('top') < 0.03 && off('y') < 0.03 && off('lo') < 0.25 && off('g') < 0.25 && off('x') < 0.015 && off('z') < 0.015 && Math.abs(on('g') - on('y')) <= lim[a + 1 + k] === way[a + 1 + k];
     })) b++;
-    keep.push(out[b]); a = b;
+    keep.push(L[b]); a = b;
   }
   return keep;
+}
+
+const SHORT = 1.5, STUB = 0.9;   // m: a railing shorter than this looks like a ladder on the wall; ... and on a piece of wall as short as this stands none
+const DEEP = 1.3;                // m: for a drop of a step or two that is not as deep as this nobody puts one up
+/** Where on the stations of a side a railing stands: over every drop, and from there on to both sides until it is as long as a railing is, as far as that piece of wall
+ *  goes (to its upright end, or to a way in or a path over it: `gap(k)`). One in five was shorter than 90 cm (w28, report 155). */
+function fence(L, gap) {
+  const on = L.map((o, k) => needsGuard(o) && !gap(k)), n = L.length;
+  for (let a = 0, b; a < n; a = b + 1) {
+    b = a; if (gap(a)) continue;
+    while (b + 1 < n && !gap(b + 1) && !upright(L[b], L[b + 1])) b++;
+    for (let i = a; i <= b; i++) if (on[i]) {
+      let p = i, q = i; while (q < b && on[q + 1]) q++;
+      const d = L[q].s - L[p].s, deep = Math.max(...L.slice(p, q + 1).map((o) => Math.max(o.y - o.lo, o.g - o.y)));
+      while (L[q].s - L[p].s < SHORT && (p > a || q < b)) if (q < b && (p === a || L[q + 1].s - L[q].s <= L[p].s - L[p - 1].s)) q++; else p--;
+      on.fill(L[q].s - L[p].s >= STUB && (d >= SHORT || deep >= DEEP), p, q + 1); i = q;
+    }
+  }
+  return on;
 }
 
 /** A bridge or a path runs over the edge there: no railing. */
@@ -89,19 +119,21 @@ export const gapAt = (f, side, s) => (f.gap || []).some(([d, a, b]) => d === sid
 const STEP_IN = 0.5;      // m between the treads and the ground beside them up to which a side can be open
 const APRON = 0.3, UNDER = 0.08;   // m: the paving of an open side goes on so far under the edge of the ground, and under the treads
 const LEVEL_IN = 0.2;     // m ... up to which a level end is open by itself
+export const GAP = 2.1;          // m from the last station of the wall before it to the first one after it: as short an opening is none
+/** So far (m) the ground beside side `side` of a flight may lie off its treads at s for that side to be open there, a way in; -1: it is closed whatever the ground. */
+export function wayIn(f, side, s) {
+  if ((f.open || []).some(([d, a, b]) => d === side && s >= a - 1e-6 && s <= b + 1e-6)) return STEP_IN;
+  const [a, b] = (f.stepSpan ??= stepped(f));      // its level ends: street, yard or path like the ground beside them (w20: 935 m of stone edge, 11 cm high, ran on over streets and lawns, at 150 flights)
+  return s > a - PAST && s < b + PAST ? -1 : LEVEL_IN;
+}
 /** Is side `side` of a flight open at s (way in from the side)? With its stations P (sides): only where the ground there is on the level of the treads; elsewhere
  *  the side is closed, one looked and fell through (w19: 30 places, among them flights that go on further down than the map has them). */
 export function openAt(f, side, s, P) {
-  const listed = (f.open || []).some(([d, a, b]) => d === side && s >= a - 1e-6 && s <= b + 1e-6);
-  if (!listed) {      // its level ends: street, yard or path like the ground beside them (w20: 935 m of stone edge, 11 cm high, ran on over streets and lawns, at 150 flights)
-    if (!P) return false;
-    const [a, b] = (f.stepSpan ??= stepped(f));
-    if (s > a - PAST && s < b + PAST) return false;
-  }
-  if (!P) return true;
+  const lim = wayIn(f, side, s);
+  if (lim < 0 || !P) return lim === STEP_IN;
   let k = 1; while (k < P.length - 1 && P[k].s < s) k++;
   const a = P[k - 1], b = P[k], t = Math.max(0, Math.min(1, (s - a.s) / (b.s - a.s || 1)));
-  return Math.abs(a.g - a.y + (b.g - b.y - a.g + a.y) * t) <= (listed ? STEP_IN : LEVEL_IN);
+  return Math.abs(a.g - a.y + (b.g - b.y - a.g + a.y) * t) <= lim;
 }
 
 const PAST = 0.4;         // m: a handrail goes on so far past the last step
@@ -120,7 +152,7 @@ export function runs(f, side, P) {
     const [s0, s1] = stepped(f), on = P.map((o, i) => i).filter((i) => P[i].s >= s0 - PAST && P[i].s <= s1 + PAST);
     return on.length > 1 && !gapAt(f, side, (s0 + s1) / 2) ? [{ kind: 'guard', a: on[0], b: on[on.length - 1] }] : [];
   }
-  const kind = (o) => openAt(f, side, o.s, P) ? null : { guard: !parapet && !f.isFree(side) && !gapAt(f, side, o.s) && needsGuard(o), wall: o.top - o.y > WALL, drop: o.y - o.lo > 0.6 };
+  const kind = (o) => openAt(f, side, o.s, P) ? null : { guard: !parapet && !f.isFree(side) && !gapAt(f, side, o.s) && (o.fence ?? needsGuard(o)), wall: o.top - o.y > WALL, drop: o.y - o.lo > 0.6 };
   for (const k of ['guard', 'wall', 'drop']) {
     let a = -1;
     for (let i = 0; i <= P.length; i++) {
@@ -138,6 +170,13 @@ export function runs(f, side, P) {
     }
   }
   return out;
+}
+
+/** The stations of a railing on the top of a side, in lines: at the upright end of a wall one ends and the next begins, each with its own post. */
+export function rails(P, r) {
+  const out = [[]];
+  for (let k = r.a; k <= r.b; k++) { if (k > r.a && upright(P[k - 1], P[k])) out.push([]); out.at(-1).push(P[k]); }
+  return out.filter((L) => L.length > 1);
 }
 
 /** A line without the points it does not need: none of them lies more than `tol` m off what is left. */
@@ -269,9 +308,9 @@ function flight(geos, f, hf) {
     for (const o of [P[0], P[P.length - 1]]) if (!openAt(f, side, o.s, P)) { const y = Math.min(o.lo, o.y) - 0.45; masonry(stone, [[o.x, y, o.z], [o.ox, y, o.oz], [o.ox, o.top, o.oz], [o.x, o.top, o.z]], body, [o.top - y, o.top - y, 0, 0], [0, 0, o.top - o.lo, o.top - o.y]); }
     const R = runs(f, side, P);
     for (const r of R) {
-      const L = P.slice(r.a, r.b + 1), mid = (o) => [(o.x + o.ox) / 2, o.top, (o.z + o.oz) / 2];
-      if (r.kind === 'guard') rail(geos.rails, L.map(mid), GUARD, 4);
-      if (r.kind === 'hand') handrail(geos.rails, f, side, P, r, R.filter((v) => v.kind === 'guard'));
+      const mid = (o) => [(o.x + o.ox) / 2, o.top, (o.z + o.oz) / 2];
+      if (r.kind === 'guard') for (const L of rails(P, r)) rail(geos.rails, L.map(mid), GUARD, 4);
+      if (r.kind === 'hand') handrail(geos.rails, P, r, R.filter((v) => v.kind === 'guard'));
     }
   }
 }
@@ -399,30 +438,35 @@ function acrossMesh(geos, f, w, stone) {
 }
 const top = (t, end) => typeof t[2] === 'number' ? t[2] : t[2][end];
 
-/** A handrail: on brackets where the side is a wall, on posts where it is an edge, none where a railing on the edge already is one. */
-function handrail(geo, f, side, P, r, guards) {
-  const at = (o, high) => {
-    const w = high ? -0.07 : 0.1, l = Math.hypot(o.ox - o.x, o.oz - o.z) || 1;
-    return [o.x + ((o.ox - o.x) / l) * w, o.y, o.z + ((o.oz - o.z) / l) * w];
-  };
-  let run = [], high = null;
-  const done = () => {
-    if (run.length > 1) {
-      if (high) {
-        bar(geo, run.map((p) => [p[0], p[1] + HAND, p[2]]), 0.0265, STEEL, 3, 0.04);
-        const o = run[0].o, l = Math.hypot(o.ox - o.x, o.oz - o.z) || 1, ux = ((o.ox - o.x) / l) * 0.09, uz = ((o.oz - o.z) / l) * 0.09;
-        for (const p of spaced(run, 2)) bar(geo, [[p[0], p[1] + HAND - 0.02, p[2]], [p[0] + ux, p[1] + HAND - 0.07, p[2] + uz]], 0.009, STEEL, 3);
-      } else rail(geo, run.map((p) => [p[0], p.o.top, p[2]]), HAND - 0.05, 0);
-    }
-    run = [];
-  };
+/** The lines of a handrail along stations P[r.a…r.b] of a side: { high: on brackets, the side is a wall there | on posts on its edge, line: [[x, y, z] of the tread under it, .o: its station] };
+ *  none where a railing on the edge already is one. */
+export function handrails(P, r, guards) {
+  const out = []; let run = [], high = null;
+  const at = (o, high) => { const w = high ? -0.07 : 0.1, l = Math.hypot(o.ox - o.x, o.oz - o.z) || 1, p = [o.x + ((o.ox - o.x) / l) * w, o.y, o.z + ((o.oz - o.z) / l) * w]; p.o = o; return p; };
+  const done = () => { if (run.length > 1) out.push({ high, line: run }); run = []; };
   for (let i = r.a; i <= r.b; i++) {
     const o = P[i], g = guards.some((v) => i > v.a && i < v.b) && o.y - o.lo > 0.6, w = o.top - o.y > HAND + 0.1;
     if (g) { done(); high = null; continue; }
-    if (high !== null && w !== high) { const p = at(o, high); p.o = o; run.push(p); done(); }
-    high = w; const p = at(o, w); p.o = o; run.push(p);
+    if (high !== null && w !== high) {     // it leaves the wall where that gets lower than the rail, at once where the wall ends
+      const p = P[i - 1], u = p.top - p.y - HAND - 0.1, v = o.top - o.y - HAND - 0.1, m = {}; for (const k of ['s', 'y', 'top', 'g', 'lo', 'x', 'z', 'ox', 'oz']) m[k] = p[k] + ((o[k] - p[k]) * u) / (u - v);
+      if (upright(p, o)) done(); else { run.push(at(m, high)); done(); run.push(at(m, w)); }
+    }
+    high = w; run.push(at(o, w));
   }
   done();
+  return out;
+}
+function handrail(geo, P, r, guards) {
+  for (const { high, line: run } of handrails(P, r, guards)) {
+    if (high) {
+      bar(geo, run.map((p) => [p[0], p[1] + HAND, p[2]]), 0.0265, STEEL, 3, 0.04);
+      const o = run[0].o, l = Math.hypot(o.ox - o.x, o.oz - o.z) || 1, ux = ((o.ox - o.x) / l) * 0.09, uz = ((o.oz - o.z) / l) * 0.09;
+      for (const p of spaced(run, 2)) bar(geo, [[p[0], p[1] + HAND - 0.02, p[2]], [p[0] + ux, p[1] + HAND - 0.07, p[2] + uz]], 0.009, STEEL, 3);
+    } else {   // on posts on the stone, along the steps: over a wall of half a metre the posts are the shorter
+      const top = run.map((p) => [p[0], p.o.top, p[2]]), hand = run.map((p) => [p[0], Math.max(p.o.y + HAND, p.o.top + 0.25), p[2]]), foot = spaced(top, 2.25);
+      bar(geo, hand, 0.0265, STEEL, 3, 0.04); spaced(hand, 2.25).forEach((q, k) => post(geo, q[0], q[2], foot[k][1] - 0.05, q[1]));
+    }
+  }
 }
 
 function riser(geo, c, y0, y1, lv, face = 0, TINT = WHOLE) {
@@ -490,13 +534,18 @@ function well(geos, w) {
 }
 
 /** A terrace of masonry: its sides, its top, railings on the edges people could fall from; under: open below, so its underside too. */
-function solid(geos, { p, y: [y0, y1], rail: R, c, under }) {
-  const n = p.length / 2, C = geos.concrete, [body, coping] = tints({ c }), at = (i, y) => [p[2 * (i % n)], y, p[2 * (i % n) + 1]];
+function solid(geos, { p, y: [y0, y1], h, rail: R = [], c, under, stone }) {
+  const n = p.length / 2, C = stone ? geos.ashlar : geos.concrete, [body, coping] = tints({ c }), at = (i, y) => [p[2 * (i % n)], y, p[2 * (i % n) + 1]], top = (i) => h?.[i % n] ?? y1;
   let turn = 0; for (let i = 0; i < n; i++) { const a = at(i, 0), b = at(i + 1, 0); turn += a[0] * b[2] - b[0] * a[2]; }
   C.lat = 0; C.hw = 0;
-  for (let i = 0; i < n; i++) { const a = turn > 0 ? i + 1 : i, b = turn > 0 ? i : i + 1; masonry(C, [at(a, y0), at(b, y0), at(b, y1), at(a, y1)], body, [y1 - y0, y1 - y0, 0, 0], [0, 0, y1 - y0, y1 - y0]); }
-  const top = Array.from({ length: n }, (_, i) => C.v(p[2 * i], y1, p[2 * i + 1], 0, 1, 0, 0, 0, 0, coping));
-  for (let i = 2; i < n; i++) C.up(top[0], top[i - 1], top[i]);
+  for (let i = 0; i < n; i++) { const a = turn > 0 ? i + 1 : i, b = turn > 0 ? i : i + 1, l = top(a) - y0, r = top(b) - y0; masonry(C, [at(a, y0), at(b, y0), at(b, top(b)), at(a, top(a))], body, [l, r, 0, 0], [0, 0, r, l]); }
+  if (h) {          // a leaning face: four corners in one plane, the two at its foot first
+    const q = [0, 1, 2, 3].map((i) => at(turn > 0 ? [1, 0, 3, 2][i] : i, top(turn > 0 ? [1, 0, 3, 2][i] : i))), L = Math.hypot(...q[3].map((v, k) => v - q[0][k]));
+    masonry(C, q, body, [L, L, 0, 0], [0, 0, L, L]);
+  } else {
+    const lid = Array.from({ length: n }, (_, i) => C.v(p[2 * i], y1, p[2 * i + 1], 0, 1, 0, 0, 0, 0, coping));
+    for (let i = 2; i < n; i++) C.up(lid[0], lid[i - 1], lid[i]);
+  }
   if (under) for (let k = 1; k + 1 < n; k += 2) C.quad(...[0, k, k + 1, Math.min(k + 2, n - 1)].map((i) => at(turn > 0 ? i : n - 1 - i, y0)), body);
   for (const i of R) rail(geos.rails, [at(i, y1), at(i + 1, y1)], GUARD, 4);
 }
@@ -525,6 +574,6 @@ export async function buildStairs(geos, hf, tick = async () => {}) {
   const pits = hf.pits; if (!pits) return { flights: 0 };
   for (const f of pits.flights) { for (const k of ['treads', 'concrete', 'ashlar', 'rails']) geos[k].seed = (f.id % 997) / 997; (f.own ? covered : flight)(geos, f, hf); await tick(); }
   for (const w of pits.wells) well(geos, w);
-  for (const o of pits.solids) solid(geos, o);
+  for (const o of pits.solids) if (!o.own) solid(geos, o);   // (`own`: a model draws it)
   return { flights: pits.flights.length, wells: pits.wells.length };
 }

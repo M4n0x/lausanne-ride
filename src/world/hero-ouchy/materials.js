@@ -10,7 +10,7 @@
 // The texture sets load after `ready` (loadPbrSet: the same GPU textures as the other layers) and are swapped in.
 import { loadPbrSet } from '../../core/pbr.js';
 import { PATTERNS } from './build.js';
-import { hash } from './geom.js';
+import { CLAY, hash } from './geom.js';
 import { glassShader } from '../hero-palud/glass.js';
 
 const PAT_W = 64, PAT_H = 128;
@@ -28,8 +28,9 @@ export function patternPixels() {
   const browns = ['#4d3427', '#573b2c', '#432d22', '#5e4230'].map(hex);
   const yellows = ['#b3955a', '#a88a50', '#bb9f66'].map(hex);
   const greens = ['#4d5a42', '#566349'].map(hex);
-  // old clay tiles of the plain houses: orange-brown, every tile fired differently
-  const plainR = ['#94614a', '#875642', '#9d6a50', '#7d5140', '#a27256', '#8c5d4a'].map(hex);
+  // old clay tiles of the plain houses, every tile fired differently, on the mean CLAY: the vertex colour makes the tone of the house of it (w28)
+  const srgb = (v) => 255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055);
+  const plainR = [[1.1, 1.09, 1.07], [0.9, 0.91, 0.93], [1.18, 1.15, 1.1], [0.82, 0.83, 0.86], [1.06, 1.08, 1.12], [0.94, 0.94, 0.92]].map((m) => m.map((q, k) => srgb(CLAY[k] * q)));
   const pick = (arr, i, j, k) => arr[Math.floor(rnd(i, j, k) * arr.length)];
   const zig = (i, period, amp) => { const m = ((i % period) + period) % period; return (Math.abs(m - period / 2) / (period / 2)) * amp; };
   const castle = (i, j, band, h) => {
@@ -166,7 +167,7 @@ vec3 hoTiles(vec2 uv, float tw, float th, float pat, bool patterned, vec3 base, 
     float r = clamp(row, 0.0, ${PAT_H - 1}.0);
     vec2 puv = vec2((col + 0.5) / ${PAT_W}.0, (pat * ${PAT_H}.0 + r + 0.5) / uPatRows);
     vec2 cg = uv / vec2(tw, th) / vec2(${PAT_W}.0, uPatRows);
-    c = textureGrad(tPat, puv, dFdx(cg), dFdy(cg)).rgb;
+    c = base * textureGrad(tPat, puv, dFdx(cg), dFdy(cg)).rgb;
   }
   float jit = 0.88 + 0.24 * hoHash(vec2(col, row) + pat * 17.0);
   c *= 0.74 + 0.46 * hoFbm(uv * vec2(0.9, 0.35)); // rain streaks, lichen, relaid patches: visible from afar too

@@ -7,6 +7,8 @@ Last step of condition_corridors.py, and runnable on its own on the shipped heig
 Stairs and terraces of the model are decks; the 2 m grid under them only has to stay below every one of their steps, and close to them, because
 people of the map's paths are put on the ground. Around them the grid takes the half-metre survey again: the corridors of the paths over the
 stairs had smeared them into a slope out into the square.
+Also here: the level ring round the old turntable of the station (`_PIT`, w30). The pit itself is a pool without water that src/world/shore/layout.js cuts out
+of the drawn ground (`turntablePool`); the corners round its rim have to lie at 447.2, or slopes of the grid stand up inside the cut.
 """
 import json
 import os
@@ -43,6 +45,30 @@ RUMINE = dict(
 # Terraces and flights of models that carry themselves: the grid must not come out through them. o, t, n as above (frame of the model), then
 # [ring [(u, c), ...], (y at u = 0, c = 0; per m of u; per m of c)]: no vertex in the ring lies higher than this plane.
 _ROUND = [(4.5 * np.cos(a), 3.0 + 4.5 * np.sin(a)) for a in np.linspace(np.pi, 0, 13)]
+# axes of the tracks along the platforms of the station (track number: [(u, v), ...], u to the east along its building, v to the south), and the strip between two such lines
+_AXIS = {
+    1: [(-63, 21.8), (-40, 24.5), (-20, 26.9), (0, 29.2), (17, 30.5), (41, 31.5), (66, 31.6), (127, 31.1), (225, 31.2), (238, 31.6), (250, 32.4), (260, 33.7), (270, 35.3), (280, 37.1), (290, 39.5),
+        (300, 42.4), (310, 45.9), (320, 49.6), (330, 53.8), (340, 58.7), (350, 63.9), (360, 69.8), (370, 76.2), (380, 83.2)],
+    3: [(-100, 26.6), (-80, 28.9), (-40, 33.6), (0, 38.1), (20, 40.0), (44, 40.8), (69, 40.7), (106, 40.0), (190, 39.4), (230, 39.8), (240, 40.5), (250, 41.5), (260, 43.0), (270, 45.1), (280, 47.4), (290, 50.2),
+        (300, 53.6), (310, 57.4), (320, 61.6), (332, 67.4)],
+    4: [(-100, 35.8), (-80, 38.2), (-40, 42.9), (0, 47.4), (190, 50.5), (230, 50.5), (240, 51.1), (250, 52.0), (260, 53.5), (270, 55.3), (280, 57.2), (290, 59.8), (300, 62.8), (310, 66.2), (320, 70.2), (332, 75.4)],
+    5: [(-102, 40.2), (-80, 42.7), (-40, 47.4), (0, 51.9), (190, 55.0), (230, 55.2), (240, 55.6), (250, 56.5), (260, 57.9), (270, 59.8), (280, 61.7), (290, 64.3), (304, 69.0)],
+    6: [(-102, 47.9), (-90, 50.2), (-60, 54.6), (-20, 59.8), (0, 62.1), (190, 66.2), (240, 66.1), (250, 66.4), (260, 67.0), (270, 68.3), (280, 69.8), (290, 71.4), (304, 74.9)],
+    7: [(-60, 59.2), (-20, 63.9), (0, 66.2), (190, 70.4), (240, 70.6), (260, 71.2), (270, 72.4), (280, 74.1), (290, 76.1), (300, 78.6)],
+    8: [(-60, 64.8), (-50, 67.4), (-40, 69.6), (-20, 73.0), (0, 76.0), (20, 79.5), (57, 80.9), (190, 80.1), (260, 79.9), (270, 80.8), (280, 81.9), (290, 83.2), (300, 84.9)],
+}
+# behind platform 1, east of the building: over the siding, up to the wall of the post office and, from u 334 on, to the foot of the car park 8 m above
+_BEHIND = [(232, 18.5), (240, 18.8), (250, 19.3), (260, 20.3), (270, 21.7), (280, 23.6), (290, 26.2), (300, 29.1), (310, 32.6), (320, 37.0), (326, 40.0), (332, 43.5), (334, 47.2), (338, 49.7), (344, 52.6), (350, 56.4),
+           (356, 60.0), (362, 64.6), (368, 68.8), (374, 73.7), (380, 78.7)]
+
+
+def _along(A, B, u0, u1, da, db):
+    """Ring from u0 to u1 between the lines A (moved by da) and B (moved by db)"""
+    us = sorted({u0, u1, *[u for L in (A, B) for u, _ in L if u0 < u < u1]})
+    side = lambda L, d: [(u, float(np.interp(u, *zip(*L))) + d) for u in us]
+    return side(A, da) + side(B, db)[::-1]
+
+
 CAPS = [
     # Synagogue (src/world/hero-palud/synagogue.js): round terrace and strip along the front, 3.7 m over the street; stairs on both sides
     dict(name='Synagogue', o=(280.34, -230.89), t=(-0.8192, 0.5736), n=(-0.5736, -0.8192), caps=[
@@ -70,6 +96,17 @@ CAPS = [
     # Piscine de Montchoisi (w24, src/world/hero-palud/montchoisi-plan.js): decks and water are drawn and carried by the model, water at 417.2
     dict(name='Piscine de Montchoisi', o=(-34.7, 360.8), t=(0.79282, 0.60945), n=(-0.60945, 0.79282), caps=[
         ([(-6.5, -1.0), (-6.5, 48.3), (65.5, 48.3), (65.5, -1.0)], (416.9, 0, 0))]),
+    # Yard of the station (w30), in the frame of its building (public/data/hero-gare/gare.json). No laser gets under the roofs over the platforms: the survey bridged the big hall from
+    # platform to platform, and the tracks in between lay 0.4 to 0.75 m too high. Outside, the platforms themselves are in the grid and buried the rails beside them. In 2025 all beds
+    # lie between 446.82 and 447.03, as far as the laser sees them; here nothing is higher. The platforms are drawn and carried by src/world/rail and src/world/hero-gare.
+    dict(name='Gare, yard', o=(-470.4, -349.578), t=(0.976378, 0.216067), n=(-0.216067, 0.976378), reach=400, caps=[
+        (_along(_AXIS[3], _AXIS[8], -6, 196, -1.0, 1.0), (446.93, 0, 0)),
+        *[(_along(_AXIS[a], _AXIS[b], u0, u1, 0.3, -0.3), (446.95, 0, 0)) for a, b, w, e in ((3, 4, -96, 331), (5, 6, -101, 303), (7, 8, -57, 300)) for u0, u1 in ((w, -6), (196, e))],
+        # the building: from the square up to platform 1, whose asphalt lies at 447.53 to 447.64
+        ([(-1.0, -1.0), (-1.0, 22.05), (216.0, 22.05), (216.0, -1.0)], (447.46, 0, 0.003)), ([(-1.0, 22.05), (-1.0, 23.4), (232.0, 23.4), (232.0, 22.05)], (447.5, 0, 0)), ([(-9.0, 16.5), (-9.0, 20.0), (-1.0, 23.4), (-1.0, 16.5)], (447.45, 0, 0)),
+        # platform 1; east of the building from the siding behind it
+        (_along([(-63, 14.7), (-60.2, 14.7), (-60, 11.9), (-40, 14.8), (-6, 18.8), (-1, 23.4), (232, 23.4)], _AXIS[1], -63, 232, 0, -0.4), (446.95, 0, 0)),
+        (_along(_BEHIND, _AXIS[1], 232, 379, 0, -0.4), (446.95, 0, 0))]),
 ]
 
 # Open-air pools (w24, src/world/water/pools-plan.js: one JSON record per line): the ground stays under their water, 0.1 m below the rim;
@@ -95,6 +132,18 @@ _LANDING = [([(-20.2, 14.3), (-20.2, 23.2), (20.2, 23.2), (20.2, 14.3)], (528.07
 _LANDING = dict(name='Tribunal federal, landing', o=(783.795, -591.875), t=(0.81669, 0.57707), n=(-0.57707, 0.81669), caps=_LANDING, floors=_LANDING)
 CAPS.append(_LANDING); FLOORS.append(_LANDING)
 
+# The old turntable on the museums' square (w30, src/world/hero-gare/turntable-plan.js): its rim lies level with the asphalt round it. The survey has the pit without its wall, a slope out into the
+# square, and later a hall over it. The pit itself is an opening in the ground (groundPools). Every vertex to 14.3 m from its pivot lies on the plane.
+_PIT = [([(14.3 * np.cos(a), 14.3 * np.sin(a)) for a in np.arange(24) * np.pi / 12], (447.2, 0, 0))]
+_PIT = dict(name='Gare, old turntable', o=(-535.69, -385.35), t=(0.99087, -0.13485), n=(0.13485, 0.99087), caps=_PIT, floors=_PIT)
+CAPS.append(_PIT); FLOORS.append(_PIT)
+
+# The yard behind the art museum, between its wall and the low wall along the tracks (w30; frame of src/world/hero-lakeside/mcba.js): level to 1 cm in the laser of 2025, 447.12.
+# The survey of 2021 has it with the bumps of the building years, a wavy line along the foot of the brick wall.
+_YARD = [([(101.3, -1.5), (101.3, 10.0), (147.5, 10.0), (147.5, -1.5)], (447.12, 0, 0))]
+_YARD = dict(name='Plateforme 10, yard behind the museum', o=(-744.5, -437.5), t=(0.94552, 0.32557), n=(-0.32557, 0.94552), caps=_YARD, floors=_YARD, reach=160)      # (reach: how far from the origin the steps below look; the yard lies 101 m and more along the museum)
+CAPS.append(_YARD); FLOORS.append(_YARD)
+
 
 def rings():
     """The areas of CAPS and FLOORS on the map: what the model draws there hides the survey, no later step may go by it (fronts.py)."""
@@ -113,7 +162,7 @@ def floor(H, meta, log=print):
         o, t, n = (np.array(P[k]) for k in 'otn')
         U, C = (X - o[0]) * t[0] + (Z - o[1]) * t[1], (X - o[0]) * n[0] + (Z - o[1]) * n[1]; k = 0
         for ring, (y, du, dc) in P['floors']:
-            m = (np.abs(U) < 40) & (np.abs(C) < 40); m[m] = shapely.contains_xy(Polygon(ring), U[m], C[m])
+            m = (np.abs(U) < P.get('reach', 40)) & (np.abs(C) < P.get('reach', 40)); m[m] = shapely.contains_xy(Polygon(ring), U[m], C[m])
             lim = y + du * U + dc * C; m &= H < lim; H[m] = lim[m]; k += int(m.sum())
         log(f"forecourt {P['name']}: {k} vertices raised")
     return H
@@ -126,7 +175,7 @@ def cap(H, meta, log=print):
     for P in CAPS:
         o, t, n = (np.array(P[k]) for k in 'otn')
         U, C = (X - o[0]) * t[0] + (Z - o[1]) * t[1], (X - o[0]) * n[0] + (Z - o[1]) * n[1]
-        near = (np.abs(U) < 70) & (np.abs(C) < 70); k = 0
+        far = P.get('reach', 70); near = (np.abs(U) < far) & (np.abs(C) < far); k = 0
         for ring, (y, du, dc) in P['caps']:
             m = near.copy(); m[near] = shapely.contains_xy(Polygon(ring), U[near], C[near])
             if P.get('cells'):

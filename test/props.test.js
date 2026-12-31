@@ -9,6 +9,7 @@ import { BODY_CLEARANCE, CollisionWorld } from '../src/physics/collision.js';
 import { parseProps, PROPS_FILE } from '../src/world/props/format.js';
 import { registerColliders } from '../src/world/props/colliders.js';
 import { parkSolids } from '../src/world/props/parks.js';
+import { shelterAt, shelterSolids } from '../src/world/props/shelter-plan.js';
 import { buildWalls } from '../src/world/props/strips.js';
 import { parseHedges } from '../src/world/grass/format.js';
 import { pieces, edgeGap } from './spans.js';
@@ -40,6 +41,7 @@ const crosses = (ax, az, bx, bz, cx, cz, dx, dz) => {
 test('no wall or fence piece enters a road or footway corridor', async () => {
   const hf = await Heightfield.load();
   const above = (x, z) => Math.max(...[-2, 0, 2].flatMap((a) => [-2, 0, 2].map((b) => hf.getHeight(x + a, z + b))));      // (on the edge of a terrace: its upper level)
+  const levelOf = ({ x0, z0, x1, z1 }, x, z) => { const dx = x1 - x0, dz = z1 - z0, u = Math.max(0, Math.min(1, ((x - x0) * dx + (z - z0) * dz) / (dx * dx + dz * dz || 1))); return hf.getHeight(x0 + dx * u, z0 + dz * u); };
   const CELL = 20, grid = new Map();
   for (const w of roads.ways) {
     if (w.tunnel || w.area) continue;                          // (area: the outline of a square, no corridor. Its railing stands right on it, report 55)
@@ -65,7 +67,11 @@ test('no wall or fence piece enters a road or footway corridor', async () => {
       for (const p of near) {
         if (p.deck != null && p.deck - above((ax + bx) / 2, (az + bz) / 2) > 2.2) continue;      // high over it
         let d = Infinity;
-        for (let k = 0; k <= n; k++) d = Math.min(d, edgeGap(p, ax + (bx - ax) * k / n, az + (bz - az) * k / n));
+        for (let k = 0; k <= n; k++) {
+          const x = ax + (bx - ax) * k / n, z = az + (bz - az) * k / n, gap = edgeGap(p, x, z);
+          if (gap < 0 && p.deck == null && hf.getHeight(x, z) - levelOf(p, x, z) > 2.2) continue;      // on top of the wall over it (w20x: the barrier of the Chemin de Mont-Paisible, 2.9 m over the end of a yard's drive)
+          d = Math.min(d, gap);
+        }
         if (d < 0) bad.push({ ax, az, id: p.id, d: +d.toFixed(2) });
       }
     }
@@ -108,8 +114,9 @@ test('a wall that asks for a railing has one drawn on it, also along the edge of
 test('1.5 m clear around every dock', async () => {
   const { dockLayout } = await import('../src/world/docks/layout.js');
   const { docks } = await assets.loadJSON('docks/docks.json');
-  const pts = [...data.lamps, ...data.benches, ...data.fountains, ...data.shelters, ...data.bins, ...data.bollards, ...data.signals, ...data.signs, ...data.tables, ...data.planters, ...data.racks, ...data.stops, ...data.peds, ...data.roadsigns, ...data.postboxes, ...data.recycling, ...data.ticketm, ...data.meters, ...data.hydrants, ...data.flags].map((p) => [p.x, p.z]);
+  const pts = [...data.lamps, ...data.benches, ...data.fountains, ...data.bins, ...data.bollards, ...data.signals, ...data.signs, ...data.tables, ...data.planters, ...data.racks, ...data.stops, ...data.peds, ...data.roadsigns, ...data.postboxes, ...data.recycling, ...data.ticketm, ...data.meters, ...data.hydrants, ...data.flags].map((p) => [p.x, p.z]);
   for (const s of [...data.walls, ...data.fences]) pts.push(...s.pts);
+  for (const s of data.shelters) for (let i = 0; i <= 12; i++) for (const v of [-0.5, 0, 0.5]) pts.push(shelterAt(s, (i / 12 - 0.5) * s.l, v * s.w));      // its whole roof
   for (const d of docks) {
     for (const [fx, fz] of dockLayout(d).footprint(0, 0.5)) {
       const hit = pts.find(([x, z]) => Math.hypot(x - fx, z - fz) < 1.45);
@@ -139,7 +146,7 @@ test('colliders register', async () => {
   const c = await registerColliders(world, { assets, heightfield: hf });
   assert.ok(c.posts > 500 && c.fountains > 30 && c.walls > 2000, JSON.stringify(c));
   const solid = data.park.flatMap(parkSolids).filter((s) => s.h >= BODY_CLEARANCE);      // (w20: one rolls over what is no higher than a kerb)
-  assert.equal(world.walls.length, c.walls + solid.reduce((n, s) => n + (s.ring?.length ?? 0), 0));      // (a block has four sides, a planter as many as it has)
+  assert.equal(world.walls.length, c.walls + 4 * c.shelters + solid.reduce((n, s) => n + (s.ring?.length ?? 0), 0));      // (a block has four sides, a planter as many as it has)
   assert.equal(solid.filter((s) => s.ring).length, c.parkBlocks);
   assert.equal(world.circles.length, c.posts + c.fountains + c.parkRound);
   const f = world.circles.find((k) => k.id === 'fountain');
@@ -162,12 +169,14 @@ test('every drawn solid keeps its collider', async () => {
   const hf = await Heightfield.load();
   const c = await registerColliders(new CollisionWorld(hf), { assets, heightfield: hf });
   const solids = data.lamps.length + data.bins.length + data.bollards.length + data.signals.length + data.signs.length
-    + data.tables.length + data.planters.length + 2 * data.racks.length + 2 * data.shelters.length;
+    + data.tables.length + data.planters.length + 2 * data.racks.length;
   assert.ok(c.posts >= solids * 0.99, `${c.posts} of ${solids}`);
+  assert.equal(c.shelters, data.shelters.reduce((n, s) => n + shelterSolids(s).length, 0)); assert.ok(c.shelters >= 4 * data.shelters.length, `${c.shelters} pieces of shelters`);
 });
 
 test('city life: stops, signals, plates, signs', async () => {
-  assert.ok(data.stops.length > 100 && data.stops.every((s) => s.name), `stops ${data.stops.length}`);
+  const named = data.shelters.filter((s) => s.name);      // (a stop with a shelter has its name there: w20z)
+  assert.ok(data.stops.length + named.length > 150 && data.stops.length > 80 && data.stops.every((s) => s.name), `stops ${data.stops.length} and ${named.length}`);
   assert.ok(data.plates.length > 200 && data.plates.every((p) => p.name));
   assert.ok(data.signals.length > 150 && data.peds.length > 80 && data.roadsigns.length > 150 && data.hydrants.length > 80);
   const { vehicleState, CYCLE, junctions } = await import('../src/world/props/signals.js');
@@ -175,6 +184,11 @@ test('city life: stops, signals, plates, signs', async () => {
   assert.equal(new Set(junctions(data.signals).map((j) => j.j)).size > 10, true);
   const { layout } = await import('../src/world/props/text.js');
   assert.ok(layout(data).height <= 4096, `atlas ${layout(data).height}`);
+});
+
+test('no blue street plate with the name of a tunnel or a car park: only streets have one (w20)', () => {
+  const wrong = data.plates.filter((p) => /^(Tunnel|Parking)\b/.test(p.name)).map((p) => `${p.name} (${Math.round(p.x)}, ${Math.round(p.z)})`);
+  assert.deepEqual(wrong, []);      // (Tunnel Est Saint-François hung on the music school)
 });
 
 test('lanterns and street plates hang beside a corner of a house, not where its front goes straight on over a joint with windows (w19, report 7)', async () => {
@@ -196,7 +210,7 @@ test('wall coping stays level over a ramp cut and follows a plain slope', async 
   assert.deepEqual(levelCoping(run([1, 2, 3, 4])), [[1, 2], [2, 3], [3, 4]]);
 });
 
-test('benches and shelters stand level: every foot / post reaches the ground (legs run 0.35 / 0.4 m below)', async () => {
+test('benches stand level: every foot reaches the ground (legs run 0.35 m below; shelters: test/shelters.test.js)', async () => {
   const hf = await Heightfield.load();
   const g = (x, z) => hf.getHeight(x, z);
   const worst = (items, feet) => items.map((it) => {
@@ -204,10 +218,8 @@ test('benches and shelters stand level: every foot / post reaches the ground (le
     return { it, d: Math.max(...feet.map(([u, v]) => y - g(it.x + u * c - v * s, it.z + u * s + v * c))) };
   }).filter((k) => k.d > 0).sort((a, b) => b.d - a.d);
   const b = worst(data.benches, [[-0.78, -0.2], [0.78, -0.2], [-0.78, 0.26], [0.78, 0.26]]);
-  const sh = worst(data.shelters, [[-1.7, -0.65], [1.7, -0.65], [-1.7, 0.7], [1.7, 0.7]]);
   // a re-baked terrain may shift a few spots: re-run pipeline/props/build.py when this fails
   assert.ok(b.filter((k) => k.d > 0.35).length <= 3, `benches with a foot in the air: ${b.slice(0, 5).map((k) => `${k.it.x.toFixed(1)},${k.it.z.toFixed(1)} ${k.d.toFixed(2)}`)}`);
-  assert.ok(sh.filter((k) => k.d > 0.4).length <= 1, `shelters with a post in the air: ${sh.slice(0, 5).map((k) => `${k.it.x.toFixed(1)},${k.it.z.toFixed(1)} ${k.d.toFixed(2)}`)}`);
 });
 
 test('one stop totem per stop name within 15 m', () => {

@@ -8,13 +8,16 @@ import { SPORT_MODELS, SPORT_MATERIALS } from './sport-models.js';
 import { GATE_MODELS, GATE_MATERIALS } from './gate-models.js';
 import { TUNNEL_MODELS, TUNNEL_MATERIALS } from './tunnel-models.js';
 import { SPOT_MODELS, SPOT_MATERIALS } from './spot-models.js';
+import { FOUNTAIN_MODELS, FOUNTAIN_MATERIALS } from './fountain-models.js';
+import { GARDEN_MODELS, GARDEN_MATERIALS } from './garden-models.js';
+import { SQUARE_MODELS, SQUARE_MATERIALS } from './museum-square-models.js';
 import { BLOCKS, CLOCK } from './countdown.js';
 import { gratefulWoman, guillaumeTell, generalOnHorse as guisan, limb as bend } from './monuments.js';
 import { STATUES, STATUE_MATERIALS } from './statues.js';
 
 /** Materials added to geometry.js M: [hex, roughness, metalness, layer, emissive] */
 export const PARK_MATERIALS = {
-  ...QUAY_MATERIALS, ...STREET_MATERIALS, ...RING_MATERIALS, ...SPORT_MATERIALS, ...GATE_MATERIALS, ...TUNNEL_MATERIALS, ...SPOT_MATERIALS, ...STATUE_MATERIALS,
+  ...QUAY_MATERIALS, ...STREET_MATERIALS, ...RING_MATERIALS, ...SPORT_MATERIALS, ...GATE_MATERIALS, ...TUNNEL_MATERIALS, ...SPOT_MATERIALS, ...FOUNTAIN_MATERIALS, ...GARDEN_MATERIALS, ...SQUARE_MATERIALS, ...STATUE_MATERIALS,
   patina: ['#5f7d70', 0.6, 0.35], bronzeD: ['#3f3a30', 0.42, 0.6], ironD: ['#26282a', 0.5, 0.5], croco: ['#2b5a47', 0.38, 0.1],
   steelB: ['#b9bfc2', 0.28, 0.9], marble: ['#cfc8b8', 0.7, 0, 2], sandstone: ['#a89c84', 0.85, 0, 2], jura: ['#dcc698', 0.82, 0], juraD: ['#d3b480', 0.82, 0], larch: ['#fff0d2', 0.7, 0, 1], paleWood: ['#d6c8b0', 0.78, 0],
   pRed: ['#b5302a', 0.45, 0], pYellow: ['#e3b326', 0.45, 0], pBlue: ['#2f6da8', 0.45, 0], pGreen: ['#4c8a4a', 0.45, 0], pPink: ['#c9698f', 0.45, 0],
@@ -313,7 +316,8 @@ function bookBooth(k) { // an old telephone booth full of books
   foot(k, 'concrete', 0.95, 0.95, 0.06); for (const x of [-0.44, 0.44]) for (const z of [-0.44, 0.44]) k.box('steel', 0.06, 2.15, 0.06, x, 1.12, z);
   k.box('steel', 0.95, 0.14, 0.95, 0, 2.27, 0, { r: 0.02 }); k.box('steel', 0.9, 0.6, 0.03, 0, 0.35, 0.44);
   const C = ['pRed', 'cream', 'pBlue', 'leafU', 'wine', 'white', 'pYellow'];
-  for (let j = 0; j < 5; j++) { k.box('larch', 0.8, 0.025, 0.24, 0, 0.35 + j * 0.36, 0.28); for (let i = 0; i < (k.hi ? 12 : 3); i++) k.box(C[(i * 3 + j) % 7], k.hi ? 0.055 : 0.24, 0.21 + ((i * 5 + j) % 4) * 0.02, 0.17, k.hi ? -0.36 + i * 0.065 : -0.26 + i * 0.26, 0.475 + j * 0.36, 0.28); }
+  for (let j = 0; j < 5; j++) { k.box('larch', 0.8, 0.025, 0.24, 0, 0.35 + j * 0.36, 0.28); for (let i = 0; i < (k.hi ? 12 : 3); i++) { const w = k.hi ? 0.055 : 0.24, h = 0.21 + ((i * 5 + j) % 4) * 0.02, x = k.hi ? -0.36 + i * 0.065 : -0.26 + i * 0.26, y = 0.475 + j * 0.36, c = C[(i * 3 + j) % 7];
+    k.add(new THREE.PlaneGeometry(w, h).rotateY(Math.PI).translate(x, y, 0.195), c); k.add(new THREE.PlaneGeometry(w, 0.17).rotateX(-Math.PI / 2).translate(x, y + h / 2, 0.28), c); } } // (backs and tops: nobody sees more of a book on a shelf)
 }
 function flowerClock(k) { // laid out in the lawn, slightly raised towards the back
   const n = k.hi ? 60 : 16;
@@ -353,20 +357,6 @@ function heavyTorso(k) { // Citius, Altius, Fortius (Miguel Ortiz Berrocal): fiv
     if (k.hi) for (const q of [-1, 1]) blob(T, m, [q * 0.21, h * 0.75, -0.24], [0.24, h * 0.08, 0.16], { n: 5 });
   }
 }
-function mosaicSnake(k) { // a coil on the ground, the body rising to a bow overhead; a mosaic of small bright tiles
-  const P = [[1.9, 0.3, 0.55], [1.3, 0.32, 1.1], [0.3, 0.33, 1.1], [-0.55, 0.34, 0.5], [-0.35, 0.35, -0.5], [0.5, 0.35, -1.05], [1.4, 0.35, -0.8], [1.55, 0.36, 0.05], [0.7, 0.42, 0.35], [-0.6, 0.55, 0.1], [-1.55, 1.0, 0], [-1.85, 1.6, -0.05], [-1.35, 2.12, -0.1], [-0.4, 2.2, -0.15], [0.35, 1.95, -0.2]];
-  const curve = new THREE.CatmullRomCurve3(P.map(V)), n = k.hi ? 62 : 26, m = k.hi ? 12 : 6, C = ['pRed', 'pBlue', 'pGreen', 'pYellow', 'pPink', 'white'], at = [];
-  for (let i = 0; i <= n; i++) { const t = i / n, c = curve.getPoint(t), T = curve.getTangent(t), S = new THREE.Vector3(0, 1, 0).cross(T).normalize(), U = T.clone().cross(S), r = 0.31 * Math.min(1, 0.25 + t * 5) * (t > 0.93 ? 1.15 : 1); at.push(Array.from({ length: m }, (_, j) => { const a = (j / m) * TAU; return c.clone().addScaledVector(S, Math.cos(a) * r).addScaledVector(U, Math.sin(a) * r).toArray(); })); }
-  const pos = C.map(() => []); for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { const j2 = (j + 1) % m, [a, b, c, d] = [at[i][j], at[i][j2], at[i + 1][j], at[i + 1][j2]]; pos[(((i * 7 + j * 13) ^ (i * j)) % 6 + 6) % 6].push(...a, ...b, ...c, ...c, ...b, ...d); }
-  pos.forEach((p, i) => { if (!p.length) return; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((p.length / 3) * 2), 2)); g.computeVertexNormals(); k.add(g, C[i]); });
-  blob(k, 'pRed', P[P.length - 1], [0.42, 0.24, 0.33]);
-}
-function greenEngine(k) { // the outline of an old railway engine as a block of green metal: low noses, a cab in the middle
-  const S = new THREE.Shape([[-6.95, 0.75], [-6.95, 1.7], [-6.55, 2.35], [-2.35, 2.35], [-2.2, 3.05], [-1.8, 3.4], [1.8, 3.4], [2.2, 3.05], [2.35, 2.35], [6.55, 2.35], [6.95, 1.7], [6.95, 0.75]].map(([x, y]) => new THREE.Vector2(x, y)));
-  k.add(new THREE.ExtrudeGeometry(S, { depth: 2.2, bevelEnabled: true, bevelSize: 0.14, bevelThickness: 0.14, bevelSegments: 1, steps: 1 }).translate(0, 0, -1.1), 'croco');
-  for (const x of [-5.6, -4.2, -2.8, 2.8, 4.2, 5.6]) k.add(new THREE.CylinderGeometry(0.72, 0.72, 2.3, k.hi ? 26 : 8).rotateX(Math.PI / 2).translate(x, 0.72, 0), 'croco');
-  for (const x of [-2.33, 2.33]) k.box('ironD', 0.06, 1.6, 2.46, x, 1.5, 0);
-}
 function wireRock(k) { // a faceted shell of wire mesh on three legs
   const top = [0, 9.8, -0.4], R1 = [], R2 = []; for (let i = 0; i < 7; i++) { const a = (i / 7) * TAU, w = 1 + 0.12 * Math.sin(i * 2.7); R1.push([Math.cos(a + 0.3) * 3.3 * w, 8.9 - 0.4 * Math.sin(i * 1.9), Math.sin(a + 0.3) * 3.3 * w]); R2.push([Math.cos(a) * 5.7 * w, 6.9 - 0.8 * Math.sin(i * 2.3), Math.sin(a) * 5.7 * w]); }
   const low = [[-1.6, 4.4, -1.2], [1.6, 4.4, -1.2], [0, 4.2, 1.8]], tri = [];
@@ -400,7 +390,6 @@ function countdownClock(k) { // three steps of concrete, blocks of yellow limest
   if (k.hi) for (const s of [-1, 1]) k.box('croco', 2.6, 0.02, 0.07, -0.3, CLOCK.base - 0.006, s * 0.5); // strips of glass with lamps under them
   BLOCKS.forEach(([x, y, h], i) => k.box(i % 3 === 1 ? 'juraD' : 'jura', CLOCK.L - 0.012, h - 0.01, 2 * CLOCK.HALF, x + CLOCK.L / 2, y + h / 2, 0));
 }
-function discMast(k) { k.cyl('ironD', 0.04, 0.06, 5.1, 0, 2.35, 0, 10); k.cyl('patina', 0.42, 0.42, 0.06, 0, 4.92, 0, 24); }
 function bronzeWing(k) { foot(k, 'stoneD', 1.6, 0.9, 0.15); limb(k, 'bronzeD', [-0.35, 0.1, 0], [-0.25, 3.5, 0], 0.13, 0.09); limb(k, 'bronzeD', [0.45, 0.1, 0], [0.3, 3.7, 0], 0.13, 0.09); blob(k, 'bronzeD', [0, 3.72, 0], [1.2, 0.17, 0.68], { rz: 0.2, n: 16 }); blob(k, 'bronzeD', [0.05, 2.4, 0], [0.42, 0.55, 0.22]); }
 function bronzeColumn(k) { foot(k, 'stoneD', 1.4, 0.95, 0.12); limb(k, 'bronzeD', [-0.3, 0.1, 0], [0.05, 1.5, 0], 0.32, 0.18, 14); limb(k, 'bronzeD', [0.35, 0.1, 0], [0.05, 1.5, 0], 0.28, 0.18, 14); blob(k, 'bronzeD', [0.05, 2.1, 0], [0.42, 0.85, 0.3], { rz: -0.15, n: 16 }); blob(k, 'bronzeD', [0.28, 2.65, 0], [0.4, 0.2, 0.26], { rz: 0.4 }); }
 function flameBowl(k) {
@@ -420,5 +409,5 @@ function flagMast(k) { // white civic flagpole with finial and halyard (animated
 function stele(k) { foot(k, 'stoneD', 1.05, 0.5, 0.1); block(k, 'marble', 0.85, 1.55, 0.26, 0.08, 0, 0, 0.04); k.box('bronzeD', 0.5, 0.55, 0.012, 0, 1.0, -0.135); }
 function stoneBall(k) { k.ball('stoneD', 0.425, 0, 0.4, 0, 20); }
 
-export const PARK_MODELS = { ...STATUES, ...QUAY_MODELS, ...STREET_MODELS, ...RING_MODELS, ...SPORT_MODELS, ...GATE_MODELS, ...TUNNEL_MODELS, ...SPOT_MODELS, chessBoard, chessSet, pingPong, picnicTable, boulesFrame, seatWall, woodSeat, meetingZone, dryBasin, cornerSeat, yardGate, yardWall, roundSeat, corolla, swing, nestSwing, playTower, climbNet, slide, springRider, seesaw, roundabout, playHouse, beams, sandpit,
-  hillSlide, maypole, parallelBars, highBar, wallBars, infoBoard, binoculars, bookBooth, flowerClock, generalOnHorse, archerAndSon: guillaumeTell,   gratefulWoman, voluptuousWoman, totemPole, heavyTorso, parkLamp,   mosaicSnake, greenEngine, wireRock, steelStar, windArc, countdownClock, discMast, bronzeWing, bronzeColumn, flameBowl, flagMast, stele, stoneBall };
+export const PARK_MODELS = { ...STATUES, ...QUAY_MODELS, ...STREET_MODELS, ...RING_MODELS, ...SPORT_MODELS, ...GATE_MODELS, ...TUNNEL_MODELS, ...SPOT_MODELS, ...FOUNTAIN_MODELS, ...GARDEN_MODELS, ...SQUARE_MODELS, chessBoard, chessSet, pingPong, picnicTable, boulesFrame, seatWall, woodSeat, meetingZone, dryBasin, cornerSeat, yardGate, yardWall, roundSeat, corolla, swing, nestSwing, playTower, climbNet, slide, springRider, seesaw, roundabout, playHouse, beams, sandpit,
+  hillSlide, maypole, parallelBars, highBar, wallBars, infoBoard, binoculars, bookBooth, flowerClock, generalOnHorse, archerAndSon: guillaumeTell,   gratefulWoman, voluptuousWoman, totemPole, heavyTorso, parkLamp, wireRock, steelStar, windArc, countdownClock, bronzeWing, bronzeColumn, flameBowl, flagMast, stele, stoneBall };
