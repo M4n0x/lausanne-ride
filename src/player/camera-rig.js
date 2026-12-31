@@ -1,5 +1,5 @@
 // Camera rig (wave 2). Owner: bike-model agent.
-//   createCameraRig(ctx) -> { update(dt, state), setMode(m), cycle(), snap(state), arrive(), mode, dispose() }
+//   createCameraRig(ctx) -> { update(dt, state), carry(dt, state), setMode(m), cycle(), snap(state), arrive(), mode, dispose() }
 // `state` = player renderState (interpolated x, y, z, heading + physics fields).
 //
 // Modes (KeyC cycles; ignored while typing, with modifiers, or unless ctx.state === 'ride'):
@@ -608,6 +608,15 @@ export function createCameraRig(ctx) {
     apply(out);
   }
 
+  /** Carried along (the m2, world/metro/ride/): out of the rider's eyes as on the street, in every mode; the mode stays for afterwards (snap). Nothing to
+   *  smooth: what carries them runs evenly, and a height that lags would lift the bar on a steep line. */
+  function carry(dt, state) {
+    look.update(clamp(fin(dt), 0, 0.1), 0, { first: true });
+    const p = firstStep(dt, state, true); fp.ok = false;
+    ctx.player?.model?.setFirstPerson?.(true, camera, fp.ahead > AHEAD.chest);
+    apply(p);
+  }
+
   // ------------------------------------------------------------------ KeyC
   const typing = () => {
     const el = typeof document !== 'undefined' ? document.activeElement : null;
@@ -654,6 +663,7 @@ export function createCameraRig(ctx) {
     /** The camera is in the rider's head (which is hidden). */
     get inHead() { return own; },
     update,
+    carry,
     snap,
     setMode,
     arrive,

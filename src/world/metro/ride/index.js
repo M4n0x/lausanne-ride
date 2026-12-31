@@ -19,6 +19,7 @@ import { buildTunnel } from './tunnel.js';
 import { buildStation } from './station.js';
 import { buildCabin, BOARD, STAND } from './cabin.js';
 import { createSurfaces, lampLit } from './surface.js';
+import { createTwins } from './twins.js';
 import { createMouths, collars, ROOMS, NEAR } from './mouths.js';
 import { createSheet, createBoard } from './signs.js';
 import { createPanel } from './panel.js';
@@ -29,7 +30,7 @@ const UNDER = 12;                 // the camera layer of everything down here
 const PIECE = 48, SEE = 420, KEEP = 700; // m: a piece of tunnel; built this far ahead; thrown away beyond
 const DAYLIGHT = 130;             // m from a mouth from which on the town is drawn as well
 const OPEN_GAIN = 2.6;            // how much brighter the car is in the open
-const FOV = 76, CARS = 12;
+const CARS = 12;
 const OWN = new Set(['KeyU', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'KeyA', 'KeyD', 'KeyW', 'KeyS', 'Space', 'KeyR', 'KeyC', 'KeyE', 'KeyT', 'ShiftLeft', 'ShiftRight']);
 
 export async function createMetroRide(ctx, data, { trains, clock, through }) {
@@ -105,18 +106,10 @@ export async function createMetroRide(ctx, data, { trains, clock, through }) {
   });
   const look = () => ctx.player?.cameraRig?.look, model = () => ctx.player?.model, hud = () => document.getElementById('hud');
   let hush = 1, mask = 0, dressed = null, riding = false;
-  const me = { x: 0, y: 0, z: 0, heading: 0, pitch: 0 }, cars = [], st = {}, p = {}, v = new THREE.Vector3(), eul = new THREE.Euler(0, 0, 0, 'YXZ'), q4 = new THREE.Quaternion(), m4 = new THREE.Matrix4(), one = new THREE.Vector3(1, 1, 1);
+  const me = { x: 0, y: 0, z: 0, heading: 0, pitch: 0 }, cars = [], st = {}, p = {}, v = new THREE.Vector3(), q4 = new THREE.Quaternion(), m4 = new THREE.Matrix4(), one = new THREE.Vector3(1, 1, 1);
 
-  /** the rider and the bike in the light of down here: twins of their meshes on the same bones, seen only from down here (core/warm.js links and draws them beforehand) */
-  const twins = new Map();
-  function pair() {
-    const all = []; model()?.object3D.traverse((m) => { if (m.isMesh && !m.userData.twin && !twins.has(m) && m.material.isMeshStandardMaterial) all.push(m); });
-    for (const m of all) {
-      const c = m.clone(false); c.userData = { twin: true }; c.name = `${m.name}:lamp`; c.material = lampLit(m.material, level); c.castShadow = c.receiveShadow = false; c.layers.set(UNDER); c.renderOrder = NEAR;
-      if (m.morphTargetInfluences) c.morphTargetInfluences = m.morphTargetInfluences;
-      m.parent.add(c); twins.set(m, c);
-    }
-  }
+  /** the rider and the bike in the light of down here (core/warm.js links and draws them beforehand) */
+  const twins = createTwins({ layer: UNDER, order: NEAR, level }), pair = () => twins.of(model()?.object3D);
   function dress(on) {
     if (on === !!dressed) return;
     if (!on) { for (const [m, l, r] of dressed) { m.layers.mask = l; m.renderOrder = r; } dressed = null; return; }
@@ -136,11 +129,11 @@ export async function createMetroRide(ctx, data, { trains, clock, through }) {
         if (!below && j.phase !== 'down' && j.phase !== 'off') { below = true; dress(true); for (const m of trains.meshes) m.renderOrder = ROOMS; // (after the plates in the mouths)
           mask = camera.layers.mask; const el = hud(); if (el) el.dataset.metro = ''; }
         if (!below) { Object.assign(rs, start, { speed: 0 }); return; }
-        stand(); Object.assign(rs, me, { speed: 0, steer: 0, lean: 0, grounded: true, pushing: false, boosting: false });
+        stand(); Object.assign(rs, me, { speed: 0, steer: 0, lean: 0, skid: 0, slide: 0, nose: 0, grounded: true, pushing: false, boosting: false });
       },
       look(dt, rs) {
         if (!below) { pl.cameraRig.update(dt, rs); return; }
-        watch(dt); rs.speed = riding ? j.speed : 0; // (the display on the bar and at the lower left tells how fast the train is)
+        watch(dt, rs); rs.speed = riding ? j.speed : 0; // (the display at the lower left tells how fast the train is; the one on the bar counts turns of a wheel that stands)
       },
       get below() { return below; },
       get hush() { return below ? hush : 0; }, // how much of the street one does not hear (world/audio/)
@@ -164,19 +157,9 @@ export async function createMetroRide(ctx, data, { trains, clock, through }) {
     Object.assign(me, { x: at[0], y: at[1], z: at[2], heading: h + (side * up > 0 ? 1 : -1) * 0.16, pitch: Math.atan2(y1 - p.y, 8) * -up });
   }
   /** the eyes, the light, what of the world is drawn */
-  function watch(dt) {
-    const l = look(), mo = model(), h = me.heading;
-    l?.update(dt, 0, { first: true });
-    for (const [m, c] of twins) c.visible = m.visible;
-    // as on the street (player/camera-rig.js, AHEAD): looking ahead a little behind and below the eyes, over the middle of the bar; turning the head brings it to them
-    const ahead = 1 - Math.min(1, Math.hypot((l?.yaw ?? 0) / 0.9, (l?.pitch ?? 0) / 0.5));
-    mo?.setFirstPerson?.(true, camera, ahead > 0.4);
-    if (mo?.getEye) mo.getEye(v); else v.set(me.x, me.y + 1.6, me.z);
-    const side = ((me.x - v.x) * Math.cos(h) + (me.z - v.z) * Math.sin(h)) * ahead;
-    camera.position.set(v.x - Math.sin(h) * 0.28 * ahead + Math.cos(h) * side, v.y - 0.22 * ahead, v.z + Math.cos(h) * 0.28 * ahead + Math.sin(h) * side);
-    camera.quaternion.setFromEuler(eul.set(me.pitch * 0.8 - 0.13 + (l?.pitch ?? 0), -h - (l?.yaw ?? 0), 0));
-    if (camera.fov !== FOV) { camera.fov = FOV; camera.updateProjectionMatrix(); }
-    camera.updateMatrixWorld();
+  function watch(dt, rs) {
+    ctx.player.cameraRig.carry?.(dt, rs);
+    twins.follow();
     const s = riding ? L.along(j.k, j.s) : L.rooms[j.at].mid, open = L.toOpen(s), day = Math.max(0, Math.min(1, 1 - open / 10));
     const eyes = riding ? s + (j.k ? 1 : -1) * 1.9 : L.wait(j.at, j.k);
     const view = mouths.at(eyes, DAYLIGHT, !riding);
@@ -239,7 +222,7 @@ export async function createMetroRide(ctx, data, { trains, clock, through }) {
     const pl = ctx.player; if (pl?.carried) pl.carried = null;
     dress(false); inside(false); through.value = 0; bodies.count = 0;
     if (mask) { camera.layers.mask = mask; mask = 0; }
-    pl?.model?.setFirstPerson?.(!!pl.cameraRig?.inHead, camera, false); look()?.reset();
+    pl?.model?.setFirstPerson?.(!!pl.cameraRig?.inHead && ctx.state !== 'debug', camera, false); look()?.reset();
     const el = hud(); if (el) delete el.dataset.metro;
     sound.quiet();
   }
@@ -286,7 +269,7 @@ export async function createMetroRide(ctx, data, { trains, clock, through }) {
     },
     dispose() {
       over = true; j.stop(); window.removeEventListener('keydown', onKey, true); panel.dispose(); sound.dispose(); mouths.dispose(); scene.remove(root);
-      root.traverse((m) => m.geometry?.dispose()); for (const m of [wall, pane, inCar, litMat, bodyMat, ...[...twins.values()].map((c) => c.material)]) m.dispose(); for (const c of twins.values()) c.removeFromParent(); sheet.texture.dispose(); board.texture.dispose();
+      root.traverse((m) => m.geometry?.dispose()); for (const m of [wall, pane, inCar, litMat, bodyMat]) m.dispose(); twins.dispose(); sheet.texture.dispose(); board.texture.dispose();
     },
   };
 }

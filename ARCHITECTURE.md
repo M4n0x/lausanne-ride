@@ -405,6 +405,8 @@ a tilting horizon makes people sick, a tilting bar brings the outer sleeve up in
   - What is drawn: everything below is on camera layer 12. Underground the camera sees only that layer, in the open and near a mouth the town as well. `mouths.js` puts the two
     together at each mouth (town, then plates that wipe what the hill has there, then the rooms). Both ends of the bridge at Bessières are filled by the hill: from inside one
     sees the glare of the day there until one is out.
+  - The view is the street's own: `cameraRig.carry()` looks out of the rider's eyes in every mode, and the mode comes back afterwards. `twins.js`: rider and bike in the light down there,
+    copies on the same bones; shape, textures and how much of the rider is seen follow the originals before every picture.
   - Hooks outside: `player.carried` (`player/bike.js`: something carries rider and bike, `state` waits at the entrance, so that is the place remembered); `ln.shift`, `ln.hidden`
     (`metro/trains.js`); `through` (`metro/material.js`: the town's own dark plates in the mouths are left out); `carried.hush` and `audio.graph()` for the sounds (`ride/sound.js`).
   - The heights of the line underground come from published figures and the laser (`pipeline/metro/profile_m2.py`; `test/metro-profile.test.js`).

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Takes the m2 in the real game with the keys a player has: rides up to a station, down (U), on board, along, up again. Tells every error, every long frame and every
 // shader that was linked while drawing; pictures of each phase.
-//   node tools/metro-ride.mjs --base http://127.0.0.1:4480 [--from 5 --to 8] [--shots folder] [--leap] [--q low] [--see: leaps only out of the stations]
+//   node tools/metro-ride.mjs --base http://127.0.0.1:4480 [--from 5 --to 8] [--shots folder] [--leap] [--q low] [--view chase] [--see: leaps only out of the stations]
 import { chromium } from 'playwright';
 import fs from 'node:fs';
 const opt = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i < 0 ? d : process.argv[i + 1]; }, has = (n) => process.argv.includes(`--${n}`);
@@ -23,6 +23,7 @@ const [x, z, h] = STATIONS[from].exit[0];
 if (has('plain')) { const [a, b, c] = STATIONS[to].exit[0]; await p.waitForTimeout(3000); await long('before'); await p.evaluate((q) => window.__game.teleport(...q), [a + Math.sin(c) * 3, b - Math.cos(c) * 3, c]); await p.waitForTimeout(3000); await long('a plain leap over the map'); console.log(JSON.stringify(await p.evaluate(() => window.__game.warm.unplanned))); await browser.close(); process.exit(0); }
 await p.evaluate(([a, b, c]) => window.__game.teleport(a, b, c), [x + Math.sin(h) * 4, z - Math.cos(h) * 4, h + Math.PI]);
 await p.waitForFunction(() => document.querySelector('.mr-hint.is-in'), null, { timeout: 30000 }).catch(() => check('hint at the entrance', false));
+if (opt('view', 'first') !== 'first') { await p.keyboard.press('KeyC'); await p.waitForFunction((v) => window.__game.ctx.player.cameraRig.mode === v, opt('view')); }
 await p.waitForTimeout(3000); await shot('1-hint'); await long('near the station');
 const unplanned = await p.evaluate(() => window.__game.warm.unplanned.length); // (the leap to the station over the map links three of its own: not ours)
 await p.keyboard.press('KeyU'); await until((j) => j.phase === 'platform' && !j.dark);
