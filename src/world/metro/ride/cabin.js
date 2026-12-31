@@ -80,4 +80,4 @@ export function buildCabin(display) {
   return k;
 }
 /** the lit board over the front window: corners in the car, for its own picture */
-export const BOARD = [[-0.62, 2.8, -7.2], [0.62, 2.8, -7.2], [0.62, 2.98, -7.06], [-0.62, 2.98, -7.06]];
+export const BOARD = [[-0.55, 2.83, -7.05], [0.55, 2.83, -7.05], [0.55, 2.99, -7.03], [-0.55, 2.99, -7.03]];

@@ -47,15 +47,15 @@ export function buildStation(L, room, sheet) {
       for (const a of [0, 0.5]) k.quad([P(a, 0, FLOOR), P(a, 0.35, FLOOR), P(a, 1.5, H), P(a, 0, H)], c, BOARDS, [[0, 0], [0.35, 0], [1.5, q.h], [0, q.h]], 0.75, [lp(0, FLOOR), lp(0.35, FLOOR), lp(1.5, H), lp(0, H)]);
       k.quad([P(0, 0.35, FLOOR), P(0.5, 0.35, FLOOR), P(0.5, 1.5, H), P(0, 1.5, H)], c, BOARDS, [[0, 0], [0.5, 0], [0.5, q.h], [0, q.h]], 1, [lp(0.35, FLOOR), lp(0.35, FLOOR), lp(1.5, H), lp(1.5, H)]);
     }
-    if (q.extra === 'round' || q.extra === 'square') for (let s = mid - 13.5; s < s1 - 2; s += 9) column(s, e + d * Math.min(q.right * 0.55, 2.7), q.extra === 'round');
+    if (q.extra === 'round' || q.extra === 'square') for (let s = mid - 9; s < mid + 10; s += 6) column(s, e + d * Math.min(q.right * 0.55, 2.7), q.extra === 'round');
     // stairs up at the end one walks to, in an opening of the end wall
     const at = s1 - 0.05, m = w - d * 1.1, x0 = Math.min(m - 0.85, m + 0.85), x1 = x0 + 1.7;
-    k.across(at - 0.02, x0, x1, FLOOR, FLOOR + 2.4, [0.9, 0.86, 0.74], DAY, 0.16);
+    k.across(at - 0.02, x0, x1, FLOOR, FLOOR + 2.4, [0.9, 0.86, 0.74], DAY, 0.075);
     for (let i = 0; i < 6; i++) k.across(at - 0.05 - (5 - i) * 0.002, x0, x1, FLOOR + i * 0.17, FLOOR + i * 0.17 + 0.13, q.floor, TILE, 0.8 - i * 0.05);
     k.sign(at - 0.9, 1.5, w - d * 0.06, FLOOR + 2.35, FLOOR + 2.62, d < 0 ? 1 : -1, sheet.Sortie.r, 1.5);
     // names on the wall, a bench under every second one
     const n = sheet[q.name], size = 0.42;
-    for (let i = 0, s = mid - 12; s < s1 - 3.5; s += 8, i++) {
+    for (let i = 0, s = mid - 8.4; s < mid + 9; s += 5.6, i++) {
       k.sign(s, size * n.ratio, w - d * (q.extra === 'ribs' ? 0.6 : 0.07), FLOOR + 1.62, FLOOR + 1.62 + size, d < 0 ? 1 : -1, n.r, 1.5);
       if (i % 2) bench(s, w - d * (q.extra === 'ribs' ? 0.85 : 0.35));
     }

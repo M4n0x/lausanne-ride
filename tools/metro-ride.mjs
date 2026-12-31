@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Takes the m2 in the real game with the keys a player has: rides up to a station, down (U), on board, along, up again. Tells every error, every long frame and every
 // shader that was linked while drawing; pictures of each phase.
-//   node tools/metro-ride.mjs --base http://127.0.0.1:4480 [--from 5 --to 8] [--shots folder] [--leap] [--q low] [--stops: a picture in every station]
+//   node tools/metro-ride.mjs --base http://127.0.0.1:4480 [--from 5 --to 8] [--shots folder] [--leap] [--q low] [--see: leaps only out of the stations]
 import { chromium } from 'playwright';
 import fs from 'node:fs';
 const opt = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i < 0 ? d : process.argv[i + 1]; }, has = (n) => process.argv.includes(`--${n}`);
@@ -21,22 +21,23 @@ const long = async (what) => { const g = await p.evaluate(() => { const g = wind
 const unplanned = await p.evaluate(() => window.__game.warm.unplanned.length);
 const { STATIONS } = await import('../src/world/metro/ride/stations-plan.js');
 const [x, z, h] = STATIONS[from].exit[0];
+if (has('plain')) { const [a, b, c] = STATIONS[to].exit[0]; await p.waitForTimeout(3000); await long('before'); await p.evaluate((q) => window.__game.teleport(...q), [a + Math.sin(c) * 3, b - Math.cos(c) * 3, c]); await p.waitForTimeout(3000); await long('a plain leap over the map'); console.log(JSON.stringify(await p.evaluate(() => window.__game.warm.unplanned))); await browser.close(); process.exit(0); }
 await p.evaluate(([a, b, c]) => window.__game.teleport(a, b, c), [x + Math.sin(h) * 4, z - Math.cos(h) * 4, h + Math.PI]);
 await p.waitForFunction(() => document.querySelector('.mr-hint.is-in'), null, { timeout: 30000 }).catch(() => check('hint at the entrance', false));
 await p.waitForTimeout(3000); await shot('1-hint'); await long('near the station');
 await p.keyboard.press('KeyU'); await until((j) => j.phase === 'platform' && !j.dark);
 for (let n = 0; n < 12; n++) { const j = await J(); if (j.to === to) break; await p.keyboard.press(j.to < to ? 'ArrowRight' : 'ArrowLeft'); await p.waitForTimeout(700); }
 await until((j) => j.phase === 'platform' && !j.dark); await p.waitForTimeout(400); await shot('2-platform'); await long('down');
-await until((j) => j.s > -1e3 && !j.standing && j.wait < 3.5); await shot('3-train-comes');
+if ((await until((j) => j.standing || (j.s > -1e3 && j.wait < 3.5))).standing === false) await shot('3-train-comes');
 await until((j) => j.canBoard); await p.waitForTimeout(300); await shot('4-train-here'); await long('platform');
 await p.keyboard.press('KeyU'); await until((j) => j.phase === 'ride' && !j.dark); await p.waitForTimeout(500); await shot('5-inside'); await long('getting on');
 let last = -1, tunnel = 0, open = 0;
 for (;;) {
   const j = await J(); if (j.phase !== 'ride') break;
   if (j.standing && j.next !== last && j.door > 0.9) { last = j.next; await shot(`7-stop-${STATIONS[last].name.replace(/\W+/g, '-')}`); await long(`stop ${STATIONS[last].name}`); }
-  if (!j.standing && j.open > 40 && tunnel < 3 && !j.dark) { tunnel++; await p.waitForTimeout(3500); await shot(`6-tunnel-${tunnel}`); }
+  if (!j.standing && j.open > 40 && tunnel < 3 && !j.dark) { tunnel++; await p.waitForTimeout(has('leap') ? 200 : 3500); await shot(`6-tunnel-${tunnel}`); }
   if (!j.standing && j.open === 0 && open < 4) { open++; await shot(`6-open-${open}`); await p.waitForTimeout(3000); }
-  if (has('leap') && j.canLeap) { await p.keyboard.press('Space'); await p.waitForTimeout(900); }
+  if (has('leap') && j.canLeap && !(has('see') && !j.standing)) { await p.keyboard.press('Space'); await p.waitForTimeout(900); }
   await p.waitForTimeout(60);
 }
 await until((j) => j.phase === 'alight' && !j.dark && j.at === to); await p.waitForTimeout(500); await shot('8-got-off');

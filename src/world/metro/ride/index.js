@@ -28,7 +28,7 @@ const UNDER = 12;                 // the camera layer of everything down here
 const PIECE = 48, SEE = 420, KEEP = 700; // m: a piece of tunnel; built this far ahead; thrown away beyond
 const DAYLIGHT = 130;             // m from a mouth from which on the town is drawn as well
 const OPEN_GAIN = 2.6;            // how much brighter the car is in the open
-const FOV = 68, CARS = 12;
+const FOV = 76, CARS = 12;
 const OWN = new Set(['KeyU', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'KeyA', 'KeyD', 'KeyW', 'KeyS', 'Space', 'KeyR', 'KeyC', 'KeyE', 'KeyT', 'ShiftLeft', 'ShiftRight']);
 
 export async function createMetroRide(ctx, data, { trains, clock, through }) {
@@ -57,7 +57,7 @@ export async function createMetroRide(ctx, data, { trains, clock, through }) {
   await slice();
 
   // ------------------------------------------------------------------ the trains, as far as they are underground
-  const bodyMat = lampLit(createVehicleMaterial(THREE, 'm2', { interior: { value: 6 } }), level), b = buildCar('m2'), bodyGeo = new THREE.BufferGeometry();
+  const bodyMat = lampLit(createVehicleMaterial(THREE, 'm2', { interior: { value: 1.2 } }), level), b = buildCar('m2'), bodyGeo = new THREE.BufferGeometry();
   for (const [n, a, size] of [['position', b.position, 3], ['normal', b.normal, 3], ['aZFlat', b.zFlat, 1], ['aNormalFlat', b.normalFlat, 3], ['aPart', b.part, 1]]) bodyGeo.setAttribute(n, new THREE.BufferAttribute(a, size));
   bodyGeo.setIndex(new THREE.BufferAttribute(b.index, 1));
   const info = new THREE.InstancedBufferAttribute(new Float32Array(CARS * 4), 4), clip = new THREE.InstancedBufferAttribute(new Float32Array(CARS * 2), 2);
@@ -103,19 +103,21 @@ export async function createMetroRide(ctx, data, { trains, clock, through }) {
   let mask = 0, dressed = null, riding = false;
   const me = { x: 0, y: 0, z: 0, heading: 0, pitch: 0 }, cars = [], st = {}, p = {}, v = new THREE.Vector3(), eul = new THREE.Euler(0, 0, 0, 'YXZ'), q4 = new THREE.Quaternion(), m4 = new THREE.Matrix4(), one = new THREE.Vector3(1, 1, 1);
 
-  /** the rider and the bike in the light of down here: the same meshes with other materials, made once */
-  const lamp = new Map();
+  /** the rider and the bike in the light of down here: twins of their meshes on the same bones, seen only from down here (core/warm.js links and draws them beforehand) */
+  const twins = new Map();
+  function pair() {
+    const all = []; model()?.object3D.traverse((m) => { if (m.isMesh && !m.userData.twin && !twins.has(m) && m.material.isMeshStandardMaterial) all.push(m); });
+    for (const m of all) {
+      const c = m.clone(false); c.userData = { twin: true }; c.name = `${m.name}:lamp`; c.material = lampLit(m.material, level); c.castShadow = c.receiveShadow = false; c.layers.set(UNDER);
+      if (m.morphTargetInfluences) c.morphTargetInfluences = m.morphTargetInfluences;
+      m.parent.add(c); twins.set(m, c);
+    }
+  }
   function dress(on) {
-    const o3 = model()?.object3D; if (!o3 || on === !!dressed) return;
-    if (!on) { for (const [m, mat, l] of dressed) { m.material = mat; m.layers.mask = l; } dressed = null; return; }
-    dressed = [];
-    o3.traverse((m) => {
-      if (!m.isMesh || Array.isArray(m.material)) return;
-      dressed.push([m, m.material, m.layers.mask]); m.layers.enable(UNDER);
-      if (!m.material.isMeshStandardMaterial) return;
-      if (!lamp.has(m.material)) lamp.set(m.material, lampLit(m.material, level));
-      m.material = lamp.get(m.material);
-    });
+    if (on === !!dressed) return;
+    if (!on) { for (const [m, l] of dressed) m.layers.mask = l; dressed = null; return; }
+    pair(); dressed = [];
+    model()?.object3D.traverse((m) => { if (!m.isMesh || m.userData.twin) return; dressed.push([m, m.layers.mask]); if (twins.has(m)) m.layers.mask = 0; else m.layers.enable(UNDER); });
   }
   function inside(on) { riding = on; through.value = 1; car.visible = on; ln.hidden = on ? j.unit : -1; }
   function begin(i) {
@@ -157,11 +159,16 @@ export async function createMetroRide(ctx, data, { trains, clock, through }) {
   }
   /** the eyes, the light, what of the world is drawn */
   function watch(dt) {
-    const l = look(), mo = model();
+    const l = look(), mo = model(), h = me.heading;
     l?.update(dt, 0, { first: true });
-    mo?.setFirstPerson?.(true, camera, false);
-    if (mo?.getEye) mo.getEye(camera.position); else camera.position.set(me.x, me.y + 1.6, me.z);
-    camera.quaternion.setFromEuler(eul.set(me.pitch * 0.8 - 0.05 + (l?.pitch ?? 0), -me.heading - (l?.yaw ?? 0), 0));
+    for (const [m, c] of twins) c.visible = m.visible;
+    // as on the street (player/camera-rig.js, AHEAD): looking ahead a little behind and below the eyes, over the middle of the bar; turning the head brings it to them
+    const ahead = 1 - Math.min(1, Math.hypot((l?.yaw ?? 0) / 0.9, (l?.pitch ?? 0) / 0.5));
+    mo?.setFirstPerson?.(true, camera, ahead > 0.4);
+    if (mo?.getEye) mo.getEye(v); else v.set(me.x, me.y + 1.6, me.z);
+    const side = ((me.x - v.x) * Math.cos(h) + (me.z - v.z) * Math.sin(h)) * ahead;
+    camera.position.set(v.x - Math.sin(h) * 0.28 * ahead + Math.cos(h) * side, v.y - 0.22 * ahead, v.z + Math.cos(h) * 0.28 * ahead + Math.sin(h) * side);
+    camera.quaternion.setFromEuler(eul.set(me.pitch * 0.8 - 0.13 + (l?.pitch ?? 0), -h - (l?.yaw ?? 0), 0));
     if (camera.fov !== FOV) { camera.fov = FOV; camera.updateProjectionMatrix(); }
     camera.updateMatrixWorld();
     const s = riding ? L.along(j.k, j.s) : L.rooms[j.at].mid, open = L.toOpen(s), day = Math.max(0, Math.min(1, 1 - open / 10));
@@ -227,9 +234,8 @@ export async function createMetroRide(ctx, data, { trains, clock, through }) {
   window.addEventListener('keydown', onKey, true);
 
   let here = null, at = 0;
-  // the shaders of the rider's lamp light are linked before anybody goes down
   await slice();
-  dress(true); try { ctx.renderer.compile(model()?.object3D ?? root, camera, scene); } finally { dress(false); }
+  pair();
 
   return {
     journey: j, line: L, root,
@@ -249,7 +255,7 @@ export async function createMetroRide(ctx, data, { trains, clock, through }) {
     },
     dispose() {
       over = true; j.stop(); window.removeEventListener('keydown', onKey, true); panel.dispose(); sound.dispose(); scene.remove(root);
-      root.traverse((m) => m.geometry?.dispose()); for (const m of [wall, pane, inCar, litMat, bodyMat, ...lamp.values()]) m.dispose(); sheet.texture.dispose(); board.texture.dispose();
+      root.traverse((m) => m.geometry?.dispose()); for (const m of [wall, pane, inCar, litMat, bodyMat, ...[...twins.values()].map((c) => c.material)]) m.dispose(); for (const c of twins.values()) c.removeFromParent(); sheet.texture.dispose(); board.texture.dispose();
     },
   };
 }

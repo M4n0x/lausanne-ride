@@ -45,7 +45,7 @@ export function createJourney({ S, names, time, push, ready = () => true, on = (
     /** seconds until the next train stands here; 0: it does */
     wait: 0,
     get canBoard() { return j.phase === 'platform' && !fade && j.standing && j.door > 0.8; },
-    get canLeap() { return j.phase === 'ride' && !fade && !j.standing && left > LEAP + 4; },
+    get canLeap() { return j.phase === 'ride' && !fade && !end && (j.standing ? j.next === j.at || j.next !== j.to : left > LEAP + 4); },
   };
   let fade = null, left = 0, end = null; // end: the train has come to the end of its track { s, t }
   const st = {};
@@ -120,7 +120,13 @@ if (j.standing) { const i = names.indexOf(st.stop); if (i >= 0) j.next = i; left
   };
   j.leap = () => {
     if (!j.canLeap) return false;
-    dim(FADE.leap, () => { if (left > LEAP) push(left - LEAP); on('leap'); return true; });
+    const goal = j.standing ? j.next + (j.k ? -1 : 1) : j.next; // out of a station: on to the one after it
+    dim(FADE.leap, () => {
+      if (!ready(goal)) return false;
+      const wait = mod(stop(goal).t0 - time() - j.unit * S.headway, S.period);
+      if (wait > LEAP && wait < S.period / 2) push(wait - LEAP);
+      on('leap'); return true;
+    });
     return true;
   };
   /** Back up to the street, before one has boarded */

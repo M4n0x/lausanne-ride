@@ -98,6 +98,14 @@ test('metro ride: one press on the way asks for the next stop', () => {
   assert.ok(w.j.off()); assert.equal(w.j.to, 2); w.run((j) => j.phase === 'off'); assert.equal(w.j.at, 2);
 });
 
+test('metro ride: a leap also ends a stop on the way, and never passes the place to get off', () => {
+  const w = world();
+  w.j.enter(3, 6); w.run((j) => j.canBoard); w.j.board(); w.run((j) => j.phase === 'ride' && !j.dark);
+  assert.ok(w.j.canLeap && w.j.leap()); w.run((j) => j.next === 4 && j.standing && !j.dark); assert.ok(w.j.leap());
+  w.run((j) => j.next === 5 && !j.standing && !j.dark); w.run((j) => j.next === 5 && j.standing); assert.ok(w.j.leap());
+  const n = w.run((j) => j.next === 6 && j.standing); assert.ok(n < 11, `${n}`); assert.equal(w.j.canLeap, false); w.run((j) => j.phase === 'off'); assert.equal(w.j.at, 6);
+});
+
 test('metro ride: a missed train is followed by another one soon, without one vanishing before our eyes', () => {
   const w = world();
   w.j.enter(5, 9); w.run((j) => j.canBoard); w.run((j) => !j.standing); w.jumps.length = 0;

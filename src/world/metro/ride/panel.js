@@ -26,7 +26,7 @@ export function createPanel() {
     draw(j) {
       const riding = j.phase === 'ride' || j.phase === 'board', here = j.next;
       setText(dir, t('metro.towards', { name: j.k ? nameOf(0) : BEYOND.at(-1) }));
-      setText(when, !riding ? (j.standing ? t('metro.here') : Number.isFinite(j.wait) ? t('metro.in', { s: Math.max(1, Math.round(j.wait)) }) : '') : j.standing ? nameOf(here) : t('metro.next', { name: nameOf(here) }));
+      setText(when, !riding ? (j.standing ? t('metro.here') : j.wait < 90 ? t('metro.in', { s: Math.max(1, Math.round(j.wait)) }) : '') : j.standing ? nameOf(here) : t('metro.next', { name: nameOf(here) }));
       stops.forEach((el, i) => { toggle(el, 'is-at', i === (riding ? here : j.at)); toggle(el, 'is-to', i === j.to); toggle(el, 'is-past', j.k ? i > here : i < here); });
       setText(note, j.to === STATIONS.length - 1 ? t('metro.edge') : '');
       const open = j.standing && j.door > 0.8 && here !== j.at;
