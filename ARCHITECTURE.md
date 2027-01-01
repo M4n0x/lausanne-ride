@@ -288,6 +288,10 @@ a tilting horizon makes people sick, a tilting bar brings the outer sleeve up in
   meter is set for its walls (`src/world/sky/rooms.js`). First user: hero-gare (the halls of the station).
 - Thin things the sun lights from both sides (bars, thin sheet, glass with dust): `defines.THIN = ''` on their material (`thinShadow` in `src/world/sky/chunks.js`), and
   `receiveShadow` on their mesh: a mesh without it is lit by the sun through every wall.
+- What the aerial photo and the sky do to a roof (w31): `src/world/buildings/roof-light.js`, one piece of GLSL for the ordinary houses (`facade.js`) and those made by hand (`hero-palud/index.js`), with the same functions in JavaScript for `test/roof-light.test.js`. On a level roof
+  the photo's patches are mostly shadows of the hour it was taken: a trace of them stays, without their blue; the light of the sky is weaker and warmer there than on a slope.
+- Walls that stop a rider (w31): the colliders of the houses are rings round their outlines; `pipeline/buildings/holds.mjs` closes every other wall drawn in the height of a rider (`holds` in `public/data/buildings/roofways.json`, last step of the houses), those on the middle of a way as well,
+  unless `passable()` finds no way past them any more or the way is a bridge. Posts of a canopy keep off the middle of a ramp under it (`beside_paths` in `build.py`).
 - Building replacement (Wave 8): a layer that draws its own model of a swissBUILDINGS3D building hides
   the generic one: `(ctx.hiddenBuildings ??= new Set()).add(id)` for each id, then
   `ctx.events.emit('buildings:hidden', { ids })`. Do it in `load()`, before or after the buildings layer

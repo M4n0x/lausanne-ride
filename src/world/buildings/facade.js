@@ -31,7 +31,8 @@
 //   far    windows box-filtered then averaged; details fade from 110 to 170 m; PBR detail mips to its mean.
 
 import { pbrArrays } from '../../core/pbr-arrays.js';
-export const FACADE_CACHE_KEY = 'buildings-facade-v27';
+import { ROOF_LIGHT } from './roof-light.js';
+export const FACADE_CACHE_KEY = 'buildings-facade-v28';
 export const PBR_SETS = ['facade-plaster', 'facade-molasse'];
 
 const VERT_HEAD = /* glsl */`
@@ -927,8 +928,8 @@ if (bKind > 0.5 && bKind < 2.5 && bFacade > 0.5 && bEra > 5.5) {
     if (fwM < 2.0) wear += 0.22 * (1.0 - smoothstep(1.2, 2.0, fwM)) * (bNoise(bUvR * vec2(0.55, 0.22) + bSeed) - 0.5);
     if (bFwR.x < 0.34) wear += 0.14 * (1.0 - smoothstep(0.12, 0.34, bFwR.x)) * (bNoise(bUvR * vec2(2.6, 0.35) + bSeed * 3.0) - 0.5);
     bool tiled = bRoof < 1.5;
-    vec3 pat = mix(vec3(dot(bPat, vec3(0.333))), bPat, 0.6);
-    bAlbedo *= mix(vec3(1.0), pat, tiled ? 0.75 : 0.9) * wear;
+    float level = roofLevel(bN.y, bRoof);
+    bAlbedo *= roofPattern(bPat, level, step(4.5, bRoof)) * mix(wear, 1.0, 0.5 * level);
     bRough = tiled ? 0.88 : bRoof < 2.5 ? 0.62 : bRoof < 3.5 ? 0.5 : 0.92;
     if (bRoof > 0.5 && bRoof < 2.5) {
       if (fwM < 0.24) {   // further away every term below is at its mean
@@ -1039,7 +1040,7 @@ const FRAG_AO = /* glsl */`
   reflectedLight.indirectDiffuse *= bAO * (1.0 + bDown * (bFront > 0.5 ? 0.8 : 0.4));
   reflectedLight.indirectSpecular *= mix(1.0, bAO, 0.7);
   // roofs see the whole sky and their sunlit neighbours, which the ambient light of a street level scene leaves out
-  if (bRoof > 0.5) reflectedLight.indirectDiffuse *= 2.3;
+  if (bRoof > 0.5) reflectedLight.indirectDiffuse = roofSky(reflectedLight.indirectDiffuse, roofLevel(bN.y, bRoof));
   // back faces of the (single-surface) roofs: a real eave is a slab whose underside the sun hardly reaches
   if (bFront < 0.5) { reflectedLight.directDiffuse *= 0.3; reflectedLight.directSpecular *= 0.3; }
   // facade glass: the sun's glint on a 0.05-rough pane is a blown-out white blob; cap it at about the brightness of
@@ -1159,7 +1160,7 @@ export function createBuildingMaterial(THREE, shared = createSharedUniforms(THRE
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(0.0, 1.0, 0.0);')
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n${VERT_BODY}`);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\n${FRAG_HEAD}`)
+      .replace('#include <common>', `#include <common>\n${ROOF_LIGHT}\n${FRAG_HEAD}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n${FRAG_COLOR}`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${FRAG_ROUGH}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${FRAG_NORMAL}`)

@@ -46,6 +46,7 @@ import { buildEnfants } from './enfants.js';
 import { buildMaternite, mtHide } from './maternite.js';
 import { buildRasude } from './rasude.js';
 import { buildTreyblanc } from './treyblanc.js';
+import { ROOF_LIGHT } from '../buildings/roof-light.js';
 import { buildMontriond } from './montriond.js';
 import { buildOuchy3, o3Hide, o3Details } from './ouchy3.js';
 import { buildNestle, nsHide, nsDetails } from './nestle.js';
@@ -200,8 +201,9 @@ function createMaterials(ctx) {
     if (name === 'leaves') leafy(m);
     if (name === 'loose') looseLeaves(m);
     if (name === 'roof') { // the ambient light of the generic roofs (buildings/facade.js FRAG_AO)
-      m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= 2.3;'); };
-      m.customProgramCacheKey = () => 'hero-palud-roof-v1';
+      m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\n${ROOF_LIGHT}`)
+        .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectDiffuse = roofSky(reflectedLight.indirectDiffuse, step(0.97, abs(dot(normal, (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz))));'); };
+      m.customProgramCacheKey = () => 'hero-palud-roof-v2';
     }
     mats[name] = m;
     if (d.set) {

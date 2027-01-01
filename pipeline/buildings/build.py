@@ -1598,18 +1598,28 @@ POST_MIN_CLR = 1.0    # m, no post where the roof is lower than this above the g
 POST_WAYS = []        # [passages.Paths] while process() runs
 
 
-def beside_paths(P, fp):
+RAMP_OVER, RAMP_SHUT = 3.0, 0.5     # m: a ramp less than this above the ground at a post meets the post; nearer to its middle than this a post stops a rider
+
+
+def beside_paths(P, fp, terrain=None):
     """Canopy posts off the ways: a post nearer to a way than its half width moves sideways out of it, or goes when the roof
-    ends there or another post is near (w15: a post in the middle of the Escaliers du Marché). At least one stays."""
+    ends there or another post is near (w15: a post in the middle of the Escaliers du Marché). At least one stays.
+    Off the middle of a ramp under the canopy as well (w31)."""
     if not POST_WAYS or not len(P):
         return P
     paths, inner, out, lost = POST_WAYS[0], fp.buffer(-POST_HALF - 0.05), [], []
+
+    def meets(h, q):
+        w = paths.ways[h]
+        if w.get('tunnel') or not w.get('ys'):
+            return not w.get('tunnel')
+        return terrain is not None and paths.lines[h].distance(q) < RAMP_SHUT and float(paths.surface(h, terrain)(paths.lines[h].project(q))) - float(terrain.height(np.array([q.x]), np.array([q.y]))[0]) < RAMP_OVER
     for x, z in P:
         p = np.array([x, z], float)
         for _ in range(3):
             q = shapely.Point(*p)
             near = [(paths.lines[int(h)].distance(q) - float(paths.ways[int(h)].get('width') or 2) / 2 - POST_HALF - 0.1, int(h))
-                    for h in paths.tree.query(q.buffer(8)) if not paths.ways[int(h)].get('tunnel') and not paths.ways[int(h)].get('ys')]
+                    for h in paths.tree.query(q.buffer(8)) if meets(int(h), q)]
             d, h = min(near, default=(1.0, None))
             if d >= -1e-3:
                 break
@@ -1656,7 +1666,7 @@ def canopy_posts(fp, T, terrain):
         P = np.array([c for k, c in enumerate(P) if all(np.hypot(*(c - d)) > 2.5 for d in P[:k])]).reshape(-1, 2)
     if not len(P):
         P = np.array([inner.representative_point().coords[0]])
-    P = beside_paths(P, fp)
+    P = beside_paths(P, fp, terrain)
     P = np.array([beside_wells(*p) for p in P])     # not in the open stairs of an underpass (Chauderon)
     top = roof_at(T, P, lowest=True)
     G = terrain.height(P[:, 0], P[:, 1])
@@ -1684,8 +1694,10 @@ ROOFWAY_GRADE = 0.3   # max grade between deck samples (1 m apart)
 # there the roof is the floor, the lawn ends at a straight line 5.6 / 3.6 m behind the facade (ROOF_PARK_EDGES in
 # pipeline/terrain/condition_corridors.py). roof_walkways() does not find it: its west end meets no ground.
 ROOF_STRIPS = [
-    {'building': 1012, 'way': 360123305, 'width': 5.6, 'pts': [[430.3, 511.6, -607.6], [518.6, 511.6, -553.4]]},
+    {'building': 1012, 'way': 360123305, 'width': 5.6, 'pts': [[430.3, 511.6, -607.6], [434.56, 511.6, -604.98], [518.6, 511.6, -553.4]]},     # (the game lets a deck reach 2 % of its first piece past its end: a short one, or it covers the ramp)
     {'building': 1012, 'way': 360123305, 'width': 4.2, 'pts': [[516.7, 511.6, -552.5], [528.7, 511.6, -572.0]]},
+    # the ramp of concrete up to it from the path at the school yard, over the garden (its body and parapets: `monrepos-*` in pipeline/stairs/by_hand.json; laser of 2025, aerial photo; w31)
+    {'building': 1012, 'way': 360123309, 'width': 1.8, 'pts': [[420.52, 510.36, -614.36], [421.36, 510.36, -613.83], [430.5, 511.58, -608.06], [431.09, 511.6, -607.69]]},
     # the garden on the car park of the Rue du Valentin block: the way comes in level from the street, the ground under it is the cellar
     {'building': 772, 'way': 347619285, 'width': 3.0, 'pts': [[169.9, 515.5, -809.5], [174.0, 516.0, -813.3], [176, 516.2, -815.2], [187.9, 516.2, -835], [191.3, 516.2, -840.6], [192.5, 516.2, -842.6], [195.4, 516.2, -847.5], [196.4, 516.2, -849.3], [195.6, 516.2, -853.6], [203.4, 516.2, -867.7], [210.4, 516.2, -880.2], [202.3, 516.2, -884.7], [216.4, 516.2, -910.1], [224.3, 516.2, -924.1]]},
 ]
